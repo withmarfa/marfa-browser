@@ -56,14 +56,15 @@ final class ShellSheets {
     @ObservationIgnored var newItemLeaveAfterAdd: NewItemLeave?
     /// The files chosen or dropped, while the dialog that adds them shows.
     ///
-    /// While it shows, the dialog is work a quit waits for (``UnsavedText/registerWork(_:finish:)``): a quit waits for
-    /// files being added, and stops with why while files chosen are not added.
+    /// While it shows, the dialog is work a quit waits for (``UnsavedText/registerWork(_:outOfTime:finish:)``): a quit
+    /// waits for files being added, and stops with why while files chosen are not added.
     var addingFiles: AddFilesModel? {
         didSet {
             guard addingFiles !== oldValue else { return }
             if let filesUnderWay { services.unsavedText.unregister(filesUnderWay) }
             filesUnderWay = addingFiles.map { dialog in
-                services.unsavedText.registerWork(Words.addFilesWork) { [weak dialog] in
+                services.unsavedText.registerWork(Words.addFilesWork, outOfTime: Words.filesStillAdding) {
+                    [weak dialog] in
                     await dialog?.finished() ?? .nothingToSave
                 }
             }

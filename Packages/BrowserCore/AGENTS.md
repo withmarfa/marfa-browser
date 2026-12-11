@@ -88,12 +88,13 @@ Add a field or a type here only in a pull request that says why more than one pa
   and ending one is not the person's dismissal, so its view shares that save. A name sheet's saves share one key, a new
   item's ID.
 - **A quit waits for work under way in a window, and stops with why when it does not finish**
-  (`UnsavedText.registerWork(_:finish:)`). The work finishes while the text saves, within the same patience, and what
-  did not finish is listed in the quit's alert (`FlushReport.unfinished`). A delete is work while it runs, so its
-  progress sheet never refuses a quit: the quit waits, and a delete that fails or outlasts the patience stops it. The
-  Add Files dialog is work: the quit waits for files being added and stops while files chosen are not added; with none
-  left to add, it goes ahead. Only a quit asks work to finish, never a text flush, so a delete that saves text first
-  never waits on itself.
+  (`UnsavedText.registerWork(_:outOfTime:finish:)`). The work finishes while the text saves, within the same patience,
+  and what did not finish is listed in the quit's alert (`FlushReport.unfinished`), named by its kind. Work that
+  outlasts the patience gives its own words: that it is still running, and what Quit Anyway leaves undone. A delete is
+  work while it runs, so its progress sheet never refuses a quit: the quit waits, and a delete that fails or outlasts
+  the patience stops it. The Add Files dialog is work: the quit waits for files being added and stops while files
+  chosen are not added; with none left to add, it goes ahead. Only a quit asks work to finish, never a text flush, so a
+  delete that saves text first never waits on itself.
 - **The app owns the Quit command and the quit Apple Event** that the Dock, a logout, a script and Sparkle's Install and
   Relaunch send, because SwiftUI shows a window's `dismissalConfirmationDialog` before the delegate, and its Close
   quits with no flush. `QuitDecision` decides every quit in its order, `AppRoot.quit(answer:)` starts it and sets

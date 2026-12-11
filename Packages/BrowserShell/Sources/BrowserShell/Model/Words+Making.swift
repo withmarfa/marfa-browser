@@ -133,6 +133,10 @@ extension Words {
 
     /// Names the Add Files dialog where a quit says what it holds.
     static var addFilesWork: String { String(localized: "Add Files", bundle: .module) }
+    /// Why a quit stops when files being added have not finished in time, and what quitting then leaves.
+    static var filesStillAdding: String {
+        String(localized: "Files are still being added. If you quit, some may not be added.", bundle: .module)
+    }
 
     /// Why a quit stops while the Add Files dialog lists files it has not added.
     static func filesNotAddedYet(_ count: Int) -> String {

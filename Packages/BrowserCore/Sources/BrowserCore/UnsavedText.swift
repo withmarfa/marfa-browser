@@ -26,7 +26,8 @@ public struct FlushReport: Hashable, Sendable {
     }
 
     public var failures: [Failure]
-    /// Work in a window that a quit waited for and that did not finish as asked (``UnsavedText/registerWork(_:finish:)``).
+    /// Work in a window that a quit waited for and that did not finish as asked
+    /// (``UnsavedText/registerWork(_:outOfTime:finish:)``).
     public var unfinished: [Failure]
 
     public init(failures: [Failure] = [], unfinished: [Failure] = []) {
@@ -76,7 +77,7 @@ public final class UnsavedText {
     public private(set) var quitting = false
 
     @ObservationIgnored private var entries: [UUID: Entry] = [:]
-    @ObservationIgnored private var work: [UUID: (name: String, finish: Flush)] = [:]
+    @ObservationIgnored private var work: [UUID: (name: String, outOfTime: String, finish: Flush)] = [:]
     @ObservationIgnored private let timeout: Duration
     @ObservationIgnored private var quitAnswers: [@MainActor (Bool) -> Void] = []
 
@@ -121,10 +122,13 @@ public final class UnsavedText {
     /// Only a quit asks it to finish (``finishWork()``). A flush of text never does, so work that saves text first, as a
     /// delete does, never waits on itself.
     ///
-    /// - Parameter finish: Waits for the work to end, and says whether it went as asked.
-    public func registerWork(_ name: String, finish: @escaping Flush) -> Registration {
+    /// - Parameters:
+    ///   - outOfTime: Why the quit stops when the work has not finished in time: that it is still running, and what a
+    ///     quit then leaves undone.
+    ///   - finish: Waits for the work to end, and says whether it went as asked.
+    public func registerWork(_ name: String, outOfTime: String, finish: @escaping Flush) -> Registration {
         let registration = Registration(id: UUID())
-        work[registration.id] = (name, finish)
+        work[registration.id] = (name, outOfTime, finish)
         return registration
     }
 
@@ -133,7 +137,7 @@ public final class UnsavedText {
 
     /// Waits for every piece of work registered to finish, all at once, and gives what did not finish as asked.
     ///
-    /// Work that has not finished when the time runs out counts as unfinished.
+    /// Work that has not finished when the time runs out counts as unfinished, with its own words for that.
     public func finishWork() async -> [FlushReport.Failure] {
         let pending = work
         guard !pending.isEmpty else { return [] }
@@ -147,7 +151,7 @@ public final class UnsavedText {
             switch answers[id] {
             case .nothingToSave, .kept: nil
             case .failed(let reason): FlushReport.Failure(name: work.name, reason: reason)
-            case nil: FlushReport.Failure(name: work.name, reason: "It did not finish in time.")
+            case nil: FlushReport.Failure(name: work.name, reason: work.outOfTime)
             }
         }
     }

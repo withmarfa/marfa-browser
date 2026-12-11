@@ -272,7 +272,8 @@ struct DeleteFlowTests {
         await deciding.value
 
         #expect(quits == !fails)
-        let why = FlushReport.Failure(name: "Deleting items", reason: "1 of 50 items could not be changed. No.")
+        let why = FlushReport.Failure(
+            name: "Moving items to the Bin", reason: "1 of 50 items could not be changed. No.")
         #expect(shown == (fails ? [FlushReport(unfinished: [why])] : []))
         #expect(!unsaved.hasWork)
     }

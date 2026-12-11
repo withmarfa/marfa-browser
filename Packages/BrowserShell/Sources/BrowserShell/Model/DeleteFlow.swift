@@ -104,16 +104,21 @@ final class DeleteFlow {
     /// keys, so a request that comes later was not made while the question was showing; one that comes at once is a key
     /// held down.
     static let questionGrace: TimeInterval = 1
-    /// Whether a delete is being read or made, so a second request does nothing.
+    /// The kind of delete being read or made, so a second request does nothing.
     ///
-    /// While it is set, the delete is work a quit waits for (``UnsavedText/registerWork(_:finish:)``), and a delete that
-    /// fails stops the quit with why.
-    @ObservationIgnored var isDeleting = false {
+    /// While it is set, the delete is work a quit waits for (``UnsavedText/registerWork(_:outOfTime:finish:)``), named
+    /// by its kind, and a delete that fails stops the quit with why.
+    @ObservationIgnored private var deleting: Confirmation.Kind? {
         didSet {
-            guard isDeleting != oldValue else { return }
-            if isDeleting { deleteStarted() } else { deleteEnded() }
+            switch (oldValue, deleting) {
+            case (nil, let kind?): deleteStarted(kind)
+            case (.some, nil): deleteEnded()
+            default: break
+            }
         }
     }
+    /// Whether a delete is being read or made.
+    var isDeleting: Bool { deleting != nil }
     /// The delete's place in ``UnsavedText`` while one is under way.
     @ObservationIgnored private var underWay: UnsavedText.Registration?
     /// What went wrong in the delete under way or last made, as the person is told it.
@@ -134,9 +139,10 @@ final class DeleteFlow {
 
     // MARK: Waiting for a delete
 
-    private func deleteStarted() {
+    private func deleteStarted(_ kind: Confirmation.Kind) {
         problem = nil
-        underWay = unsaved.registerWork(Words.deletingItems) { [weak self] in
+        underWay = unsaved.registerWork(Words.deleteWork(kind), outOfTime: Words.deleteOutOfTime(kind)) {
+            [weak self] in
             await self?.ended() ?? .nothingToSave
         }
     }
@@ -183,7 +189,7 @@ final class DeleteFlow {
         guard !ids.isEmpty, !isDeleting, !isAsking else { return }
         heldConfirmation = nil
         confirmation = nil
-        isDeleting = true
+        deleting = permanently ? .purge : .moveToBin
         let owner = window.owner()
         if permanently {
             Task {
@@ -256,9 +262,9 @@ final class DeleteFlow {
     /// be reached, the person is told that what goes cannot be shown, and asked. Where the server refuses to say for any
     /// other reason, the person is told why, and nothing is deleted.
     func prepareDelete(_ ids: [String]) async {
-        isDeleting = true
+        deleting = .moveToBin
         defer {
-            isDeleting = false
+            deleting = nil
             deleteProgress = nil
         }
         let preview: DeletePreview
@@ -343,8 +349,8 @@ final class DeleteFlow {
     /// The delete for good goes at those versions, so an item that changed after it was shown is refused. An item the
     /// list does not show is not in the Bin as far as the person knows, and is refused before the server is asked.
     func preparePurge(_ ids: [String]) async {
-        isDeleting = true
-        defer { isDeleting = false }
+        deleting = .purge
+        defer { deleting = nil }
         let shown = shownInBin(ids)
         let unshown = ids.filter { id in !shown.contains { $0.id == id } }
         let checked = shown.isEmpty ? PurgePlan(items: []) : await backend.purgePlan(of: shown)
@@ -442,7 +448,7 @@ final class DeleteFlow {
     /// Starts Delete Collection, unless another delete is being read, asked about or made.
     func requestDeleteCollection(_ id: String, named name: String) {
         guard !isDeleting, !isAsking else { return }
-        isDeleting = true
+        deleting = .deleteCollection
         let owner = window.owner()
         let task = Task {
             await prepareDeleteCollection(id, named: name)
@@ -456,9 +462,9 @@ final class DeleteFlow {
     /// Where the Marfa cannot be reached, the person is told that what goes cannot be shown, and asked. Where the server
     /// refuses to say for any other reason, the person is told why, and nothing is deleted.
     func prepareDeleteCollection(_ id: String, named name: String) async {
-        isDeleting = true
+        deleting = .deleteCollection
         defer {
-            isDeleting = false
+            deleting = nil
             deleteProgress = nil
         }
         switch await readDelete(of: [id]) {
@@ -506,39 +512,31 @@ final class DeleteFlow {
         let owner = window.owner()
         defer { withExtendedLifetime(owner) {} }
         self.confirmation = nil
+        guard !isDeleting else { return }
+        deleting = confirmation.kind
+        defer { deleting = nil }
         switch confirmation.kind {
         case .moveToBin:
-            guard !isDeleting else { return }
-            isDeleting = true
-            defer { isDeleting = false }
             if let preview = confirmation.preview {
                 await deleteStoppably(preview)
             } else {
                 await moveToBin(confirmation.ids)
             }
         case .purge:
-            guard let plan = confirmation.purge, !isDeleting else { return }
-            isDeleting = true
-            defer { isDeleting = false }
+            guard let plan = confirmation.purge else { return }
             let result = await backend.purge(plan)
             reportPurge(
                 BatchResult(failures: plan.refused + result.failures),
                 on: plan.items.map(\.id) + plan.refused.map(\.id))
             await refreshBin()
         case .deleteView:
-            guard let id = confirmation.ids.first, !isDeleting else { return }
-            isDeleting = true
-            defer { isDeleting = false }
+            guard let id = confirmation.ids.first else { return }
             await deleteView(id)
         case .deleteCollection:
-            guard let id = confirmation.ids.first, !isDeleting else { return }
-            isDeleting = true
-            defer { isDeleting = false }
+            guard let id = confirmation.ids.first else { return }
             await deleteCollection(id, as: confirmation.preview)
         case .emptyBin:
-            guard let plan = confirmation.purge, !isDeleting else { return }
-            isDeleting = true
-            defer { isDeleting = false }
+            guard let plan = confirmation.purge else { return }
             let result = await backend.purge(plan)
             let failed = Set(result.failures.map(\.id))
             window.emptiedBin(plan.items.map(\.id).filter { !failed.contains($0) })

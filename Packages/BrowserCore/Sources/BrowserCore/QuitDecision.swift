@@ -3,9 +3,9 @@ import Foundation
 /// Decides a quit, in the order that keeps the person's text.
 ///
 /// A quit asks first about work under way on this Mac's programs, then stops a running sign-out and asks every text
-/// field to save while it waits for the work under way in the windows (``UnsavedText/registerWork(_:finish:)``), then,
-/// when a field could not keep its text or work did not finish, asks whether to quit anyway. Once the quit goes ahead it
-/// stops that work and returns only after it has ended. Don't Quit at either question ends the quit with the work still
+/// field to save while it waits for the work under way in the windows
+/// (``UnsavedText/registerWork(_:outOfTime:finish:)``), then, when a field could not keep its text or work did not
+/// finish, asks whether to quit anyway. Once the quit goes ahead it stops that work and returns only after it has ended. Don't Quit at either question ends the quit with the work still
 /// running and nothing acknowledged; Quit Anyway acknowledges what the question listed (``UnsavedText/wentAhead()``).
 ///
 /// It cannot be made without everything it needs, so no quit is ever decided without the text fields. It names no

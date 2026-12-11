@@ -161,7 +161,32 @@ enum Words {
     }
 
     /// Names a delete under way where a quit says it did not finish.
-    static var deletingItems: String { String(localized: "Deleting items", bundle: .module) }
+    static func deleteWork(_ kind: DeleteFlow.Confirmation.Kind) -> String {
+        switch kind {
+        case .moveToBin: String(localized: "Moving items to the Bin", bundle: .module)
+        case .purge: String(localized: "Deleting items permanently", bundle: .module)
+        case .emptyBin: String(localized: "Emptying the Bin", bundle: .module)
+        case .deleteView: String(localized: "Deleting the view", bundle: .module)
+        case .deleteCollection: String(localized: "Deleting the collection", bundle: .module)
+        }
+    }
+
+    /// Why a quit stops when a delete has not finished in time, and what quitting then leaves.
+    static func deleteOutOfTime(_ kind: DeleteFlow.Confirmation.Kind) -> String {
+        switch kind {
+        case .moveToBin:
+            String(localized: "It’s still running. If you quit, some items may not be moved.", bundle: .module)
+        case .purge:
+            String(localized: "It’s still running. If you quit, some items may not be deleted.", bundle: .module)
+        case .emptyBin:
+            String(localized: "It’s still running. If you quit, some items may stay in the Bin.", bundle: .module)
+        case .deleteView:
+            String(localized: "It’s still running. If you quit, the view may not be deleted.", bundle: .module)
+        case .deleteCollection:
+            String(
+                localized: "It’s still running. If you quit, some of its items may not be moved.", bundle: .module)
+        }
+    }
 
     static func deleteProgressCount(_ done: Int, of total: Int) -> String {
         String(localized: "\(done) of \(total) items", bundle: .module)
