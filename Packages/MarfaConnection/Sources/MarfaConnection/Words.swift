@@ -382,7 +382,7 @@ extension Words {
             localized: LocalizedStringResource(
                 "signOut.reached",
                 defaultValue:
-                    "\(names.count) items, \(names.formatted(.list(type: .and))), had already reached your Marfa, so Discard Changes did not remove them.",
+                    "\(names.count) items, \(names.formatted(.list(type: .and))), had already reached your Marfa, so Discard Changes did not remove them. If you do not want them, delete them in your Marfa.",
                 bundle: bundle))
     }
 
