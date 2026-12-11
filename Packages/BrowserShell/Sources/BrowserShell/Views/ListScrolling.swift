@@ -99,7 +99,8 @@ extension View {
         .onChange(of: model.placeIsHidden) { _, isHidden in
             if isHidden { model.page.holdsPlace = true }
         }
-        .task(id: model.placeIsHidden) {
+        // Keyed on the place too, so a move to another place stops a return still scrolling the list of the last one.
+        .task(id: ReturnToPlace(isHidden: model.placeIsHidden, placeMoves: model.page.placeMoves)) {
             guard !model.placeIsHidden, model.page.holdsPlace else { return }
             if let target = await model.page.spotToReturnTo() {
                 await RowScroll.scroll(
@@ -120,6 +121,12 @@ extension View {
     func keepsSelectedRowAsListFolds(model: ShellModel, proxy: ScrollViewProxy) -> some View {
         modifier(KeepsSelectedRowAsListFolds(model: model, proxy: proxy))
     }
+}
+
+/// What starts the list's return to its place after an item filled the page: the place shown again, or another place.
+private struct ReturnToPlace: Equatable {
+    var isHidden: Bool
+    var placeMoves: Int
 }
 
 /// The top of a list's page, above its header, which a list scrolls to when it goes to its top.
