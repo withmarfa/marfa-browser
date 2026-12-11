@@ -56,20 +56,18 @@ private struct EditorContent: View {
                 LoadingSpinner()
             case .notHereYet:
                 EmptyState(
-                    Text("Not on This Mac Yet", bundle: .module),
-                    detail: Text(
-                        "This item hasn’t reached this Mac yet. It shows here once your Marfa has finished filling it.",
-                        bundle: .module))
+                    Text(verbatim: Words.emptyNotHereTitle.string),
+                    detail: Text(verbatim: Words.emptyNotHereDetail.string))
             case .unavailable(let reason):
-                EmptyState(Text("Can’t Open This Item", bundle: .module), reason: Text(verbatim: reason))
+                EmptyState(Text(verbatim: Words.emptyCantOpenTitle.string), reason: Text(verbatim: reason))
             case .gone where !session.canEdit:
                 EmptyState(
-                    Text("Item Not Found", bundle: .module),
-                    detail: Text("This item was deleted, or it isn’t on this Mac.", bundle: .module))
+                    Text(verbatim: Words.emptyNotFoundTitle.string),
+                    detail: Text(verbatim: Words.emptyNotFoundDetail.string))
             case .inBin where !session.canEdit:
                 EmptyState(
-                    Text("Item in the Bin", bundle: .module),
-                    detail: Text("This item is in the Bin. It opens here if it’s restored.", bundle: .module))
+                    Text(verbatim: Words.emptyInBinTitle.string),
+                    detail: Text(verbatim: Words.emptyInBinDetail.string))
             case .ready, .gone, .inBin:
                 editor
             }
@@ -78,26 +76,26 @@ private struct EditorContent: View {
         .overlay(alignment: .top) { notices }
         .task { await watchForeground() }
         .confirmationDialog(
-            String(localized: "Open Which Item?", bundle: .module),
+            Words.chooseTitle.string,
             isPresented: Binding(get: { !model.linkChoices.isEmpty }, set: { if !$0 { model.linkChoices = [] } })
         ) {
             ForEach(model.linkChoices, id: \.id) { item in
-                Button(item.title.isEmpty ? String(localized: "Untitled", bundle: .module) : item.title) {
+                Button(item.title.isEmpty ? Words.untitled.string : item.title) {
                     model.open(item)
                 }
             }
         } message: {
-            Text("More than one item has that name.", bundle: .module)
+            Text(verbatim: Words.chooseMessage.string)
         }
         // A quit ends the choice as a dismissal does, and opens nothing.
         .dialogPreventsAppTermination(false)
         .dismissalConfirmationDialog(
-            Text("Close Without Saving to This Item?", bundle: .module),
+            Text(verbatim: Words.closeTitle.string),
             shouldPresent: asksOnClose
         ) {
             // Close acknowledges nothing: the window closes, and the report after it names each file.
-            Button(String(localized: "Close", bundle: .module), role: .destructive) {}
-            Button(String(localized: "Cancel", bundle: .module), role: .cancel) {}
+            Button(Words.actionClose.string, role: .destructive) {}
+            Button(Words.actionCancel.string, role: .cancel) {}
         } message: {
             Text(verbatim: EditorSession.closeMessage)
         }
@@ -112,7 +110,7 @@ private struct EditorContent: View {
     /// What the page draws of the heading, from the lines the shell chose.
     private var pageHeading: EditorHeading {
         EditorHeading(
-            hasTitle: model.session.hasTitleField, placeholder: String(localized: "Title", bundle: .module),
+            hasTitle: model.session.hasTitleField, placeholder: Words.titlePlaceholder.string,
             lines: heading, topInset: Double(headingTop), checksSpelling: preferences.checksSpelling)
     }
 
@@ -123,13 +121,9 @@ private struct EditorContent: View {
         let place = model.controller.headingPlace
         return PageContainer(column, top: .flush) {
             if model.session.readOnly {
-                Advice(
-                    Text(
-                        "A connector keeps this item, so it’s meant to be read only. You can still edit it.",
-                        bundle: .module)
-                )
-                .padding(.top, PageTop.item.inset)
-                .padding(.bottom, Spacing.step24)
+                Advice(Text(verbatim: Words.adviceConnector.string))
+                    .padding(.top, PageTop.item.inset)
+                    .padding(.bottom, Spacing.step24)
             }
         } scrolling: {
             EditorWebView(controller: model.controller)
@@ -217,27 +211,28 @@ private struct EditorContent: View {
     private func actions(for notice: EditorSession.Notice) -> [FloatingNotice.Action] {
         var actions: [FloatingNotice.Action] = []
         if model.session.offersTryAgain(notice) {
-            actions.append(.init(Text("Try Again", bundle: .module)) { Task { await model.session.tryAgain() } })
+            actions.append(
+                .init(Text(verbatim: Words.actionTryAgain.string)) { Task { await model.session.tryAgain() } })
         }
         if let text = model.session.unsentText(of: notice) {
             actions.append(
-                .init(Text("Copy Text", bundle: .module)) {
+                .init(Text(verbatim: Words.actionCopyText.string)) {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(text, forType: .string)
                 })
         }
         if let file = notice.file {
             actions.append(
-                .init(Text("Show in Finder", bundle: .module)) {
+                .init(Text(verbatim: Words.actionShowInFinder.string)) {
                     NSWorkspace.shared.activateFileViewerSelecting([file])
                 })
         }
         if case .keptAsCopy(let copy) = notice.kind {
             actions.append(
-                .init(Text("Open the Copy", bundle: .module)) { model.open(LinkedItem(id: copy, title: "")) })
+                .init(Text(verbatim: Words.actionOpenTheCopy.string)) { model.open(LinkedItem(id: copy, title: "")) })
             if model.session.holdsTextOfACopy {
                 actions.append(
-                    .init(Text("Show the Item’s Text", bundle: .module)) {
+                    .init(Text(verbatim: Words.actionShowItemText.string)) {
                         Task { await model.session.showItemText() }
                     })
             }

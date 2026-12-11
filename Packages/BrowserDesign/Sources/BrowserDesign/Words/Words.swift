@@ -14,7 +14,7 @@ public enum Words: String, CaseIterable, Sendable {
     case cancel = "button.cancel"
     case choose = "button.choose"
     case clear = "button.clear"
-    case customisePanel = "button.customisePanel"
+    case customizePanel = "button.customizePanel"
     case delete = "button.delete"
     case deselectAll = "button.deselectAll"
     case dismiss = "button.dismiss"
@@ -43,7 +43,7 @@ public enum Words: String, CaseIterable, Sendable {
     case addLinkCommand = "menu.addLink"
     case addTagCommand = "menu.addTag"
     case addToCollection = "menu.addToCollection"
-    case addToFavourites = "menu.addToFavourites"
+    case addToFavorites = "menu.addToFavorites"
     case archive = "menu.archive"
     case archivedHide = "menu.archivedHide"
     case archivedItems = "menu.archivedItems"
@@ -66,7 +66,7 @@ public enum Words: String, CaseIterable, Sendable {
     case quickAdd = "menu.quickAdd"
     case searchItems = "menu.searchItems"
     case searchCommands = "menu.searchCommands"
-    case removeFromFavourites = "menu.removeFromFavourites"
+    case removeFromFavorites = "menu.removeFromFavorites"
     case renameCommand = "menu.rename"
     case saveAsViewCommand = "menu.saveAsView"
     case showColumnLabels = "menu.showColumnLabels"
@@ -126,8 +126,8 @@ public enum Words: String, CaseIterable, Sendable {
 
     case bin = "place.bin"
     case collections = "place.collections"
-    case favourite = "place.favourite"
-    case favourites = "place.favourites"
+    case favorite = "place.favorite"
+    case favorites = "place.favorites"
     case feed = "place.feed"
     case home = "place.home"
     case items = "place.items"
@@ -168,7 +168,7 @@ public enum Words: String, CaseIterable, Sendable {
 
     // MARK: Statuses
 
-    case statusCancelled = "status.cancelled"
+    case statusCanceled = "status.canceled"
     case statusCompleted = "status.completed"
     case statusInProgress = "status.inProgress"
     case statusNotStarted = "status.notStarted"
@@ -222,10 +222,10 @@ public enum Words: String, CaseIterable, Sendable {
 
     // MARK: Settings
 
-    case accentColour = "settings.accentColour"
+    case accentColor = "settings.accentColor"
     case allTab = "tab.all"
     case classic = "settings.classic"
-    case colour = "settings.colour"
+    case color = "settings.color"
     case glass = "settings.glass"
     case interfaceStyle = "settings.interfaceStyle"
     case windowTint = "settings.windowTint"
@@ -318,9 +318,10 @@ extension Words {
         LocalizedStringResource("message.catchUp", defaultValue: "\(have) of \(total) items", bundle: bundle)
     }
 
-    /// "Started at 09:14", where `when` is the time as the screen formats it.
-    public static func startedAt(_ when: String) -> LocalizedStringResource {
-        LocalizedStringResource("message.startedAt", defaultValue: "Started at \(when)", bundle: bundle)
+    /// "Started at 09:14", with the time as the system formats it.
+    public static func startedAt(_ when: Date) -> LocalizedStringResource {
+        let time = when.formatted(date: .omitted, time: .shortened)
+        return LocalizedStringResource("message.startedAt", defaultValue: "Started at \(time)", bundle: bundle)
     }
 
     /// "2 more", the quiet row that closes a list cut short.
@@ -333,43 +334,56 @@ extension Words {
         LocalizedStringResource("message.itemCount", defaultValue: "\(count) items", bundle: bundle)
     }
 
-    /// "Updated today at 09:16", where `when` is the time as the screen formats it.
-    public static func updated(_ when: String) -> LocalizedStringResource {
-        LocalizedStringResource("message.updated", defaultValue: "Updated \(when)", bundle: bundle)
+    /// "Updated 11 Dec 2026 at 09:16", with the date and time as the system formats them.
+    public static func updated(_ when: Date) -> LocalizedStringResource {
+        let moment = when.formatted(date: .abbreviated, time: .shortened)
+        return LocalizedStringResource("message.updated", defaultValue: "Updated \(moment)", bundle: bundle)
     }
 
-    /// "Edited today at 09:14", where `when` is the time as the screen formats it.
-    public static func edited(_ when: String) -> LocalizedStringResource {
-        LocalizedStringResource("message.edited", defaultValue: "Edited \(when)", bundle: bundle)
+    /// "Edited today at 09:14", with the moment as ``moment(_:now:calendar:locale:)`` says it.
+    public static func edited(_ when: Date) -> LocalizedStringResource {
+        let moment = moment(when)
+        return LocalizedStringResource("message.edited", defaultValue: "Edited \(moment)", bundle: bundle)
     }
 
-    /// "Saved yesterday at 18:52", where `when` is the time as the screen formats it.
-    public static func saved(_ when: String) -> LocalizedStringResource {
-        LocalizedStringResource("message.saved", defaultValue: "Saved \(when)", bundle: bundle)
+    /// "Saved yesterday at 18:52", with the moment as ``moment(_:now:calendar:locale:)`` says it.
+    public static func saved(_ when: Date) -> LocalizedStringResource {
+        let moment = moment(when)
+        return LocalizedStringResource("message.saved", defaultValue: "Saved \(moment)", bundle: bundle)
     }
 
-    /// "Recorded yesterday at 11:48", where `when` is the time as the screen formats it.
-    public static func recorded(_ when: String) -> LocalizedStringResource {
-        LocalizedStringResource("message.recorded", defaultValue: "Recorded \(when)", bundle: bundle)
+    /// "Recorded 5 December at 11:48", with the moment as ``moment(_:now:calendar:locale:)`` says it.
+    public static func recorded(_ when: Date) -> LocalizedStringResource {
+        let moment = moment(when)
+        return LocalizedStringResource("message.recorded", defaultValue: "Recorded \(moment)", bundle: bundle)
+    }
+
+    /// A moment inside a sentence, as the system words it: "today at 09:14" and "yesterday at 18:52", else the day,
+    /// month and time, with the year only for a day of another year.
+    static func moment(
+        _ date: Date, now: Date = .now, calendar: Calendar = .current, locale: Locale = .current
+    ) -> String {
+        let yesterday = calendar.date(byAdding: .day, value: -1, to: now) ?? now
+        if calendar.isDate(date, inSameDayAs: now) || calendar.isDate(date, inSameDayAs: yesterday) {
+            let formatter = DateFormatter()
+            formatter.locale = locale
+            formatter.calendar = calendar
+            formatter.timeZone = calendar.timeZone
+            formatter.dateStyle = .long
+            formatter.timeStyle = .short
+            formatter.doesRelativeDateFormatting = true
+            formatter.formattingContext = .middleOfSentence
+            return formatter.string(from: date)
+        }
+        let style = Date.FormatStyle(
+            locale: locale, calendar: calendar, timeZone: calendar.timeZone, capitalizationContext: .middleOfSentence
+        ).day().month(.wide).hour().minute()
+        return date.formatted(calendar.isDate(date, equalTo: now, toGranularity: .year) ? style : style.year())
     }
 
     /// "Moves to the bin in 26 days".
     public static func movesToBin(inDays days: Int) -> LocalizedStringResource {
         LocalizedStringResource("message.movesToBin", defaultValue: "Moves to the bin in \(days) days", bundle: bundle)
-    }
-
-    /// "12 items go with it.", in the alert before an item that holds others is binned.
-    static func goWithIt(_ count: Int) -> LocalizedStringResource {
-        LocalizedStringResource("message.goWithIt", defaultValue: "\(count) items go with it.", bundle: bundle)
-    }
-
-    /// "You can restore them for 60 days.", after ``goWithIt(_:)``, or "You can restore it for 60 days." for one item.
-    static func restoreFor(days: Int, items: Int) -> LocalizedStringResource {
-        items == 1
-            ? LocalizedStringResource(
-                "message.restoreForOne", defaultValue: "You can restore it for \(days) days.", bundle: bundle)
-            : LocalizedStringResource(
-                "message.restoreFor", defaultValue: "You can restore them for \(days) days.", bundle: bundle)
     }
 
     /// "Items are deleted permanently after 60 days.", under the bin's title.
@@ -389,21 +403,9 @@ extension Words {
         LocalizedStringResource("message.binExpiresInDays", defaultValue: "In \(days) days", bundle: bundle)
     }
 
-    /// "Delete 3 items permanently?", the title of the alert before items are deleted for good.
-    static func deleteAlertTitle(_ count: Int) -> LocalizedStringResource {
-        LocalizedStringResource(
-            "message.deleteAlertTitle", defaultValue: "Delete \(count) items permanently?", bundle: bundle)
-    }
-
-    /// "Move “Kitchen refit plan” to the bin?", the title of the alert before an item that holds others is binned.
-    static func binAlertTitle(_ name: String) -> LocalizedStringResource {
-        LocalizedStringResource("message.binAlertTitle", defaultValue: "Move “\(name)” to the bin?", bundle: bundle)
-    }
-
-    /// "Raindrop.io will overwrite changes made here.", the advice on an item a connector writes.
-    static func willOverwrite(_ connector: String) -> LocalizedStringResource {
-        LocalizedStringResource(
-            "message.willOverwrite", defaultValue: "\(connector) will overwrite changes made here.", bundle: bundle)
+    /// "Tagged travel", a filter's label and its value, which a translation may put in either order.
+    static func filterToken(label: String, value: String) -> LocalizedStringResource {
+        LocalizedStringResource("filter.token", defaultValue: "\(label) \(value)", bundle: bundle)
     }
 
     /// "Add Description", the name of an empty property's button, where `property` is the property's name.
@@ -464,14 +466,14 @@ extension Words {
 
     /// The catalog keys of the words above.
     static let formattedKeys: Set<String> = [
-        "button.addFilesCount", "button.addProperty", "message.itemsSelected", "message.selectedCount",
+        "button.addFilesCount", "button.addProperty", "filter.token", "message.itemsSelected", "message.selectedCount",
         "message.changesWaiting",
         "message.updated", "message.edited", "message.saved", "message.recorded", "message.movesToBin",
-        "message.goWithIt", "message.headingLevel",
-        "message.restoreFor", "message.restoreForOne", "message.changesNotTaken", "message.changesNotAccepted",
+        "message.headingLevel",
+        "message.changesNotTaken", "message.changesNotAccepted",
         "message.catchUp", "message.startedAt", "message.andMore", "message.itemCount", "message.binKeeps",
-        "message.binExpiresInDays", "message.deleteAlertTitle", "message.notAcceptedRequired",
-        "message.binAlertTitle", "message.willOverwrite", "bar.pageOf", "bar.matchOf", "bar.matchOfAtLeast",
+        "message.binExpiresInDays", "message.notAcceptedRequired",
+        "bar.pageOf", "bar.matchOf", "bar.matchOfAtLeast",
         "message.matchCount", "message.matchCountAtLeast",
         "message.newItemNamed", "message.resultCount",
         "message.resultCountAtLeast", "message.resultCountAtLeastSpoken",

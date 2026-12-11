@@ -414,7 +414,7 @@ struct RowMenu: View {
                 }
             }
             Divider()
-            CommandItem(isFavourite ? .removeFromFavourites : .addToFavourites) {
+            CommandItem(isFavourite ? .removeFromFavorites : .addToFavorites) {
                 let (isOn, ids) = (!isFavourite, targets)
                 Task { await model.setFavourite(isOn, of: ids) }
             }

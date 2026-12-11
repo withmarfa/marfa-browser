@@ -150,7 +150,7 @@ extension ShellModel {
         case .namedItem(let row): RowText.name(row)
         case .command(let command): title(of: command)
         case .place(_, let title): title
-        case .favourite(_, let isOn): (isOn ? DesignWords.removeFromFavourites : .addToFavourites).string
+        case .favourite(_, let isOn): (isOn ? DesignWords.removeFromFavorites : .addToFavorites).string
         }
     }
 

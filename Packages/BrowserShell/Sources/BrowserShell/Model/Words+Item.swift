@@ -22,15 +22,6 @@ extension Words {
     /// Today's time, as a deleted item's row says when it went to the Bin: `Today, 09:14`.
     static func todayWithTime(_ time: String) -> String { text("lists.todayWithTime", "Today, \(time)") }
 
-    /// `today at 09:14`, inside a sentence such as "Edited today at 09:14".
-    static func todayAt(_ time: String) -> String { text("itemPage.todayAt", "today at \(time)") }
-
-    /// `yesterday at 18:52`, inside a sentence.
-    static func yesterdayAt(_ time: String) -> String { text("itemPage.yesterdayAt", "yesterday at \(time)") }
-
-    /// `on 2 December at 15:02`, inside a sentence.
-    static func onDayAt(_ day: String, _ time: String) -> String { text("itemPage.onDayAt", "on \(day) at \(time)") }
-
     /// A picture's size in pixels, such as `4032 × 3024`.
     static func pictureDimensions(width: Int, height: Int) -> String {
         text("itemPage.pictureDimensions", "\(width) × \(height)")

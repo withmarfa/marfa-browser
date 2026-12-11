@@ -592,16 +592,12 @@ public final class EditorPageController: NSObject, EditorPageDriving, HeadingNav
 
     private func ranIntoAProblem<Text>() -> PageHandOver<Text> {
         .failed(
-            String(
-                localized: "The editor ran into a problem, so your most recent typing might not be saved.",
-                bundle: .module))
+            Words.reasonPageProblem.string)
     }
 
     private func stoppedResponding<Text>() -> PageHandOver<Text> {
         .failed(
-            String(
-                localized: "The editor stopped responding, so your most recent typing might not be saved.",
-                bundle: .module))
+            Words.reasonPageStopped.string)
     }
 
     private enum Answer: @unchecked Sendable {

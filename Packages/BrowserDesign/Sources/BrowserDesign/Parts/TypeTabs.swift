@@ -174,8 +174,8 @@ struct TypeTabStyle: ButtonStyle {
 /// shows what it filters on and then the value in medium weight; a filter that is one word, such as Library, shows
 /// only the word.
 public struct FilterToken: View {
-    private let label: Text?
-    private let value: Text?
+    private let label: String?
+    private let value: String?
     private let onRemove: @MainActor () -> Void
 
     /// Creates a token.
@@ -184,7 +184,7 @@ public struct FilterToken: View {
     ///   - label: What the filter is on, such as Tagged. Leave it `nil` for a value alone.
     ///   - value: The value. Leave it `nil` for a filter that is one word, which goes in `label`.
     ///   - onRemove: Removes the filter.
-    public init(label: Text? = nil, value: Text? = nil, onRemove: @escaping @MainActor () -> Void) {
+    public init(label: String? = nil, value: String? = nil, onRemove: @escaping @MainActor () -> Void) {
         self.label = label
         self.value = value
         self.onRemove = onRemove
@@ -202,7 +202,7 @@ public struct FilterToken: View {
             .buttonStyle(.borderless)
             .help(Text(Words.removeFilter))
             .accessibilityLabel(Text(Words.removeFilter))
-            .accessibilityValue(words)
+            .accessibilityValue(Text(verbatim: message))
         }
         .textStyle(.body)
         .foregroundStyle(DesignColor.text)
@@ -213,13 +213,31 @@ public struct FilterToken: View {
         .fixedSize()
     }
 
-    private var words: Text {
+    /// The label and the value as one message, with the value in medium weight, and its words as VoiceOver reads them.
+    private var message: String {
         switch (label, value) {
-        case (let label?, let value?): Text("\(label) \(value.fontWeight(.medium))")
+        case (let label?, let value?): String(localized: Words.filterToken(label: label, value: value))
         case (let label?, nil): label
-        case (nil, let value?): value.fontWeight(.medium)
-        case (nil, nil): Text(verbatim: "")
+        case (nil, let value?): value
+        case (nil, nil): ""
         }
+    }
+
+    private var words: some View {
+        let message = message
+        let range = value.flatMap { value in value.isEmpty ? nil : message.range(of: value, options: .backwards) }
+        return HStack(spacing: 0) {
+            if let value, let range {
+                Text(verbatim: String(message[..<range.lowerBound]))
+                Text(verbatim: value).fontWeight(.medium)
+                Text(verbatim: String(message[range.upperBound...]))
+            } else {
+                Text(verbatim: message)
+            }
+        }
+        .lineLimit(1)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: message))
     }
 }
 
@@ -317,10 +335,10 @@ struct TypeTabsGallery: View {
             VStack(alignment: .leading, spacing: 0) {
                 TypeTabs(tabs, selection: $shown, filterIsOn: true, onFilter: nothing)
                 FilterRow(hasFilters: true, isEditing: .constant(false), onSave: nothing) {
-                    FilterToken(label: Text(Words.filterTagged), value: Text(verbatim: "travel"), onRemove: nothing)
-                    FilterToken(label: Text(Words.library), onRemove: nothing)
+                    FilterToken(label: Words.filterTagged.string, value: "travel", onRemove: nothing)
+                    FilterToken(label: Words.library.string, onRemove: nothing)
                     FilterToken(
-                        label: Text(Words.filterSource), value: Text(verbatim: "Marfa Browser"), onRemove: nothing)
+                        label: Words.filterSource.string, value: "Marfa Browser", onRemove: nothing)
                 } editor: {
                     EmptyView()
                 }

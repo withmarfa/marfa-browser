@@ -182,7 +182,7 @@ struct PaletteView: View {
                 icon: icon(of: place), title: Text(verbatim: title), isChosen: isChosen, action: { host.run(entry) })
         case .favourite(_, let isOn):
             PaletteCommandRow(
-                icon: .symbol(.star), title: Text(isOn ? DesignWords.removeFromFavourites : .addToFavourites),
+                icon: .symbol(.star), title: Text(isOn ? DesignWords.removeFromFavorites : .addToFavorites),
                 isChosen: isChosen, action: { host.run(entry) })
         }
     }

@@ -185,7 +185,7 @@ struct DeskGallery: View {
                             Text(verbatim: "Lisbon in May: what we decided")
                                 .textStyle(.largeTitle)
                                 .padding(.top, Spacing.step32)
-                            Text(Words.edited("today at 09:14"))
+                            Text(Words.edited(.now))
                                 .textStyle(.callout)
                                 .foregroundStyle(DesignColor.textSecondary)
                                 .padding(.top, Spacing.step6)

@@ -187,7 +187,7 @@ enum ItemProperties {
         case "not_started": DesignWords.statusNotStarted.string
         case "in_progress": DesignWords.statusInProgress.string
         case "completed": DesignWords.statusCompleted.string
-        case "canceled": DesignWords.statusCancelled.string
+        case "canceled": DesignWords.statusCanceled.string
         default: value.replacing("_", with: " ").localizedCapitalized
         }
     }

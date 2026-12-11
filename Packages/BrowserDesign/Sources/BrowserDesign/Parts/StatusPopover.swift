@@ -123,7 +123,7 @@ public struct StatusPopover: View {
     ///   - waitingHeading: The heading over what waits, such as `Words.changesWaiting(3)`.
     ///   - waiting: The changes that wait.
     ///   - actions: The foot's small buttons, such as Try Again.
-    ///   - note: When Marfa was last reached, such as `Words.updated("today at 09:16")`.
+    ///   - note: When Marfa was last reached, such as `Words.updated(.now)`.
     public init(
         title: Text, detail: Text? = nil, progress: CatchUpProgress? = nil, refusedHeading: Text? = nil,
         refusedNote: Text? = nil, refused: [RefusedChange] = [],
@@ -278,19 +278,19 @@ struct StatusPopoverGallery: View {
                         change("7", "Pastel de nata", "New", "lucide:sticky-note", "core.note"),
                     ],
                     actions: [StatusAction(id: "again", title: Text(Words.tryAgain), perform: nothing)],
-                    note: Text(Words.updated("today at 09:16")))
+                    note: Text(Words.updated(.now)))
             }
             popover {
                 StatusPopover(
                     title: Text(Words.cantConnect), detail: Text(Words.cantConnectDetail),
                     actions: [StatusAction(id: "again", title: Text(Words.tryAgain), perform: nothing)],
-                    note: Text(Words.updated("today at 09:16")))
+                    note: Text(Words.updated(.now)))
             }
             popover {
                 StatusPopover(
                     title: Text(Words.gettingYourMarfa), detail: Text(Words.gettingYourMarfaDetail),
                     progress: CatchUpProgress(share: 0.26, say: Words.catchUp(1240, of: 4812)),
-                    note: Text(Words.startedAt("09:14")))
+                    note: Text(Words.startedAt(.now)))
             }
             popover {
                 StatusPopover(
@@ -309,7 +309,7 @@ struct StatusPopoverGallery: View {
                             family: .gold),
                     ],
                     actions: [StatusAction(id: "again", title: Text(Words.sendAgain), perform: nothing)],
-                    note: Text(Words.updated("today at 09:16")))
+                    note: Text(Words.updated(.now)))
             }
         }
         .padding(Spacing.step24)

@@ -16,22 +16,22 @@ enum Format: CaseIterable, Hashable, Sendable {
 
     var title: String {
         switch self {
-        case .body: String(localized: "Body", bundle: .module)
-        case .title: String(localized: "Title", bundle: .module)
-        case .heading: String(localized: "Heading", bundle: .module)
-        case .subheading: String(localized: "Subheading", bundle: .module)
-        case .bold: String(localized: "Bold", bundle: .module)
-        case .italic: String(localized: "Italic", bundle: .module)
-        case .strikethrough: String(localized: "Strikethrough", bundle: .module)
-        case .highlight: String(localized: "Highlight", bundle: .module)
-        case .code: String(localized: "Code", bundle: .module)
-        case .link: String(localized: "Link", bundle: .module)
-        case .bulletList: String(localized: "Bulleted List", bundle: .module)
-        case .orderedList: String(localized: "Numbered List", bundle: .module)
-        case .checklist: String(localized: "Checklist", bundle: .module)
-        case .quote: String(localized: "Block Quote", bundle: .module)
-        case .codeBlock: String(localized: "Code Block", bundle: .module)
-        case .table: String(localized: "Table", bundle: .module)
+        case .body: Words.formatBody.string
+        case .title: Words.formatTitle.string
+        case .heading: Words.formatHeading.string
+        case .subheading: Words.formatSubheading.string
+        case .bold: Words.formatBold.string
+        case .italic: Words.formatItalic.string
+        case .strikethrough: Words.formatStrikethrough.string
+        case .highlight: Words.formatHighlight.string
+        case .code: Words.formatCode.string
+        case .link: Words.formatLink.string
+        case .bulletList: Words.formatBulletList.string
+        case .orderedList: Words.formatOrderedList.string
+        case .checklist: Words.formatChecklist.string
+        case .quote: Words.formatQuote.string
+        case .codeBlock: Words.formatCodeBlock.string
+        case .table: Words.formatTable.string
         }
     }
 

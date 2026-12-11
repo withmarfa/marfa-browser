@@ -118,7 +118,7 @@ private struct CollectionMenu: View {
     var body: some View {
         CommandItem(.open) { model.go(to: .collection(row.id)) }
         Divider()
-        CommandItem(isFavourite ? .removeFromFavourites : .addToFavourites) {
+        CommandItem(isFavourite ? .removeFromFavorites : .addToFavorites) {
             let (isOn, id) = (!isFavourite, row.id)
             Task { await model.setFavourite(isOn, of: id) }
         }

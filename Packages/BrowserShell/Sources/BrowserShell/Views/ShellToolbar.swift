@@ -320,9 +320,7 @@ struct StatusPanel: View {
             waitingHeading: waiting.isEmpty || head.isWaiting ? nil : Text(DesignWords.changesWaiting(waiting.count)),
             waiting: waiting,
             actions: actions,
-            note: changes.lastCaughtUp.map {
-                Text(DesignWords.updated($0.formatted(date: .abbreviated, time: .shortened)))
-            })
+            note: changes.lastCaughtUp.map { Text(DesignWords.updated($0)) })
     }
 
     private var tally: StatusRows.Tally { StatusRows.Tally(held, setAside: model.marfa.setAside.items.count) }

@@ -349,20 +349,20 @@ struct ItemHeadingGallery: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.step32) {
             ItemHeading(
-                title: $title, placeholder: "Title", line: Text(Words.edited("today at 09:14")))
+                title: $title, placeholder: "Title", line: Text(Words.edited(.now)))
             ItemHeading(
                 title: .constant("Tram 28: the full route"), placeholder: "Title",
-                line: Text(Words.saved("yesterday at 18:52"))
+                line: Text(Words.saved(.now))
             ) {
                 if let url = URL(string: "https://carris.pt/en/tram-28") {
                     HeadingLink(url, shown: "carris.pt/en/tram-28")
                 }
             }
-            ItemHeading(title: $long, placeholder: "Title", line: Text(Words.edited("just now")))
+            ItemHeading(title: $long, placeholder: "Title", line: Text(Words.edited(.now)))
             ItemHeading(title: $word, placeholder: "Title")
             ItemHeading(title: $empty, placeholder: "Title")
             ItemHeading(
-                Text(verbatim: "Walk from Belém to Cais do Sodré"), line: Text(Words.recorded("yesterday at 11:48")))
+                Text(verbatim: "Walk from Belém to Cais do Sodré"), line: Text(Words.recorded(.now)))
         }
         .frame(width: PageWidth.reading.rawValue)
         .padding(Spacing.pageMargin)

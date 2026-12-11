@@ -30,8 +30,8 @@ struct AppearancePane: View {
                     tintSwatches
                 }
             }
-            SettingsSection(title: DesignWords.colour.string) {
-                SettingsRow(title: DesignWords.accentColour.string, note: preferences.accent.name) { accentSwatches }
+            SettingsSection(title: DesignWords.color.string) {
+                SettingsRow(title: DesignWords.accentColor.string, note: preferences.accent.name) { accentSwatches }
                 SettingsRow(title: Words.highlightColour.string) { highlightPopUp }
                 SettingsPopUpRow(
                     title: Words.typeIcons.string, selection: animated($preferences.typeIconStyle),
@@ -135,7 +135,7 @@ struct AppearancePane: View {
         let accents = AccentChoice.presets
         let customIndex = accents.count
         return ChoiceGroup(
-            label: DesignWords.accentColour.string, count: customIndex + 1,
+            label: DesignWords.accentColor.string, count: customIndex + 1,
             selected: accents.firstIndex(of: preferences.accent) ?? customIndex,
             name: { $0 < customIndex ? accents[$0].name : Words.chooseYourOwn.string },
             choosesOnMove: { $0 < customIndex || customAccent != nil },

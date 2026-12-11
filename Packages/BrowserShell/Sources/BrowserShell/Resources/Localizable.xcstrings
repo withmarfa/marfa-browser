@@ -2108,17 +2108,6 @@
         }
       }
     },
-    "itemPage.onDayAt" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "on %1$@ at %2$@"
-          }
-        }
-      }
-    },
     "itemPage.pages" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2174,17 +2163,6 @@
         }
       }
     },
-    "itemPage.todayAt" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "today at %@"
-          }
-        }
-      }
-    },
     "itemPage.transcript" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2203,17 +2181,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Urgent"
-          }
-        }
-      }
-    },
-    "itemPage.yesterdayAt" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "yesterday at %@"
           }
         }
       }

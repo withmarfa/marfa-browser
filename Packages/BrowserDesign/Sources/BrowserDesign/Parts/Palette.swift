@@ -644,7 +644,7 @@ struct PaletteGallery: View {
                 ActionsRow(
                     .copyLink, shortcut: ShortcutKeys("c", [.option, .shift, .command]), isChosen: false,
                     action: nothing)
-                ActionsRow(.addToFavourites, shortcut: ShortcutKeys("d", .command), isChosen: false, action: nothing)
+                ActionsRow(.addToFavorites, shortcut: ShortcutKeys("d", .command), isChosen: false, action: nothing)
                 ActionsSeparator()
                 ActionsRow(.moveToBin, shortcut: ShortcutKeys("\u{7F}", .command), isChosen: false, action: nothing)
             } field: {
@@ -661,7 +661,7 @@ struct PaletteGallery: View {
         } content: {
             PaletteHeading(Text(verbatim: "Lisbon in May: what we decided"), isFirst: true)
             PaletteCommandRow(
-                icon: .symbol(.star), title: Text(Words.removeFromFavourites), shortcut: ShortcutKeys("d", .command),
+                icon: .symbol(.star), title: Text(Words.removeFromFavorites), shortcut: ShortcutKeys("d", .command),
                 isChosen: true, action: nothing)
             PaletteCommandRow(
                 icon: .symbol(.link), title: Text(Words.copyLink),

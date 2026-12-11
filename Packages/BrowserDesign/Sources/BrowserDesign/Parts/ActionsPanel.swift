@@ -213,7 +213,7 @@ struct ActionsPanelGallery: View {
                 ActionsRow(
                     .copyLink, shortcut: ShortcutKeys("c", [.option, .shift, .command]), isChosen: false,
                     action: nothing)
-                ActionsRow(.addToFavourites, shortcut: ShortcutKeys("d", .command), isChosen: false, action: nothing)
+                ActionsRow(.addToFavorites, shortcut: ShortcutKeys("d", .command), isChosen: false, action: nothing)
                 ActionsSeparator()
                 ActionsRow(.moveToBin, shortcut: ShortcutKeys("\u{7F}", .command), isChosen: false, action: nothing)
             } else {

@@ -35,13 +35,12 @@ struct ItemHeadingChoice: Equatable {
     }
 
     /// The line's words, such as "Edited today at 09:14".
-    func lineText(now: Date = .now, calendar: Calendar = .current, locale: Locale = .current) -> String? {
-        func when(_ date: Date) -> String { ShellDates.inSentence(date, now: now, calendar: calendar, locale: locale) }
-        return line.map { line in
+    func lineText() -> String? {
+        line.map { line in
             switch line {
-            case .edited(let date): String(localized: DesignWords.edited(when(date)))
-            case .saved(let date): String(localized: DesignWords.saved(when(date)))
-            case .recorded(let date): String(localized: DesignWords.recorded(when(date)))
+            case .edited(let date): String(localized: DesignWords.edited(date))
+            case .saved(let date): String(localized: DesignWords.saved(date))
+            case .recorded(let date): String(localized: DesignWords.recorded(date))
             }
         }
     }

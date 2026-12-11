@@ -86,70 +86,19 @@ extension EditorSession {
             switch kind {
             case .held, .refused, .couldNotKeep:
                 let why = reason?.words ?? NoticeWords.notSaved
-                switch (isTitle, file?.path) {
-                case (false, nil): return String(localized: "\(why) Your text stays here.", bundle: .module)
-                case (true, nil): return String(localized: "\(why) Your title stays here.", bundle: .module)
-                case (false, let path?):
-                    return String(
-                        localized: "\(why) Your text stays here. A copy of your text is in \(path).", bundle: .module)
-                case (true, let path?):
-                    return String(
-                        localized: "\(why) Your title stays here. A copy of your title is in \(path).", bundle: .module)
-                }
+                guard let path = file?.path else { return Words.stays(why, isTitle: isTitle) }
+                return Words.stays(why, isTitle: isTitle, file: path)
             case .keptAsCopy:
-                guard unsent != nil else {
-                    return String(
-                        localized: "The Marfa kept its own text for this item, and saved yours as a copy.",
-                        bundle: .module)
-                }
-                switch (isTitle, file?.path) {
-                case (false, nil):
-                    return String(
-                        localized:
-                            "The Marfa kept its own text for this item, and saved yours as a copy. The text you typed since isn’t saved to this item. Open the copy to go on, or show the item’s text.",
-                        bundle: .module)
-                case (true, nil):
-                    return String(
-                        localized:
-                            "The Marfa kept its own text for this item, and saved yours as a copy. The title you typed since isn’t saved to this item. Open the copy to go on, or show the item’s text.",
-                        bundle: .module)
-                case (false, let path?):
-                    return String(
-                        localized:
-                            "The Marfa kept its own text for this item, and saved yours as a copy. The text you typed since isn’t saved to this item. Open the copy to go on, or show the item’s text. A copy of your text is in \(path).",
-                        bundle: .module)
-                case (true, let path?):
-                    return String(
-                        localized:
-                            "The Marfa kept its own text for this item, and saved yours as a copy. The title you typed since isn’t saved to this item. Open the copy to go on, or show the item’s text. A copy of your title is in \(path).",
-                        bundle: .module)
-                }
+                guard unsent != nil else { return Words.noticeKeptAsCopy.string }
+                guard let path = file?.path else { return Words.keptAsCopy(isTitle: isTitle) }
+                return Words.keptAsCopy(isTitle: isTitle, file: path)
             case .changedElsewhere:
-                return String(
-                    localized:
-                        "This item changed on your Marfa while you were editing. Your text is kept, and your changes merge when they save.",
-                    bundle: .module)
+                return Words.noticeChangedElsewhere.string
             case .inBin:
-                guard unsent != nil, let path = file?.path else {
-                    return String(
-                        localized: "This item is in the Bin. What you type here is saved to it when it’s restored.",
-                        bundle: .module)
-                }
-                if isTitle {
-                    return String(
-                        localized:
-                            "This item is in the Bin. What you type here is saved to it when it’s restored. Until then, a copy of your title is in \(path).",
-                        bundle: .module)
-                }
-                return String(
-                    localized:
-                        "This item is in the Bin. What you type here is saved to it when it’s restored. Until then, a copy of your text is in \(path).",
-                    bundle: .module)
+                guard unsent != nil, let path = file?.path else { return Words.noticeInBin.string }
+                return Words.inBin(isTitle: isTitle, file: path)
             case .deleted:
-                return String(
-                    localized:
-                        "This item was deleted, so what you type can’t be saved to it. When it closes, any text you haven’t saved is kept in a file, and you’re told where.",
-                    bundle: .module)
+                return Words.noticeItemDeleted.string
             case .pageTrouble:
                 return reason?.words ?? ""
             case .foldedText:
@@ -168,63 +117,29 @@ extension EditorSession.Notice.Reason {
         switch self {
         case .stated(let words):
             words.hasSuffix(".") || words.hasSuffix("?") || words.hasSuffix("!") ? words : words + "."
-        case .failed(let error): String(localized: "The text couldn’t be kept: \(error)", bundle: .module)
-        case .reachedLate:
-            String(
-                localized: "Some of what you typed reached the editor after it showed newer text, so it wasn’t saved.",
-                bundle: .module)
+        case .failed(let error): Words.couldNotKeep(error)
+        case .reachedLate: Words.reasonReachedLate.string
         }
     }
 }
 
 /// The sentences the session says of text it does not keep, built from the String Catalog.
 enum NoticeWords {
-    static var notSaved: String { String(localized: "The text wasn’t saved.", bundle: .module) }
-
-    static var foldedText: String {
-        String(
-            localized:
-                "Some of what you typed reached a folded section, so the editor opened it and didn’t take the text.",
-            bundle: .module)
-    }
-
-    static var closedBeforeSaving: String {
-        String(localized: "The editor closed before this text was saved.", bundle: .module)
-    }
-
-    static var heldForCopy: String {
-        String(
-            localized: "The Marfa saved your earlier text as a copy, so this text wasn’t saved to the item.",
-            bundle: .module)
-    }
-
-    static var deleted: String {
-        String(localized: "This item was deleted, so this text wasn’t saved.", bundle: .module)
-    }
-
-    static var noTitleField: String {
-        String(localized: "This item’s type has no title, so the title you typed wasn’t saved.", bundle: .module)
-    }
-
-    static var inBin: String {
-        String(
-            localized:
-                "This item is in the Bin, so this text isn’t saved yet. It’s saved to the item when it’s restored.",
-            bundle: .module)
-    }
+    static var notSaved: String { Words.noticeNotSaved.string }
+    static var foldedText: String { Words.noticeFoldedText.string }
+    static var closedBeforeSaving: String { Words.noticeClosedBeforeSaving.string }
+    static var heldForCopy: String { Words.noticeHeldForCopy.string }
+    static var deleted: String { Words.noticeDeleted.string }
+    static var noTitleField: String { Words.noticeNoTitleField.string }
+    static var inBin: String { Words.noticeInBinUnsaved.string }
 
     /// `reason`, a whole sentence, and where the text of `part` is: the file at `place`, or the reason alone with no
     /// file.
     static func kept(_ reason: String, in place: URL?, of part: EditorPart) -> String {
         guard let path = place?.path else { return reason }
-        switch part {
-        case .title: return String(localized: "\(reason) A copy of your title is in \(path).", bundle: .module)
-        case .body: return String(localized: "\(reason) A copy of your text is in \(path).", bundle: .module)
-        }
+        return Words.copyOf(isTitle: part == .title, reason: reason, file: path)
     }
 
     /// `reason`, a whole sentence, and that the text could not be written to a file.
-    static func inNoFile(_ reason: String) -> String {
-        String(localized: "\(reason) It couldn’t be written to a file.", bundle: .module)
-    }
+    static func inNoFile(_ reason: String) -> String { Words.notWritten(reason) }
 }

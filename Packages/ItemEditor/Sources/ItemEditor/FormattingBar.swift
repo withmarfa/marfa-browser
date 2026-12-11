@@ -69,8 +69,8 @@ struct FormattingControls: View {
         }
     }
 
-    static let hideName = Text("Hide Formatting Bar", bundle: .module)
-    static let showName = Text("Show Formatting Bar", bundle: .module)
+    static let hideName = Text(verbatim: Words.barHide.string)
+    static let showName = Text(verbatim: Words.barShow.string)
 
     private var currentStyle: String {
         Format.styles.first { $0.isActive(in: caret) }?.title ?? Format.body.title
@@ -79,7 +79,7 @@ struct FormattingControls: View {
     private var styleMenu: some View {
         BarMenuValue(
             Text(currentStyle), values: Format.styles.map { Text($0.title) },
-            name: Text("Paragraph Style", bundle: .module)
+            name: Text(verbatim: Words.barParagraphStyle.string)
         ) {
             choices(Format.styles)
         }
@@ -121,17 +121,17 @@ struct FormattingControls: View {
         )
         .popover(isPresented: $askingForAddress) {
             VStack(alignment: .leading, spacing: Spacing.step8) {
-                TextField(String(localized: "Address", bundle: .module), text: $address)
+                TextField(Words.linkAddress.string, text: $address)
                     .frame(width: ControlWidth.text)
                     .onSubmit(addLink)
                 if addressWasRefused {
-                    Text("That isn’t an address the editor can link to.", bundle: .module)
+                    Text(verbatim: Words.linkNotAnAddress.string)
                         .textStyle(.callout)
                         .foregroundStyle(DesignColor.textSecondary)
                 }
                 HStack {
                     Spacer()
-                    Button(String(localized: "Add Link", bundle: .module), action: addLink)
+                    Button(Words.actionAddLink.string, action: addLink)
                         .keyboardShortcut(.defaultAction)
                         .disabled(address.trimmingCharacters(in: .whitespaces).isEmpty)
                 }

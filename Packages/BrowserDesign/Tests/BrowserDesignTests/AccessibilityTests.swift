@@ -56,7 +56,7 @@ extension AccessibilityTests {
     @Test func aFavouritesRowSaysFavouriteAndAFilterNamesWhatItRemoves() async throws {
         let list = try await tree(ListRowGallery())
         defer { list.close() }
-        #expect(list.nodes.contains { $0.name == "Favourite" })
+        #expect(list.nodes.contains { $0.name == "Favorite" })
         let filters = try await tree(TypeTabsGallery())
         defer { filters.close() }
         let removes = filters.nodes.filter { $0.role == .button && $0.name == "Remove Filter" }
