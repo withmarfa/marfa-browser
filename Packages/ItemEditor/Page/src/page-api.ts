@@ -4,14 +4,21 @@ import type { HandedOver } from './bridge'
 import type { Heading, ItemHeading, TitleShown } from './heading'
 
 /** What the app calls on `window.editor`. `bridge-messages.json` lists each function with its parameter names, in
- *  order, and the app's calls are built from the same names (`EditorPageFunction`). `markdown` is for tests only. */
+ *  order, and the app's calls are built from the same names (`EditorPageFunction`). `markdown` and `replaceSource` are
+ *  for tests only. */
 export interface PageApi {
   load(markdown: string, generation: number, editable: boolean): void
   reload(markdown: string, generation: number, editable: boolean): void
   markdown(): string | null
-  flush(expected: number): HandedOver | null | { commandError: string; message: string }
+  replaceSource(text: string, expected: number): boolean
+  flush(
+    expected: number,
+    sequence: number,
+  ): HandedOver | null | { commandError: string; message: string }
+  resendText(expected: number): void
   format(command: FormatCommand, arg: string | number | null, expected: number): void
   focus(): void
+  goToHeading(index: number, text: string): boolean | { commandError: string; message: string }
   setHostActive(active: boolean): void
   normalizeLinkAddress(input: string): string | null
   undo(expected: number): void
@@ -34,10 +41,13 @@ export function pageApi(editor: ItemEditor, titleField: ItemHeading): PageApi {
     load: (markdown, generation, editable) => editor.load(markdown, generation, editable),
     reload: (markdown, generation, editable) => editor.reload(markdown, generation, editable),
     markdown: () => editor.markdown(),
-    flush: (expected) => guardedCommand(() => editor.flush(expected)),
+    replaceSource: (text, expected) => editor.replaceSource(text, expected),
+    flush: (expected, sequence) => guardedCommand(() => editor.flush(expected, sequence)),
+    resendText: (expected) => editor.resendText(expected),
     format: (command, arg, expected) =>
       guardedCommand(() => editor.format(command, arg ?? undefined, expected), { retry: true }),
     focus: () => editor.focus(),
+    goToHeading: (index, text) => guardedCommand(() => editor.goToHeading(index, text)),
     setHostActive: (active) => editor.setHostActive(active),
     normalizeLinkAddress: (input) => normalizeLinkAddress(input) ?? null,
     undo: (expected) => guardedCommand(() => editor.undo(expected)),

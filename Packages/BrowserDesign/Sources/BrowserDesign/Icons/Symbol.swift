@@ -58,6 +58,9 @@ public enum Symbol: String, CaseIterable, Sendable {
     case history = "clock.arrow.circlepath"
     case paperclip = "paperclip"
     case upload = "arrow.up.document"
+    case openWith = "arrow.up.forward.app"
+    case saveCopy = "square.and.arrow.down"
+    case print = "printer"
     /// A checklist in text, and the panel with Customise Panel.
     case checklist = "checklist"
 

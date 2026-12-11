@@ -39,6 +39,7 @@ struct EditorPane: View {
 
 private struct EditorContent: View {
     @Bindable var model: EditorModel
+    @Environment(\.outlineTarget) private var outlineTarget
     let heading: ItemHeadingLines
     let preferences: AppPreferences
     let unsavedText: UnsavedText
@@ -111,8 +112,8 @@ private struct EditorContent: View {
     /// What the page draws of the heading, from the lines the shell chose.
     private var pageHeading: EditorHeading {
         EditorHeading(
-            placeholder: String(localized: "Title", bundle: .module), lines: heading, topInset: Double(headingTop),
-            checksSpelling: preferences.checksSpelling)
+            hasTitle: model.session.hasTitleField, placeholder: String(localized: "Title", bundle: .module),
+            lines: heading, topInset: Double(headingTop), checksSpelling: preferences.checksSpelling)
     }
 
     /// The page draws the heading and the text in one column and scrolls them as one.
@@ -132,15 +133,19 @@ private struct EditorContent: View {
             }
         } scrolling: {
             EditorWebView(controller: model.controller)
+                // The panel's outline goes to headings only in the text that shows.
+                .onAppear { outlineTarget?.show(model.controller) }
+                .onDisappear { outlineTarget?.remove(model.controller) }
                 .overlay(alignment: .top) {
-                    if !place.isDrawn { headingStandIn }
+                    // `ItemHeading` always has a title, so a heading without one waits for the page's.
+                    if !place.isDrawn, model.session.hasTitleField { headingStandIn }
                 }
         }
         .bottomBar {
             FormattingBar(controller: model.controller, preferences: preferences)
                 .disabled(model.leaving)
         }
-        .scrolledItemTitle(place.titleIsVisible ? nil : model.session.title)
+        .scrolledItemTitle(place.titleIsVisible || !model.session.hasTitleField ? nil : model.session.title)
         // Only the text can be searched, so an item with no editor leaves Find dimmed.
         .onAppear { findTarget?.show(model.find) }
         .onDisappear {

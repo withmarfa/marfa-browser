@@ -57,11 +57,12 @@ struct QuickLookFile: Sendable {
     /// A copy of `file` in a folder of its own, or `nil` where it cannot be made.
     ///
     /// On APFS the copy is a clone, so it costs no space, and an app that changes it cannot change the kept bytes.
-    /// Every call makes a folder of its own, so whoever asked can remove its copy without touching another's.
-    static func copy(
+    /// Every call makes a folder of its own, so whoever asked can remove its copy without touching another's. The copy
+    /// runs off the caller's actor, since it is a full copy where the cache is on another volume.
+    @concurrent static func copy(
         of file: URL, titled title: String, as type: UTType,
         in root: URL = temporaryRoot, process: Int32 = ProcessInfo.processInfo.processIdentifier
-    ) -> QuickLookFile? {
+    ) async -> QuickLookFile? {
         let folder = processFolder(in: root, process: process)
             .appending(path: UUID().uuidString, directoryHint: .isDirectory)
         let url = folder.appending(path: name(for: title, type: type), directoryHint: .notDirectory)

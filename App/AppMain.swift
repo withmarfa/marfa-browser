@@ -152,12 +152,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 /// The two questions a quit asks the person.
 @MainActor
 enum QuitAlerts {
-    /// Tells the person which text could not be kept, and asks whether to quit anyway.
+    /// Tells the person which text could not be kept and which work did not finish, and asks whether to quit anyway.
     ///
     /// Quitting is the person's choice, never the app's.
     static func askQuitAnyway(_ report: FlushReport) async -> Bool {
         let alert = NSAlert()
-        alert.messageText = "Some text could not be saved"
+        alert.messageText =
+            switch (report.failures.isEmpty, report.unfinished.isEmpty) {
+            case (false, true): "Some text could not be saved"
+            case (true, false): "Some work is not finished"
+            default: "Some text could not be saved, and some work is not finished"
+            }
         alert.informativeText = AppRoot.words(for: report)
         alert.addButton(withTitle: "Don’t Quit")
         alert.addButton(withTitle: "Quit Anyway")

@@ -39,35 +39,24 @@ enum FileDescription {
 /// A file with no viewer of its own: its name, type and size, with Quick Look and Open With.
 struct FileInfoPage: View {
     let url: URL
+    /// Asks which app to open the file with, or `nil` where the page offers no Open With.
+    let openWith: (@MainActor () -> Void)?
     @State private var preview: URL?
 
     var body: some View {
-        EmptyState(
+        let page = EmptyState(
             Text(verbatim: url.lastPathComponent), detail: Text(verbatim: FileDescription.of(url)),
             actionTitle: Text(verbatim: BrowserCommand.quickLook.title), actionSymbol: .quickLook,
             onAction: { preview = url }
         )
-        .otherAction(Text(verbatim: ItemWords.openWith), action: openWith)
+        Group {
+            if let openWith {
+                page.otherAction(Text(verbatim: ItemWords.openWith), action: openWith)
+            } else {
+                page
+            }
+        }
         .quickLookPreview($preview)
-    }
-
-    /// Asks which app to open the file with.
-    private func openWith() {
-        let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.application]
-        panel.directoryURL = URL(filePath: "/Applications")
-        panel.prompt = ItemWords.openWithPrompt
-        panel.message = ItemWords.openWithMessage
-        let file = url
-        let open: (NSApplication.ModalResponse) -> Void = { [panel] response in
-            guard response == .OK, let app = panel.url else { return }
-            NSWorkspace.shared.open([file], withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration())
-        }
-        if let window = NSApp.keyWindow {
-            panel.beginSheetModal(for: window, completionHandler: open)
-        } else {
-            panel.begin(completionHandler: open)
-        }
     }
 }
 
@@ -75,6 +64,7 @@ struct FileInfoPage: View {
 /// text.
 struct TextFileViewer: View {
     let url: URL
+    let openWith: (@MainActor () -> Void)?
     @State private var text: String?
     @State private var isReading = true
 
@@ -85,7 +75,7 @@ struct TextFileViewer: View {
             } else if isReading {
                 LoadingSpinner(Text(verbatim: ItemWords.readingFile))
             } else {
-                FileInfoPage(url: url)
+                FileInfoPage(url: url, openWith: openWith)
             }
         }
         .task(id: url) {

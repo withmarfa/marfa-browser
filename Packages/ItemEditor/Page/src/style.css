@@ -171,3 +171,12 @@ body {
 #heading [hidden] {
   display: none;
 }
+
+/* With no title, the first part under it starts where the title would. */
+#heading textarea[hidden] + .heading-line {
+  margin-top: calc(-1 * var(--heading-line-lead, 0px));
+}
+
+#heading textarea[hidden] + .heading-line[hidden] + .heading-link {
+  margin-top: calc(-1 * var(--heading-link-lead, 0px));
+}

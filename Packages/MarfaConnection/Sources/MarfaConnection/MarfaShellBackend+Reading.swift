@@ -83,7 +83,7 @@ extension MarfaShellBackend {
         for link in bodyLinks.links {
             if case .item(let id) = link.target { targets[.references, default: []].append(id) }
         }
-        let groups = try await linkGroups(targets.mapValues { Self.unique($0, without: itemID) })
+        let groups = try await linkGroups(of: itemID, targets.mapValues { Self.unique($0, without: itemID) })
         let headings = await Self.headings(of: item.body)
         // A mark that cannot be read is lost alone, as the links in the text are.
         let mark = try? await conflictedOriginal(of: item, outgoing: outgoing)
@@ -136,18 +136,18 @@ extension MarfaShellBackend {
     // MARK: Helpers
 
     /// The headings of an item's text, read off the main actor: a text can be megabytes long.
-    @concurrent static func headings(of body: String?) async -> [String] {
+    @concurrent static func headings(of body: String?) async -> [MarkdownHeading] {
         body.map(MarkdownHeadings.of) ?? []
     }
 
     private static let outgoingKinds: [String: LinkKind] = [
-        Edge.inCollection: .inCollection, Edge.inFolder: .inFolder, Edge.attachedTo: .attachedTo,
-        Edge.references: .references, Edge.about: .about,
+        Edge.parentOf: .children, Edge.inCollection: .inCollection, Edge.inFolder: .inFolder,
+        Edge.inThread: .inThread, Edge.attachedTo: .attachedTo, Edge.references: .references, Edge.about: .about,
     ]
 
     private static let incomingKinds: [String: LinkKind] = [
-        Edge.attachedTo: .attachments, Edge.references: .referencedBy, Edge.about: .subjectOf,
-        Edge.excerptOf: .excerpts,
+        Edge.parentOf: .parent, Edge.inCollection: .contents, Edge.attachedTo: .attachments,
+        Edge.references: .referencedBy, Edge.about: .subjectOf, Edge.excerptOf: .excerpts,
     ]
 
     /// The IDs in their first order, each once, and not `own`.
@@ -159,8 +159,9 @@ extension MarfaShellBackend {
     /// The groups to show: for each kind, the first items the copy holds, reading the IDs in chunks until the panel's
     /// five are found, the IDs run out or the chunk cap is reached, so an ID the copy does not hold never takes a place.
     ///
-    /// `more` counts only items found to resolve. Where IDs were left unread, the group says its count is not exact.
-    private func linkGroups(_ targets: [LinkKind: [String]]) async throws -> [LinkGroup] {
+    /// `more` counts only items found to resolve. Where IDs were left unread, a collection's contents take the count
+    /// read, and any other group says its count is not exact.
+    private func linkGroups(of itemID: String, _ targets: [LinkKind: [String]]) async throws -> [LinkGroup] {
         var groups: [LinkGroup] = []
         for kind in LinkKind.allCases {
             let ids = targets[kind] ?? []
@@ -177,10 +178,20 @@ extension MarfaShellBackend {
             guard !items.isEmpty else { continue }
             // The chunk that found the fifth may hold more than the fifth: those belong to "more" too.
             let shown = Array(items.prefix(Self.mostLinked))
-            groups.append(
-                LinkGroup(kind: kind, items: shown, more: items.count - shown.count, moreIsCounted: next >= ids.count))
+            var more = items.count - shown.count
+            var moreIsCounted = next >= ids.count
+            if kind == .contents, !moreIsCounted, let total = await memberCount(of: itemID) {
+                (more, moreIsCounted) = (max(0, total - shown.count), true)
+            }
+            groups.append(LinkGroup(kind: kind, items: shown, more: more, moreIsCounted: moreIsCounted))
         }
         return groups
+    }
+
+    /// How many active items a collection holds, or `nil` where the count cannot be read.
+    private func memberCount(of collectionID: String) async -> Int? {
+        let counts = try? await copy.counts(of: [collectionID], .edge(edgeType: Edge.inCollection))
+        return counts?.first?.total
     }
 
     private func linkedItems(_ ids: [String]) async throws -> [String: RelatedItem] {
@@ -193,8 +204,10 @@ extension MarfaShellBackend {
 }
 
 extension Edge {
+    fileprivate static let parentOf = "parent-of"
     fileprivate static let inCollection = "in-collection"
     fileprivate static let inFolder = "in-folder"
+    fileprivate static let inThread = "in-thread"
     fileprivate static let attachedTo = "attached-to"
     fileprivate static let references = "references"
     fileprivate static let about = "about"

@@ -75,12 +75,12 @@ extension View {
             .quitEndsSheet()
     }
 
-    /// Lets a quit end this sheet instead of being refused.
+    /// Lets a quit end this sheet instead of being refused, from within the sheet's content.
     ///
     /// A SwiftUI sheet with more than one button refuses a quit without a word. A quit saves a sheet's text before it
     /// reaches `terminate(_:)`, and the sheet can still be closing then, so the sheet would stop a quit that has
     /// already saved it.
     func quitEndsSheet() -> some View {
-        dialogPreventsAppTermination(false)
+        presentationPreventsAppTermination(false)
     }
 }

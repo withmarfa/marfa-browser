@@ -99,7 +99,8 @@ extension View {
         .onChange(of: model.placeIsHidden) { _, isHidden in
             if isHidden { model.page.holdsPlace = true }
         }
-        .task(id: model.placeIsHidden) {
+        // Keyed on the place while it shows, so moving to another place stops a return to the last one.
+        .task(id: model.placeIsHidden ? nil : model.page.placeMoves) {
             guard !model.placeIsHidden, model.page.holdsPlace else { return }
             if let target = await model.page.spotToReturnTo() {
                 await RowScroll.scroll(

@@ -43,6 +43,8 @@ struct ItemPageView: View {
     @State private var editorOpenFor: String?
     /// The item's title while its page has scrolled its heading out of view, which the bar then shows.
     @State private var scrolledTitle: String?
+    /// The editor the panel's outline goes to headings in.
+    @State private var outline = OutlineTarget()
 
     var body: some View {
         let status = watcher.status
@@ -93,6 +95,8 @@ struct ItemPageView: View {
         let togglePanel: @MainActor () -> Void = { panelShown.toggle() }
         let toggleStar: @MainActor @Sendable () -> Void = { [self] in toggleFavourite() }
         let isFavourite = favourite.isOn(row.id, read: detail.detail(for: row.id)?.isFavourite)
+        let files = actions.fileCommands
+        let file = files.openFile
         return ItemBar(
             name: Text(verbatim: holdsFile ? RowText.name(row) : look.name),
             // A file's bar names the file already.
@@ -104,7 +108,10 @@ struct ItemPageView: View {
         ) {
             TypeIcon(look.icon, family: look.family)
         } menu: {
-            ForEach(Array(Self.menuEntries(for: row, actions: actions).enumerated()), id: \.offset) { _, entry in
+            let wantsFile = holdsFile || ItemPageKind.of(type: row.type, in: context.types).isViewer
+            let entries = Self.menuEntries(
+                for: row, actions: actions, holdsFile: wantsFile, prints: file?.prints == true)
+            ForEach(Array(entries.enumerated()), id: \.offset) { _, entry in
                 switch entry {
                 case .copyLink: CommandItem(.copyLink, action: actions.copyLink)
                 case .share:
@@ -114,6 +121,20 @@ struct ItemPageView: View {
                 case .openInNewWindow:
                     if let openInWindow = actions.openInWindow {
                         CommandItem(.openInNewWindow, action: openInWindow)
+                    }
+                case .openWith: OpenWithMenu(file: file, commands: files, symbol: .openWith)
+                case .saveCopy:
+                    Button {
+                        if let file { files.saveCopy(of: file) }
+                    } label: {
+                        Label(ItemWords.saveCopy, systemImage: Symbol.saveCopy.systemName)
+                    }
+                    .disabled(file == nil)
+                case .print:
+                    Button {
+                        if let file { files.print(file) }
+                    } label: {
+                        Label(ItemWords.print, systemImage: Symbol.print.systemName)
                     }
                 case .divider: Divider()
                 case .moveToLibrary: CommandItem(.moveToLibrary) { actions.setTier(.library) }
@@ -133,17 +154,26 @@ struct ItemPageView: View {
     /// One line of the bar's More menu.
     enum MenuEntry: Hashable {
         case copyLink, share, openInNewWindow, divider
+        case openWith, saveCopy, print
         case moveToLibrary, moveToFeed, unarchive, archive, moveToBin
         case restore, deleteForGood
     }
 
     /// The lines of the More menu for `row`, in order, by what the item's state allows (``ShellModel/allows(_:for:)``).
     ///
-    /// An item in the Bin is offered Restore and Delete, and nothing that changes it.
-    static func menuEntries(for row: ItemRow, actions: ItemPageActions) -> [MenuEntry] {
+    /// An item in the Bin is offered Restore and Delete, and nothing that changes it. An item that holds a file is
+    /// offered Open With and Save a Copy, which are dimmed until its page shows the file, and Print once the file
+    /// shown `prints`.
+    static func menuEntries(
+        for row: ItemRow, actions: ItemPageActions, holdsFile: Bool, prints: Bool
+    ) -> [MenuEntry] {
         var entries: [MenuEntry] = [.copyLink]
         if actions.shareLink != nil { entries.append(.share) }
         if actions.openInWindow != nil { entries.append(.openInNewWindow) }
+        if holdsFile {
+            entries += [.divider, .openWith, .saveCopy]
+            if prints { entries.append(.print) }
+        }
         if ShellModel.allows(.restore, for: row) {
             entries += [.divider, .restore]
             if actions.deleteForGood != nil { entries += [.divider, .deleteForGood] }
@@ -217,6 +247,7 @@ struct ItemPageView: View {
                     itemID: row.id, kind: ItemPageKind.of(type: row.type, in: context.types), row: row,
                     holdsFile: ItemPageKind.holdsFile(type: row.type, in: context.types),
                     inBin: inBin, files: context.files, reader: context.reader, facts: fileFacts,
+                    fileCommands: context.actions.fileCommands,
                     openItem: context.actions.openItem, webPictures: context.webPictures
                 ) {
                     // One editor for both states, so an item moved to the Bin while open keeps its editor and the
@@ -224,6 +255,7 @@ struct ItemPageView: View {
                     if Self.showsEditor(for: itemID, inBin: inBin, editorOpenFor: editorOpenFor) {
                         context.panes.editor(itemID, heading(for: row).lines(titleCaret: context.titleCaret))
                             .id(itemID)
+                            .environment(\.outlineTarget, outline)
                             .onAppear { editorOpenFor = itemID }
                     } else if inBin {
                         BinnedItemText(
@@ -276,7 +308,8 @@ struct ItemPageView: View {
             ItemPanelContents(
                 row: row, lineage: ItemPageKind.lineage(of: row.type, in: context.types), types: context.types,
                 detail: read, fileFacts: facts, setTier: context.actions.setTier,
-                openItem: context.actions.openItem, editing: row.state == .trashed ? nil : context.editing,
+                openItem: context.actions.openItem, outline: outline,
+                editing: row.state == .trashed ? nil : context.editing,
                 reload: { [detail, reader = context.reader] in
                     await detail.reload(from: reader)
                 }, pickerShown: $tagPickerShown)
@@ -343,6 +376,8 @@ struct ItemFileHost<Editor: View>: View {
     let files: any ItemFileAccess
     let reader: any ItemReading
     let facts: ItemFileFactsModel
+    /// Told the file the page shows, for the file commands.
+    let fileCommands: ItemFileCommands
     let openItem: ((String) -> Void)?
     let webPictures: WebPictureLoading
     @ViewBuilder let editor: Editor
@@ -403,7 +438,23 @@ struct ItemFileHost<Editor: View>: View {
             facts.reset()
             if wantsFile { await load.load(itemID, from: files) }
         }
-        .onDisappear { load.discard() }
+        .onChange(of: content, initial: true) { _, content in
+            if case .viewer(let url, let kind) = content {
+                fileCommands.show(ShownFile(itemID: itemID, url: url, kind: kind))
+            } else {
+                fileCommands.show(nil)
+            }
+        }
+        .onDisappear {
+            load.discard()
+            fileCommands.stopShowing(itemID)
+        }
+    }
+
+    /// Asks which app to open the file with, for the information page's Open With… button.
+    private func openWith(_ url: URL, _ kind: ItemPageKind) -> @MainActor () -> Void {
+        let file = ShownFile(itemID: itemID, url: url, kind: kind)
+        return { fileCommands.chooseApp(for: file) }
     }
 
     @ViewBuilder private func viewer(_ url: URL, _ kind: ItemPageKind) -> some View {
@@ -418,8 +469,8 @@ struct ItemFileHost<Editor: View>: View {
                 recorded: ItemHeadingChoice(line: .recorded(row.occurred)).lineText(),
                 itemID: itemID, reader: reader, files: files)
         case .video: VideoViewer(url: url)
-        case .textFile: TextFileViewer(url: url)
-        case .fileInfo: FileInfoPage(url: url)
+        case .textFile: TextFileViewer(url: url, openWith: openWith(url, kind))
+        case .fileInfo: FileInfoPage(url: url, openWith: openWith(url, kind))
         }
     }
 }

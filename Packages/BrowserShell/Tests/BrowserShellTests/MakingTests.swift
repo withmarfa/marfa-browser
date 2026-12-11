@@ -911,6 +911,27 @@ struct ShellMakingTests {
         #expect(rig.model.notice?.text == "Added 2 files.")
     }
 
+    @Test func aQuitStopsWithWhyWhileChosenFilesAreNotAddedAndWaitsForFilesBeingAdded() async throws {
+        let rig = try Rig()
+        let unsaved = rig.model.services.unsavedText
+        await rig.model.sheets.addFiles([URL(filePath: "/tmp/a.txt"), URL(filePath: "/tmp/b.txt")])
+        let dialog = try #require(rig.model.sheets.addingFiles)
+        #expect(
+            await unsaved.finishWork() == [.init(name: "Add Files", reason: "2 files you chose haven’t been added.")])
+
+        let (gate, open) = AsyncStream<Void>.makeStream()
+        rig.backend.holdNextAddFile = gate
+        let adding = Task { await dialog.add() }
+        try await reach { dialog.isAdding }
+        // Started at once, so the quit takes the add as work before the gate lets it finish.
+        let finishing = Task.immediate { await unsaved.finishWork() }
+        open.yield()
+        await adding.value
+        #expect(await finishing.value.isEmpty)
+        #expect(rig.backend.added.count == 2)
+        #expect(!unsaved.hasWork)
+    }
+
     @Test func filesDroppedWhileAddingAreRefused() async throws {
         let rig = try Rig()
         let (gate, open) = AsyncStream<Void>.makeStream()

@@ -13,7 +13,16 @@
     },
     "changed": {
       "markdown": "x",
-      "generation": 1
+      "generation": 1,
+      "sequence": 1
+    },
+    "spliced": {
+      "generation": 1,
+      "sequence": 1,
+      "length": 1,
+      "start": 0,
+      "removed": 0,
+      "inserted": "x"
     },
     "state": {
       "marks": ["bold"],
@@ -48,6 +57,17 @@
       "query": "x",
       "current": 1,
       "total": 1
+    },
+    "outline": {
+      "headings": [
+        {
+          "level": 1,
+          "text": "x"
+        }
+      ]
+    },
+    "headingInView": {
+      "index": 0
     }
   },
   "items": {
@@ -76,18 +96,29 @@
       "arguments": [],
       "testOnly": true
     },
+    "replaceSource": {
+      "arguments": ["text", "expected"],
+      "testOnly": true
+    },
     "flush": {
-      "arguments": ["expected"],
+      "arguments": ["expected", "sequence"],
       "answer": {
         "markdown": "x",
-        "generation": 1
+        "generation": 1,
+        "sequence": 1
       }
+    },
+    "resendText": {
+      "arguments": ["expected"]
     },
     "format": {
       "arguments": ["command", "arg", "expected"]
     },
     "focus": {
       "arguments": []
+    },
+    "goToHeading": {
+      "arguments": ["index", "text"]
     },
     "setHostActive": {
       "arguments": ["active"]

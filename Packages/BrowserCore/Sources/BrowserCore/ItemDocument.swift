@@ -13,13 +13,20 @@ public struct ItemText: Hashable, Sendable {
     ///
     /// This is advice: a save is not refused for it.
     public var readOnly: Bool
+    /// Whether the item's type has a field for its title, so the item has a title to show and save.
+    ///
+    /// It is `true` while the type is not known yet, so the title shows until the type says it has none.
+    public var hasTitleField: Bool
 
-    public init(id: String, title: String?, body: String?, version: Int64, readOnly: Bool = false) {
+    public init(
+        id: String, title: String?, body: String?, version: Int64, readOnly: Bool = false, hasTitleField: Bool = true
+    ) {
         self.id = id
         self.title = title
         self.body = body
         self.version = version
         self.readOnly = readOnly
+        self.hasTitleField = hasTitleField
     }
 }
 

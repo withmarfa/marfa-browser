@@ -615,7 +615,8 @@ public final class MarfaShellBackend: ShellBackend {
         let title = item.title ?? ""
         let copy = copy
         return try await copy.blobs.withFile(hash) { file in
-            QuickLookFile.copy(of: file, titled: title, as: type)?.url
+            guard let made = await QuickLookFile.copy(of: file, titled: title, as: type) else { throw CopyFailed() }
+            return made.url
         }
     }
 
@@ -623,6 +624,9 @@ public final class MarfaShellBackend: ShellBackend {
 
     /// The property of a file item that names the bytes it holds.
     static let fileField = "blob_ref"
+
+    /// A file's copy for another app could not be made, though its bytes are here.
+    struct CopyFailed: Error {}
 
     struct ItemMissing: LocalizedError {
         var errorDescription: String? { Words.deleteGone.string }

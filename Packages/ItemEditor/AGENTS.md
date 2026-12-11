@@ -27,6 +27,11 @@ window closing, a quit).
   into.** The session remembers the version each recent showing was based on. Text from a showing the page has since
   replaced is saved on that showing's version, so the Marfa merges it or keeps it as a copy and never writes it over
   the newer text.
+- **The page reports a change to the body, never the whole body, as typing goes** (`spliced`): what it replaced since
+  its last report of the showing, in UTF-16 code units, with the report's number and the new length. The app applies
+  it to its copy of that showing (`PageText`). A report out of turn, or one that does not fit the copy, never guesses:
+  the app takes no report of that showing until the page sends its whole text (`resendText`). A flush hands the whole
+  text over whenever the app does not hold the page's last report.
 - **`SaveOutcome.saved(version:)` is the version the write itself made.** The editor raises the version it bases its
   next save on only to that one, and takes up a later change it heard of meanwhile from `ItemDocument.updates()`. When
   the answer carries no version, the data layer gives the version the save was based on; the editor then reads the item,
@@ -137,10 +142,13 @@ window closing, a quit).
 - **The title shows where the keyboard is** with its caret and no ring: InkKit's ring round the whole text is turned
   off with its own token (`--inkkit-surface-focus-width`), and a control in the text keeps its ring. WebKit's
   substitutions are off for the title as for the text, and InkKit's act only on the text.
-- **While the page loads, `ItemHeading` stands in for the heading in the same place,** and `EditorHeadingPlaceTests`
-  holds the two to within a point. The page says when the title has scrolled out of view (`titleVisibility`), and the
-  item's bar then shows it. A new item's page gives the item's page the caret its title held at Add
-  (`ItemHeadingLines.titleCaret`).
+- **An item whose type has no title field shows no title and never saves one** (`ItemText.hasTitleField`, `true`
+  until the type is known). The page hides the title's field and gives its keyboard to the text. A title typed before
+  the editor learned this goes to a file with a notice; a `title` property the item already holds is left as it is.
+- **While the page loads, `ItemHeading` stands in for the heading in the same place,** except for an item with no
+  title, and `EditorHeadingPlaceTests` holds the two to within a point. The page says when the title has scrolled out
+  of view (`titleVisibility`), and the item's bar then shows it. A new item's page gives the item's page the caret its
+  title held at Add (`ItemHeadingLines.titleCaret`).
 
 ## The page and the Editor settings
 
@@ -156,6 +164,16 @@ say to each other, and both sides test against it.
   (`EditorPageController.find`), so typing in the find bar over a long text never queues a search per key. InkKit
   finds again after each change to the text, typed or from elsewhere, and the page reports the new count, which may
   be a floor (`totalIsAtLeast`).
+- **The panel's outline is the page's own** (`outline`, `PageOutline`): InkKit's headings, which count one in a quote,
+  a callout or a list item, a setext heading and an empty one, with their words as InkKit reads them. The page sends
+  them as the text loads, then after a pause in changes (`outlinePause`) only when they differ, never per keystroke.
+  While the page scrolls it sends, at most every tenth of a second and only on a change, the heading drawn above a line
+  a quarter of the way down, or above the bottom of the view at the end of the text (`headingInView`). The app forgets
+  both as the page locks or ends, so the panel offers a heading to go to only while the page takes input. A click
+  names the heading by its place and its text (`goToHeading`); when an edit the outline has not caught up with has
+  moved it, the page goes to the first heading that reads the same. The heading scrolls to the top with the caret at
+  its start, and InkKit opens a folded section the caret goes into. It is the heading in view until the page scrolls,
+  since one near the end of the text cannot reach the top.
 - **The open item follows the Editor settings, live** (`EditorTextSettings`, sent with the page's `setSettings`). The
   fonts, the size and the column's width are InkKit's styling tokens on the page's root, and change only how the text
   is drawn. So does the highlight's color from Appearance, the page's own `--marfa-highlight` on the root, because

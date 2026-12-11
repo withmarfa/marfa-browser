@@ -172,6 +172,7 @@ import Testing
             Notice(kind: .pageTrouble, reason: .stated("The editor stopped, so it was opened again.")),
             Notice(kind: .foldedText, unsent: typed, file: file),
             Notice(kind: .keptInFile, reason: .reachedLate, unsent: typed, file: file),
+            Notice(kind: .keptInFile, reason: .stated(NoticeWords.noTitleField), unsent: typedTitle, file: titleFile),
         ]
 
         var body: some View {

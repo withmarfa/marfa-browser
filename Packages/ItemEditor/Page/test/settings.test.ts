@@ -25,6 +25,8 @@ async function withEditor(
     openLink() {},
     copy() {},
     found() {},
+    outline() {},
+    headingInView() {},
   })
   editor.setItem('note')
   editor.load(source, 1)
@@ -270,6 +272,8 @@ test('settings given before the first item loads hold for it', async () => {
     openLink() {},
     copy() {},
     found() {},
+    outline() {},
+    headingInView() {},
   })
   try {
     editor.setSettings({ ...standard, smartQuotes: true, textSize: 20 })

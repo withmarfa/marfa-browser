@@ -18,10 +18,18 @@ public struct RelatedItem: Hashable, Sendable, Identifiable {
 
 /// How an item links to the items in a group, seen from the item whose panel shows them.
 public enum LinkKind: Hashable, Sendable, CaseIterable {
+    /// This is the item's parent (`parent-of`, incoming).
+    case parent
+    /// These are the item's children, such as a task's subtasks (`parent-of`, outgoing).
+    case children
     /// The item is a member of these (`in-collection`, outgoing).
     case inCollection
+    /// These are the members of the item, a container (`in-collection`, incoming).
+    case contents
     /// The item's file sits in these folders (`in-folder`, outgoing).
     case inFolder
+    /// The item is a message in this thread (`in-thread`, outgoing).
+    case inThread
     /// The item is an attachment of these (`attached-to`, outgoing).
     case attachedTo
     /// These are attachments of the item (`attached-to`, incoming).
@@ -83,15 +91,15 @@ public struct ItemDetail: Hashable, Sendable {
     /// The properties the read asked for that the item holds, and no others.
     public var properties: JSONObject
     public var links: [LinkGroup]
-    /// The headings of the item's text, in order, without their `#` marks.
-    public var headings: [String]
+    /// The headings of the item's text, in order.
+    public var headings: [MarkdownHeading]
     /// The version of the item these were read at, which a change to one of its properties is written at.
     public var version: Int64
     /// Where the original stands when the item is a conflicted copy, and `nil` for any other item.
     public var conflictedCopyOf: ConflictedCopyOriginal?
 
     public init(
-        tags: [String] = [], properties: JSONObject = [:], links: [LinkGroup] = [], headings: [String] = [],
+        tags: [String] = [], properties: JSONObject = [:], links: [LinkGroup] = [], headings: [MarkdownHeading] = [],
         version: Int64 = 0, conflictedCopyOf: ConflictedCopyOriginal? = nil
     ) {
         self.version = version
@@ -157,6 +165,19 @@ public protocol ItemReading: AnyObject, Sendable {
     func messages(of conversationID: String, after cursor: String?, limit: Int) async throws -> MessagePage
 }
 
+/// A heading of a Markdown text.
+public struct MarkdownHeading: Hashable, Sendable {
+    /// 1 to 6, the number of its `#` marks.
+    public var level: Int
+    /// Its words as the text shows them, without the Markdown that marks them up.
+    public var text: String
+
+    public init(level: Int, text: String) {
+        self.level = level
+        self.text = text
+    }
+}
+
 /// The headings of a Markdown text.
 public enum MarkdownHeadings {
     /// The most headings read from one text.
@@ -166,8 +187,8 @@ public enum MarkdownHeadings {
     ///
     /// It reads the text and never changes it. A closing run of `#` is not part of the heading, and an empty heading is
     /// left out.
-    public static func of(_ markdown: String) -> [String] {
-        var headings: [String] = []
+    public static func of(_ markdown: String) -> [MarkdownHeading] {
+        var headings: [MarkdownHeading] = []
         var fence: Substring?
         for line in markdown.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline) {
             let trimmed = line.drop { $0 == " " }
@@ -203,7 +224,7 @@ public enum MarkdownHeadings {
         return run.count >= opened.count && line.dropFirst(run.count).allSatisfy { $0 == " " || $0 == "\t" }
     }
 
-    private static func heading(in line: Substring) -> String? {
+    private static func heading(in line: Substring) -> MarkdownHeading? {
         let hashes = line.prefix { $0 == "#" }
         guard (1...6).contains(hashes.count) else { return nil }
         let rest = line.dropFirst(hashes.count)
@@ -218,6 +239,19 @@ public enum MarkdownHeadings {
                 text = String(body.reversed()).trimmingCharacters(in: .whitespaces)
             }
         }
-        return text.isEmpty ? nil : text
+        guard !text.isEmpty else { return nil }
+        return MarkdownHeading(level: hashes.count, text: shown(text))
+    }
+
+    /// The words of a heading's Markdown as the editor shows them, so `**Plan** for [[May trip|May]]` is "Plan for May".
+    private static func shown(_ markdown: String) -> String {
+        // A wiki link shows its label, or its target where it has none.
+        let linked = markdown.replacing(/\[\[([^\[\]|]*)(?:\|([^\[\]]*))?\]\]/) { match in
+            match.2.flatMap { $0.allSatisfy(\.isWhitespace) ? nil : $0 } ?? match.1
+        }
+        let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
+        guard let parsed = try? AttributedString(markdown: String(linked), options: options) else { return markdown }
+        let text = String(parsed.characters)
+        return text.isEmpty ? markdown : text
     }
 }

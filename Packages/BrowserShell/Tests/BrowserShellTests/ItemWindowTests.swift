@@ -55,6 +55,28 @@ struct ItemWindowTests {
         #expect(enabled(dimmed, in: rig).isEmpty)
     }
 
+    @Test func theFileCommandsRunOnlyOnTheFileTheItemsPageShows() throws {
+        let (rig, _) = try window()
+        let files: [BrowserCommand] = [.openWith, .saveCopy, .print]
+        #expect(enabled(files, in: rig).isEmpty)
+
+        let zip = ShownFile(itemID: "a", url: URL(filePath: "/tmp/a/Archive.zip"), kind: .fileInfo)
+        rig.model.fileCommands.show(zip)
+        #expect(enabled(files, in: rig) == [BrowserCommand.openWith.id, BrowserCommand.saveCopy.id])
+
+        rig.model.fileCommands.show(ShownFile(itemID: "a", url: URL(filePath: "/tmp/a/Scan.pdf"), kind: .pdf))
+        #expect(enabled(files, in: rig) == files.map(\.id))
+
+        // A page of another item that reports late, or goes, changes nothing for this window's item.
+        rig.model.fileCommands.show(ShownFile(itemID: "b", url: URL(filePath: "/tmp/b/Scan.pdf"), kind: .pdf))
+        #expect(enabled(files, in: rig).isEmpty)
+        rig.model.fileCommands.show(zip)
+        rig.model.fileCommands.stopShowing("b")
+        #expect(enabled(files, in: rig).count == 2)
+        rig.model.fileCommands.stopShowing("a")
+        #expect(enabled(files, in: rig).isEmpty)
+    }
+
     @Test func theItemCommandsFollowWhereTheItemStands() throws {
         let feed = ItemRow.make("a", tier: .feed)
         let (inFeed, _) = try window([feed])
@@ -408,7 +430,8 @@ struct ItemWindowTests {
     @Test func theMoreMenuOfAnItemInTheBinOffersRestoreAndDeleteAndNothingThatChangesIt() throws {
         let (rig, _) = try window([.make("a", state: .trashed)])
         let binned = ItemRow.make("a", state: .trashed)
-        let entries = ItemPageView.menuEntries(for: binned, actions: rig.model.itemActions(for: "a"))
+        let entries = ItemPageView.menuEntries(
+            for: binned, actions: rig.model.itemActions(for: "a"), holdsFile: false, prints: false)
         #expect(entries.contains(.restore))
         #expect(entries.contains(.deleteForGood))
         #expect(entries.contains(.copyLink))
@@ -416,7 +439,8 @@ struct ItemWindowTests {
             #expect(!entries.contains(entry))
         }
 
-        let kept = ItemPageView.menuEntries(for: .make("a"), actions: rig.model.itemActions(for: "a"))
+        let kept = ItemPageView.menuEntries(
+            for: .make("a"), actions: rig.model.itemActions(for: "a"), holdsFile: false, prints: false)
         #expect(kept.contains(.moveToBin))
         #expect(!kept.contains(.restore) && !kept.contains(.deleteForGood))
     }

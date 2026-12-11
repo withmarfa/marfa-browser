@@ -19,6 +19,20 @@ enum ItemWords {
     static var openWith: String { String(localized: "Open With…", bundle: .module) }
     static var openWithPrompt: String { String(localized: "Open", bundle: .module) }
     static var openWithMessage: String { String(localized: "Choose an app to open the file with.", bundle: .module) }
+    /// The submenu of the apps that open a file.
+    static var openWithMenu: String { String(localized: "Open With", bundle: .module) }
+    /// The Mac's default app for a file, in the Open With menu, such as `Preview (default)`.
+    static func defaultApp(_ name: String) -> String { String(localized: "\(name) (default)", bundle: .module) }
+    static var otherApp: String { String(localized: "Other…", bundle: .module) }
+    static var saveCopy: String { String(localized: "Save a Copy…", bundle: .module) }
+    static var print: String { String(localized: "Print…", bundle: .module) }
+    static var fileNotOnThisMac: String { String(localized: "The file isn’t on this Mac right now.", bundle: .module) }
+    static var cantReadFile: String { String(localized: "The file couldn’t be read.", bundle: .module) }
+    static func cantOpenFile(in app: String) -> String {
+        String(localized: "\(app) couldn’t open the file.", bundle: .module)
+    }
+    static var cantSaveCopy: String { String(localized: "The copy couldn’t be saved there.", bundle: .module) }
+    static var cantPrintFile: String { String(localized: "This file can’t be printed.", bundle: .module) }
     static var fileText: String { String(localized: "File text", bundle: .module) }
     /// A file's type and its size, such as `Plain Text, 1.2 MB`.
     static func typeAndSize(_ type: String, _ size: String) -> String {

@@ -243,13 +243,17 @@ public enum Words: String, CaseIterable, Sendable {
     case archived = "marfa.archived"
     case attachedTo = "marfa.attachedTo"
     case attachments = "marfa.attachments"
+    case children = "marfa.children"
     case conflictedCopy = "marfa.conflictedCopy"
+    case contents = "marfa.contents"
     case excerpts = "marfa.excerpts"
     case file = "marfa.file"
     case inCollection = "marfa.inCollection"
     case inFolder = "marfa.inFolder"
+    case inThread = "marfa.inThread"
     case links = "marfa.links"
     case outline = "marfa.outline"
+    case parent = "marfa.parent"
     case properties = "marfa.properties"
     case referencedBy = "marfa.referencedBy"
     case references = "marfa.references"
@@ -453,12 +457,17 @@ extension Words {
             "message.resultCountAtLeastSpoken", defaultValue: "\(count) or more results", bundle: bundle)
     }
 
+    /// "Heading level 2", which VoiceOver says of a heading in the panel's outline.
+    static func headingLevel(_ level: Int) -> LocalizedStringResource {
+        LocalizedStringResource("message.headingLevel", defaultValue: "Heading level \(level)", bundle: bundle)
+    }
+
     /// The catalog keys of the words above.
     static let formattedKeys: Set<String> = [
         "button.addFilesCount", "button.addProperty", "message.itemsSelected", "message.selectedCount",
         "message.changesWaiting",
         "message.updated", "message.edited", "message.saved", "message.recorded", "message.movesToBin",
-        "message.goWithIt",
+        "message.goWithIt", "message.headingLevel",
         "message.restoreFor", "message.restoreForOne", "message.changesNotTaken", "message.changesNotAccepted",
         "message.catchUp", "message.startedAt", "message.andMore", "message.itemCount", "message.binKeeps",
         "message.binExpiresInDays", "message.deleteAlertTitle", "message.notAcceptedRequired",

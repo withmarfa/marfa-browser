@@ -93,7 +93,10 @@ import enum Marfa.ItemState
                 links: [
                     LinkGroup(kind: .inCollection, items: [linked("Portugal trip", "core.collection")]),
                     LinkGroup(kind: .references, items: [linked("Train times"), linked("Packing list")], more: 3),
-                ], headings: ["Plan", "Tickets", "Packing"])),
+                ],
+                headings: [
+                    .init(level: 2, text: "Plan"), .init(level: 2, text: "Tickets"), .init(level: 3, text: "Packing"),
+                ])),
         Case(
             name: "A06-event", type: "core.event", panel: true,
             detail: ItemDetail(
@@ -299,7 +302,7 @@ import enum Marfa.ItemState
         let actions = ItemPageActions(
             close: {}, restore: {}, setTier: { _ in }, setArchived: { _ in }, setFavourite: { _ in true },
             openItem: openItem,
-            copyLink: {}, openInWindow: {}, moveToBin: {})
+            copyLink: {}, openInWindow: {}, moveToBin: {}, fileCommands: ItemFileCommands())
         let unsaved = UnsavedText()
         let view = ItemPageHarness(
             watcher: watcher,

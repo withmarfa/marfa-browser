@@ -17,10 +17,15 @@ Add a field or a type here only in a pull request that says why more than one pa
 - `ItemListing`: the protocol the shell draws a list from. The data layer implements it over `LiveList`, and over pages
   read one at a time for a saved view and the Bin.
 - `ItemDocument`: the protocol the editor reads and writes one item's title and text through.
+- `HeadingNavigating`, `PageOutline` and `OutlineTarget`: the editor registers with its item page's `OutlineTarget`
+  (the `outlineTarget` environment value) while its text shows. The panel's outline then lists the editor's own
+  headings (`PageOutline`), marks the one in view and goes to one by its place. It does so only for the item the
+  editor shows, and only once the editor has read its headings.
 - `ShellBackend`: what the browser window asks of the data layer beyond listings and documents: types, views and tags,
   item actions, deletes, making items (`ItemMaking`), adding files, search, files, card thumbnails, counts by type and
   the reads an item's page and panel make. `MarfaShellBackend` implements it.
-- `UnsavedText`: the app-wide list of text fields that write Marfa data, and whether the app's Quit command is quitting.
+- `UnsavedText`: the app-wide list of text fields that write Marfa data and of work a quit waits for, and whether the
+  app's Quit command is quitting.
 - `UnkeptTextReport`: what a field could not keep as it went, with the text or the files that hold it. `ItemEditor`'s
   `UnkeptTextReports` shows every package's reports, so a feature package reports through `UnsavedText` and depends on
   no other.
@@ -82,13 +87,22 @@ Add a field or a type here only in a pull request that says why more than one pa
 ## Quit
 
 - **A quit is never refused without a word.** A SwiftUI alert, confirmation dialog or sheet with more than one button
-  refuses a quit silently, so every dialog a quit can meet in the browser and item windows carries
-  `.dialogPreventsAppTermination(false)`. A quit ends such a dialog without running a button, as a dismissal does.
+  refuses a quit silently, so every alert and confirmation dialog a quit can meet in the browser and item windows
+  carries `.dialogPreventsAppTermination(false)`, and every sheet `.presentationPreventsAppTermination(false)` in its
+  content. A quit ends such a dialog without running a button, as a dismissal does.
 - **A report's alert is only hidden** (`UnkeptTextReports.hideForQuit`), stays registered so the quit's alert lists it,
   and shows again when the quit stops (`UnsavedText.quitStopped()`).
 - **The name, tag and change-type sheets never refuse a quit** (`quitEndsSheet()`): the quit saves what they hold first,
   and ending one is not the person's dismissal, so its view shares that save. A name sheet's saves share one key, a new
-  item's ID. The delete progress sheet still refuses a quit and leaves its delete under way.
+  item's ID.
+- **A quit waits for work under way in a window, and stops with why when it does not finish**
+  (`UnsavedText.registerWork(_:outOfTime:finish:)`). The work finishes while the text saves, within the same patience,
+  and what did not finish is listed in the quit's alert (`FlushReport.unfinished`), named by its kind. Work that
+  outlasts the patience gives its own words: that it is still running, and what Quit Anyway leaves undone. A delete is
+  work while it runs, so its progress sheet never refuses a quit: the quit waits, and a delete that fails or outlasts
+  the patience stops it. The Add Files dialog is work: the quit waits for files being added and stops while files
+  chosen are not added; with none left to add, it goes ahead. Only a quit asks work to finish, never a text flush, so a
+  delete that saves text first never waits on itself.
 - **The app owns the Quit command and the quit Apple Event** that the Dock, a logout, a script and Sparkle's Install and
   Relaunch send, because SwiftUI shows a window's `dismissalConfirmationDialog` before the delegate, and its Close
   quits with no flush. `QuitDecision` decides every quit in its order, `AppRoot.quit(answer:)` starts it and sets

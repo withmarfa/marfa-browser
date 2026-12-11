@@ -1,6 +1,39 @@
 {
   "sourceLanguage" : "en-GB",
   "strings" : {
+    "%@ couldn’t open the file." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ couldn’t open the file."
+          }
+        }
+      }
+    },
+    "%@ (default)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (default)"
+          }
+        }
+      }
+    },
+    "%lld files you chose haven’t been added." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld files you chose haven’t been added."
+          }
+        }
+      }
+    },
     "%lld items archived." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -78,6 +111,17 @@
         }
       }
     },
+    "1 file you chose hasn’t been added." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 file you chose hasn’t been added."
+          }
+        }
+      }
+    },
     "A collection gathers the items you choose, of any type." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -96,6 +140,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A view keeps a list’s filters and order. Filter any list, then choose Save as View."
+          }
+        }
+      }
+    },
+    "Add Files" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Files"
           }
         }
       }
@@ -353,6 +408,50 @@
         }
       }
     },
+    "Deleting items permanently" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deleting items permanently"
+          }
+        }
+      }
+    },
+    "Deleting the collection" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deleting the collection"
+          }
+        }
+      }
+    },
+    "Deleting the view" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deleting the view"
+          }
+        }
+      }
+    },
+    "Emptying the Bin" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Emptying the Bin"
+          }
+        }
+      }
+    },
     "File" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -371,6 +470,72 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "File text"
+          }
+        }
+      }
+    },
+    "Files are still being added. If you quit, some may not be added." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Files are still being added. If you quit, some may not be added."
+          }
+        }
+      }
+    },
+    "It’s still running. If you quit, some items may not be deleted." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It’s still running. If you quit, some items may not be deleted."
+          }
+        }
+      }
+    },
+    "It’s still running. If you quit, some items may not be moved." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It’s still running. If you quit, some items may not be moved."
+          }
+        }
+      }
+    },
+    "It’s still running. If you quit, some items may stay in the Bin." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It’s still running. If you quit, some items may stay in the Bin."
+          }
+        }
+      }
+    },
+    "It’s still running. If you quit, some of its items may not be moved." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It’s still running. If you quit, some of its items may not be moved."
+          }
+        }
+      }
+    },
+    "It’s still running. If you quit, the view may not be deleted." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It’s still running. If you quit, the view may not be deleted."
           }
         }
       }
@@ -639,6 +804,17 @@
         }
       }
     },
+    "Moving items to the Bin" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moving items to the Bin"
+          }
+        }
+      }
+    },
     "Name" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -782,6 +958,17 @@
         }
       }
     },
+    "Open With" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open With"
+          }
+        }
+      }
+    },
     "Open With…" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -789,6 +976,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Open With…"
+          }
+        }
+      }
+    },
+    "Other…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Other…"
           }
         }
       }
@@ -811,6 +1009,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Places"
+          }
+        }
+      }
+    },
+    "Print…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Print…"
           }
         }
       }
@@ -888,6 +1097,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Save"
+          }
+        }
+      }
+    },
+    "Save a Copy…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save a Copy…"
           }
         }
       }
@@ -1046,6 +1266,17 @@
         }
       }
     },
+    "The copy couldn’t be saved there." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The copy couldn’t be saved there."
+          }
+        }
+      }
+    },
     "The Feed is empty" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1053,6 +1284,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The Feed is empty"
+          }
+        }
+      }
+    },
+    "The file isn’t on this Mac right now." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The file isn’t on this Mac right now."
+          }
+        }
+      }
+    },
+    "The file couldn’t be read." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The file couldn’t be read."
           }
         }
       }
@@ -1174,6 +1427,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "1 other item also goes to the Bin."
+          }
+        }
+      }
+    },
+    "This file can’t be printed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This file can’t be printed."
           }
         }
       }

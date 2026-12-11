@@ -28,14 +28,14 @@ struct QuickLookFileTests {
         #expect(String(name.dropLast(4)).allSatisfy { $0 == "é" })
     }
 
-    @Test func aCopyIsMadeUnderTheItemsNameAndLeavesTheOriginalAlone() throws {
+    @Test func aCopyIsMadeUnderTheItemsNameAndLeavesTheOriginalAlone() async throws {
         let root = try scratch()
         defer { try? FileManager.default.removeItem(at: root) }
         let original = root.appending(path: "hash1234", directoryHint: .notDirectory)
         try Data("bytes".utf8).write(to: original)
 
         let copy = try #require(
-            QuickLookFile.copy(of: original, titled: "Report", as: .plainText, in: root, process: 42))
+            await QuickLookFile.copy(of: original, titled: "Report", as: .plainText, in: root, process: 42))
         #expect(copy.url.lastPathComponent == "Report.txt")
         #expect(copy.url.path.contains("/42/"))
         #expect(try Data(contentsOf: copy.url) == Data("bytes".utf8))
@@ -46,13 +46,15 @@ struct QuickLookFileTests {
         #expect(!FileManager.default.fileExists(atPath: copy.folder.path))
     }
 
-    @Test func eachCopyHasAFolderOfItsOwn() throws {
+    @Test func eachCopyHasAFolderOfItsOwn() async throws {
         let root = try scratch()
         defer { try? FileManager.default.removeItem(at: root) }
         let original = root.appending(path: "x", directoryHint: .notDirectory)
         try Data("1".utf8).write(to: original)
-        let first = try #require(QuickLookFile.copy(of: original, titled: "Item", as: .data, in: root, process: 1))
-        let second = try #require(QuickLookFile.copy(of: original, titled: "Item", as: .data, in: root, process: 1))
+        let first = try #require(
+            await QuickLookFile.copy(of: original, titled: "Item", as: .data, in: root, process: 1))
+        let second = try #require(
+            await QuickLookFile.copy(of: original, titled: "Item", as: .data, in: root, process: 1))
         #expect(first.folder != second.folder)
 
         first.remove()
@@ -60,11 +62,12 @@ struct QuickLookFileTests {
         #expect(try Data(contentsOf: second.url) == Data("1".utf8))
     }
 
-    @Test func aMissingFileGivesNothingAndLeavesNoFolder() throws {
+    @Test func aMissingFileGivesNothingAndLeavesNoFolder() async throws {
         let root = try scratch()
         defer { try? FileManager.default.removeItem(at: root) }
         let missing = root.appending(path: "nope", directoryHint: .notDirectory)
-        #expect(QuickLookFile.copy(of: missing, titled: "x", as: .data, in: root, process: 7) == nil)
+        let made = await QuickLookFile.copy(of: missing, titled: "x", as: .data, in: root, process: 7)
+        #expect(made == nil)
         let leftovers = (try? FileManager.default.contentsOfDirectory(atPath: root.appending(path: "7").path)) ?? []
         #expect(leftovers.isEmpty)
     }
