@@ -18,10 +18,15 @@ import Testing
     }
 
     private func catalogKeys() throws -> Set<String> {
-        let url = try #require(
-            Words.catalog.url(
-                forResource: "Localizable", withExtension: "strings", subdirectory: nil, localization: "en"))
-        let table = try #require(NSDictionary(contentsOf: url) as? [String: Any])
-        return Set(table.keys.compactMap { $0 as String })
+        var keys = Set<String>()
+        for kind in ["strings", "stringsdict"] {
+            guard
+                let url = Words.catalog.url(
+                    forResource: "Localizable", withExtension: kind, subdirectory: nil, localization: "en")
+            else { continue }
+            let table = try #require(NSDictionary(contentsOf: url) as? [String: Any])
+            keys.formUnion(table.keys)
+        }
+        return keys
     }
 }
