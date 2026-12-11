@@ -149,6 +149,10 @@ enum ItemRequest: Equatable, Sendable {
     case suggest(String, item: String)
     /// What each link of an item names.
     case resolve(item: String, links: [PageLink])
+    /// Adds a pasted picture to the item's attachments. `name` is the file name the paste gave, or empty.
+    case importPicture(item: String, data: Data, mimeType: String, name: String)
+    /// The bytes of the picture `reference` names, for a copy that carries the picture itself.
+    case exportPicture(item: String, reference: String)
 
     init?(body: Any) {
         guard let dictionary = body as? [String: Any], let type = dictionary["type"] as? String,
@@ -163,6 +167,14 @@ enum ItemRequest: Equatable, Sendable {
             let decoded = links.compactMap(PageLink.init(page:))
             guard decoded.count == links.count else { return nil }
             self = .resolve(item: item, links: decoded)
+        case "importPicture":
+            guard let encoded = dictionary["data"] as? String, let data = Data(base64Encoded: encoded),
+                let mimeType = dictionary["mimeType"] as? String, let name = dictionary["name"] as? String
+            else { return nil }
+            self = .importPicture(item: item, data: data, mimeType: mimeType, name: name)
+        case "exportPicture":
+            guard let reference = dictionary["reference"] as? String else { return nil }
+            self = .exportPicture(item: item, reference: reference)
         default:
             return nil
         }
@@ -175,7 +187,7 @@ enum ItemRequest: Equatable, Sendable {
 /// test. `Page/bridge-messages.json` lists the same names, and both sides test against it.
 enum EditorPageFunction: String, CaseIterable, Sendable {
     case load, reload, markdown, flush, format, focus, setHostActive, normalizeLinkAddress, undo, redo
-    case setItem, linksChanged, setSettings, setHeading, showTitle, flushTitle, focusTitle
+    case setItem, linksChanged, setSettings, setHeading, showTitle, flushTitle, focusTitle, insertPictures
 
     /// The page's parameter names, in order.
     ///
@@ -193,6 +205,7 @@ enum EditorPageFunction: String, CaseIterable, Sendable {
         case .setHeading: ["heading"]
         case .showTitle: ["text", "expected"]
         case .focusTitle: ["from", "to"]
+        case .insertPictures: ["pictures", "x", "y"]
         }
     }
 

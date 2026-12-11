@@ -408,6 +408,28 @@
         }
       }
     },
+    "Picture": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Picture"
+          }
+        }
+      }
+    },
+    "Pictures can’t be added to this item.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pictures can’t be added to this item."
+          }
+        }
+      }
+    },
     "Show Formatting Bar": {
       "extractionState": "manual",
       "localizations": {
@@ -617,6 +639,17 @@
         }
       }
     },
+    "That isn’t a picture, so it can’t go in the text.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That isn’t a picture, so it can’t go in the text."
+          }
+        }
+      }
+    },
     "That isn’t an address the editor can link to.": {
       "extractionState": "manual",
       "localizations": {
@@ -701,6 +734,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "The editor stopped unexpectedly, so the last thing you typed in this item might not be saved. Check the item when it shows again."
+          }
+        }
+      }
+    },
+    "The picture is in the item’s attachments, but the editor couldn’t put it in the text.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The picture is in the item’s attachments, but the editor couldn’t put it in the text."
+          }
+        }
+      }
+    },
+    "The picture is in the item’s attachments, but the item closed before it went in the text.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The picture is in the item’s attachments, but the item closed before it went in the text."
+          }
+        }
+      }
+    },
+    "The pictures are in the item’s attachments, but the editor couldn’t put them in the text.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The pictures are in the item’s attachments, but the editor couldn’t put them in the text."
+          }
+        }
+      }
+    },
+    "The pictures are in the item’s attachments, but the item closed before they went in the text.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The pictures are in the item’s attachments, but the item closed before they went in the text."
           }
         }
       }
@@ -855,6 +932,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "This item was deleted, so what you type can’t be saved to it. When it closes, any text you haven’t saved is kept in a file, and you’re told where."
+          }
+        }
+      }
+    },
+    "This picture is larger than %@, so it can’t go in the text. Add it with Add Files instead.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This picture is larger than %@, so it can’t go in the text. Add it with Add Files instead."
           }
         }
       }

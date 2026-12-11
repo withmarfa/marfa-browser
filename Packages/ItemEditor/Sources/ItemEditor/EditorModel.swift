@@ -18,6 +18,8 @@ final class EditorModel {
     private let links: any ItemLinkSource
     private let navigation: NavigationHub
     private let reports: UnkeptTextReports?
+    /// The item's pictures, or `nil` when its document takes none.
+    private let pictures: (any PictureAttaching)?
     @ObservationIgnored private var stopping: Task<Void, Never>?
     @ObservationIgnored private var closing: Task<Void, Never>?
     @ObservationIgnored private var settingsWatch: Task<Void, Never>?
@@ -31,8 +33,11 @@ final class EditorModel {
         self.links = links
         self.navigation = navigation
         self.reports = reports
+        let pictures = document as? any PictureAttaching
+        self.pictures = pictures
         session = EditorSession(document: document, unsavedText: unsavedText, rescue: rescue)
-        controller = EditorPageController(folder: folder, itemID: document.id)
+        controller = EditorPageController(
+            folder: folder, itemID: document.id, picture: { await pictures?.picture(at: $0) })
         wire()
         follow(preferences)
     }
@@ -75,16 +80,115 @@ final class EditorModel {
                 await self?.follow(authored, in: item)
             }
         }
-        handlers.request = { request in
+        handlers.request = { [weak self] request in
             switch request {
             case .suggest(let query, let item):
                 return await links.titles(matching: query, in: item)
             case .resolve(let item, let pageLinks):
                 let answers = await Self.answers(for: pageLinks, in: session.body, item: item, links: links)
                 return ["links": answers.map { ["missing": $0 == .missing] }]
+            case .importPicture(_, let data, let mimeType, let name):
+                return await self?.importPicture(data, mimeType: mimeType, name: name) ?? ["refused": true]
+            case .exportPicture(_, let reference):
+                guard let picture = await self?.pictures?.picture(at: reference) else { return nil }
+                return ["data": picture.data.base64EncodedString(), "mimeType": picture.mimeType]
             }
         }
         controller.handlers = handlers
+        controller.webView.takesPictures = { [weak self] in self?.takesPictures ?? false }
+        controller.webView.dropPictures = { [weak self] files, point in
+            guard let self else { return }
+            Task { await self.dropPictures(files, at: point) }
+        }
+    }
+
+    // MARK: Pictures
+
+    /// Whether pictures can go in the text now.
+    private var takesPictures: Bool { pictures != nil && !leaving && controller.takesPictures }
+
+    /// Adds a pasted picture to the item's attachments, and answers the page with the reference to write into the text,
+    /// or with a refusal the person has been told of, which ends the paste with nothing inserted.
+    func importPicture(_ data: Data, mimeType: String, name: String) async -> [String: Any] {
+        let refused: [String: Any] = ["refused": true]
+        guard mimeType.lowercased().hasPrefix("image/") else {
+            session.pageTrouble(EditorPictures.notAPicture)
+            return refused
+        }
+        guard data.count <= EditorPictures.largest else {
+            session.pageTrouble(EditorPictures.tooLarge)
+            return refused
+        }
+        let fileName = EditorPictures.fileName(name, mimeType: mimeType)
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appending(path: fileName)
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try data.write(to: file)
+        } catch {
+            session.pageTrouble(error.localizedDescription)
+            return refused
+        }
+        guard let picture = await attach(file, mimeType: mimeType) else { return refused }
+        let placed = PlacedPicture(reference: picture.reference, alt: fileName)
+        // The page is locked, and its text saved, once the editor leaves: what it inserts then is not kept.
+        guard !leaving else {
+            tellClosedFirst([placed])
+            return refused
+        }
+        return ["reference": placed.reference]
+    }
+
+    /// Adds dropped pictures to the item's attachments and puts them in the text at `point`.
+    func dropPictures(_ files: [URL], at point: CGPoint) async {
+        var placed: [PlacedPicture] = []
+        for file in files {
+            guard let mimeType = EditorPictures.mimeType(of: file) else {
+                session.pageTrouble(EditorPictures.notAPicture)
+                continue
+            }
+            let size = (try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+            guard size <= EditorPictures.largest else {
+                session.pageTrouble(EditorPictures.tooLarge)
+                continue
+            }
+            if let picture = await attach(file, mimeType: mimeType) {
+                placed.append(PlacedPicture(reference: picture.reference, alt: file.lastPathComponent))
+            }
+        }
+        guard !placed.isEmpty else { return }
+        guard !leaving else { return tellClosedFirst(placed) }
+        if !(await controller.insertPictures(placed, at: point)) {
+            session.pageTrouble(EditorPictures.notPlaced(placed.count))
+        }
+    }
+
+    /// Attaches the picture in `file` to the item, or tells the person why it could not.
+    private func attach(_ file: URL, mimeType: String) async -> AttachedPicture? {
+        guard let pictures else {
+            session.pageTrouble(EditorPictures.notTaken)
+            return nil
+        }
+        do {
+            return try await pictures.attachPicture(file, mimeType: mimeType)
+        } catch let refusal as PictureRefusal {
+            session.pageTrouble(refusal.reason)
+        } catch {
+            session.pageTrouble(error.localizedDescription)
+        }
+        return nil
+    }
+
+    /// Tells the person of pictures attached as the editor left, which are in the item's attachments but not its text,
+    /// with the Markdown that shows them.
+    private func tellClosedFirst(_ placed: [PlacedPicture]) {
+        let item = session.title.isEmpty ? String(localized: "Untitled", bundle: .module) : session.title
+        reports?.tell(
+            UnkeptTextReport(
+                item: item,
+                failures: [.init(name: EditorPart.body.fieldName, reason: EditorPictures.closedFirst(placed.count))],
+                files: [], text: EditorPictures.markdown(of: placed)))
     }
 
     func start() async {

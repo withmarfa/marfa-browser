@@ -58,6 +58,16 @@
           "target": "x"
         }
       ]
+    },
+    "importPicture": {
+      "item": "x",
+      "data": "eA==",
+      "mimeType": "image/png",
+      "name": "x.png"
+    },
+    "exportPicture": {
+      "item": "x",
+      "reference": "x.png"
     }
   },
   "pageFunctions": {
@@ -116,6 +126,10 @@
     },
     "focusTitle": {
       "arguments": ["from", "to"]
+    },
+    "insertPictures": {
+      "arguments": ["pictures", "x", "y"],
+      "answer": true
     }
   }
 }

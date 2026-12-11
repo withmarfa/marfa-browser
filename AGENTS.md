@@ -53,7 +53,7 @@ and `live.yml` runs it weekly and on demand.
 | Suite | Needs | Writes or deletes |
 | --- | --- | --- |
 | `MarfaConnection`: `LiveAccountTests`, `LiveCollectionReadingTests` | `MARFA_API_URL`, `MARFA_API_KEY` | Nothing on the Marfa |
-| `MarfaConnection`: `LiveServerTests`, `LiveOrganisingTests`, `LivePropertyTests`, `LiveBinTests` | The same, and `MARFA_LIVE_DELETES` equal to `MARFA_API_URL` | Items, views and collections they make, for good; and the items `MARFA_LIVE_PARENT`, `MARFA_LIVE_CHILDREN` and `MARFA_LIVE_FILLERS` name |
+| `MarfaConnection`: `LiveServerTests`, `LiveOrganisingTests`, `LivePropertyTests`, `LiveBinTests`, `LivePictureTests` | The same, and `MARFA_LIVE_DELETES` equal to `MARFA_API_URL` | Items, views and collections they make, for good; and the items `MARFA_LIVE_PARENT`, `MARFA_LIVE_CHILDREN` and `MARFA_LIVE_FILLERS` name |
 | `LiveScreens` | `MARFA_API_URL`, `MARFA_API_KEY`, `BROWSER_LIVE_RENDER_DIR` | Nothing on the Marfa; pictures in the folder |
 
 `xcodebuild` passes a variable to the tests only with the `TEST_RUNNER_` prefix; `swift test` passes the plain name.

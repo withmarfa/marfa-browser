@@ -17,6 +17,10 @@ Add a field or a type here only in a pull request that says why more than one pa
 - `ItemListing`: the protocol the shell draws a list from. The data layer implements it over `LiveList`, and over pages
   read one at a time for a saved view and the Bin.
 - `ItemDocument`: the protocol the editor reads and writes one item's title and text through.
+- `PictureAttaching`: a document whose item takes pictures. The data layer attaches each picture as a file item and
+  gives the reference the editor writes into the text.
+- `DroppedFilesAction` (`EnvironmentValues.addDroppedFiles`): a browser window's Add Files for files dropped on it. The
+  editor hands on every drop of files except pictures it puts in the text.
 - `ShellBackend`: what the browser window asks of the data layer beyond listings and documents: types, views and tags,
   item actions, deletes, making items (`ItemMaking`), adding files, search, files, card thumbnails, counts by type and
   the reads an item's page and panel make. `MarfaShellBackend` implements it.

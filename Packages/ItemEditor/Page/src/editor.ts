@@ -8,6 +8,9 @@ import {
 } from '@withmarfa/inkkit'
 import {
   askLinks,
+  exportPicture,
+  importPicture,
+  picturePresentation,
   postToHost,
   suggestItems,
   type EditorMessage,
@@ -15,6 +18,20 @@ import {
   type LinkRef,
 } from './bridge'
 import { ItemLinkStatus } from './links'
+
+/** The app refused a pasted picture and has told the person why. InkKit ends a paste on any refusal but
+ *  `image-unavailable`, so nothing of the paste goes in, and the page tells the app nothing more. */
+export class PictureRefused extends InkKitError {
+  constructor() {
+    super('image-unsupported', 'The app refused the picture.')
+  }
+}
+
+/** A picture to put in the text, by the reference the app attached it under. */
+export interface PlacedPicture {
+  reference: string
+  alt: string
+}
 
 /** A preview that could not be drawn is a diagnostic for the log, not an error in the person's edit. */
 export function isPreviewDiagnostic(error: Error): boolean {
@@ -190,13 +207,24 @@ export class ItemEditor {
         openLink: events.openLink,
         copy: events.copy,
         error(error) {
-          postToHost(hostMessage(error))
+          if (!(error instanceof PictureRefused)) postToHost(hostMessage(error))
         },
       },
       {
-        // No `files` or `images` adapter: an embed or a picture stays the Markdown the item holds, and is saved as
-        // written. Because the wiki link adapter below is set, a link typed in full, such as `[[Note]]`, becomes a
-        // link and is saved as typed.
+        // A pasted picture goes to the app, which adds it to the item's attachments and gives the reference to write
+        // into the text. The app shows each picture from its own scheme. Pictures dropped from Finder the app takes
+        // itself and puts in with `insertPictures`, since InkKit imports only drops that carry HTML. No `files`
+        // adapter: any other embed stays the Markdown the item holds. Because the wiki link adapter below is set, a
+        // link typed in full, such as `[[Note]]`, becomes a link and is saved as typed.
+        images: {
+          presentation: picturePresentation,
+          async importImage(image, context) {
+            const reference = await importPicture(context.documentId, image)
+            if (reference === null) throw new PictureRefused()
+            return { reference }
+          },
+          exportImage: (reference, context) => exportPicture(context.documentId, reference),
+        },
         wikiLinks: {
           // The app matches names against its items; a request the person has typed past is not sent.
           suggest: wikiSuggest,
@@ -374,6 +402,12 @@ export class ItemEditor {
 
   focus() {
     this.engine.focus()
+  }
+
+  /** Puts pictures the app has attached into the text where they were dropped, at `x` and `y` in the page's view.
+   *  Whether they went in: in Markdown source, they do not. */
+  insertPictures(pictures: PlacedPicture[], x: number, y: number, expected = this.generation): boolean {
+    return this.engine.insertImages(pictures, { clientX: x, clientY: y }, expected)
   }
 
   /** Native window activation, forwarded to InkKit, which paints the selection from

@@ -124,6 +124,25 @@ struct Live {
         _ = try await send("POST", "items/\(id)/purge")
     }
 
+    struct ServerEdge: Hashable {
+        let type: String
+        let from: String
+        let to: String
+    }
+
+    /// The edges the server lists for the item, on its first page.
+    func serverEdges(of id: String) async throws -> Set<ServerEdge> {
+        let answer = try JSONSerialization.jsonObject(with: try await send("GET", "items/\(id)/edges"))
+        let edges = (answer as? [String: Any])?["data"] as? [[String: Any]] ?? []
+        return Set(
+            edges.compactMap { edge in
+                guard let type = edge["edge_type"] as? String, let from = edge["from_id"] as? String,
+                    let to = edge["to_id"] as? String
+                else { return nil }
+                return ServerEdge(type: type, from: from, to: to)
+            })
+    }
+
     private struct Failed: Error { let status: Int }
 
     private func send(_ method: String, _ path: String, body: JSONValue? = nil) async throws -> Data {

@@ -164,3 +164,19 @@ say to each other, and both sides test against it.
   text replacement, automatic spelling correction), because it follows the Mac's keyboard settings and knows nothing of
   Markdown. `EditorSettingsTests` fails when WebKit stops offering the setters. The choices hold for every web view in
   the app and are saved in the app's defaults.
+
+## Pictures in the text
+
+- **A picture pasted or dropped on the text is a file item attached to the item** (`PictureAttaching`), made as Add
+  Files makes one, in the copy first, so it works offline. The picture and its `attached-to` edge are queued first, then
+  the page writes the embed, which the body saves as any typing does. Each paste makes a new item.
+- **The embed is `![alt](<title>)`, the picture's title percent-encoded,** because Marfa resolves an embed's name among
+  the item's attachments first, and the copy gives each attachment a title no other attachment of the item has.
+- **The page shows a picture from `marfa-picture://picture/<reference>`** (`PictureSchemeHandler`), which answers only
+  with a picture the copy holds. InkKit's `images` adapter asks the app for each import and export.
+- **The editor refuses with why** a paste that is not a picture, a picture over `EditorPictures.largest`, and an item
+  whose document takes no pictures. A picture attached after its editor started closing stays attached, and the person
+  is told in an `UnkeptTextReport` with the embed to paste.
+- **A drop of files on the text puts pictures in it only while the text takes them** (`EditorWebKitView.fileDrop`).
+  Every other drop of files goes to the window's Add Files (`DroppedFilesAction`), and an item's own window, which has
+  none, refuses it.

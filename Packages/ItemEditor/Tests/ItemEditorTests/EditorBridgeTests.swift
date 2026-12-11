@@ -57,7 +57,7 @@ struct EditorBridgeTests {
 
     @Test func everyRequestForItemsDecodes() throws {
         let items = try entries("items")
-        #expect(items.count == 2)
+        #expect(items.count == 4)
         for (type, fields) in items {
             let body = fields.merging(["type": type]) { _, new in new }
             #expect(ItemRequest(body: body) != nil, "The request \(type) did not decode.")
@@ -66,6 +66,12 @@ struct EditorBridgeTests {
         #expect(ItemRequest(body: suggest) == .suggest("x", item: "x"))
         let resolve = try #require(items["resolve"]).merging(["type": "resolve"]) { _, new in new }
         #expect(ItemRequest(body: resolve) == .resolve(item: "x", links: [PageLink(raw: "[[x]]", target: "x")]))
+        let importPicture = try #require(items["importPicture"]).merging(["type": "importPicture"]) { _, new in new }
+        #expect(
+            ItemRequest(body: importPicture)
+                == .importPicture(item: "x", data: Data("x".utf8), mimeType: "image/png", name: "x.png"))
+        let exportPicture = try #require(items["exportPicture"]).merging(["type": "exportPicture"]) { _, new in new }
+        #expect(ItemRequest(body: exportPicture) == .exportPicture(item: "x", reference: "x.png"))
     }
 
     @Test func theAppCallsExactlyTheFunctionsThePageDefinesWithTheArgumentsItNames() throws {
@@ -80,7 +86,8 @@ struct EditorBridgeTests {
     @Test func everyAnswerOfThePageThatTheAppReadsDecodes() throws {
         let page = try #require(Self.list["pageFunctions"] as? [String: [String: Any]])
         let answered = page.filter { $0.value["answer"] != nil }.map(\.key)
-        #expect(answered == ["flush"], "Each answer the list gives is read by the app.")
+        #expect(Set(answered) == ["flush", "insertPictures"], "Each answer the list gives is read by the app.")
+        #expect(page["insertPictures"]?["answer"] as? Bool == true)
         let answer = page["flush"]?["answer"]
         #expect(HandedOverText(page: answer) == HandedOverText(markdown: "x", generation: 1))
         #expect(HandedOverText(page: ["markdown": "x"]) == nil)

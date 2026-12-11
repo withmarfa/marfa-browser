@@ -91,6 +91,9 @@ enum Words: String, CaseIterable, Sendable {
     case permissionSignInsManage = "permission.signInsManage"
     case permissionWebhooksManage = "permission.webhooksManage"
 
+    // MARK: picture
+    case pictureMissing = "picture.missing"
+
     // MARK: save
     case saveBlockedAncestorUnavailable = "save.blockedAncestorUnavailable"
     case saveBlockedConflictUnresolved = "save.blockedConflictUnresolved"

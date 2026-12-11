@@ -27,6 +27,83 @@ final class EditorWebKitView: WKWebView, TypingSurface {
         !locked && super.performKeyEquivalent(with: event)
     }
 
+    // MARK: Files dropped on the text
+
+    /// What a drop of files does.
+    enum FileDrop: Equatable {
+        /// The pictures go into the text where they are dropped.
+        case pictures
+        /// The files go to the window's Add Files.
+        case addFiles
+        case refused
+    }
+
+    /// Whether pictures dropped now could go in the text.
+    var takesPictures: @MainActor () -> Bool = { false }
+    /// Puts dropped pictures into the text, at a point in the page's view.
+    var dropPictures: @MainActor ([URL], CGPoint) -> Void = { _, _ in }
+    /// What a drop of other files does, or `nil` when the window takes none.
+    var addFiles: DroppedFilesAction?
+    /// What the drag over the view now does, or `nil` for a drag that carries no files, which WebKit takes.
+    private var fileDrop: FileDrop?
+
+    /// What a drop of `files` does: pictures go into the text when it takes them, and any other drop of files goes to
+    /// Add Files.
+    func fileDrop(for files: [URL]) -> FileDrop {
+        if takesPictures(), files.allSatisfy({ EditorPictures.mimeType(of: $0) != nil }) { return .pictures }
+        return addFiles == nil ? .refused : .addFiles
+    }
+
+    private static func files(on pasteboard: NSPasteboard) -> [URL] {
+        pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
+    }
+
+    override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
+        let files = Self.files(on: sender.draggingPasteboard)
+        guard !files.isEmpty else {
+            fileDrop = nil
+            return super.draggingEntered(sender)
+        }
+        fileDrop = fileDrop(for: files)
+        return fileDrop == .refused ? [] : .copy
+    }
+
+    override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation {
+        guard let fileDrop else { return super.draggingUpdated(sender) }
+        return fileDrop == .refused ? [] : .copy
+    }
+
+    override func draggingExited(_ sender: (any NSDraggingInfo)?) {
+        guard fileDrop != nil else { return super.draggingExited(sender) }
+        fileDrop = nil
+    }
+
+    override func prepareForDragOperation(_ sender: any NSDraggingInfo) -> Bool {
+        guard let fileDrop else { return super.prepareForDragOperation(sender) }
+        return fileDrop != .refused
+    }
+
+    override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
+        guard let fileDrop else { return super.performDragOperation(sender) }
+        let files = Self.files(on: sender.draggingPasteboard)
+        switch fileDrop {
+        case .pictures:
+            // The page counts its points from its top left.
+            let point = convert(sender.draggingLocation, from: nil)
+            dropPictures(files, CGPoint(x: point.x, y: isFlipped ? point.y : bounds.height - point.y))
+            return true
+        case .addFiles:
+            return addFiles?(files) ?? false
+        case .refused:
+            return false
+        }
+    }
+
+    override func concludeDragOperation(_ sender: (any NSDraggingInfo)?) {
+        guard fileDrop != nil else { return super.concludeDragOperation(sender) }
+        fileDrop = nil
+    }
+
     // MARK: The pointer over what floats on the text
 
     /// Whether another view of the window is in front of the web view at `point`, in the window's coordinates.
@@ -74,8 +151,11 @@ struct EditorWebView: NSViewRepresentable {
     let controller: EditorPageController
 
     func makeNSView(context: Context) -> NSView {
-        controller.webView
+        controller.webView.addFiles = context.environment.addDroppedFiles
+        return controller.webView
     }
 
-    func updateNSView(_ nsView: NSView, context: Context) {}
+    func updateNSView(_ nsView: NSView, context: Context) {
+        controller.webView.addFiles = context.environment.addDroppedFiles
+    }
 }
