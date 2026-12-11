@@ -19,6 +19,8 @@ export type EditorMessage =
   | { type: 'titleChanged'; text: string }
   /** The title scrolled out of the page's view, or back into it. */
   | { type: 'titleVisibility'; visible: boolean }
+  /** The person pasted files into the text, and some are not pictures, which InkKit leaves out. */
+  | { type: 'notAPicture' }
 
 /** The body's text the page hands over when the app asks (`flush`), with the number of the showing it was typed into,
  *  so text from a showing the app has since replaced is not taken for the newer text. */

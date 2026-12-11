@@ -72,6 +72,8 @@ enum EditorMessage: Equatable, Sendable {
     case titleChanged(String)
     /// The title scrolled out of the page's view, or back into it.
     case titleVisibility(Bool)
+    /// The person pasted files into the text, some of them not pictures, which the page leaves out.
+    case notAPicture
 
     init?(body: Any) {
         guard let dictionary = body as? [String: Any], let type = dictionary["type"] as? String else { return nil }
@@ -113,6 +115,8 @@ enum EditorMessage: Equatable, Sendable {
         case "titleVisibility":
             guard let visible = dictionary["visible"] as? Bool else { return nil }
             self = .titleVisibility(visible)
+        case "notAPicture":
+            self = .notAPicture
         default:
             return nil
         }

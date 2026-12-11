@@ -41,6 +41,18 @@ export function isPreviewDiagnostic(error: Error): boolean {
   )
 }
 
+/** A paste into the text of files only, some of them not pictures. InkKit takes the pictures and leaves the rest out
+ *  without a word, so the app says why. A paste that also carries text is the text, and a paste into the title is not
+ *  the editor's. */
+export function pastesFilesNotPictures(
+  data: DataTransfer | null,
+  target: EventTarget | null,
+): boolean {
+  if (!data || (target instanceof Element && target.closest('textarea'))) return false
+  if (data.getData('text/plain') || data.getData('text/html')) return false
+  return [...data.files].some((file) => !file.type.startsWith('image/'))
+}
+
 /** What the app is told of an error InkKit reports through `events.error`. An input the person made (typing, paste,
  *  drop) that would change folded or not-yet-shown text is refused and dropped by InkKit, which opens the section.
  *  The error carries what the person typed or pasted (`refused`), so the app is told it and keeps it where the person
@@ -246,6 +258,14 @@ export class ItemEditor {
       },
     )
     host.engine.setViewport({ scrollContainer: document.body })
+    root.addEventListener(
+      'paste',
+      (event) => {
+        if (pastesFilesNotPictures(event.clipboardData, event.target))
+          postToHost({ type: 'notAPicture' })
+      },
+      true,
+    )
     return host
   }
 
@@ -406,7 +426,12 @@ export class ItemEditor {
 
   /** Puts pictures the app has attached into the text where they were dropped, at `x` and `y` in the page's view.
    *  Whether they went in: in Markdown source, they do not. */
-  insertPictures(pictures: PlacedPicture[], x: number, y: number, expected = this.generation): boolean {
+  insertPictures(
+    pictures: PlacedPicture[],
+    x: number,
+    y: number,
+    expected = this.generation,
+  ): boolean {
     return this.engine.insertImages(pictures, { clientX: x, clientY: y }, expected)
   }
 

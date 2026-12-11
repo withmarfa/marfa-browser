@@ -3,7 +3,14 @@ import { resolve } from 'node:path'
 import { expect, test } from 'vitest'
 import { InkKitError, type InkKitEditor } from '@withmarfa/inkkit'
 import { askLinks, suggestItems } from '../src/bridge'
-import { ItemEditor, guardedCommand, hostMessage, linkRef, wikiSuggest } from '../src/editor'
+import {
+  ItemEditor,
+  guardedCommand,
+  hostMessage,
+  linkRef,
+  pastesFilesNotPictures,
+  wikiSuggest,
+} from '../src/editor'
 
 type Changes = [string, number][]
 
@@ -137,6 +144,22 @@ test('an input refused for folded text is told to the app with what the person t
     type: 'error',
     message: 'Refused',
   })
+})
+
+test('a paste of files that are not pictures is told to the app, unless it carries text or goes in the title', () => {
+  const paste = (types: string[], text = '') =>
+    ({
+      files: types.map((type) => new File(['x'], 'x', { type })),
+      getData: (format: string) => (format === 'text/plain' ? text : ''),
+    }) as unknown as DataTransfer
+  const body = document.createElement('div')
+  const title = document.createElement('textarea')
+  expect(pastesFilesNotPictures(paste(['text/plain']), body)).toBe(true)
+  expect(pastesFilesNotPictures(paste(['image/png', 'application/pdf']), body)).toBe(true)
+  expect(pastesFilesNotPictures(paste(['image/png']), body)).toBe(false)
+  expect(pastesFilesNotPictures(paste(['application/pdf'], 'notes.pdf'), body)).toBe(false)
+  expect(pastesFilesNotPictures(paste(['application/pdf']), title)).toBe(false)
+  expect(pastesFilesNotPictures(null, body)).toBe(false)
 })
 
 test('a refused edit stays out of the item and reaches the app', async () => {

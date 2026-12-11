@@ -60,6 +60,7 @@ final class EditorModel {
         handlers.changed = { markdown, generation in session.bodyEdited(markdown, generation: generation) }
         handlers.titleChanged = { title in session.titleEdited(title) }
         handlers.hiddenText = { text in session.keepRefusedText(text) }
+        handlers.notAPicture = { session.pageTrouble(EditorPictures.notAPicture) }
         handlers.failed = { _ in
             session.pageTrouble(
                 String(localized: "The editor couldn’t make that change, so your text is as it was.", bundle: .module))
