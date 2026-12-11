@@ -451,8 +451,8 @@ public struct PanelLinks: View {
 /// The headings of an item's text, in the panel: 6 apart, 10 in behind a hairline, with the one in view in primary
 /// words and the rest quiet.
 ///
-/// Each heading steps in by its level below the shallowest heading the text holds, so a text that starts at level 2
-/// starts at the hairline. With `onSelect`, each heading is a button that goes to it.
+/// Each heading steps in by its level below the shallowest heading the text holds, so in a text with no level-1
+/// heading, the level-2 headings sit at the hairline. With `onSelect`, each heading is a button that goes to it.
 public struct Outline: View {
     /// A heading of the text.
     public struct Heading: Hashable, Sendable {
