@@ -112,6 +112,39 @@ struct Live {
         return false
     }
 
+    /// Applies `action` to the item and records why it failed, with what the copy and the server held of it then.
+    ///
+    /// A failure's reason is all `BatchResult` keeps of the error, so it is recorded with the state behind it.
+    @MainActor func expectApplied(
+        _ action: ItemAction, to id: String, by backend: MarfaShellBackend, in copy: WorkingCopy,
+        sourceLocation: SourceLocation = #_sourceLocation
+    ) async {
+        let reasons = await backend.apply(action, to: [id]).failures.map(\.reason)
+        guard !reasons.isEmpty else { return }
+        let held: String
+        do {
+            held = try await copy.items.get(id).map { "\($0.state) at version \($0.version)" } ?? "no row"
+        } catch {
+            held = "a read that threw \(error)"
+        }
+        let waiting: String
+        do {
+            waiting = try await copy.queue.all().filter { $0.itemId == id }
+                .map { "\($0.kind) (\($0.verdict.map { "\($0)" } ?? "unanswered"))" }.joined(separator: ", ")
+        } catch {
+            waiting = "a read that threw \(error)"
+        }
+        let server: String
+        do {
+            server = try await serverItem(id).map { "\($0.state) at version \($0.version)" } ?? "no item"
+        } catch {
+            server = "a read that threw \(error)"
+        }
+        Issue.record(
+            "\(action) of \(id) failed: \(reasons). The copy held \(held), with writes [\(waiting)]; the server held \(server).",
+            sourceLocation: sourceLocation)
+    }
+
     /// Changes the item on the server directly, as another app would, at the version the server holds.
     func serverUpdate(_ id: String, _ properties: JSONObject, version: Int64) async throws {
         let body: JSONValue = .object(["properties": .object(properties), "version": .integer(version)])
@@ -257,19 +290,19 @@ struct LiveServerTests {
         made.append(id)
         #expect(try await live.serverHolds(id) { $0.tier == .feed && $0.properties["title"] == .string(tag) })
 
-        #expect(await backend.apply(.setTier(.library), to: [id]).failures.isEmpty)
+        await live.expectApplied(.setTier(.library), to: id, by: backend, in: copy)
         #expect(try await live.serverHolds(id) { $0.tier == .library })
-        #expect(await backend.apply(.addTag(tag), to: [id]).failures.isEmpty)
+        await live.expectApplied(.addTag(tag), to: id, by: backend, in: copy)
         #expect(try await live.serverHolds(id) { $0.tags.contains(tag) })
-        #expect(await backend.apply(.removeTag(tag), to: [id]).failures.isEmpty)
+        await live.expectApplied(.removeTag(tag), to: id, by: backend, in: copy)
         #expect(try await live.serverHolds(id) { !$0.tags.contains(tag) })
-        #expect(await backend.apply(.archive, to: [id]).failures.isEmpty)
+        await live.expectApplied(.archive, to: id, by: backend, in: copy)
         #expect(try await live.serverHolds(id) { $0.state == .archived })
-        #expect(await backend.apply(.unarchive, to: [id]).failures.isEmpty)
+        await live.expectApplied(.unarchive, to: id, by: backend, in: copy)
         #expect(try await live.serverHolds(id) { $0.state == .active })
-        #expect(await backend.apply(.moveToBin, to: [id]).failures.isEmpty)
+        await live.expectApplied(.moveToBin, to: id, by: backend, in: copy)
         #expect(try await live.serverHolds(id) { $0.state == .trashed })
-        #expect(await backend.apply(.restore, to: [id]).failures.isEmpty)
+        await live.expectApplied(.restore, to: id, by: backend, in: copy)
         #expect(try await live.serverHolds(id) { $0.state == .active })
 
         let file = folder.appending(path: "\(tag).txt")
@@ -579,7 +612,7 @@ struct LivePropertyTests {
             #expect(await backend.setProperty("body", to: .string(body), of: id, readAt: first.version) == .saved)
             #expect(try await live.serverHolds(id) { sameBytes(string(of: $0.properties["body"]), body) })
             let tag = "s321-live-\(UUID().uuidString.prefix(8).lowercased())"
-            #expect(await backend.apply(.addTag(tag), to: [id]).failures.isEmpty)
+            await live.expectApplied(.addTag(tag), to: id, by: backend, in: copy)
             #expect(try await live.serverHolds(id) { $0.tags.contains(tag) })
             let read = try #require(try await live.serverItem(id))
 
@@ -695,7 +728,7 @@ struct LiveBinTests {
 
             // Restore, from a copy that does not hold the item, queues a restore by id that reaches the Marfa.
             #expect(try await copy.items.get(late) == nil)
-            #expect(await backend.apply(.restore, to: [late]).failures.isEmpty)
+            await live.expectApplied(.restore, to: late, by: backend, in: copy)
             _ = await keeper.sendNow()
             #expect(try await live.serverHolds(late) { $0.state == .active })
         } catch {
