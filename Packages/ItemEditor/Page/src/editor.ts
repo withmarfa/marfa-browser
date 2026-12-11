@@ -261,8 +261,14 @@ export class ItemEditor {
     root.addEventListener(
       'paste',
       (event) => {
-        if (pastesFilesNotPictures(event.clipboardData, event.target))
-          postToHost({ type: 'notAPicture' })
+        const data = event.clipboardData
+        if (!pastesFilesNotPictures(data, event.target)) return
+        postToHost({ type: 'notAPicture' })
+        // With no picture to put in, InkKit would replace the selection with nothing.
+        if (![...(data?.files ?? [])].some((file) => file.type.startsWith('image/'))) {
+          event.preventDefault()
+          event.stopPropagation()
+        }
       },
       true,
     )

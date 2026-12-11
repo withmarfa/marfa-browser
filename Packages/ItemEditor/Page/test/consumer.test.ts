@@ -162,6 +162,31 @@ test('a paste of files that are not pictures is told to the app, unless it carri
   expect(pastesFilesNotPictures(null, body)).toBe(false)
 })
 
+test('a paste of only files that are not pictures leaves the selected text alone', async () => {
+  const posted: unknown[] = []
+  window.webkit = { messageHandlers: { host: { postMessage: (message) => posted.push(message) } } }
+  try {
+    await withEditor('One two\n', async (editor) => {
+      const engine = engineOf(editor)
+      engine.selectTextRange(
+        { snapshotId: engine.textSnapshot(1).snapshotId, from: 0, to: 3 },
+        { focus: true },
+      )
+      const event = new Event('paste', { bubbles: true, cancelable: true })
+      const files = [new File(['x'], 'notes.txt', { type: 'text/plain' })]
+      Object.defineProperty(event, 'clipboardData', {
+        value: { files, types: ['Files'], getData: () => '' },
+      })
+      document.querySelector('.ProseMirror')?.dispatchEvent(event)
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      expect(editor.snapshot().text).toBe('One two\n')
+      expect(posted).toContainEqual({ type: 'notAPicture' })
+    })
+  } finally {
+    delete window.webkit
+  }
+})
+
 test('a refused edit stays out of the item and reaches the app', async () => {
   const posted: unknown[] = []
   window.webkit = { messageHandlers: { host: { postMessage: (message) => posted.push(message) } } }
