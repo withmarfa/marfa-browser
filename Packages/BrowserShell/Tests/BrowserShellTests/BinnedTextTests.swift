@@ -107,7 +107,7 @@ struct BinnedTextTests {
             types: TypeNames([TypeEntry(id: "core.note", label: "Note", plural: "Notes")]),
             actions: ItemPageActions(
                 close: {}, restore: {}, setTier: { _ in }, setArchived: { _ in }, setFavourite: { _ in true },
-                openItem: nil, copyLink: {}, openInWindow: nil, moveToBin: nil),
+                openItem: nil, copyLink: {}, openInWindow: nil, moveToBin: nil, fileCommands: ItemFileCommands()),
             editing: PanelEditing(
                 backend: backend,
                 properties: PropertyEditModel(

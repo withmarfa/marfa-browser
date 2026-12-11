@@ -16,6 +16,7 @@ extension ShellModel {
     ///
     /// A menu item that cannot run is dimmed. The palette's list with no words leaves such a command out.
     func isEnabled(_ command: BrowserCommand) -> Bool {
+        if let enabled = fileCommands.isEnabled(command) { return enabled }
         if let windowItem { return isEnabled(command, inWindowOf: windowItem) }
         let hasTargets = targetCount > 0
         let single = targetCount == 1
@@ -49,7 +50,7 @@ extension ShellModel {
     /// Runs the command, if it can run now.
     func perform(_ command: BrowserCommand) {
         guard isEnabled(command) else { return }
-        if handOverFromItemWindow(command) { return }
+        if handOverFromItemWindow(command) || fileCommands.perform(command) { return }
         switch command {
         case .back: back()
         case .forward: forward()

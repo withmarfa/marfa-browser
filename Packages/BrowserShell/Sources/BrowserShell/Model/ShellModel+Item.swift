@@ -25,6 +25,8 @@ struct ItemPageActions {
     var moveToBin: (@MainActor @Sendable () -> Void)?
     /// Asks the question that deleting an item in the Bin for good asks.
     var deleteForGood: (@MainActor @Sendable () -> Void)?
+    /// What the page tells the file it shows, and what Open With, Save a Copy and Print act on.
+    var fileCommands: ItemFileCommands
 }
 
 extension ItemPageActions {
@@ -77,7 +79,8 @@ extension ShellModel {
             shareLink: shareLink(of: id),
             openInWindow: openInWindow,
             moveToBin: { [self] in deletes.requestMoveToBin([id]) },
-            deleteForGood: { [self] in deletes.requestPurge([id]) }
+            deleteForGood: { [self] in deletes.requestPurge([id]) },
+            fileCommands: fileCommands
         )
         if windowItem != nil {
             actions.openInWindow = nil
