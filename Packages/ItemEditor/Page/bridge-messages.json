@@ -13,7 +13,16 @@
     },
     "changed": {
       "markdown": "x",
-      "generation": 1
+      "generation": 1,
+      "sequence": 1
+    },
+    "spliced": {
+      "generation": 1,
+      "sequence": 1,
+      "length": 1,
+      "start": 0,
+      "removed": 0,
+      "inserted": "x"
     },
     "state": {
       "marks": ["bold"],
@@ -71,12 +80,20 @@
       "arguments": [],
       "testOnly": true
     },
+    "replaceSource": {
+      "arguments": ["text", "expected"],
+      "testOnly": true
+    },
     "flush": {
-      "arguments": ["expected"],
+      "arguments": ["expected", "sequence"],
       "answer": {
         "markdown": "x",
-        "generation": 1
+        "generation": 1,
+        "sequence": 1
       }
+    },
+    "resendText": {
+      "arguments": ["expected"]
     },
     "format": {
       "arguments": ["command", "arg", "expected"]

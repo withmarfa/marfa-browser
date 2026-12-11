@@ -13,8 +13,13 @@ import {
   type EditorMessage,
   type HandedOver,
   type LinkRef,
+  type TextReport,
 } from './bridge'
 import { ItemLinkStatus } from './links'
+import { splice } from './page-text'
+
+/** How many showings the page replaced it keeps the last text of, for an app that asks again. The app remembers as many. */
+const replacedKept = 8
 
 /** A preview that could not be drawn is a diagnostic for the log, not an error in the person's edit. */
 export function isPreviewDiagnostic(error: Error): boolean {
@@ -79,7 +84,7 @@ export type FormatCommand =
   | 'deleteColumn'
   | 'alignColumn'
 export interface EditorEvents {
-  changed(text: string, generation: number): void
+  changed(report: TextReport): void
   stateChanged(state: CaretState): void
   openLink(href: string): void
   copy(text: string): void
@@ -158,7 +163,11 @@ export class ItemEditor {
   private generation = 0
   private item = ''
   private links!: ItemLinkStatus
+  /** The text the app was last told of in this showing, and the number of that report. */
   private reported = ''
+  private sequence = 0
+  /** The last text the app was told of in each showing the page replaced, and the number of that report. */
+  private replaced = new Map<number, { text: string; sequence: number }>()
   private original = ''
   private pendingChanged?: { text: string; generation: number }
   private replacement = 0
@@ -298,9 +307,61 @@ export class ItemEditor {
   private flushChanges() {
     const pending = this.pendingChanged
     this.pendingChanged = undefined
-    if (!pending) return
-    if (pending.generation === this.generation) this.reported = pending.text
-    this.events.changed(pending.text, pending.generation)
+    // A change from a showing the page has since replaced is in the text `replace` reported before it loaded.
+    if (pending?.generation === this.generation) this.report(pending.text)
+  }
+
+  /** Tells the app of `text`, the showing's text now, as the change from the text it was last told of. */
+  private report(text: string) {
+    if (text === this.reported) return
+    const change = splice(this.reported, text)
+    this.reported = text
+    this.events.changed({
+      type: 'spliced',
+      generation: this.generation,
+      sequence: ++this.sequence,
+      length: text.length,
+      ...change,
+    })
+  }
+
+  /** Sends the whole text of showing `expected`, for an app that could not apply a change it was sent. For a showing
+   *  the page has replaced, that is the last text it told the app of, if it still keeps it. */
+  resendText(expected: number) {
+    const resend = () => {
+      if (expected !== this.generation) {
+        const last = this.replaced.get(expected)
+        if (last)
+          this.events.changed({
+            type: 'changed',
+            markdown: last.text,
+            generation: expected,
+            sequence: last.sequence,
+          })
+        return
+      }
+      try {
+        const { text } = this.snapshot(expected)
+        if (this.pendingChanged?.generation === expected) this.pendingChanged = undefined
+        this.reported = text
+        this.events.changed({
+          type: 'changed',
+          markdown: text,
+          generation: expected,
+          sequence: ++this.sequence,
+        })
+      } catch (error) {
+        if (
+          error instanceof InkKitError &&
+          (error.code === 'composition' || error.code === 'operation-pending')
+        ) {
+          setTimeout(resend, 50)
+          return
+        }
+        throw error
+      }
+    }
+    resend()
   }
 
   private replace(text: string, generation: number, editable: boolean, reload: boolean) {
@@ -311,17 +372,19 @@ export class ItemEditor {
       try {
         this.flushChanges()
         // Text the person typed that was not reported yet goes to the app before the page takes other text.
-        if (this.generation) {
-          const previous = this.snapshot()
-          if (previous.text !== this.reported)
-            this.events.changed(previous.text, previous.generation)
-        }
+        if (this.generation) this.report(this.snapshot().text)
         const input = { documentId, generation, format: 'md' as const, text }
         if (reload) this.engine.reloadDocument(input)
         else this.engine.loadDocument(input)
         this.engine.setEditable(editable)
+        if (this.generation) {
+          this.replaced.set(this.generation, { text: this.reported, sequence: this.sequence })
+          for (const kept of this.replaced.keys())
+            if (kept <= this.generation - replacedKept) this.replaced.delete(kept)
+        }
         this.generation = generation
         this.reported = text
+        this.sequence = 0
         this.original = text
         if (!reload) window.scrollTo(0, 0)
       } catch (error) {
@@ -361,15 +424,23 @@ export class ItemEditor {
     return snapshot.text === this.original ? null : snapshot.text
   }
 
-  /** The text not yet reported, with the showing it was typed into, or null when the app already has it. */
-  flush(expected = this.generation): HandedOver | null {
+  /** Replaces the whole text as one step the person can undo, as an edit does. For tests. */
+  replaceSource(text: string, expected = this.generation): boolean {
+    return this.engine.replaceSource(text, expected)
+  }
+
+  /** The whole text, with the showing it was typed into, or null when the app holds it already: when nothing was typed
+   *  since the report the app last applied, numbered `sequence`. */
+  flush(expected = this.generation, sequence = this.sequence): HandedOver | null {
     // A later load or reload reported this generation's text before it replaced it.
     if (expected < this.generation) return null
     const { text, generation } = this.snapshot(expected)
     if (this.pendingChanged?.generation === expected) this.pendingChanged = undefined
-    if (text === this.reported) return null
-    this.reported = text
-    return { markdown: text, generation }
+    if (text !== this.reported) {
+      this.reported = text
+      this.sequence++
+    } else if (sequence === this.sequence) return null
+    return { markdown: text, generation, sequence: this.sequence }
   }
 
   focus() {

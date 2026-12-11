@@ -121,9 +121,9 @@ struct EditorPageTests {
             """
             const flush = window.editor.flush
             window.flushed = new Promise((flushed) => { window.markFlushed = flushed })
-            window.editor.flush = (expected) => {
+            window.editor.flush = (expected, sequence) => {
               window.editor.format('taskList', null, expected)
-              const answer = flush(expected)
+              const answer = flush(expected, sequence)
               window.markFlushed(true)
               return new Promise((answered) => { window.answerFlush = () => answered(answer) })
             }
@@ -198,9 +198,9 @@ struct EditorPageTests {
         try await run(
             """
             const flush = window.editor.flush
-            window.editor.flush = (expected) => {
+            window.editor.flush = (expected, sequence) => {
               window.editor.format('taskList', null, expected)
-              return flush(expected)
+              return flush(expected, sequence)
             }
             """)
         _ = await editor.flush(.body)
