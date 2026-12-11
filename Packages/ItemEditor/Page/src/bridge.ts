@@ -1,5 +1,5 @@
 import { canOpenLink } from '@withmarfa/inkkit'
-import type { CaretState } from './editor'
+import type { CaretState, LeftOut, PlacedPicture } from './editor'
 
 /** What the page says to the app, through the `host` message handler. `bridge-messages.json` lists each message with a
  *  minimal valid body, and both the page's tests and the app's read it. */
@@ -19,8 +19,11 @@ export type EditorMessage =
   | { type: 'titleChanged'; text: string }
   /** The title scrolled out of the page's view, or back into it. */
   | { type: 'titleVisibility'; visible: boolean }
-  /** The person pasted files into the text, and some are not pictures, which InkKit leaves out. */
-  | { type: 'notAPicture' }
+  /** The person pasted files into the text that do not go in, and why. With `notAPicture`, the pictures among them
+   *  still go in. */
+  | { type: 'filesLeftOut'; reason: LeftOut }
+  /** A paste or a drop ended with these pictures in the item's attachments but not in its text. */
+  | { type: 'picturesNotPlaced'; pictures: PlacedPicture[] }
 
 /** The body's text the page hands over when the app asks (`flush`), with the number of the showing it was typed into,
  *  so text from a showing the app has since replaced is not taken for the newer text. */
@@ -44,8 +47,16 @@ export interface LinkRef {
 export type ItemRequest =
   | { type: 'suggest'; query: string; item: string }
   | { type: 'resolve'; item: string; links: LinkRef[] }
-  /** Adds a pasted picture to the item's attachments. `name` is the file name the paste gave, or empty. */
-  | { type: 'importPicture'; item: string; data: string; mimeType: string; name: string }
+  /** Adds a pasted picture to the item's attachments. `name` is the file name the paste gave, or empty. `earlier` are
+   *  the pictures the same paste attached before it, which a refusal leaves out of the text. */
+  | {
+      type: 'importPicture'
+      item: string
+      data: string
+      mimeType: string
+      name: string
+      earlier: PlacedPicture[]
+    }
   /** The bytes of the picture `reference` names, for a copy that carries the picture itself. */
   | { type: 'exportPicture'; item: string; reference: string }
 
@@ -122,10 +133,12 @@ export function fromBase64(text: string): Uint8Array {
 }
 
 /** Asks the app to add a pasted picture to the item's attachments. The reference to write into the text, or null when
- *  the app refused the picture and has told the person why. Throws when the app gives no answer the page can read. */
+ *  the app refused the picture and has told the person why, and of the `earlier` pictures of the same paste. Throws
+ *  when the app gives no answer the page can read. */
 export async function importPicture(
   item: string,
   image: { bytes: Uint8Array; mimeType: string; filename?: string },
+  earlier: PlacedPicture[],
 ): Promise<string | null> {
   const answer: unknown = await window.webkit?.messageHandlers?.items?.postMessage({
     type: 'importPicture',
@@ -133,6 +146,7 @@ export async function importPicture(
     data: toBase64(image.bytes),
     mimeType: image.mimeType,
     name: image.filename ?? '',
+    earlier,
   })
   if (answer && typeof answer === 'object') {
     const { reference, refused } = answer as { reference?: unknown; refused?: unknown }

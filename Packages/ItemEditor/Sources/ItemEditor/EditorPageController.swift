@@ -18,7 +18,8 @@ struct EditorPageHandlers {
     /// The person changed the title in the page's field.
     var titleChanged: @MainActor (_ title: String) -> Void = { _ in }
     var hiddenText: @MainActor (_ text: String) -> Void = { _ in }
-    var notAPicture: @MainActor () -> Void = {}
+    var filesLeftOut: @MainActor (EditorPictures.LeftOut) -> Void = { _ in }
+    var picturesNotPlaced: @MainActor ([PlacedPicture]) -> Void = { _ in }
     var failed: @MainActor (_ message: String) -> Void = { _ in }
     var pageLost: @MainActor () -> Void = {}
     var openItemLink: @MainActor (_ item: String, _ link: PageLink) -> Void = { _, _ in }
@@ -587,8 +588,10 @@ public final class EditorPageController: NSObject, EditorPageDriving {
             NSPasteboard.general.setString(text, forType: .string)
         case .hiddenText(let text):
             handlers.hiddenText(text)
-        case .notAPicture:
-            handlers.notAPicture()
+        case .filesLeftOut(let reason):
+            handlers.filesLeftOut(reason)
+        case .picturesNotPlaced(let pictures):
+            handlers.picturesNotPlaced(pictures)
         case .error(let message):
             handlers.failed(message)
         case .diagnostic:

@@ -72,8 +72,10 @@ enum EditorMessage: Equatable, Sendable {
     case titleChanged(String)
     /// The title scrolled out of the page's view, or back into it.
     case titleVisibility(Bool)
-    /// The person pasted files into the text, some of them not pictures, which the page leaves out.
-    case notAPicture
+    /// The person pasted files into the text that stay out of it, and why.
+    case filesLeftOut(EditorPictures.LeftOut)
+    /// A paste or a drop ended with these pictures in the item's attachments but not in its text.
+    case picturesNotPlaced([PlacedPicture])
 
     init?(body: Any) {
         guard let dictionary = body as? [String: Any], let type = dictionary["type"] as? String else { return nil }
@@ -115,8 +117,13 @@ enum EditorMessage: Equatable, Sendable {
         case "titleVisibility":
             guard let visible = dictionary["visible"] as? Bool else { return nil }
             self = .titleVisibility(visible)
-        case "notAPicture":
-            self = .notAPicture
+        case "filesLeftOut":
+            guard let reason = (dictionary["reason"] as? String).flatMap(EditorPictures.LeftOut.init(rawValue:))
+            else { return nil }
+            self = .filesLeftOut(reason)
+        case "picturesNotPlaced":
+            guard let pictures = PlacedPicture.list(dictionary["pictures"]) else { return nil }
+            self = .picturesNotPlaced(pictures)
         default:
             return nil
         }
@@ -153,8 +160,9 @@ enum ItemRequest: Equatable, Sendable {
     case suggest(String, item: String)
     /// What each link of an item names.
     case resolve(item: String, links: [PageLink])
-    /// Adds a pasted picture to the item's attachments. `name` is the file name the paste gave, or empty.
-    case importPicture(item: String, data: Data, mimeType: String, name: String)
+    /// Adds a pasted picture to the item's attachments. `name` is the file name the paste gave, or empty. `earlier` are
+    /// the pictures the same paste attached before it, which a refusal leaves out of the text.
+    case importPicture(item: String, data: Data, mimeType: String, name: String, earlier: [PlacedPicture])
     /// The bytes of the picture `reference` names, for a copy that carries the picture itself.
     case exportPicture(item: String, reference: String)
 
@@ -173,9 +181,10 @@ enum ItemRequest: Equatable, Sendable {
             self = .resolve(item: item, links: decoded)
         case "importPicture":
             guard let encoded = dictionary["data"] as? String, let data = Data(base64Encoded: encoded),
-                let mimeType = dictionary["mimeType"] as? String, let name = dictionary["name"] as? String
+                let mimeType = dictionary["mimeType"] as? String, let name = dictionary["name"] as? String,
+                let earlier = PlacedPicture.list(dictionary["earlier"])
             else { return nil }
-            self = .importPicture(item: item, data: data, mimeType: mimeType, name: name)
+            self = .importPicture(item: item, data: data, mimeType: mimeType, name: name, earlier: earlier)
         case "exportPicture":
             guard let reference = dictionary["reference"] as? String else { return nil }
             self = .exportPicture(item: item, reference: reference)

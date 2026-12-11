@@ -44,7 +44,17 @@
     "titleVisibility": {
       "visible": true
     },
-    "notAPicture": {}
+    "filesLeftOut": {
+      "reason": "notAPicture"
+    },
+    "picturesNotPlaced": {
+      "pictures": [
+        {
+          "reference": "x.png",
+          "alt": "x"
+        }
+      ]
+    }
   },
   "items": {
     "suggest": {
@@ -64,7 +74,13 @@
       "item": "x",
       "data": "eA==",
       "mimeType": "image/png",
-      "name": "x.png"
+      "name": "x.png",
+      "earlier": [
+        {
+          "reference": "y.png",
+          "alt": "y"
+        }
+      ]
     },
     "exportPicture": {
       "item": "x",

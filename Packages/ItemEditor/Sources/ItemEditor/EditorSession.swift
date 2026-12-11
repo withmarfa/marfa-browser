@@ -172,6 +172,8 @@ final class EditorSession {
     private(set) var hasTitleField = true
     /// Whether text typed since a save became a copy is kept in a file instead of going to the item.
     var holdsTextOfACopy: Bool { states.values.contains { $0.copy != nil } }
+    /// Whether text typed into the body goes to a file, because a save of it was kept as a copy.
+    var holdsBodyForACopy: Bool { states[.body]?.copy != nil }
     /// The title, as the person has it in the field.
     var title = "" {
         didSet {

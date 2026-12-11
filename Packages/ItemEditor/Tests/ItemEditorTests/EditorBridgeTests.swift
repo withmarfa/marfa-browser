@@ -22,7 +22,7 @@ struct EditorBridgeTests {
 
     @Test func everyMessageOfThePageDecodes() throws {
         let host = try entries("host")
-        #expect(host.count == 12)
+        #expect(host.count == 13)
         for (type, fields) in host {
             let body = fields.merging(["type": type]) { _, new in new }
             #expect(EditorMessage(body: body) != nil, "The message \(type) did not decode.")
@@ -45,7 +45,8 @@ struct EditorBridgeTests {
         #expect(try message("copy") == .copy("x"))
         #expect(try message("titleChanged") == .titleChanged("x"))
         #expect(try message("titleVisibility") == .titleVisibility(true))
-        #expect(try message("notAPicture") == .notAPicture)
+        #expect(try message("filesLeftOut") == .filesLeftOut(.notAPicture))
+        #expect(try message("picturesNotPlaced") == .picturesNotPlaced([PlacedPicture(reference: "x.png", alt: "x")]))
         #expect(
             try message("state")
                 == .state(
@@ -70,7 +71,9 @@ struct EditorBridgeTests {
         let importPicture = try #require(items["importPicture"]).merging(["type": "importPicture"]) { _, new in new }
         #expect(
             ItemRequest(body: importPicture)
-                == .importPicture(item: "x", data: Data("x".utf8), mimeType: "image/png", name: "x.png"))
+                == .importPicture(
+                    item: "x", data: Data("x".utf8), mimeType: "image/png", name: "x.png",
+                    earlier: [PlacedPicture(reference: "y.png", alt: "y")]))
         let exportPicture = try #require(items["exportPicture"]).merging(["type": "exportPicture"]) { _, new in new }
         #expect(ItemRequest(body: exportPicture) == .exportPicture(item: "x", reference: "x.png"))
     }

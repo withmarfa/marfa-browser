@@ -48,12 +48,19 @@ const host: Samples<EditorMessage> = {
   copy: { text: 'x' },
   titleChanged: { text: 'x' },
   titleVisibility: { visible: true },
-  notAPicture: {},
+  filesLeftOut: { reason: 'notAPicture' },
+  picturesNotPlaced: { pictures: [{ reference: 'x.png', alt: 'x' }] },
 }
 const items: Samples<ItemRequest> = {
   suggest: { query: 'x', item: 'x' },
   resolve: { item: 'x', links: [{ raw: '[[x]]', target: 'x' }] },
-  importPicture: { item: 'x', data: 'eA==', mimeType: 'image/png', name: 'x.png' },
+  importPicture: {
+    item: 'x',
+    data: 'eA==',
+    mimeType: 'image/png',
+    name: 'x.png',
+    earlier: [{ reference: 'y.png', alt: 'y' }],
+  },
   exportPicture: { item: 'x', reference: 'x.png' },
 }
 

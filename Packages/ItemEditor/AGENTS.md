@@ -175,9 +175,13 @@ say to each other, and both sides test against it.
   the item has.
 - **The page shows a picture from `marfa-picture://picture/<reference>`** (`PictureSchemeHandler`), which answers only
   with a picture the copy holds. InkKit's `images` adapter asks the app for each import and export.
-- **The editor refuses with why** a paste that is not a picture, a picture over `EditorPictures.largest`, and an item
-  whose document takes no pictures. A picture attached after its editor started closing stays attached, and the person
-  is told in an `UnkeptTextReport` with the embed to paste.
+- **The editor refuses with why, before it attaches anything,** a file that is not a picture, a paste into a code
+  block or the Markdown source, an item whose document takes no pictures, and text not saved to the item (in the Bin,
+  deleted, or held for a copy). Marfa limits no picture's size; a paste's limit (`largestPaste`) is the most base64 one
+  JavaScript string holds.
+- **A picture attached but left out of the text is told of with the embed to paste** (`UnkeptTextReport`), as when
+  InkKit ends a paste at a refusal or as the editor leaves. Each import names the paste's earlier pictures
+  (`earlier`), and the page names any missing from the text when the paste ends (`picturesNotPlaced`).
 - **A drop of files on the text puts pictures in it only while the text takes them** (`EditorWebKitView.fileDrop`).
   Every other drop of files goes to the window's Add Files (`DroppedFilesAction`), and an item's own window, which has
   none, refuses it.

@@ -60,7 +60,8 @@ final class EditorModel {
         handlers.changed = { markdown, generation in session.bodyEdited(markdown, generation: generation) }
         handlers.titleChanged = { title in session.titleEdited(title) }
         handlers.hiddenText = { text in session.keepRefusedText(text) }
-        handlers.notAPicture = { session.pageTrouble(EditorPictures.notAPicture) }
+        handlers.filesLeftOut = { session.pageTrouble($0.words) }
+        handlers.picturesNotPlaced = { [weak self] in self?.tellNotPlaced($0) }
         handlers.failed = { _ in
             session.pageTrouble(
                 String(localized: "The editor couldn’t make that change, so your text is as it was.", bundle: .module))
@@ -88,8 +89,9 @@ final class EditorModel {
             case .resolve(let item, let pageLinks):
                 let answers = await Self.answers(for: pageLinks, in: session.body, item: item, links: links)
                 return ["links": answers.map { ["missing": $0 == .missing] }]
-            case .importPicture(_, let data, let mimeType, let name):
-                return await self?.importPicture(data, mimeType: mimeType, name: name) ?? ["refused": true]
+            case .importPicture(_, let data, let mimeType, let name, let earlier):
+                return await self?.importPicture(data, mimeType: mimeType, name: name, earlier: earlier)
+                    ?? ["refused": true]
             case .exportPicture(_, let reference):
                 guard let picture = await self?.pictures?.picture(at: reference) else { return nil }
                 return ["data": picture.data.base64EncodedString(), "mimeType": picture.mimeType]
@@ -105,19 +107,29 @@ final class EditorModel {
 
     // MARK: Pictures
 
-    /// Whether pictures can go in the text now.
+    /// Whether a drop of files on the text goes to the editor now: it then puts pictures in, or says why it can't.
     private var takesPictures: Bool { pictures != nil && !leaving && controller.takesPictures }
 
     /// Adds a pasted picture to the item's attachments, and answers the page with the reference to write into the text,
-    /// or with a refusal the person has been told of, which ends the paste with nothing inserted.
-    func importPicture(_ data: Data, mimeType: String, name: String) async -> [String: Any] {
+    /// or with a refusal the person has been told of, which ends the paste with nothing more inserted.
+    ///
+    /// - Parameter earlier: The pictures the same paste attached before this one, which a refusal leaves out of the
+    ///   text, so the person is told of them with the Markdown that shows them.
+    func importPicture(_ data: Data, mimeType: String, name: String, earlier: [PlacedPicture]) async -> [String: Any] {
         let refused: [String: Any] = ["refused": true]
-        guard mimeType.lowercased().hasPrefix("image/") else {
-            session.pageTrouble(EditorPictures.notAPicture)
+        // The page is locked, and its text saved, once the editor leaves: what it inserts then is not kept.
+        guard !leaving else {
+            tellNotPlaced(earlier)
             return refused
         }
-        guard data.count <= EditorPictures.largest else {
-            session.pageTrouble(EditorPictures.tooLarge)
+        let reason =
+            pictures == nil
+            ? EditorPictures.notTaken
+            : EditorPictures.refusal(for: session)
+                ?? (mimeType.lowercased().hasPrefix("image/") ? nil : EditorPictures.notAPicture)
+        if let reason {
+            session.pageTrouble(reason)
+            tellNotPlaced(earlier)
             return refused
         }
         let fileName = EditorPictures.fileName(name, mimeType: mimeType)
@@ -129,39 +141,40 @@ final class EditorModel {
             try data.write(to: file)
         } catch {
             session.pageTrouble(error.localizedDescription)
+            tellNotPlaced(earlier)
             return refused
         }
-        guard let picture = await attach(file, mimeType: mimeType) else { return refused }
+        guard let picture = await attach(file, mimeType: mimeType) else {
+            tellNotPlaced(earlier)
+            return refused
+        }
         let placed = PlacedPicture(reference: picture.reference, alt: fileName)
-        // The page is locked, and its text saved, once the editor leaves: what it inserts then is not kept.
         guard !leaving else {
-            tellClosedFirst([placed])
+            tellNotPlaced(earlier + [placed])
             return refused
         }
         return ["reference": placed.reference]
     }
 
-    /// Adds dropped pictures to the item's attachments and puts them in the text at `point`.
+    /// Adds dropped pictures to the item's attachments and puts them in the text at `point`, or says why it can't.
+    ///
+    /// A drop with a file that is not a picture attaches nothing.
     func dropPictures(_ files: [URL], at point: CGPoint) async {
+        let pictures = files.compactMap { file in EditorPictures.mimeType(of: file).map { (file, $0) } }
+        guard pictures.count == files.count else { return session.pageTrouble(EditorPictures.notAPicture) }
+        let reason = self.pictures == nil ? EditorPictures.notTaken : EditorPictures.refusal(for: session)
+        if let reason { return session.pageTrouble(reason) }
         var placed: [PlacedPicture] = []
-        for file in files {
-            guard let mimeType = EditorPictures.mimeType(of: file) else {
-                session.pageTrouble(EditorPictures.notAPicture)
-                continue
-            }
-            let size = (try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
-            guard size <= EditorPictures.largest else {
-                session.pageTrouble(EditorPictures.tooLarge)
-                continue
-            }
+        for (file, mimeType) in pictures where !leaving {
             if let picture = await attach(file, mimeType: mimeType) {
                 placed.append(PlacedPicture(reference: picture.reference, alt: file.lastPathComponent))
             }
         }
         guard !placed.isEmpty else { return }
-        guard !leaving else { return tellClosedFirst(placed) }
-        if !(await controller.insertPictures(placed, at: point)) {
-            session.pageTrouble(EditorPictures.notPlaced(placed.count))
+        if leaving {
+            tellNotPlaced(placed)
+        } else if !(await controller.insertPictures(placed, at: point)) {
+            tellNotPlaced(placed)
         }
     }
 
@@ -181,15 +194,17 @@ final class EditorModel {
         return nil
     }
 
-    /// Tells the person of pictures attached as the editor left, which are in the item's attachments but not its text,
-    /// with the Markdown that shows them.
-    private func tellClosedFirst(_ placed: [PlacedPicture]) {
+    /// Tells the person of pictures that are in the item's attachments but not its text, with the Markdown that shows
+    /// them, to paste.
+    private func tellNotPlaced(_ placed: [PlacedPicture]) {
+        guard !placed.isEmpty else { return }
+        let reason = leaving ? EditorPictures.closedFirst(placed.count) : EditorPictures.notPlaced(placed.count)
+        guard let reports else { return session.pageTrouble(reason) }
         let item = session.title.isEmpty ? String(localized: "Untitled", bundle: .module) : session.title
-        reports?.tell(
+        reports.tell(
             UnkeptTextReport(
-                item: item,
-                failures: [.init(name: EditorPart.body.fieldName, reason: EditorPictures.closedFirst(placed.count))],
-                files: [], text: EditorPictures.markdown(of: placed)))
+                item: item, failures: [.init(name: EditorPart.body.fieldName, reason: reason)], files: [],
+                text: EditorPictures.markdown(of: placed)))
     }
 
     func start() async {

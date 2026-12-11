@@ -430,6 +430,28 @@
         }
       }
     },
+    "Pictures can’t be pasted while the text shows its Markdown source.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pictures can’t be pasted while the text shows its Markdown source."
+          }
+        }
+      }
+    },
+    "Pictures can’t go in a code block, which holds only text.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pictures can’t go in a code block, which holds only text."
+          }
+        }
+      }
+    },
     "Show Formatting Bar": {
       "extractionState": "manual",
       "localizations": {
@@ -514,6 +536,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "The Marfa kept its own text for this item, and saved yours as a copy. The title you typed since isn’t saved to this item. Open the copy to go on, or show the item’s text. A copy of your title is in %@."
+          }
+        }
+      }
+    },
+    "The Marfa saved your earlier text as a copy, so pictures can’t go in this text. Open the copy, or show the item’s text, to add them.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Marfa saved your earlier text as a copy, so pictures can’t go in this text. Open the copy, or show the item’s text, to add them."
           }
         }
       }
@@ -837,6 +870,17 @@
         }
       }
     },
+    "This item is in the Bin, so pictures can’t be added to it until it’s restored.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This item is in the Bin, so pictures can’t be added to it until it’s restored."
+          }
+        }
+      }
+    },
     "This item is in the Bin, so this text isn’t saved yet. It’s saved to the item when it’s restored.": {
       "extractionState": "manual",
       "localizations": {
@@ -892,6 +936,28 @@
         }
       }
     },
+    "This item isn’t open yet, so pictures can’t be added to it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This item isn’t open yet, so pictures can’t be added to it."
+          }
+        }
+      }
+    },
+    "This item was deleted, so pictures can’t be added to it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This item was deleted, so pictures can’t be added to it."
+          }
+        }
+      }
+    },
     "This item’s type has no title, so the title you typed wasn’t saved.": {
       "extractionState": "manual",
       "localizations": {
@@ -936,13 +1002,13 @@
         }
       }
     },
-    "This picture is larger than %@, so it can’t go in the text. Add it with Add Files instead.": {
+    "This picture is too large to paste. To add it, drag its file into the text.": {
       "extractionState": "manual",
       "localizations": {
         "en-GB": {
           "stringUnit": {
             "state": "translated",
-            "value": "This picture is larger than %@, so it can’t go in the text. Add it with Add Files instead."
+            "value": "This picture is too large to paste. To add it, drag its file into the text."
           }
         }
       }

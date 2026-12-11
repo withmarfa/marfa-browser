@@ -7,8 +7,9 @@ import {
   ItemEditor,
   guardedCommand,
   hostMessage,
+  largestPaste,
+  leftOut,
   linkRef,
-  pastesFilesNotPictures,
   wikiSuggest,
 } from '../src/editor'
 
@@ -146,20 +147,44 @@ test('an input refused for folded text is told to the app with what the person t
   })
 })
 
-test('a paste of files that are not pictures is told to the app, unless it carries text or goes in the title', () => {
-  const paste = (types: string[], text = '') =>
+test('files a paste leaves out of the text are told to the app, with whether the rest goes ahead', () => {
+  const paste = (types: string[], text = '', size?: number) =>
     ({
-      files: types.map((type) => new File(['x'], 'x', { type })),
+      files: types.map((type) => {
+        const file = new File(['x'], 'x', { type })
+        if (size !== undefined) Object.defineProperty(file, 'size', { value: size })
+        return file
+      }),
       getData: (format: string) => (format === 'text/plain' ? text : ''),
     }) as unknown as DataTransfer
   const body = document.createElement('div')
   const title = document.createElement('textarea')
-  expect(pastesFilesNotPictures(paste(['text/plain']), body)).toBe(true)
-  expect(pastesFilesNotPictures(paste(['image/png', 'application/pdf']), body)).toBe(true)
-  expect(pastesFilesNotPictures(paste(['image/png']), body)).toBe(false)
-  expect(pastesFilesNotPictures(paste(['application/pdf'], 'notes.pdf'), body)).toBe(false)
-  expect(pastesFilesNotPictures(paste(['application/pdf']), title)).toBe(false)
-  expect(pastesFilesNotPictures(null, body)).toBe(false)
+  const text = { source: false, codeBlock: false }
+  expect(leftOut(paste(['text/plain']), body, text)).toEqual({
+    reason: 'notAPicture',
+    goesAhead: false,
+  })
+  expect(leftOut(paste(['image/png', 'application/pdf']), body, text)).toEqual({
+    reason: 'notAPicture',
+    goesAhead: true,
+  })
+  expect(leftOut(paste(['image/png']), body, text)).toBeUndefined()
+  expect(leftOut(paste(['application/pdf'], 'notes.pdf'), body, text)).toBeUndefined()
+  expect(leftOut(paste(['image/png'], '', largestPaste + 1), body, text)).toEqual({
+    reason: 'tooLarge',
+    goesAhead: false,
+  })
+  expect(leftOut(paste(['image/png'], '', largestPaste), body, text)).toBeUndefined()
+  expect(leftOut(paste(['image/png']), body, { source: false, codeBlock: true })).toEqual({
+    reason: 'codeBlock',
+    goesAhead: false,
+  })
+  expect(leftOut(paste(['image/png'], 'a.png'), body, { source: true, codeBlock: false })).toEqual({
+    reason: 'source',
+    goesAhead: true,
+  })
+  expect(leftOut(paste(['application/pdf']), title, text)).toBeUndefined()
+  expect(leftOut(null, body, text)).toBeUndefined()
 })
 
 test('a paste of only files that are not pictures leaves the selected text alone', async () => {
@@ -178,9 +203,69 @@ test('a paste of only files that are not pictures leaves the selected text alone
         value: { files, types: ['Files'], getData: () => '' },
       })
       document.querySelector('.ProseMirror')?.dispatchEvent(event)
-      await new Promise((resolve) => setTimeout(resolve, 50))
       expect(editor.snapshot().text).toBe('One two\n')
-      expect(posted).toContainEqual({ type: 'notAPicture' })
+      expect(posted).toContainEqual({ type: 'filesLeftOut', reason: 'notAPicture' })
+    })
+  } finally {
+    delete window.webkit
+  }
+})
+
+test('pictures a paste attached but left out of the text are told to the app', async () => {
+  const posted: unknown[] = []
+  const asked: unknown[] = []
+  let answer: (request: unknown) => unknown = () => null
+  window.webkit = {
+    messageHandlers: {
+      host: { postMessage: (message) => posted.push(message) },
+      items: {
+        postMessage: async (request) => {
+          asked.push(request)
+          return answer(request)
+        },
+      },
+    },
+  }
+  const picture = (name: string) => ({
+    bytes: Uint8Array.from(name, (character) => character.charCodeAt(0)),
+    mimeType: 'image/png',
+    filename: name,
+  })
+  try {
+    await withEditor('One\n', async (editor) => {
+      const engine = engineOf(editor)
+      // The app refuses the second picture, so it tells the person of the first, which that request names.
+      answer = () => (asked.length === 1 ? { reference: 'a.png' } : { refused: true })
+      await expect(
+        engine.paste({ text: '', images: [picture('a.png'), picture('b.png')] }),
+      ).rejects.toThrow('refused')
+      expect(asked).toMatchObject([
+        { type: 'importPicture', earlier: [] },
+        { type: 'importPicture', earlier: [{ reference: 'a.png', alt: 'a.png' }] },
+      ])
+      expect(editor.snapshot().text).toBe('One\n')
+      expect(posted).toEqual([])
+
+      // Locking the text while the app attaches the picture, as leaving the item does, ends the paste.
+      answer = () => {
+        editor.setEditable(false)
+        return { reference: 'c.png' }
+      }
+      await expect(engine.paste({ text: '', images: [picture('c.png')] })).rejects.toThrow(
+        'changed while images were importing',
+      )
+      expect(editor.snapshot().text).toBe('One\n')
+      expect(posted).toEqual([
+        { type: 'picturesNotPlaced', pictures: [{ reference: 'c.png', alt: 'c.png' }] },
+      ])
+
+      // A picture that goes in is not told of.
+      posted.length = 0
+      editor.setEditable(true)
+      answer = () => ({ reference: 'd.png' })
+      await engine.paste({ text: '', images: [picture('d.png')] })
+      expect(editor.snapshot().text).toContain('](d.png)')
+      expect(posted).toEqual([])
     })
   } finally {
     delete window.webkit
