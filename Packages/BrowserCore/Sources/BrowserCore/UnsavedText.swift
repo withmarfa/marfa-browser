@@ -11,7 +11,7 @@ public enum FlushOutcome: Hashable, Sendable {
     case failed(reason: String)
 }
 
-/// What every registered text field did when asked to save.
+/// What every registered text field did when asked to save, and which work a quit waited for did not finish.
 public struct FlushReport: Hashable, Sendable {
     /// One field that could not keep its text.
     public struct Failure: Hashable, Sendable {
@@ -85,7 +85,8 @@ public final class UnsavedText {
     /// The app's list of reports sets it. With none set, such a field still stays registered, so a quit asks about it.
     @ObservationIgnored public var tellNotKept: (@MainActor (UnkeptTextReport) -> Void)?
 
-    /// How long a quit or a disconnect waits for a field, or for a sign-out, before it goes on without the answer.
+    /// How long a quit or a disconnect waits for a field, for a sign-out or for work, before it goes on without the
+    /// answer.
     public static let patience: Duration = .seconds(15)
 
     /// A list whose flush gives up on a field that has not answered after `timeout`.

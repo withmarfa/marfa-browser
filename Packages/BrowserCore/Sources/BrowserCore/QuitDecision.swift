@@ -60,7 +60,8 @@ public final class QuitDecision {
     ///   - flush: Stops a running sign-out, then asks every text field in `text` to save, within its time limit.
     ///   - signOutIsRunning: Whether a sign-out is running, which makes a quit the app did not start ask first.
     ///   - work: The work on this Mac's programs.
-    ///   - askQuitAnyway: Shows the person which text could not be kept, and answers `true` for Quit Anyway.
+    ///   - askQuitAnyway: Shows the person which text could not be kept and which work did not finish, and answers
+    ///     `true` for Quit Anyway.
     public init(
         text: UnsavedText, flush: @escaping @MainActor () async -> FlushReport,
         signOutIsRunning: @escaping @MainActor () -> Bool, work: Work,
@@ -86,8 +87,9 @@ public final class QuitDecision {
 
     /// Decides the quit, and answers whether the app quits.
     ///
-    /// It asks about the work on this Mac's programs, saves the text, asks whether to quit anyway when some could not
-    /// be kept, and once the quit goes ahead stops the work.
+    /// It asks about the work on this Mac's programs, saves the text while it waits for the work in the windows, asks
+    /// whether to quit anyway when some text could not be kept or some work did not finish, and once the quit goes
+    /// ahead stops the programs' work.
     ///
     /// A quit that stops tells every field and every asker (``UnsavedText/quitStopped()``). A call while a quit is
     /// deciding answers `false` and changes nothing, so it never stops the quit under way.
