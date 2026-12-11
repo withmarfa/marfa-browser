@@ -55,7 +55,7 @@ public struct FindBar: View {
                 Text(Words.find)
             }
             .textFieldStyle(.plain)
-            .takesKeyboard(once: focusRequest)
+            .takesKeyboard(once: focusRequest, selectsText: true)
             .scaledFrame(width: ControlWidth.choice)
             .onSubmit(next)
             .onKeyPress(.return, phases: .down) { press in
