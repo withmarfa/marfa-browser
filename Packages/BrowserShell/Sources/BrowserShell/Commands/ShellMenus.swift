@@ -79,6 +79,11 @@ public struct ShellCommands: Commands {
         [.saveCopy, .print],
     ]
 
+    /// The commands of the Edit menu's Find submenu, which act on the page that shows.
+    static let editSections: [[BrowserCommand]] = [
+        [.find, .findNext, .findPrevious]
+    ]
+
     /// The commands the View menu adds, in the groups a divider sets apart.
     static let viewSections: [[BrowserCommand]] = [
         [.showAsList, .showAsGallery, .toggleArchived],
@@ -109,6 +114,12 @@ public struct ShellCommands: Commands {
     public var body: some Commands {
         CommandGroup(replacing: .undoRedo) {
             undoItems
+        }
+        CommandGroup(after: .pasteboard) {
+            Divider()
+            Menu(Words.findMenu) {
+                sections(Self.editSections)
+            }
         }
         CommandGroup(replacing: .newItem) {
             sections(Self.fileSections)

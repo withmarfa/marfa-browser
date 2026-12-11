@@ -25,7 +25,7 @@ public struct PlainTextArea: NSViewRepresentable {
     ///   - usesSmartQuotes: Whether straight quotes and double hyphens become curly quotes and dashes as they are typed.
     ///   - checksSpelling: Whether misspelt words are marked as they are typed. None is corrected.
     ///   - keyboardRequest: Gives the field the keyboard once for each new value, as
-    ///     ``SwiftUICore/View/takesKeyboard(once:)`` does for a text field.
+    ///     ``SwiftUICore/View/takesKeyboard(once:selectsText:)`` does for a text field.
     public init(
         text: Binding<String>, label: String, fontSize: CGFloat, usesSmartQuotes: Bool, checksSpelling: Bool,
         keyboardRequest: Int? = nil

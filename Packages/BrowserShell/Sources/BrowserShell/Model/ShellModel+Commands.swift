@@ -16,6 +16,7 @@ extension ShellModel {
     ///
     /// A menu item that cannot run is dimmed. The palette's list with no words leaves such a command out.
     func isEnabled(_ command: BrowserCommand) -> Bool {
+        if Self.findCommands.contains(command) { return findTarget.page != nil }
         if let enabled = fileCommands.isEnabled(command) { return enabled }
         if let windowItem { return isEnabled(command, inWindowOf: windowItem) }
         let hasTargets = targetCount > 0
@@ -95,9 +96,15 @@ extension ShellModel {
         case .changeType:
             if let id = singleTarget { sheets.changeTypeTarget = ChangeTypeTarget(itemID: id) }
         case .addWebAddress: sheets.nameSheet = .addWebAddress
+        case .find: findTarget.page?.showFind()
+        case .findNext: findTarget.page?.findNext()
+        case .findPrevious: findTarget.page?.findPrevious()
         default: break
         }
     }
+
+    /// The commands that act on the page that shows in this window, whatever window it is.
+    private static let findCommands: Set<BrowserCommand> = [.find, .findNext, .findPrevious]
 
     /// Applies `action` to the items chosen now, which are fixed before the task starts.
     private func applyToTargets(_ action: ItemAction) {

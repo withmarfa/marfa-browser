@@ -268,6 +268,9 @@ enum PaletteCommands {
         case BrowserCommand.closeItem.id: return .close
         case BrowserCommand.searchItems.id: return .search
         case BrowserCommand.searchCommands.id: return .command
+        case BrowserCommand.find.id: return .search
+        case BrowserCommand.findNext.id: return .chevronDown
+        case BrowserCommand.findPrevious.id: return .chevronUp
         default: return nil
         }
     }

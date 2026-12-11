@@ -157,11 +157,11 @@ The page is TypeScript over `@withmarfa/inkkit`, pinned exactly, in `Page/`. Its
 and fails when the committed file differs. `Page/bridge-messages.json` is the one list of what the page and the app
 say to each other, and both sides test against it.
 
-- **The panel's outline is the page's own** (`outline`, `PageOutline`): InkKit's headings, sent as the text loads and
-  then after a pause in changes only when they differ, never per keystroke, and the heading in view as the page
-  scrolls (`headingInView`). The app forgets both as the page locks or
-  ends, so the panel offers a heading only while the page takes input. A click names the heading by its place and its
-  text (`goToHeading`); when an edit has moved it, the page goes to the first heading that reads the same.
+- **Find only selects and highlights, through InkKit's find session,** so it never changes the text or marks it
+  unsaved (`EditorFind`).
+- **The panel's outline is the page's own** (`outline`, `PageOutline`): InkKit's headings, sent only when they change,
+  never per keystroke, with the heading in view (`headingInView`). The app forgets both as the page locks or ends. A
+  click names the heading by its place and its text (`goToHeading`).
 - **The open item follows the Editor settings, live** (`EditorTextSettings`, sent with the page's `setSettings`). The
   fonts, the size and the column's width are InkKit's styling tokens on the page's root, and change only how the text
   is drawn. So does the highlight's color from Appearance, the page's own `--marfa-highlight` on the root, because

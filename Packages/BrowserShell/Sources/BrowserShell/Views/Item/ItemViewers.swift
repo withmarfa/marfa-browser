@@ -156,6 +156,7 @@ final class PDFControl {
 struct PDFPageView: NSViewRepresentable {
     let url: URL
     let control: PDFControl
+    let find: PDFFind
 
     func makeNSView(context: Context) -> PDFView {
         let view = PDFView()
@@ -164,6 +165,7 @@ struct PDFPageView: NSViewRepresentable {
         view.displaysPageBreaks = true
         view.document = PDFDocument(url: url)
         control.attach(view)
+        find.attach(view, url: url)
         context.coordinator.observe(view, control)
         return view
     }
@@ -172,6 +174,7 @@ struct PDFPageView: NSViewRepresentable {
         if view.document?.documentURL != url {
             view.document = PDFDocument(url: url)
             control.attach(view)
+            find.attach(view, url: url)
         }
     }
 
@@ -196,7 +199,7 @@ struct PDFPageView: NSViewRepresentable {
     }
 }
 
-/// A PDF, with the bottom bar's page and zoom.
+/// A PDF, with the bottom bar's page and zoom, and the find bar at the top.
 ///
 /// The page count is passed on again when the file changes, even to the same count.
 struct PDFViewer: View {
@@ -204,6 +207,8 @@ struct PDFViewer: View {
     /// Told the page count of the file, which the viewer already read to show it.
     let facts: ItemFileFactsModel
     @State private var control = PDFControl()
+    @State private var find = PDFFind()
+    @Environment(\.findTarget) private var findTarget
     // periphery:ignore - Used only through its binding, which Periphery does not follow.
     @State private var isFolded = false
 
@@ -214,7 +219,23 @@ struct PDFViewer: View {
     }
 
     var body: some View {
-        PDFPageView(url: url, control: control)
+        PDFPageView(url: url, control: control, find: find)
+            .overlay(alignment: .top) {
+                if find.isShown {
+                    FindBar(
+                        query: $find.query, count: find.count, focusRequest: find.focusRequests,
+                        next: find.findNext, previous: find.findPrevious, close: { find.close() }
+                    )
+                    .padding(.top, Spacing.step8)
+                    .transition(.motion(from: .top))
+                }
+            }
+            .motion(value: find.isShown)
+            .onAppear { findTarget?.show(find) }
+            .onDisappear {
+                findTarget?.remove(find)
+                find.close(returningKeyboard: false)
+            }
             .onChange(of: PagesKey(url: url, count: control.pageCount), initial: true) { _, key in
                 facts.setPages(key.count)
             }

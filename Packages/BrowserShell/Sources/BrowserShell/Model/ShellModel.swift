@@ -42,6 +42,9 @@ final class ShellModel {
     /// How many times the keyboard was given back to the list as the palette or Quick Add closed.
     var listKeyboardReturns = 0
 
+    /// The page the window's find commands act on.
+    let findTarget = FindTarget()
+
     /// Where an item should open in a window of its own, until the view asks for the window.
     var pendingWindow: ItemWindowValue?
 

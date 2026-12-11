@@ -11,7 +11,7 @@ extension View {
     /// - Parameter showsCaret: Whether the field shows its caret while it has the keyboard. A field that holds the
     ///   keyboard for something else that is chosen, such as a token, shows none.
     func takesKeyboard(_ isOn: Bool, showsCaret: Bool = true) -> some View {
-        background(KeyboardHandoff(isOn: isOn, showsCaret: showsCaret, request: nil))
+        background(KeyboardHandoff(isOn: isOn, showsCaret: showsCaret, request: nil, selectsText: false))
     }
 
     /// Gives this text field the keyboard once for each new `request`, from the update that makes it, and leaves it
@@ -20,9 +20,12 @@ extension View {
     /// A page with several fields asks for one at a time: give each field the request while it is the one asked for,
     /// and `nil` otherwise, and make a new request to ask for the same field again. The field is the text field under
     /// this view, as in ``takesKeyboard(_:showsCaret:)``.
-    public func takesKeyboard(once request: Int?) -> some View {
+    ///
+    /// - Parameter selectsText: Whether the field's text is selected as it takes the keyboard, so the next key replaces
+    ///   it, as a find field's is. Otherwise the caret goes to the end of the text.
+    public func takesKeyboard(once request: Int?, selectsText: Bool = false) -> some View {
         // Over the field, so it is laid out after a field that joins the window with it.
-        overlay(KeyboardHandoff(isOn: request != nil, showsCaret: true, request: request))
+        overlay(KeyboardHandoff(isOn: request != nil, showsCaret: true, request: request, selectsText: selectsText))
     }
 }
 
@@ -30,6 +33,7 @@ private struct KeyboardHandoff: NSViewRepresentable {
     let isOn: Bool
     let showsCaret: Bool
     let request: Int?
+    let selectsText: Bool
 
     func makeNSView(context: Context) -> Anchor { Anchor() }
 
@@ -37,6 +41,7 @@ private struct KeyboardHandoff: NSViewRepresentable {
         anchor.isOn = isOn
         anchor.showsCaret = showsCaret
         anchor.request = request
+        anchor.selectsText = selectsText
         anchor.take()
     }
 
@@ -46,6 +51,7 @@ private struct KeyboardHandoff: NSViewRepresentable {
         var showsCaret = true
         /// The request to answer once, or `nil` for a field that holds the keyboard for as long as `isOn`.
         var request: Int?
+        var selectsText = false
         /// The last request the field took the keyboard for.
         private var answered: Int?
 
@@ -91,7 +97,7 @@ private struct KeyboardHandoff: NSViewRepresentable {
             guard let field = field(in: window), !Self.holdsKeyboard(field, in: window) else { return }
             found = field
             // AppKit selects a field's text as it takes the keyboard; the next key would replace the words typed.
-            if window.makeFirstResponder(field), let editor = field.currentEditor() {
+            if window.makeFirstResponder(field), !selectsText, let editor = field.currentEditor() {
                 editor.selectedRange = NSRange(location: (editor.string as NSString).length, length: 0)
             }
         }

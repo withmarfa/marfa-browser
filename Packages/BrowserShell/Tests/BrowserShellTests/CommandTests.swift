@@ -21,7 +21,8 @@ struct CommandTests {
 
     @Test func everyCommandBelongsToTheMenuThatListsIt() {
         let menus: [(MenuName, [[BrowserCommand]])] = [
-            (.file, ShellCommands.fileSections), (.view, ShellCommands.viewSections), (.go, ShellCommands.goSections),
+            (.file, ShellCommands.fileSections), (.edit, ShellCommands.editSections),
+            (.view, ShellCommands.viewSections), (.go, ShellCommands.goSections),
         ]
         for (menu, sections) in menus {
             for command in sections.flatMap({ $0 }) {
@@ -37,7 +38,7 @@ struct CommandTests {
 
     @Test func noCommandNothingCanRunIsInTheCatalog() {
         let ids = Set(catalog.commands.map(\.id))
-        #expect(ids.isDisjoint(with: ["find", "list.select-all"]))
+        #expect(ids.isDisjoint(with: ["list.select-all"]))
     }
 
     @Test func everyShellCommandHasAUniqueIdentifier() {

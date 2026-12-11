@@ -1,5 +1,5 @@
 import { canOpenLink } from '@withmarfa/inkkit'
-import type { CaretState, LeftOut, OutlineHeading, PlacedPicture } from './editor'
+import type { CaretState, FoundText, LeftOut, OutlineHeading, PlacedPicture } from './editor'
 import type { Splice } from './page-text'
 
 /** What the page says to the app, through the `host` message handler. `bridge-messages.json` lists each message with a
@@ -24,6 +24,8 @@ export type EditorMessage =
   | { type: 'titleChanged'; text: string }
   /** The title scrolled out of the page's view, or back into it. */
   | { type: 'titleVisibility'; visible: boolean }
+  /** What find has found, after each find and after each change to the text while find is open. */
+  | ({ type: 'findState' } & FoundText)
   /** The text's headings as InkKit reads them, in order; the panel's outline lists these and goes to one by its index. */
   | { type: 'outline'; headings: OutlineHeading[] }
   /** The index of the heading at the top of the view, or null when none is. */

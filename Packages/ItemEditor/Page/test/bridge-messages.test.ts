@@ -49,6 +49,7 @@ const host: Samples<EditorMessage> = {
   copy: { text: 'x' },
   titleChanged: { text: 'x' },
   titleVisibility: { visible: true },
+  findState: { query: 'x', current: 1, total: 1, totalIsAtLeast: true },
   outline: { headings: [{ level: 1, text: 'x' }] },
   headingInView: { index: 0 },
   filesLeftOut: { reason: 'notAPicture' },

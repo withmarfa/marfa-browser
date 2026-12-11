@@ -2,6 +2,7 @@ import {
   InkKitEditor,
   InkKitError,
   type CaretState as InkCaret,
+  type FindSession,
   type FormatCommand as InkFormat,
   type Heading,
   type TableCommand,
@@ -143,11 +144,21 @@ export interface EditorEvents {
   stateChanged(state: CaretState): void
   openLink(href: string): void
   copy(text: string): void
+  found(state: FoundText): void
   /** The text's headings, at most `outlineMost` of them, once it loads and after a pause in changes that changed
    *  them. */
   outline(headings: OutlineHeading[]): void
   /** The index in the outline of the heading at the top of the view, or null when none is, as it changes. */
   headingInView(index: number | null): void
+}
+
+/** What a find has found: the words, how many matches the text holds, and which one is selected, from 1, or 0. */
+export interface FoundText {
+  query: string
+  current: number
+  total: number
+  /** Whether `total` is a floor, because InkKit stopped counting at its cap. */
+  totalIsAtLeast: boolean
 }
 /** The most headings the page tells the app of, as the app's `MarkdownHeadings.most`. */
 const outlineMost = 200
@@ -239,6 +250,7 @@ function chooseHeading<H extends { text: string }>(
 /** The app bridge uses only InkKit's public facade; the app keeps the save policy. */
 export class ItemEditor {
   private engine!: InkKitEditor
+  private finder?: FindSession
   private generation = 0
   /** The pictures the running paste or drop has attached, by the signal InkKit gives that one import. InkKit runs
    *  one at a time. */
@@ -737,6 +749,30 @@ export class ItemEditor {
    *  history. */
   setHostActive(active: boolean) {
     this.engine.setHostActive(active)
+  }
+
+  /** Highlights every match of `query` and selects one: the first at or after the selection for new words, or the
+   *  next or previous one, wrapping at the ends. An empty query clears the highlights. Find selects and highlights
+   *  only, so it never changes the text, and it takes no generation: it works on whatever text the page shows, and
+   *  InkKit finds again after each change and reports the new count through `found`. */
+  find(query: string, direction: 'next' | 'previous' | null) {
+    this.finder ??= this.engine.findSession(({ query, current, total, capped }) =>
+      this.events.found({ query, current, total, totalIsAtLeast: capped }),
+    )
+    if (query) this.finder.find(query, direction ? { direction } : undefined)
+    else this.finder.clear()
+  }
+
+  /** Closes find: its highlights go, and the selected match stays selected. */
+  closeFind() {
+    this.finder?.close()
+    this.finder = undefined
+  }
+
+  /** The height at the top of the window that the app's own controls cover, such as the find bar, so a match find
+   *  selects is never brought into view beneath them. */
+  setTopInset(top: number) {
+    this.engine.setViewport({ scrollContainer: document.body, insets: { top } })
   }
 
   undo(expected = this.generation) {

@@ -24,6 +24,7 @@ async function withEditor(
     stateChanged() {},
     openLink() {},
     copy() {},
+    found() {},
     outline() {},
     headingInView() {},
   })
@@ -270,6 +271,7 @@ test('settings given before the first item loads hold for it', async () => {
     stateChanged() {},
     openLink() {},
     copy() {},
+    found() {},
     outline() {},
     headingInView() {},
   })

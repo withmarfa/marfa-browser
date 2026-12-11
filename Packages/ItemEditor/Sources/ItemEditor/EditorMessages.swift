@@ -76,6 +76,8 @@ enum EditorMessage: Equatable, Sendable {
     case titleChanged(String)
     /// The title scrolled out of the page's view, or back into it.
     case titleVisibility(Bool)
+    /// What find has found, after each find and after each change to the text while find is open.
+    case findState(FoundText)
     /// The text's headings as InkKit reads them, in order.
     case outline([MarkdownHeading])
     /// The index in the outline of the heading at the top of the view, or `nil` when none is.
@@ -135,6 +137,12 @@ enum EditorMessage: Equatable, Sendable {
         case "titleVisibility":
             guard let visible = dictionary["visible"] as? Bool else { return nil }
             self = .titleVisibility(visible)
+        case "findState":
+            guard let query = dictionary["query"] as? String, let current = dictionary["current"] as? Int,
+                let total = dictionary["total"] as? Int, let totalIsAtLeast = dictionary["totalIsAtLeast"] as? Bool
+            else { return nil }
+            self = .findState(
+                FoundText(query: query, current: current, total: total, totalIsAtLeast: totalIsAtLeast))
         case "outline":
             guard let entries = dictionary["headings"] as? [[String: Any]] else { return nil }
             let headings = entries.compactMap { entry -> MarkdownHeading? in
@@ -197,6 +205,20 @@ struct FlushAnswer: Hashable, Sendable {
     }
 }
 
+/// What find has found in the page: the words, how many matches the text holds, and which is selected, from 1, or 0.
+struct FoundText: Hashable, Sendable {
+    var query: String
+    var current: Int
+    var total: Int
+    /// Whether find stopped counting at `total`, so the text holds at least that many.
+    var totalIsAtLeast = false
+}
+
+/// Which way find moves from the selected match.
+enum FindDirection: String, Sendable {
+    case next, previous
+}
+
 /// What the page asks of the app's items, through the `items` message handler.
 enum ItemRequest: Equatable, Sendable {
     /// Titles that answer what was typed after `[[`.
@@ -244,7 +266,7 @@ enum ItemRequest: Equatable, Sendable {
 enum EditorPageFunction: String, CaseIterable, Sendable {
     case load, reload, markdown, replaceSource, flush, resendText, format, focus, goToHeading, setHostActive
     case normalizeLinkAddress, undo, redo, setItem, linksChanged, setSettings, setHeading, showTitle, flushTitle
-    case focusTitle, insertPictures
+    case focusTitle, find, closeFind, setTopInset, insertPictures
 
     /// The page's parameter names, in order.
     ///
@@ -252,7 +274,7 @@ enum EditorPageFunction: String, CaseIterable, Sendable {
     var arguments: [String] {
         switch self {
         case .load, .reload: ["markdown", "generation", "editable"]
-        case .markdown, .focus, .linksChanged, .flushTitle: []
+        case .markdown, .focus, .linksChanged, .flushTitle, .closeFind: []
         case .replaceSource: ["text", "expected"]
         case .flush: ["expected", "sequence"]
         case .resendText, .undo, .redo: ["expected"]
@@ -265,6 +287,8 @@ enum EditorPageFunction: String, CaseIterable, Sendable {
         case .setHeading: ["heading"]
         case .showTitle: ["text", "expected"]
         case .focusTitle: ["from", "to"]
+        case .find: ["query", "direction"]
+        case .setTopInset: ["inset"]
         case .insertPictures: ["pictures", "x", "y"]
         }
     }

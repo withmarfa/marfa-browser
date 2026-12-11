@@ -11,6 +11,13 @@ final class EditorCaret {
     var state = CaretState()
 }
 
+/// What the find bar reads of the page: what find last found, while find is open.
+@MainActor
+@Observable
+final class EditorFound {
+    var text: FoundText?
+}
+
 /// What the page asks the app to do, which the editor model answers.
 struct EditorPageHandlers {
     /// The page reports the body, with the number of the showing it was typed into.
@@ -34,6 +41,7 @@ struct EditorPageHandlers {
 public final class EditorPageController: NSObject, EditorPageDriving, HeadingNavigating {
     let webView: EditorWebKitView
     let caret = EditorCaret()
+    let found = EditorFound()
     let headingPlace = EditorHeadingPlace()
     public let outline = PageOutline()
     var handlers = EditorPageHandlers()
@@ -71,6 +79,13 @@ public final class EditorPageController: NSObject, EditorPageDriving, HeadingNav
     /// When the page last failed to hand its text over, and why.
     private var lastFailure: (reason: String, at: ContinuousClock.Instant, function: EditorPageFunction)?
     private var watchers: [Task<Void, Never>] = []
+    /// The words find is open with, or `nil` while it is closed.
+    private var findQuery: String?
+    /// The finds waiting for the one the page is running.
+    private var waitingFinds: [(query: String, direction: String?)] = []
+    private var findIsRunning = false
+    /// The height of the app's controls over the top of the page, such as the find bar.
+    private var topInset: Double = 0
     /// Told of each function just before the page is called with it, so a test sees what the app calls.
     var onPageCall: ((EditorPageFunction) -> Void)?
 
@@ -433,6 +448,50 @@ public final class EditorPageController: NSObject, EditorPageDriving, HeadingNav
         if (item.state == .on) != on { webView.perform(selector, with: nil) }
     }
 
+    // MARK: Find
+
+    /// Finds `query` in the page: the first match at or after the selection, or the next or previous one.
+    ///
+    /// Find selects and highlights only, so it runs on a read-only or locked page too.
+    ///
+    /// The page runs one find at a time. New words replace the finds still waiting, since each searches the whole text
+    /// and only the newest words matter, so typing in the find bar never queues a search of a long text per key.
+    func find(_ query: String, direction: FindDirection? = nil) {
+        findQuery = query
+        if direction == nil { waitingFinds.removeAll() }
+        waitingFinds.append((query, direction?.rawValue))
+        runNextFind()
+    }
+
+    private func runNextFind() {
+        guard isReady, !findIsRunning, !waitingFinds.isEmpty else { return }
+        let (query, direction) = waitingFinds.removeFirst()
+        guard let arguments = prepare(.find, [query, direction.map { $0 as Any } ?? NSNull()]) else { return }
+        findIsRunning = true
+        webView.callAsyncJavaScript(
+            "return \(EditorPageFunction.find.expression)", arguments: arguments, in: nil, in: .page
+        ) { [weak self] _ in
+            guard let self else { return }
+            self.findIsRunning = false
+            self.runNextFind()
+        }
+    }
+
+    /// Closes find: the highlights go, and the selected match stays selected.
+    func closeFind() {
+        findQuery = nil
+        waitingFinds.removeAll()
+        found.text = nil
+        if isReady { call(.closeFind) }
+    }
+
+    /// Keeps a match find selects out from under the app's controls over the top of the page, `inset` points high.
+    func setTopInset(_ inset: Double) {
+        guard inset != topInset else { return }
+        topInset = inset
+        if isReady { call(.setTopInset, inset) }
+    }
+
     func refreshLinks() {
         guard isReady else { return }
         call(.linksChanged)
@@ -595,6 +654,9 @@ public final class EditorPageController: NSObject, EditorPageDriving, HeadingNav
             sendHeading()
             pushTitle()
             if hasText { pushText() }
+            if topInset > 0 { call(.setTopInset, topInset) }
+            // A page that loads again after its process ended finds the words the find bar still shows.
+            if let findQuery { find(findQuery) }
         case .changed(let markdown, let messageGeneration, let sequence):
             guard pageText.take(markdown, generation: messageGeneration, sequence: sequence) else { return }
             handlers.changed(pageText.text(of: messageGeneration) ?? markdown, messageGeneration)
@@ -609,6 +671,9 @@ public final class EditorPageController: NSObject, EditorPageDriving, HeadingNav
             handlers.titleChanged(text)
         case .titleVisibility(let visible):
             headingPlace.titleIsVisible = visible
+        case .findState(let text):
+            // A find the page ran before find closed reports after it.
+            if findQuery != nil { found.text = text }
         case .outline(let headings):
             guard !webView.locked else { return }
             outline.headings = headings
@@ -660,6 +725,8 @@ public final class EditorPageController: NSObject, EditorPageDriving, HeadingNav
         titleIsShown = false
         headingPlace.isDrawn = false
         headingPlace.titleIsVisible = true
+        findIsRunning = false
+        found.text = nil
         forgetOutline()
         if hadText { handlers.pageLost() }
         loadPage()

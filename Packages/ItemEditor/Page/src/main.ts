@@ -25,6 +25,9 @@ const editor = await ItemEditor.mount(root, {
   copy(text) {
     postToHost({ type: 'copy', text })
   },
+  found(state) {
+    postToHost({ type: 'findState', ...state })
+  },
   outline(headings) {
     postToHost({ type: 'outline', headings })
   },
