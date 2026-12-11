@@ -118,9 +118,11 @@ struct ItemPageTests {
 
         #expect(watcher.status == .missing)
         let detail = ItemPageView.goneDetail(for: watcher.itemID, editorOpenFor: editorOpenFor)
-        #expect(detail == Words.itemGoneTextKept)
+        #expect(detail == ShellWords.itemGoneTextKept.string)
         #expect(detail.contains("kept in a file"))
-        #expect(ItemPageView.goneDetail(for: "a", editorOpenFor: nil) == Words.itemGoneHint, "No editor, no text.")
-        #expect(ItemPageView.goneDetail(for: "a", editorOpenFor: "b") == Words.itemGoneHint)
+        #expect(
+            ItemPageView.goneDetail(for: "a", editorOpenFor: nil) == ShellWords.itemGoneHint.string,
+            "No editor, no text.")
+        #expect(ItemPageView.goneDetail(for: "a", editorOpenFor: "b") == ShellWords.itemGoneHint.string)
     }
 }

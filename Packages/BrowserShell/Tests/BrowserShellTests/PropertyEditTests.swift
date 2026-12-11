@@ -295,13 +295,13 @@ struct PropertyEditTests {
         await rig.open("indoors", kind: .boolean, value: .bool(false))
         rig.model.set(.flag(true))
         _ = await rig.model.commit()
-        #expect(rig.model.problem == Words.changedElsewhere(nil, how: .chosen))
+        #expect(rig.model.problem == ShellWords.changedElsewhere(nil, how: .chosen))
         rig.model.cancel()
         rig.backend.propertyAnswer = .newer(value: .string("Faro"), version: 6)
         await rig.open()
         rig.model.set(.text("Porto"))
         _ = await rig.model.commit()
-        #expect(rig.model.problem == Words.changedElsewhere("Faro", how: .typed))
+        #expect(rig.model.problem == ShellWords.changedElsewhere("Faro", how: .typed))
     }
 
     @Test func aDayStaysADayThroughTheControl() async {
@@ -497,7 +497,7 @@ struct PropertyRowsTests {
     @Test func numbersAndSwitchesAreShownReadOnlyWhereTheTypeLetsTheKindChange() {
         let shown = rows(
             [property("duration", nil), property("all_day", nil)], ["duration": .integer(3600), "all_day": .bool(true)])
-        #expect(shown.map(\.text) == ["3600", Words.yes])
+        #expect(shown.map(\.text) == ["3600", ShellWords.yes.string])
     }
 
     @Test func aFilesOwnFactsAndLocationAreLeftToTheFactsAbove() {
@@ -563,7 +563,7 @@ struct PropertyRowsTests {
 
     @Test func aStatusAndAPriorityUseTheirOwnWords() {
         #expect(ItemProperties.choiceWords("in_progress", of: "status") == DesignWords.statusInProgress.string)
-        #expect(ItemProperties.choiceWords("high", of: "priority") == ItemWords.high)
+        #expect(ItemProperties.choiceWords("high", of: "priority") == ShellWords.high.string)
         #expect(ItemProperties.choiceWords("not_sure", of: "precision") == "Not Sure")
     }
 }
@@ -704,7 +704,7 @@ struct TagPickerTests {
         let model = model(use: use)
         model.query = String(repeating: "a", count: TagName.longest + 1)
         #expect(model.rows.isEmpty)
-        #expect(model.nameProblem == Words.tagProblem(.tooLong))
+        #expect(model.nameProblem == ShellWords.tagProblem(.tooLong))
     }
 
     /// Marfa counts a tag's length in Unicode scalars: an accent typed apart is a scalar of its own.
@@ -724,7 +724,7 @@ struct TagPickerTests {
         for name in [".", ".."] {
             model.query = name
             #expect(model.rows.isEmpty)
-            #expect(model.nameProblem == Words.tagProblem(.dotSegment))
+            #expect(model.nameProblem == ShellWords.tagProblem(.dotSegment))
         }
         model.query = "..."
         #expect(model.rows.last?.kind == .new(name: "..."))

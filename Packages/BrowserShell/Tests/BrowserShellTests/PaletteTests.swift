@@ -524,7 +524,7 @@ struct PaletteSearchTests {
         #expect(!rig.model.paletteHost.palette.isShown)
         #expect(rig.model.paletteHost.palette.text == "")
         #expect(unsaved.count == 1)
-        #expect(await unsaved.flushAll(reportShown: true).failures.map(\.name) == [Words.newItem])
+        #expect(await unsaved.flushAll(reportShown: true).failures.map(\.name) == [ShellWords.newItem.string])
     }
 
     @Test func theWordsTypedAfterReturnAreNeverReopenedOrCleared() async throws {
@@ -583,7 +583,7 @@ struct PaletteSearchTests {
         try await reach { probe.asked == 1 }
         gate.continuation.yield()
         let report = await flushing.value
-        #expect(report.failures == [.init(name: Words.newItem, reason: "Title is required")])
+        #expect(report.failures == [.init(name: ShellWords.newItem.string, reason: "Title is required")])
     }
 
     @Test func aMakeThatSucceedsLeavesNothingRegisteredAndNothingReported() async throws {

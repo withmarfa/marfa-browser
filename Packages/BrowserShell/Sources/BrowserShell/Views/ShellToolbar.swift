@@ -18,11 +18,11 @@ struct StandardBar: View {
             BackForward(model: model, iconSize: IconSize.barNavigation)
         } places: {
             BarPlaces(
-                Text(Words.places), places: BarPlace.allCases, current: model.flatMap { BarPlace($0.place) },
+                Text(Words.places.string), places: BarPlace.allCases, current: model.flatMap { BarPlace($0.place) },
                 name: { Text($0.name) }, choose: { model?.choose($0) })
         } foldedPlaces: {
             BarPlaceMenu(
-                Text(Words.places), places: BarPlace.allCases, current: model.flatMap { BarPlace($0.place) },
+                Text(Words.places.string), places: BarPlace.allCases, current: model.flatMap { BarPlace($0.place) },
                 currentName: Text(BarPlace.currentName(of: model)), name: { Text($0.name) },
                 choose: { model?.choose($0) })
         } field: {
@@ -54,12 +54,12 @@ struct NativeToolbar: ToolbarContent {
         // Back and Forward are plain buttons in one group: AppKit lays a `ControlGroup`'s buttons out after the
         // navigation items that follow it.
         ToolbarItemGroup(placement: .navigation) {
-            Button(Words.back, systemImage: Symbol.back.systemName) { model?.back() }
+            Button(Words.back.string, systemImage: Symbol.back.systemName) { model?.back() }
                 .disabled(model?.canGoBack != true)
-                .help(Words.back)
-            Button(Words.forward, systemImage: Symbol.forward.systemName) { model?.forward() }
+                .help(Words.back.string)
+            Button(Words.forward.string, systemImage: Symbol.forward.systemName) { model?.forward() }
                 .disabled(model?.navigation.canGoForward != true)
-                .help(Words.forward)
+                .help(Words.forward.string)
         }
         ToolbarItem(placement: .navigation) {
             ToolbarPlaces(model: model)
@@ -130,7 +130,7 @@ private struct ToolbarPlaces: View {
                 Text(place.name).tag(Optional(place))
             }
         } label: {
-            Text(Words.places)
+            Text(Words.places.string)
         }
         .pickerStyle(.segmented)
         .labelsHidden()
@@ -274,9 +274,9 @@ extension SyncStatus {
     var name: Text {
         switch self {
         case .catchingUp: Text(DesignWords.gettingYourMarfa)
-        case .offline: Text(Words.offline)
-        case .stopped: Text(Words.notSyncing)
-        case .signInRefused: Text(Words.signInAgain)
+        case .offline: Text(Words.offline.string)
+        case .stopped: Text(Words.notSyncing.string)
+        case .signInRefused: Text(Words.signInAgain.string)
         }
     }
 
@@ -330,7 +330,7 @@ struct StatusPanel: View {
     /// What happens to the words of the changes not taken: the copy keeps a refused change's, and only this Mac's
     /// windows hold a value set aside.
     private var refusedNote: String {
-        StatusRows.Tally(held).refused > 0 ? Words.refusedDetail : Words.setAsideDetail
+        StatusRows.Tally(held).refused > 0 ? Words.refusedDetail.string : Words.setAsideDetail.string
     }
 
     /// Whether the head already carries the note on refused words, so the section does not repeat it.
@@ -341,7 +341,7 @@ struct StatusPanel: View {
         if tally.refused > 0 {
             return (Text(DesignWords.changesNotTaken(tally.refused)), Text(refusedNote), false)
         }
-        return (Text(DesignWords.changesWaiting(tally.waiting)), Text(Words.waitingDetail), true)
+        return (Text(DesignWords.changesWaiting(tally.waiting)), Text(Words.waitingDetail.string), true)
     }
 
     private var actions: [StatusAction] {
@@ -506,6 +506,6 @@ struct NewItemMenu: View {
         } primaryAction: {
             model?.newItem()
         }
-        .help(Words.newItem)
+        .help(Words.newItem.string)
     }
 }

@@ -357,7 +357,7 @@ struct DeleteFlowTests {
         await deletes.confirm(asked)
         #expect(backend.purged.map(\.items) == [[.init(id: "x", version: 4), .init(id: "y", version: 1)]])
         #expect(recorded.emptied == [["x", "y"]])
-        #expect(recorded.told.last?.text == Words.purged(count: 2))
+        #expect(recorded.told.last?.text == ShellWords.purged(count: 2))
     }
 
     @Test func emptyingTheBinWithNothingReadAsksNothing() {

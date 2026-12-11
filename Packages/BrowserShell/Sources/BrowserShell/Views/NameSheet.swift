@@ -50,7 +50,7 @@ struct NameSheetForm: View {
                     CommandButton {
                         model.openDuplicate()
                     } label: {
-                        Text(Words.openBookmark)
+                        Text(Words.openBookmark.string)
                     }
                     .disabled(model.isSaving)
                 }

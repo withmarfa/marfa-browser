@@ -33,12 +33,13 @@ struct ConversationPage: View {
     @ViewBuilder private var messages: some View {
         switch model.state {
         case .loading:
-            LoadingSpinner(Text(verbatim: ItemWords.readingMessages))
+            LoadingSpinner(Text(verbatim: Words.readingMessages.string))
         case .failed:
             EmptyState(
-                Text(verbatim: ItemWords.cantReadMessages), detail: Text(verbatim: ItemWords.cantReadMessagesHint))
+                Text(verbatim: Words.cantReadMessages.string), detail: Text(verbatim: Words.cantReadMessagesHint.string)
+            )
         case .ready where model.messages.isEmpty:
-            EmptyState(Text(verbatim: ItemWords.noMessages), detail: Text(verbatim: ItemWords.noMessagesHint))
+            EmptyState(Text(verbatim: Words.noMessages.string), detail: Text(verbatim: Words.noMessagesHint.string))
         case .ready:
             LazyVStack(alignment: .leading, spacing: Spacing.step16) {
                 ForEach(Array(model.messages.enumerated()), id: \.element.id) { index, message in
@@ -46,7 +47,7 @@ struct ConversationPage: View {
                         message: message, previous: index > 0 ? model.messages[index - 1] : nil, openItem: openItem)
                 }
                 if model.hasMore {
-                    Button(ItemWords.showMoreMessages) { Task { await model.more(from: reader) } }
+                    Button(Words.showMoreMessages.string) { Task { await model.more(from: reader) } }
                         .disabled(model.isLoadingMore)
                 }
             }

@@ -300,7 +300,7 @@ struct MarfaModelTests {
         #expect(rig.model.notice == nil)
         rig.backend.failing = ["b"]
         #expect(await rig.model.setFavourite(false, of: ["a", "b"]) == false)
-        #expect(rig.model.notice?.text == Words.failure("No.", count: 1, of: 2))
+        #expect(rig.model.notice?.text == ShellWords.failure("No.", count: 1, of: 2))
     }
 
     @Test func thePalettesFavouriteIsQuietLikeThePages() async throws {

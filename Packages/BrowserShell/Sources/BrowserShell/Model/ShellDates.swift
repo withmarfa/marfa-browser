@@ -14,7 +14,7 @@ enum ShellDates {
         if let yesterday = calendar.date(byAdding: .day, value: -1, to: now),
             calendar.isDate(date, inSameDayAs: yesterday)
         {
-            return String(localized: "Yesterday", bundle: .module)
+            return Words.yesterday.string
         }
         if calendar.component(.year, from: date) == calendar.component(.year, from: now) {
             return format(date, "dMMM", calendar, locale)
@@ -31,7 +31,7 @@ enum ShellDates {
             return when(date, now: now, calendar: calendar, locale: locale)
         }
         let time = format(date, "jmm", calendar, locale)
-        return String(localized: "Today, \(time)", bundle: .module)
+        return Words.todayWithTime(time)
     }
 
     /// A day with no time, in the form of `locale`; the year follows for a day from an earlier year.
@@ -47,13 +47,13 @@ enum ShellDates {
         _ date: Date, now: Date = .now, calendar: Calendar = .current, locale: Locale = .current
     ) -> String {
         let time = format(date, "jmm", calendar, locale)
-        if calendar.isDate(date, inSameDayAs: now) { return ItemWords.dayAndTime(ItemWords.today, time) }
+        if calendar.isDate(date, inSameDayAs: now) { return Words.dayAndTime(Words.today.string, time) }
         if let yesterday = calendar.date(byAdding: .day, value: -1, to: now),
             calendar.isDate(date, inSameDayAs: yesterday)
         {
-            return ItemWords.dayAndTime(ItemWords.yesterday, time)
+            return Words.dayAndTime(Words.yesterday.string, time)
         }
-        return ItemWords.dayAndTime(day(date, now: now, calendar: calendar, locale: locale), time)
+        return Words.dayAndTime(day(date, now: now, calendar: calendar, locale: locale), time)
     }
 
     /// The day and the time inside a sentence, as an item's heading says them: `today at 09:14`, `yesterday at 18:52`
@@ -62,14 +62,14 @@ enum ShellDates {
         _ date: Date, now: Date = .now, calendar: Calendar = .current, locale: Locale = .current
     ) -> String {
         let time = format(date, "jmm", calendar, locale)
-        if calendar.isDate(date, inSameDayAs: now) { return ItemWords.todayAt(time) }
+        if calendar.isDate(date, inSameDayAs: now) { return Words.todayAt(time) }
         if let yesterday = calendar.date(byAdding: .day, value: -1, to: now),
             calendar.isDate(date, inSameDayAs: yesterday)
         {
-            return ItemWords.yesterdayAt(time)
+            return Words.yesterdayAt(time)
         }
         let sameYear = calendar.component(.year, from: date) == calendar.component(.year, from: now)
-        return ItemWords.onDayAt(format(date, sameYear ? "dMMMM" : "dMMMMy", calendar, locale), time)
+        return Words.onDayAt(format(date, sameYear ? "dMMMM" : "dMMMMy", calendar, locale), time)
     }
 
     /// The time of day, for a row under the heading of its day.

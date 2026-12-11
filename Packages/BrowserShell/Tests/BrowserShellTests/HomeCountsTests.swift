@@ -23,7 +23,7 @@ struct HomeCountsTests {
             library.fixedCount = count / 2
             #expect(rig.model.page.homeCount(of: overview) == nil)
             #expect(rig.model.page.homeCount(of: library) == nil)
-            #expect(rig.model.page.homeSummary == Words.stillFilling)
+            #expect(rig.model.page.homeSummary == ShellWords.stillFilling.string)
         }
     }
 
@@ -33,7 +33,7 @@ struct HomeCountsTests {
         feed.completeness = .partial
 
         #expect(rig.model.page.homeCount(of: feed) == nil)
-        #expect(rig.model.page.homeSummary == Words.stillFilling)
+        #expect(rig.model.page.homeSummary == ShellWords.stillFilling.string)
     }
 
     @Test func onceTheCatchUpIsWholeEveryCountShowsAsBefore() throws {
@@ -44,6 +44,6 @@ struct HomeCountsTests {
         overview.completeness = .complete
 
         #expect(rig.model.page.homeCount(of: overview) == 2)
-        #expect(rig.model.page.homeSummary == Words.itemCount(2))
+        #expect(rig.model.page.homeSummary == ShellWords.itemCount(2))
     }
 }

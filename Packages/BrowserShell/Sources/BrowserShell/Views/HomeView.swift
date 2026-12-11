@@ -29,7 +29,8 @@ struct HomeView: View {
                         HomeList(
                             model: model, listing: model.page.homeFeed, title: Text(DesignWords.feed), place: .feed)
                         HomeList(
-                            model: model, listing: model.marfa.overview, title: Text(Words.allItems), place: .allItems)
+                            model: model, listing: model.marfa.overview, title: Text(Words.allItems.string),
+                            place: .allItems)
                     }
                 }
                 .padding(.top, Spacing.step12)

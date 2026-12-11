@@ -149,25 +149,25 @@ private struct ListContent: View {
     @ViewBuilder private var emptyState: some View {
         if let error = listing.error {
             EmptyState(
-                Text(Words.couldNotReadList), reason: Text(verbatim: Words.reason(error)),
+                Text(Words.couldNotReadList.string), reason: Text(verbatim: Words.reason(error)),
                 actionTitle: Text(DesignWords.tryAgain), actionSymbol: nil,
                 onAction: { Task { await listing.refresh() } })
         } else if listing.isLoading || listing.completeness == .partial {
             LoadingSpinner(onShow: { spinnerShown = true })
         } else if model.page.listsCollections, !model.page.narrowing.isNarrowed {
             if model.page.narrowing.archived == .only {
-                EmptyState(Text(Words.noArchivedCollections))
+                EmptyState(Text(Words.noArchivedCollections.string))
             } else {
                 EmptyState(
-                    Text(Words.noCollections), detail: Text(Words.noCollectionsHint),
-                    actionTitle: Text(Words.newCollection), onAction: { model.perform(.newCollection) })
+                    Text(Words.noCollections.string), detail: Text(Words.noCollectionsHint.string),
+                    actionTitle: Text(Words.newCollection.string), onAction: { model.perform(.newCollection) })
             }
         } else if model.marfa.isEmptyMarfa {
             EmptyMarfaView(model: model)
         } else if model.page.narrowing.isNarrowed {
             EmptyState(
-                Text(Words.nothingMatches), detail: Text(Words.nothingMatchesHint),
-                actionTitle: Text(Words.clearNarrowing), actionSymbol: nil,
+                Text(Words.nothingMatches.string), detail: Text(Words.nothingMatchesHint.string),
+                actionTitle: Text(Words.clearNarrowing.string), actionSymbol: nil,
                 onAction: { model.page.setNarrowing(model.page.narrowing.cleared) })
         } else if model.place == .bin {
             EmptyState(Text(Words.emptyPlace(.bin)))
@@ -417,10 +417,10 @@ struct NoViewsPage: View {
         } message: {
             let catalog = model.marfa.catalog
             if catalog.viewsAreWhole {
-                EmptyState(Text(Words.noViews), detail: Text(Words.noViewsHint))
+                EmptyState(Text(Words.noViews.string), detail: Text(Words.noViewsHint.string))
             } else if let error = catalog.viewsFailure {
                 EmptyState(
-                    Text(Words.couldNotReadList), reason: Text(verbatim: Words.reason(error)),
+                    Text(Words.couldNotReadList.string), reason: Text(verbatim: Words.reason(error)),
                     actionTitle: Text(DesignWords.tryAgain), actionSymbol: nil,
                     onAction: { Task { await catalog.read(.views) } })
             } else {
@@ -585,9 +585,9 @@ private struct ListFilterEditor: View {
     @ViewBuilder private func value(_ condition: FilterCondition) -> some View {
         let choices = FilterValues.choices(condition.field, model: model)
         if choices.isEmpty {
-            BoxedTextField(Text(Words.filterValue), text: text(condition.id))
+            BoxedTextField(Text(Words.filterValue.string), text: text(condition.id))
         } else {
-            PopUp(Text(Words.filterValue), selection: text(condition.id), width: .full) {
+            PopUp(Text(Words.filterValue.string), selection: text(condition.id), width: .full) {
                 if condition.value.isEmpty { Text(DesignWords.choose).tag("") }
                 ForEach(choices, id: \.value) { choice in
                     Text(verbatim: choice.name).tag(choice.value)
@@ -666,7 +666,7 @@ struct EmptyMarfaView: View {
     /// The ways to add items that work today.
     static func ways(for model: ShellModel) -> [ArrivalWay] {
         [
-            ArrivalWay(.addFiles, symbol: .upload, detail: Text(verbatim: Words.wayAddFiles)) {
+            ArrivalWay(.addFiles, symbol: .upload, detail: Text(verbatim: Words.wayAddFiles.string)) {
                 model.sheets.chooseFilesToAdd()
             }
         ]

@@ -35,12 +35,12 @@ struct ItemElement: ViewModifier {
             content
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(label)
-            .accessibilityValue(isOpen ? Words.rowIsOpen : "")
+            .accessibilityValue(isOpen ? Words.rowIsOpen.string : "")
             .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
             // The default action, VO-Space, opens the item, as Return and a double-click do.
             .accessibilityAction(.default, open)
         if let select {
-            element.accessibilityAction(named: Words.selectRow, select)
+            element.accessibilityAction(named: Words.selectRow.string, select)
         } else {
             element
         }

@@ -34,7 +34,7 @@ struct OpenWithMenu: View {
                     commands.open(file, with: app.url)
                 } label: {
                     Label {
-                        Text(verbatim: app.isDefault ? ItemWords.defaultApp(app.name) : app.name)
+                        Text(verbatim: app.isDefault ? Words.defaultApp(app.name) : app.name)
                     } icon: {
                         Image(nsImage: app.icon)
                     }
@@ -47,7 +47,7 @@ struct OpenWithMenu: View {
             Button {
                 commands.chooseApp(for: file)
             } label: {
-                Text(verbatim: ItemWords.otherApp)
+                Text(verbatim: Words.otherApp.string)
             }
             .keyboardShortcut(otherShortcut)
         } label: {
@@ -58,12 +58,12 @@ struct OpenWithMenu: View {
     @ViewBuilder private var label: some View {
         if let symbol {
             Label {
-                Text(verbatim: ItemWords.openWithMenu)
+                Text(verbatim: Words.openWithMenu.string)
             } icon: {
                 Image(symbol: symbol)
             }
         } else {
-            Text(verbatim: ItemWords.openWithMenu)
+            Text(verbatim: Words.openWithMenu.string)
         }
     }
 }

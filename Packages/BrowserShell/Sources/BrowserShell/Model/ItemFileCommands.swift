@@ -141,7 +141,7 @@ final class ItemFileCommands {
                     [copy], withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration())
             } catch {
                 ItemFileLoad.remove(copy)
-                window.tellProblem(ItemWords.cantOpenFile(in: Self.name(of: app)))
+                window.tellProblem(Words.cantOpenFile(in: Self.name(of: app)))
             }
         }
     }
@@ -151,8 +151,8 @@ final class ItemFileCommands {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.application]
         panel.directoryURL = URL(filePath: "/Applications")
-        panel.prompt = ItemWords.openWithPrompt
-        panel.message = ItemWords.openWithMessage
+        panel.prompt = Words.openWithPrompt.string
+        panel.message = Words.openWithMessage.string
         Self.present(panel) { [weak self, panel] response in
             guard response == .OK, let app = panel.url else { return }
             self?.open(file, with: app)
@@ -185,7 +185,7 @@ final class ItemFileCommands {
                 try await FilePlacing.place(copy, at: destination)
                 saveFolder = destination.deletingLastPathComponent()
             } catch {
-                window.tellProblem(ItemWords.cantSaveCopy)
+                window.tellProblem(Words.cantSaveCopy.string)
             }
             ItemFileLoad.remove(copy)
         }
@@ -200,7 +200,7 @@ final class ItemFileCommands {
             guard let copy = await copy(of: file) else { return }
             guard let operation = await Self.printOperation(for: copy, kind: file.kind) else {
                 ItemFileLoad.remove(copy)
-                window.tellProblem(ItemWords.cantPrintFile)
+                window.tellProblem(Words.cantPrintFile.string)
                 return
             }
             operation.jobTitle = (file.name as NSString).deletingPathExtension
@@ -278,10 +278,10 @@ final class ItemFileCommands {
         } catch MarfaError.bytesAbsent {
             // Falls through to say the file is not here.
         } catch {
-            window.tellProblem(ItemWords.cantReadFile)
+            window.tellProblem(Words.cantReadFile.string)
             return nil
         }
-        window.tellProblem(ItemWords.fileNotOnThisMac)
+        window.tellProblem(Words.fileNotOnThisMac.string)
         return nil
     }
 

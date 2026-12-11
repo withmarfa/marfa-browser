@@ -58,8 +58,8 @@ struct UndoRouting {
         }
     }
 
-    private static var plainUndo: String { Words.undo }
-    private static var plainRedo: String { Words.redo }
+    private static var plainUndo: String { Words.undo.string }
+    private static var plainRedo: String { Words.redo.string }
 
     /// What the two items show, to tell when the menu must be drawn again.
     // periphery:ignore - Equality compares each field, which tells SwiftUI when to run again.

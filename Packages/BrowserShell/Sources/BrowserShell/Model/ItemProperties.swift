@@ -177,7 +177,7 @@ enum ItemProperties {
             }
         case .integer(let number): return number.formatted(.number.locale(locale).grouping(.never))
         case .number(let number): return number.formatted(.number.locale(locale).grouping(.never))
-        case .bool(let flag): return flag ? Words.yes : Words.no
+        case .bool(let flag): return flag ? Words.yes.string : Words.no.string
         case .null, .array, .object: return nil
         }
     }
@@ -194,10 +194,10 @@ enum ItemProperties {
 
     private static func priorityWords(_ value: String) -> String {
         switch value {
-        case "low": ItemWords.low
-        case "medium": ItemWords.medium
-        case "high": ItemWords.high
-        case "urgent": ItemWords.urgent
+        case "low": Words.low.string
+        case "medium": Words.medium.string
+        case "high": Words.high.string
+        case "urgent": Words.urgent.string
         default: value.localizedCapitalized
         }
     }

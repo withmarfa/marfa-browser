@@ -17,7 +17,7 @@ enum BinExpiry {
                 [.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: expires)
             ).day ?? 0
         switch left {
-        case ...0: return Words.today
+        case ...0: return Words.today.string
         case 1: return DesignWords.binExpiresTomorrow.string
         default: return String(localized: DesignWords.binExpires(inDays: left))
         }

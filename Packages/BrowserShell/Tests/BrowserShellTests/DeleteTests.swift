@@ -33,7 +33,7 @@ struct DeleteTests {
         rig.model.paletteHost.perform(.moveToBin, on: ItemRow.make("a"))
         try await reach { rig.backend.deleted.map(\.named) == [["a"]] }
         #expect(rig.backend.purgePlanned.isEmpty)
-        #expect(rig.model.notice?.text != Words.notShownInBin)
+        #expect(rig.model.notice?.text != ShellWords.notShownInBin.string)
     }
 
     @Test func moveToBinOnAnItemOpenFromTheBinMovesItToTheBin() async throws {
@@ -55,12 +55,12 @@ struct DeleteTests {
 
         let asked = try #require(rig.model.deletes.confirmation)
         #expect(asked.kind == .moveToBin)
-        #expect(Words.confirmTitle(asked) == "Move this item to the Bin?")
-        #expect(Words.confirmButton(asked.kind) == "Move to Bin")
+        #expect(ShellWords.confirmTitle(asked) == "Move this item to the Bin?")
+        #expect(ShellWords.confirmButton(asked.kind) == "Move to Bin")
         #expect(asked.preview?.othersCount == 3)
         #expect(rig.backend.deleted.isEmpty)
         #expect(rig.backend.applied.isEmpty)
-        let message = Words.confirmMessage(asked, names: rig.marfa.catalog.typeNames)
+        let message = ShellWords.confirmMessage(asked, names: rig.marfa.catalog.typeNames)
         #expect(message.contains("2 Notes"))
         #expect(message.contains("1 File"))
 
@@ -104,7 +104,7 @@ struct DeleteTests {
         #expect(asked.kind == .moveToBin)
         #expect(asked.preview == nil)
         #expect(rig.backend.applied.isEmpty)
-        #expect(Words.confirmMessage(asked, names: rig.marfa.catalog.typeNames).contains("can’t be shown"))
+        #expect(ShellWords.confirmMessage(asked, names: rig.marfa.catalog.typeNames).contains("can’t be shown"))
 
         await rig.model.deletes.confirm(asked)
         #expect(rig.backend.applied.first?.0 == .moveToBin)
@@ -148,7 +148,7 @@ struct DeleteTests {
         await rig.model.deletes.prepareDelete(["a", "b"])
 
         let asked = try #require(rig.model.deletes.confirmation)
-        let message = Words.confirmMessage(asked, names: rig.marfa.catalog.typeNames)
+        let message = ShellWords.confirmMessage(asked, names: rig.marfa.catalog.typeNames)
         #expect(message.contains("1 of the items can’t be moved to the Bin. The item is no longer here."))
     }
 
@@ -172,7 +172,7 @@ struct DeleteTests {
 
         let asked = try #require(rig.model.deletes.confirmation)
         #expect(asked.ids == ["a"])
-        let message = Words.confirmMessage(asked, names: rig.marfa.catalog.typeNames)
+        let message = ShellWords.confirmMessage(asked, names: rig.marfa.catalog.typeNames)
         #expect(
             message
                 == "The item is deleted permanently. 1 of the items can’t be deleted. The item is no longer in the Bin. You can’t undo this."
@@ -235,7 +235,7 @@ struct DeleteTests {
         #expect(rig.model.deletes.deleteProgress == nil)
         let asked = try #require(rig.model.deletes.confirmation)
         #expect(asked.preview?.othersCount == 0)
-        #expect(Words.confirmMessage(asked, names: rig.marfa.catalog.typeNames).contains("Nothing else goes"))
+        #expect(ShellWords.confirmMessage(asked, names: rig.marfa.catalog.typeNames).contains("Nothing else goes"))
         #expect(rig.backend.deleted.isEmpty)
 
         let (deleteGate, openDelete) = AsyncStream<Void>.makeStream()
@@ -345,11 +345,11 @@ struct DeleteTests {
     @Test func aPreviewTheServerCutShortSaysHowManyGoWithoutNamingThem() {
         let cut = DeletePreview(named: ["a"], taken: [], takenIsWhole: false, othersCount: 250)
         let asked = DeleteFlow.Confirmation(kind: .moveToBin, ids: ["a"], preview: cut)
-        #expect(Words.confirmMessage(asked, names: TypeNames()).contains("250 other items"))
+        #expect(ShellWords.confirmMessage(asked, names: TypeNames()).contains("250 other items"))
 
         let most = DeletePreview(named: ["a", "b"], takenIsWhole: false, othersCount: 40, countIsExact: false)
         let askedMost = DeleteFlow.Confirmation(kind: .moveToBin, ids: ["a", "b"], preview: most)
-        #expect(Words.confirmMessage(askedMost, names: TypeNames()).contains("Up to 40 other items"))
+        #expect(ShellWords.confirmMessage(askedMost, names: TypeNames()).contains("Up to 40 other items"))
     }
 }
 

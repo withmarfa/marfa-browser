@@ -17,7 +17,7 @@ struct RecentCollectionsHeader: View {
                 GroupHeading(Text(DesignWords.recent), isFirst: true)
                 RecentCollectionsStrip(model: model, recent: recent, rows: rows)
                     .padding(.bottom, Spacing.step16)
-                GroupHeading(Text(verbatim: Words.allCollections))
+                GroupHeading(Text(verbatim: Words.allCollections.string))
             }
         }
         .onAppear {
@@ -145,24 +145,24 @@ struct CollectionContents: View {
     var body: some View {
         VStack(spacing: 0) {
             if let nested, let listing = nested.listing, let error = listing.error {
-                GroupHeading(Text(verbatim: Words.collections), isFirst: true)
+                GroupHeading(Text(verbatim: Words.collections.string), isFirst: true)
                 Notices {
                     Notice(
-                        Text(verbatim: Words.couldNotReadNested), detail: Text(verbatim: Words.reason(error)),
+                        Text(verbatim: Words.couldNotReadNested.string), detail: Text(verbatim: Words.reason(error)),
                         actionTitle: Text(DesignWords.tryAgain), onAction: { Task { await nested.tryAgain() } })
                 }
-                GroupHeading(Text(verbatim: Words.items))
+                GroupHeading(Text(verbatim: Words.items.string))
             } else if let nested, let listing = nested.listing, listing.count > 0 {
                 let columns = RowColumns(model: model, rowWidth: rowWidth)
-                GroupHeading(Text(verbatim: Words.collections), isFirst: true)
+                GroupHeading(Text(verbatim: Words.collections.string), isFirst: true)
                 LazyVStack(spacing: 0) {
                     ForEach(0..<listing.count, id: \.self) { index in
                         NestedCollectionSlot(model: model, nested: nested, index: index, columns: columns)
                     }
                 }
-                GroupHeading(Text(verbatim: Words.items))
+                GroupHeading(Text(verbatim: Words.items.string))
             } else {
-                GroupHeading(Text(verbatim: Words.items), isFirst: true)
+                GroupHeading(Text(verbatim: Words.items.string), isFirst: true)
             }
         }
         // The rows' own width, so the nested collections drop the same columns as the items under them.

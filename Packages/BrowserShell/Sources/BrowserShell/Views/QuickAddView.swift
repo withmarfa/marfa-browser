@@ -80,11 +80,11 @@ struct QuickAddView: View {
     private var words: QuickAddWords {
         .init(
             placeholder: Text(verbatim: Words.quickAddPlaceholder(model.label(of: model.type))),
-            inWord: Text(verbatim: Words.quickAddIn),
-            tier: Text(verbatim: model.tier == .feed ? Words.feed : Words.library),
-            tierSymbol: model.tier == .feed ? .feed : .library, tierHelp: Text(verbatim: Words.quickAddTierTip),
-            addText: model.offersAddText ? Text(verbatim: Words.quickAddAddText) : nil,
-            add: Text(verbatim: Words.quickAddAdd), addAndOpen: Text(verbatim: Words.quickAddAddAndOpen))
+            inWord: Text(verbatim: Words.quickAddIn.string),
+            tier: Text(verbatim: model.tier == .feed ? Words.feed.string : Words.library.string),
+            tierSymbol: model.tier == .feed ? .feed : .library, tierHelp: Text(verbatim: Words.quickAddTierTip.string),
+            addText: model.offersAddText ? Text(verbatim: Words.quickAddAddText.string) : nil,
+            add: Text(verbatim: Words.quickAddAdd.string), addAndOpen: Text(verbatim: Words.quickAddAddAndOpen.string))
     }
 
     @ViewBuilder private var typeMenu: some View {
@@ -94,8 +94,8 @@ struct QuickAddView: View {
     }
 
     @ViewBuilder private var tierMenu: some View {
-        Button(Words.library) { model.setTier(.library) }
-        Button(Words.feed) { model.setTier(.feed) }
+        Button(Words.library.string) { model.setTier(.library) }
+        Button(Words.feed.string) { model.setTier(.feed) }
     }
 
     private var chips: [QuickAddChip] {
@@ -115,19 +115,19 @@ struct QuickAddView: View {
         let matching = model.token?.prefix
         var rows: [QuickAddKeyRow] = [
             .init(
-                id: "type", key: model.tabMovesFocus() ? "" : "⇥", label: Text(verbatim: Words.quickAddType),
+                id: "type", key: model.tabMovesFocus() ? "" : "⇥", label: Text(verbatim: Words.quickAddType.string),
                 offers: model.typeOffers.map { entry in
                     .init(
                         id: entry.id, title: entry.label, icon: model.icon(of: entry.id), isOn: entry.id == model.type,
                         action: { model.choose(type: entry.id) })
                 }),
             .init(
-                id: "tag", key: "#", label: Text(verbatim: Words.quickAddTag),
+                id: "tag", key: "#", label: Text(verbatim: Words.quickAddTag.string),
                 offers: model.tagOffers.map { name in .init(id: name, title: name, action: { model.choose(tag: name) })
                 },
                 showsMatches: matching == .tag),
             .init(
-                id: "link", key: "@", label: Text(verbatim: Words.quickAddParent),
+                id: "link", key: "@", label: Text(verbatim: Words.quickAddParent.string),
                 offers: model.linkOffers.map { offer in
                     .init(
                         id: offer.id, title: offer.title, icon: model.icon(of: offer.type),
@@ -137,7 +137,7 @@ struct QuickAddView: View {
         if !model.propertyOffers.isEmpty || matching == .property {
             rows.append(
                 .init(
-                    id: "property", key: "/", label: Text(verbatim: Words.quickAddProperty),
+                    id: "property", key: "/", label: Text(verbatim: Words.quickAddProperty.string),
                     offers: model.propertyOffers.map { field in
                         .init(id: field.name, title: field.label, action: { model.choose(field: field) })
                     }, showsMatches: matching == .property))

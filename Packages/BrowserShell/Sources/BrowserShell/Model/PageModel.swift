@@ -243,13 +243,13 @@ final class PageModel {
 
     /// Says that a view's order was not applied, for a view the person has just opened.
     private func tellIfOrderNotApplied(_ view: SavedViewQuery) {
-        if !view.orderApplied { window.tell(Words.viewOrderNotApplied) }
+        if !view.orderApplied { window.tell(Words.viewOrderNotApplied.string) }
     }
 
     private func loadView(_ id: String) {
         Task {
             guard let query = await backend.query(forView: id) else {
-                window.tellProblem(Words.viewMissing)
+                window.tellProblem(Words.viewMissing.string)
                 return
             }
             viewQueries[id] = query

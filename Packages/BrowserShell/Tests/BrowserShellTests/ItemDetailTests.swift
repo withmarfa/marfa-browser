@@ -65,15 +65,18 @@ struct ItemDetailTests {
         #expect(ItemFileFacts.facts(properties: [:], pages: nil).isEmpty)
         let held: JSONObject = ["size_bytes": 2048, "width": 640, "height": 480, "duration": 75.5]
         let some = ItemFileFacts.facts(properties: held, pages: 3)
-        #expect(some.map(\.label) == [ItemWords.size, ItemWords.pages, ItemWords.dimensions, ItemWords.length])
+        #expect(
+            some.map(\.label) == [
+                ShellWords.size.string, ShellWords.pages.string, ShellWords.dimensions.string, ShellWords.length.string,
+            ])
         #expect(some.last?.value == "1:15")
-        #expect(some[2].value == ItemWords.dimensions(width: 640, height: 480))
+        #expect(some[2].value == ShellWords.pictureDimensions(width: 640, height: 480))
     }
 
     @Test func fileFactsLeaveOutZeroPagesZeroLengthAndHalfADimension() {
         let held: JSONObject = ["size_bytes": 10, "width": 0, "height": 5, "duration": 0]
         let some = ItemFileFacts.facts(properties: held, pages: 0)
-        #expect(some.map(\.label) == [ItemWords.size])
+        #expect(some.map(\.label) == [ShellWords.size.string])
         #expect(ItemFileFacts.facts(properties: ["width": 5], pages: nil).isEmpty)
     }
 

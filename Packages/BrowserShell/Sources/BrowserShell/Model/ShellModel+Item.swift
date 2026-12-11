@@ -71,9 +71,9 @@ extension ShellModel {
             openItem: { [self] other in open(other) },
             copyLink: { [self] in
                 if ItemPageActions.copyAppLink(instanceID: instanceID, itemID: id) {
-                    showNotice(Words.linkCopied)
+                    showNotice(Words.linkCopied.string)
                 } else {
-                    showProblem(Words.noLink)
+                    showProblem(Words.noLink.string)
                 }
             },
             shareLink: shareLink(of: id),

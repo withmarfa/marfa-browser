@@ -62,7 +62,7 @@ struct ShellGoneTests {
 
         let report = try #require(left.told.reports.first)
         #expect(report.text == "Porto")
-        #expect(report.failures == [.init(name: Words.newCollection, reason: "No.")])
+        #expect(report.failures == [.init(name: ShellWords.newCollection.string, reason: "No.")])
         #expect(left.unsaved.count == 1)
     }
 

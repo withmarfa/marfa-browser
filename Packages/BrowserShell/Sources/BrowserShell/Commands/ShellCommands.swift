@@ -8,7 +8,7 @@ extension BrowserCommand {
 
     /// Opens the palette on commands, or switches the open palette to commands.
     public static let searchCommands = BrowserCommand(
-        id: "search.commands", title: String(localized: "Search Commands", bundle: .module),
+        id: "search.commands", title: Words.commandSearchCommands.string,
         defaultShortcut: CommandShortcut("k"), menu: .go)
 
     /// Shows Quick Add, which makes an item in one line.
@@ -21,60 +21,60 @@ extension BrowserCommand {
         menu: .file)
 
     public static let goHome = BrowserCommand(
-        id: "go.home", title: String(localized: "Home", bundle: .module), defaultShortcut: CommandShortcut("1"),
+        id: "go.home", title: Words.home.string, defaultShortcut: CommandShortcut("1"),
         menu: .go)
     public static let goAllItems = BrowserCommand(
-        id: "go.all-items", title: String(localized: "All Items", bundle: .module),
+        id: "go.all-items", title: Words.allItems.string,
         defaultShortcut: CommandShortcut("2"), menu: .go)
     public static let goLibrary = BrowserCommand(
-        id: "go.library", title: String(localized: "Library", bundle: .module), defaultShortcut: CommandShortcut("3"),
+        id: "go.library", title: Words.library.string, defaultShortcut: CommandShortcut("3"),
         menu: .go)
     public static let goFeed = BrowserCommand(
-        id: "go.feed", title: String(localized: "Feed", bundle: .module), defaultShortcut: CommandShortcut("4"),
+        id: "go.feed", title: Words.feed.string, defaultShortcut: CommandShortcut("4"),
         menu: .go)
     public static let goBin = BrowserCommand(
-        id: "go.bin", title: String(localized: "Bin", bundle: .module), defaultShortcut: CommandShortcut("5"),
+        id: "go.bin", title: Words.bin.string, defaultShortcut: CommandShortcut("5"),
         menu: .go)
 
     public static let showAsList = BrowserCommand(
-        id: "view.list", title: String(localized: "as List", bundle: .module),
+        id: "view.list", title: Words.commandAsList.string,
         defaultShortcut: CommandShortcut("1", [.command, .option]), menu: .view)
     public static let showAsGallery = BrowserCommand(
-        id: "view.gallery", title: String(localized: "as Gallery", bundle: .module),
+        id: "view.gallery", title: Words.commandAsGallery.string,
         defaultShortcut: CommandShortcut("2", [.command, .option]), menu: .view)
     public static let toggleArchived = BrowserCommand(
-        id: "view.archived", title: String(localized: "Show Archived Items", bundle: .module),
+        id: "view.archived", title: Words.commandShowArchivedItems.string,
         defaultShortcut: CommandShortcut(".", [.command, .shift]), menu: .view)
 
     public static let openItem = BrowserCommand(
-        id: "item.open", title: String(localized: "Open", bundle: .module),
+        id: "item.open", title: Words.commandOpen.string,
         defaultShortcut: CommandShortcut(Self.downArrow), menu: .file)
     public static let quickLook = BrowserCommand(
-        id: "item.quick-look", title: String(localized: "Quick Look", bundle: .module),
+        id: "item.quick-look", title: Words.commandQuickLook.string,
         defaultShortcut: CommandShortcut("y"), menu: .file)
     /// Opens a copy of the open item's file in another app.
     ///
     /// In a menu it lists the apps; from the palette or a shortcut it asks which.
-    public static let openWith = BrowserCommand(id: "item.open-with", title: ItemWords.openWith, menu: .file)
+    public static let openWith = BrowserCommand(id: "item.open-with", title: Words.openWith.string, menu: .file)
     public static let saveCopy = BrowserCommand(
-        id: "item.save-copy", title: ItemWords.saveCopy, defaultShortcut: CommandShortcut("s", [.command, .shift]),
+        id: "item.save-copy", title: Words.saveCopy.string, defaultShortcut: CommandShortcut("s", [.command, .shift]),
         menu: .file)
     public static let print = BrowserCommand(
-        id: "item.print", title: ItemWords.print, defaultShortcut: CommandShortcut("p"), menu: .file)
+        id: "item.print", title: Words.print.string, defaultShortcut: CommandShortcut("p"), menu: .file)
     public static let copyLink = BrowserCommand(
         id: "item.copy-link", title: DesignWords.copyLink.string,
         defaultShortcut: CommandShortcut("c", [.command, .option, .shift]), menu: .file)
     public static let keepInLibrary = BrowserCommand(
-        id: "item.keep", title: String(localized: "Move to Library", bundle: .module),
+        id: "item.keep", title: Words.commandMoveToLibrary.string,
         defaultShortcut: CommandShortcut("l", [.command, .option]), menu: .file)
     public static let moveToFeed = BrowserCommand(
-        id: "item.move-to-feed", title: String(localized: "Move to Feed", bundle: .module),
+        id: "item.move-to-feed", title: Words.commandMoveToFeed.string,
         defaultShortcut: CommandShortcut("f", [.command, .option, .shift]), menu: .file)
     public static let archive = BrowserCommand(
-        id: "item.archive", title: String(localized: "Archive", bundle: .module),
+        id: "item.archive", title: Words.commandArchive.string,
         defaultShortcut: CommandShortcut("e"), menu: .file)
     public static let unarchive = BrowserCommand(
-        id: "item.unarchive", title: String(localized: "Unarchive", bundle: .module),
+        id: "item.unarchive", title: Words.commandUnarchive.string,
         defaultShortcut: CommandShortcut("e", [.command, .shift]), menu: .file)
     public static let addTag = BrowserCommand(
         id: "item.add-tag", title: DesignWords.addTagCommand.string,
@@ -86,10 +86,10 @@ extension BrowserCommand {
         id: "item.put-back", title: DesignWords.restore.string,
         defaultShortcut: CommandShortcut("\u{7F}", [.command, .option]), menu: .file)
     public static let toggleInfo = BrowserCommand(
-        id: "item.info", title: String(localized: "Show Properties", bundle: .module),
+        id: "item.info", title: Words.commandShowProperties.string,
         defaultShortcut: CommandShortcut("i"), menu: .view)
     public static let emptyBin = BrowserCommand(
-        id: "bin.empty", title: String(localized: "Empty Bin", bundle: .module), menu: .file)
+        id: "bin.empty", title: Words.commandEmptyBin.string, menu: .file)
     public static let saveAsView = BrowserCommand(
         id: "view.save", title: DesignWords.saveAsViewCommand.string, menu: .view)
     public static let deleteView = BrowserCommand(
@@ -97,26 +97,26 @@ extension BrowserCommand {
     public static let newCollection = BrowserCommand(
         id: "collection.new", title: DesignWords.newCollectionCommand.string, menu: .file)
     public static let renameCollection = BrowserCommand(
-        id: "collection.rename", title: String(localized: "Rename Collection…", bundle: .module), menu: .file)
+        id: "collection.rename", title: Words.commandRenameCollection.string, menu: .file)
     public static let deleteCollection = BrowserCommand(
-        id: "collection.delete", title: String(localized: "Delete Collection…", bundle: .module), menu: .file)
+        id: "collection.delete", title: Words.commandDeleteCollection.string, menu: .file)
     public static let changeType = BrowserCommand(
         id: "item.change-type", title: DesignWords.changeTypeCommand.string, menu: .file)
     public static let addWebAddress = BrowserCommand(
-        id: "item.add-web-address", title: String(localized: "Add Web Address…", bundle: .module), menu: .file)
+        id: "item.add-web-address", title: Words.commandAddWebAddress.string, menu: .file)
     public static let closeItem = BrowserCommand(
-        id: "item.close", title: String(localized: "Close Item", bundle: .module),
+        id: "item.close", title: Words.commandCloseItem.string,
         defaultShortcut: CommandShortcut("w", [.command, .shift]), menu: .go)
 
     /// Shows the find bar of the page that shows, in a note or a PDF.
     public static let find = BrowserCommand(
-        id: "find", title: String(localized: "Find…", bundle: .module), defaultShortcut: CommandShortcut("f"),
+        id: "find", title: Words.commandFind.string, defaultShortcut: CommandShortcut("f"),
         menu: .edit)
     public static let findNext = BrowserCommand(
-        id: "find.next", title: String(localized: "Find Next", bundle: .module), defaultShortcut: CommandShortcut("g"),
+        id: "find.next", title: Words.commandFindNext.string, defaultShortcut: CommandShortcut("g"),
         menu: .edit)
     public static let findPrevious = BrowserCommand(
-        id: "find.previous", title: String(localized: "Find Previous", bundle: .module),
+        id: "find.previous", title: Words.commandFindPrevious.string,
         defaultShortcut: CommandShortcut("g", [.command, .shift]), menu: .edit)
 }
 

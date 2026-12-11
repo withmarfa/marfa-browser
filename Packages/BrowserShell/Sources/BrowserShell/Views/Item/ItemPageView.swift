@@ -116,7 +116,7 @@ struct ItemPageView: View {
                 case .copyLink: CommandItem(.copyLink, action: actions.copyLink)
                 case .share:
                     if let link = actions.shareLink {
-                        ShareLink(item: link) { Label(Words.share, systemImage: Symbol.share.systemName) }
+                        ShareLink(item: link) { Label(Words.share.string, systemImage: Symbol.share.systemName) }
                     }
                 case .openInNewWindow:
                     if let openInWindow = actions.openInWindow {
@@ -127,14 +127,14 @@ struct ItemPageView: View {
                     Button {
                         if let file { files.saveCopy(of: file) }
                     } label: {
-                        Label(ItemWords.saveCopy, systemImage: Symbol.saveCopy.systemName)
+                        Label(Words.saveCopy.string, systemImage: Symbol.saveCopy.systemName)
                     }
                     .disabled(file == nil)
                 case .print:
                     Button {
                         if let file { files.print(file) }
                     } label: {
-                        Label(ItemWords.print, systemImage: Symbol.print.systemName)
+                        Label(Words.print.string, systemImage: Symbol.print.systemName)
                     }
                 case .divider: Divider()
                 case .moveToLibrary: CommandItem(.moveToLibrary) { actions.setTier(.library) }
@@ -213,7 +213,7 @@ struct ItemPageView: View {
     private var placeholderBar: some View {
         let nothing: @MainActor () -> Void = {}
         return ItemBar(
-            name: Text(verbatim: Words.item), isFavourite: false, panelIsShown: false, onFavourite: nil,
+            name: Text(verbatim: Words.item.string), isFavourite: false, panelIsShown: false, onFavourite: nil,
             onPanel: nothing, onClose: besideList ? context.actions.close : nil
         ) {
             TypeIcon(nil, family: .of(type: "", ancestors: []))
@@ -230,13 +230,13 @@ struct ItemPageView: View {
             if watcher.hasNotArrived {
                 NotHereYet()
             } else {
-                LoadingSpinner(Text(verbatim: Words.reading))
+                LoadingSpinner(Text(verbatim: Words.reading.string))
             }
         case .missing:
             EmptyState(
-                Text(verbatim: Words.itemGone),
+                Text(verbatim: Words.itemGone.string),
                 detail: Text(verbatim: Self.goneDetail(for: watcher.itemID, editorOpenFor: editorOpenFor)),
-                actionTitle: Text(verbatim: Words.closeItem), actionSymbol: nil, onAction: context.actions.close)
+                actionTitle: Text(verbatim: Words.closeItem.string), actionSymbol: nil, onAction: context.actions.close)
         case .present(let row), .inBin(let row):
             let inBin: Bool = if case .inBin = status { true } else { false }
             let itemID = watcher.itemID
@@ -278,7 +278,7 @@ struct ItemPageView: View {
     /// What the page says of `itemID` once it is gone: an editor it showed has gone with it, and put any text it
     /// could not save in a file, which its report names.
     static func goneDetail(for itemID: String, editorOpenFor: String?) -> String {
-        editorOpenFor == itemID ? Words.itemGoneTextKept : Words.itemGoneHint
+        editorOpenFor == itemID ? Words.itemGoneTextKept.string : Words.itemGoneHint.string
     }
 
     /// What the heading shows under the title for `row`, from its kind and the properties the page has read.
@@ -292,7 +292,7 @@ struct ItemPageView: View {
     private var binNote: some View {
         Notices {
             Notice(
-                Text(verbatim: Words.itemInBin), actionTitle: Text(DesignWords.restore),
+                Text(verbatim: Words.itemInBin.string), actionTitle: Text(DesignWords.restore),
                 onAction: context.actions.restore)
         }
         .padding(.horizontal, Spacing.step16)
@@ -352,10 +352,10 @@ private struct PanelPlacement<PanelContent: View>: ViewModifier {
 struct NotHereYet: View {
     var body: some View {
         PageColumn(.reading) {
-            Text(verbatim: ItemWords.notOnThisMacYet)
+            Text(verbatim: Words.notOnThisMacYet.string)
                 .textStyle(.largeTitle)
                 .padding(.top, Spacing.step32)
-            Advice(Text(verbatim: ItemWords.opensWhenItArrives), symbol: .sync)
+            Advice(Text(verbatim: Words.opensWhenItArrives.string), symbol: .sync)
                 .padding(.top, Spacing.step16)
             Spacer(minLength: 0)
         }
@@ -420,10 +420,10 @@ struct ItemFileHost<Editor: View>: View {
             case .editor:
                 editor
             case .reading:
-                LoadingSpinner(Text(verbatim: ItemWords.readingFile))
+                LoadingSpinner(Text(verbatim: Words.readingFile.string))
             case .problem:
                 if inBin {
-                    ViewerProblem(hint: ItemWords.fileShowsWhenRestored)
+                    ViewerProblem(hint: Words.fileShowsWhenRestored.string)
                 } else {
                     ViewerProblem()
                 }

@@ -111,12 +111,12 @@ final class QuickLook {
         do {
             let url = try await window.fileCopy(id)
             guard !Task.isCancelled, closings == self.closings else { return false }
-            if url == nil { window.tell(Words.noFile) }
+            if url == nil { window.tell(Words.noFile.string) }
             if url != nil || isShown { preview = Preview(itemID: id, title: title, url: url) }
             return url != nil
         } catch {
             guard !Task.isCancelled, closings == self.closings else { return false }
-            window.tellProblem(Words.couldNotShowFile)
+            window.tellProblem(Words.couldNotShowFile.string)
             if isShown { preview = Preview(itemID: id, title: title, url: nil) }
             return false
         }

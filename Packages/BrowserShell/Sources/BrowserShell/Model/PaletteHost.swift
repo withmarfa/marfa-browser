@@ -286,11 +286,11 @@ final class PaletteHost {
     /// Puts the link of the item on the pasteboard, as the app's link.
     private func copyLink(of id: String) {
         guard let url = ItemAppLink(instanceID: marfa.instanceID, itemID: id)?.url else {
-            window.tell(Words.noLink)
+            window.tell(Words.noLink.string)
             return
         }
         Pasteboard.copy(url.absoluteString)
-        window.say(Words.linkCopied)
+        window.say(Words.linkCopied.string)
     }
 
     // MARK: Making
@@ -312,7 +312,7 @@ final class PaletteHost {
             do { return .success((try await marfa.backend.make(draft), type)) } catch { return .failure(error) }
         }
         let unsaved = marfa.services.unsavedText
-        let field = unsaved.register(Words.newItem) {
+        let field = unsaved.register(Words.newItem.string) {
             switch await making.value {
             case .success: .kept
             case .failure(let error): .failed(reason: Words.makingProblem(error))

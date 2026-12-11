@@ -29,9 +29,9 @@ enum StatusRows {
                 family: item.draft.itemType.map { names.family($0) } ?? .of(type: ""),
                 actions: [
                     RefusedAction(id: Choice.tryAgain, title: DesignWords.tryAgain.string),
-                    RefusedAction(id: Choice.copyValue, title: Words.copyValue),
-                    RefusedAction(id: Choice.discard, title: Words.discard),
-                    RefusedAction(id: Choice.open, title: Words.openItem),
+                    RefusedAction(id: Choice.copyValue, title: Words.copyValue.string),
+                    RefusedAction(id: Choice.discard, title: Words.discard.string),
+                    RefusedAction(id: Choice.open, title: Words.openItem.string),
                 ])
         }
     }
@@ -45,7 +45,7 @@ enum StatusRows {
     /// The item's name, or Untitled where it has none or the copy does not hold it.
     static func name(of change: HeldChange) -> String {
         guard let title = change.itemTitle, !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            return Words.untitled
+            return Words.untitled.string
         }
         return title
     }
@@ -61,7 +61,7 @@ enum StatusRows {
     static func refused(_ changes: [HeldChange], names: TypeNames) -> [RefusedChange] {
         changes.filter { $0.standing == .refused }.map { change in
             RefusedChange(
-                id: change.id, name: name(of: change), reason: change.reason ?? Words.notSentReason,
+                id: change.id, name: name(of: change), reason: change.reason ?? Words.notSentReason.string,
                 icon: icon(of: change, names: names), family: family(of: change, names: names),
                 actions: actions(for: change))
         }
@@ -70,8 +70,8 @@ enum StatusRows {
     /// The More menu of a refused change: its item, its text and a second try, each only where there is one.
     static func actions(for change: HeldChange) -> [RefusedAction] {
         var actions: [RefusedAction] = []
-        if change.canOpen { actions.append(RefusedAction(id: Choice.open, title: Words.openItem)) }
-        if change.text?.combined != nil { actions.append(RefusedAction(id: Choice.copy, title: Words.copyText)) }
+        if change.canOpen { actions.append(RefusedAction(id: Choice.open, title: Words.openItem.string)) }
+        if change.text?.combined != nil { actions.append(RefusedAction(id: Choice.copy, title: Words.copyText.string)) }
         if change.canSendAgain { actions.append(RefusedAction(id: Choice.again, title: DesignWords.sendAgain.string)) }
         return actions
     }

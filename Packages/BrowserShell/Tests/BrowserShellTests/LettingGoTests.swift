@@ -63,10 +63,10 @@ struct NameSheetLettingGoTests {
 
         let report = try #require(told.reports.first)
         #expect(report.text == "Reading")
-        #expect(report.failures == [.init(name: Words.newCollection, reason: "No.")])
+        #expect(report.failures == [.init(name: ShellWords.newCollection.string, reason: "No.")])
         #expect(unsaved.count == 1)
         #expect(
-            await unsaved.flushAll(reportShown: true).failures.map(\.name) == [Words.newCollection],
+            await unsaved.flushAll(reportShown: true).failures.map(\.name) == [ShellWords.newCollection.string],
             "A quit still lists it.")
     }
 
@@ -184,7 +184,7 @@ struct ChangeTypeLettingGoTests {
         await sheet.disappear()?.value
 
         let report = try #require(told.reports.first)
-        #expect(report.failures == [.init(name: Words.changeType, reason: "No.")])
+        #expect(report.failures == [.init(name: ShellWords.changeType.string, reason: "No.")])
         #expect(report.text?.contains("Pteridium") == true)
         #expect(unsaved.count == 1)
     }
@@ -343,7 +343,7 @@ struct TagPickerLettingGoTests {
 
         let report = try #require(told.reports.first)
         #expect(report.text == "lisbon-2027")
-        #expect(report.failures == [.init(name: Words.addingTag("lisbon-2027"), reason: "No.")])
+        #expect(report.failures == [.init(name: ShellWords.addingTag("lisbon-2027"), reason: "No.")])
         #expect(unsaved.count == 1)
         #expect(await unsaved.flushAll(reportShown: true).failures.map(\.reason) == ["No."], "A quit still lists it.")
         #expect(made.sent.count == 1, "The quit did not send it again.")
@@ -404,7 +404,7 @@ struct PropertyLeavingTests {
 
         #expect(model.draft == nil, "The page has gone; the control does not wait.")
         #expect(setAside.items.count == 1)
-        #expect(setAside.items.first?.problem == Words.didNotFinishInTime)
+        #expect(setAside.items.first?.problem == ShellWords.didNotFinishInTime.string)
         #expect(unsaved.count == 1, "Only the change set aside is listed.")
 
         open.yield()

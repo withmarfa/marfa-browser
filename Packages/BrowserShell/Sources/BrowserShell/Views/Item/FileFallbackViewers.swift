@@ -29,10 +29,10 @@ enum FileText {
 /// The words of a file's type and size under its name, such as `Plain Text, 1.2 MB`.
 enum FileDescription {
     static func of(_ url: URL) -> String {
-        let type = UTType(filenameExtension: url.pathExtension)?.localizedDescription ?? ItemWords.file
+        let type = UTType(filenameExtension: url.pathExtension)?.localizedDescription ?? Words.file.string
         let bytes = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize
         guard let bytes else { return type }
-        return ItemWords.typeAndSize(type, bytes.formatted(.byteCount(style: .file)))
+        return Words.typeAndSize(type, bytes.formatted(.byteCount(style: .file)))
     }
 }
 
@@ -51,7 +51,7 @@ struct FileInfoPage: View {
         )
         Group {
             if let openWith {
-                page.otherAction(Text(verbatim: ItemWords.openWith), action: openWith)
+                page.otherAction(Text(verbatim: Words.openWith.string), action: openWith)
             } else {
                 page
             }
@@ -73,7 +73,7 @@ struct TextFileViewer: View {
             if let text {
                 ReadOnlyText(text: text).id(url)
             } else if isReading {
-                LoadingSpinner(Text(verbatim: ItemWords.readingFile))
+                LoadingSpinner(Text(verbatim: Words.readingFile.string))
             } else {
                 FileInfoPage(url: url, openWith: openWith)
             }
@@ -105,7 +105,7 @@ struct ReadOnlyText: NSViewRepresentable {
             view.allowsUndo = false
             view.drawsBackground = false
             view.textContainerInset = NSSize(width: Spacing.pageMargin, height: Spacing.pageMargin)
-            view.setAccessibilityLabel(ItemWords.fileText)
+            view.setAccessibilityLabel(Words.fileText.string)
             view.string = text
             style(view)
         }

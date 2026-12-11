@@ -63,7 +63,7 @@ final class ShellSheets {
             guard addingFiles !== oldValue else { return }
             if let filesUnderWay { services.unsavedText.unregister(filesUnderWay) }
             filesUnderWay = addingFiles.map { dialog in
-                services.unsavedText.registerWork(Words.addFilesWork, outOfTime: Words.filesStillAdding) {
+                services.unsavedText.registerWork(Words.addFilesWork.string, outOfTime: Words.filesStillAdding.string) {
                     [weak dialog] in
                     await dialog?.finished() ?? .nothingToSave
                 }
@@ -149,7 +149,7 @@ final class ShellSheets {
             }
             action = .addTag(tag)
         }
-        guard !ids.isEmpty else { return TagChange(kept: [], problem: Words.nothingSelected) }
+        guard !ids.isEmpty else { return TagChange(kept: [], problem: Words.nothingSelected.string) }
         let result = await backend.apply(action, to: ids)
         let failed = Set(result.failures.map(\.id))
         let kept = ids.filter { !failed.contains($0) }
@@ -202,7 +202,7 @@ final class ShellSheets {
             // A retry under the same key answers the view the first try made, if the first answer was lost.
             let query = page.shownQuery
             return { [weak self] title, key in
-                guard let query else { return Words.nothingToSaveAsView }
+                guard let query else { return Words.nothingToSaveAsView.string }
                 return await Self.attempt {
                     let view = try await backend.saveView(titled: title, as: query, idempotencyKey: key)
                     // The window's tabs and title read the view at once.
@@ -236,7 +236,7 @@ final class ShellSheets {
             let unsaved = services.unsavedText
             let patience = titlePatience
             return { [weak self] text, id in
-                guard let address = WebAddress(typed: text) else { return Words.notAWebAddress }
+                guard let address = WebAddress(typed: text) else { return Words.notAWebAddress.string }
                 let title =
                     unsaved.quitting
                     ? nil : await Self.first(within: patience) { await backend.pageTitle(of: address.url) }

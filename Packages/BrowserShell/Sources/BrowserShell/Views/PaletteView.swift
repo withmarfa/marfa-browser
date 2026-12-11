@@ -136,7 +136,7 @@ struct PaletteView: View {
                 offer: Text(DesignWords.newItemNamed(type: host.newTypeName, title: palette.words)),
                 canMake: palette.foundNothing, make: { host.runChosen() })
         } else if entries.isEmpty, palette.searchFailed {
-            PaletteQuietLine(Text(verbatim: Words.searchFailed))
+            PaletteQuietLine(Text(verbatim: Words.searchFailed.string))
         } else if entries.isEmpty, !palette.words.isEmpty, !palette.isSearching {
             PaletteQuietLine(Text(DesignWords.noResults))
         } else {

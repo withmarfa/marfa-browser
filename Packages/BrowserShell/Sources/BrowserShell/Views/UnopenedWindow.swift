@@ -82,16 +82,18 @@ public struct UnopenedMessage: View {
             LoadingSpinner(Text(Words.opening(address)))
         case .notOpen(let signIn):
             EmptyState(
-                Text(Words.noMarfaToOpen), actionTitle: Text(Words.signIn), actionSymbol: nil, isDefaultAction: true,
+                Text(Words.noMarfaToOpen.string), actionTitle: Text(Words.signIn.string), actionSymbol: nil,
+                isDefaultAction: true,
                 onAction: signIn)
         case .unreachable(let address, let reason, let tryAgain, let useDifferent):
             EmptyState(
-                Text(Words.cantReach(address)), detail: Text(Words.cantReachDetail), reason: Text(verbatim: reason),
+                Text(Words.cantReach(address)), detail: Text(Words.cantReachDetail.string),
+                reason: Text(verbatim: reason),
                 actionTitle: Text(DesignWords.tryAgain), actionSymbol: nil, isDefaultAction: true, onAction: tryAgain
             )
-            .otherAction(Text(Words.useDifferentMarfa), action: useDifferent)
+            .otherAction(Text(Words.useDifferentMarfa.string), action: useDifferent)
         case .noMarfa(let reason):
-            EmptyState(Text(Words.noMarfaToOpen), detail: Text(verbatim: reason))
+            EmptyState(Text(Words.noMarfaToOpen.string), detail: Text(verbatim: reason))
         }
     }
 }

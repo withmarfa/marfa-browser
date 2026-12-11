@@ -42,7 +42,7 @@ struct BinTests {
         #expect(asked.ids == ["x", "y"])
         #expect(asked.purge?.items == [.init(id: "x", version: 4), .init(id: "y", version: 9)])
         #expect(
-            Words.confirmMessage(asked, names: rig.marfa.catalog.typeNames)
+            ShellWords.confirmMessage(asked, names: rig.marfa.catalog.typeNames)
                 == "The 2 items in the Bin are deleted permanently. You can’t undo this.")
 
         // Another device bins an item while the question is open, and the list reads it.
@@ -52,7 +52,7 @@ struct BinTests {
         let purged = try #require(rig.backend.purged.first)
         #expect(purged.items == [.init(id: "x", version: 4), .init(id: "y", version: 9)])
         #expect(!purged.items.contains { $0.id == "late" })
-        #expect(rig.model.notice?.text == Words.purged(count: 2), "The late item stays, so the Bin is not empty.")
+        #expect(rig.model.notice?.text == ShellWords.purged(count: 2), "The late item stays, so the Bin is not empty.")
     }
 
     @Test func aBinThatIsEmptyOnceReadAgainSaysSo() async throws {
@@ -60,7 +60,7 @@ struct BinTests {
         bin.onRefresh = { $0.rows = [] }
         rig.model.deletes.requestEmptyBin()
         await rig.model.deletes.confirm(try #require(rig.model.deletes.confirmation))
-        #expect(rig.model.notice?.text == Words.binEmptied)
+        #expect(rig.model.notice?.text == ShellWords.binEmptied.string)
     }
 
     @Test func aSecondEmptyWhileTheQuestionIsUpAsksNothingNew() throws {
@@ -105,16 +105,16 @@ struct BinTests {
         let asked = try #require(rig.model.deletes.confirmation)
         #expect(asked.binHasMore)
         #expect(asked.purge?.items.map(\.id) == ["x", "y", "z"])
-        #expect(Words.confirmTitle(asked) == "Delete the 3 items shown permanently?")
-        #expect(Words.confirmButton(asked) == "Delete")
+        #expect(ShellWords.confirmTitle(asked) == "Delete the 3 items shown permanently?")
+        #expect(ShellWords.confirmButton(asked) == "Delete")
         #expect(
-            Words.confirmMessage(asked, names: rig.marfa.catalog.typeNames)
+            ShellWords.confirmMessage(asked, names: rig.marfa.catalog.typeNames)
                 == "The 3 items shown are deleted permanently. Items the list hasn’t shown yet stay in the Bin. "
                 + "You can’t undo this.")
 
         await rig.model.deletes.confirm(asked)
         #expect(rig.backend.purged.first?.items.map(\.id) == ["x", "y", "z"])
-        #expect(rig.model.notice?.text == Words.purged(count: 3))
+        #expect(rig.model.notice?.text == ShellWords.purged(count: 3))
     }
 
     @Test func oneItemInTheBinIsCountedAsOne() throws {
@@ -122,10 +122,10 @@ struct BinTests {
         rig.model.deletes.requestEmptyBin()
         let asked = try #require(rig.model.deletes.confirmation)
         #expect(
-            Words.confirmMessage(asked, names: rig.marfa.catalog.typeNames)
+            ShellWords.confirmMessage(asked, names: rig.marfa.catalog.typeNames)
                 == "The item in the Bin is deleted permanently. You can’t undo this.")
-        #expect(Words.confirmTitle(asked) == "Empty the Bin?")
-        #expect(Words.confirmButton(asked) == "Empty Bin")
+        #expect(ShellWords.confirmTitle(asked) == "Empty the Bin?")
+        #expect(ShellWords.confirmButton(asked) == "Empty Bin")
     }
 
     @Test func anItemTheEmptyFindsChangedIsReportedAndTheRestGo() async throws {
@@ -156,7 +156,7 @@ struct BinTests {
         await rig.model.deletes.preparePurge(["gone"])
         #expect(rig.backend.purgePlanned.isEmpty)
         #expect(rig.model.deletes.confirmation == nil)
-        #expect(rig.model.notice?.text == Words.notShownInBin)
+        #expect(rig.model.notice?.text == ShellWords.notShownInBin.string)
     }
 
     @Test func deletingForGoodSendsTheVersionShown() async throws {
@@ -218,11 +218,11 @@ struct BinTests {
         let (rig, _) = try onBin([far("x"), far("y")])
         await rig.model.deletes.preparePurge(["y"])
         let one = try #require(rig.model.deletes.confirmation)
-        #expect(Words.confirmTitle(one) == "Delete “Item y” permanently?")
+        #expect(ShellWords.confirmTitle(one) == "Delete “Item y” permanently?")
 
         rig.model.deletes.confirmation = nil
         await rig.model.deletes.preparePurge(["x", "y"])
-        #expect(Words.confirmTitle(rig.model.deletes.confirmation) == "Delete 2 items permanently?")
+        #expect(ShellWords.confirmTitle(rig.model.deletes.confirmation) == "Delete 2 items permanently?")
     }
 
     @Test func anItemOnlyTheMarfasBinHoldsOpensInTheBinAndCanBeRestored() async throws {
@@ -260,8 +260,8 @@ struct BinTests {
         await rig.model.apply(.setTier(.feed), to: ["far"])
 
         #expect(rig.backend.applied.isEmpty)
-        #expect(rig.model.notice?.text == Words.inBinCantChange(count: 1))
-        #expect(Words.inBinCantChange(count: 1).contains("in the Bin"))
+        #expect(rig.model.notice?.text == ShellWords.inBinCantChange(count: 1))
+        #expect(ShellWords.inBinCantChange(count: 1).contains("in the Bin"))
     }
 
     @Test func restoringFromTheBinTakesTheRestoredItemsOutOfTheSelection() async throws {

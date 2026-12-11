@@ -47,7 +47,7 @@ extension ShellModel {
             },
             canAskServer: { reference.model?.marfa.link.canAskServer ?? false },
             unsavedBeforeBinning: { ids in
-                guard let model = reference.model else { return Words.windowGoneBeforeSaving }
+                guard let model = reference.model else { return Words.windowGoneBeforeSaving.string }
                 return await model.unsavedBeforeBinning(ids)
             },
             report: { result, action, ids in reference.model?.report(result, of: action, on: ids) },

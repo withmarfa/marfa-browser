@@ -185,8 +185,8 @@ struct NativeToolbarOrderTests {
         func holdsSegments(_ view: NSView) -> Bool {
             view is NSSegmentedControl || view.subviews.contains(where: holdsSegments)
         }
-        func backEdge() -> CGFloat? { leadingEdge { $0.label == Words.back } }
-        func forwardEdge() -> CGFloat? { leadingEdge { $0.label == Words.forward } }
+        func backEdge() -> CGFloat? { leadingEdge { $0.label == ShellWords.back.string } }
+        func forwardEdge() -> CGFloat? { leadingEdge { $0.label == ShellWords.forward.string } }
         // The places' label is hidden, so they are the item that holds the segmented control.
         func placesEdge() -> CGFloat? { leadingEdge { $0.view.map(holdsSegments) ?? false } }
         try await reach {
