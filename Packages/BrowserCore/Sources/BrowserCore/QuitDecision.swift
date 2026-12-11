@@ -3,7 +3,8 @@ import Foundation
 /// Decides a quit, in the order that keeps the person's text.
 ///
 /// A quit asks first about work under way on this Mac's programs, then stops a running sign-out and asks every text
-/// field to save, then, when a field could not keep its text, asks whether to quit anyway. Once the quit goes ahead it
+/// field to save while it waits for the work under way in the windows (``UnsavedText/registerWork(_:finish:)``), then,
+/// when a field could not keep its text or work did not finish, asks whether to quit anyway. Once the quit goes ahead it
 /// stops that work and returns only after it has ended. Don't Quit at either question ends the quit with the work still
 /// running and nothing acknowledged; Quit Anyway acknowledges what the question listed (``UnsavedText/wentAhead()``).
 ///
@@ -98,7 +99,9 @@ public final class QuitDecision {
             text.quitStopped()
             return false
         }
-        let report = await flush()
+        async let unfinished = text.finishWork()
+        var report = await flush()
+        report.unfinished = await unfinished
         if !report.canProceed {
             guard await askQuitAnyway(report) else {
                 text.quitStopped()
@@ -115,7 +118,7 @@ public final class QuitDecision {
     public func unstartedQuit() -> UnstartedQuit {
         if isDeciding { return .cancel }
         if isDecided { return .now }
-        guard text.count > 0 || signOutIsRunning() || work.isUnderWay() else { return .now }
+        guard text.count > 0 || text.hasWork || signOutIsRunning() || work.isUnderWay() else { return .now }
         guard text.quitStarted() else { return .cancel }
         return .later
     }

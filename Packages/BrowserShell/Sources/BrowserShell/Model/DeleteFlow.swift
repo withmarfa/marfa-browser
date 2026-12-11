@@ -88,6 +88,7 @@ final class DeleteFlow {
 
     @ObservationIgnored private let backend: any ShellBackend
     @ObservationIgnored private let window: Window
+    @ObservationIgnored private let unsaved: UnsavedText
     /// What the flow reads the time from, which a test replaces.
     @ObservationIgnored var now: () -> Date
 
@@ -103,17 +104,63 @@ final class DeleteFlow {
     /// keys, so a request that comes later was not made while the question was showing; one that comes at once is a key
     /// held down.
     static let questionGrace: TimeInterval = 1
-    /// Whether a delete is being read, asked about or made, so a second request does nothing.
-    @ObservationIgnored var isDeleting = false
+    /// Whether a delete is being read or made, so a second request does nothing.
+    ///
+    /// While it is set, the delete is work a quit waits for (``UnsavedText/registerWork(_:finish:)``), and a delete that
+    /// fails stops the quit with why.
+    @ObservationIgnored var isDeleting = false {
+        didSet {
+            guard isDeleting != oldValue else { return }
+            if isDeleting { deleteStarted() } else { deleteEnded() }
+        }
+    }
+    /// The delete's place in ``UnsavedText`` while one is under way.
+    @ObservationIgnored private var underWay: UnsavedText.Registration?
+    /// What went wrong in the delete under way or last made, as the person is told it.
+    @ObservationIgnored private var problem: String?
+    /// The quits and sign-outs waiting for the delete under way to end.
+    @ObservationIgnored private var waitingForEnd: [CheckedContinuation<Void, Never>] = []
     /// How far a long delete has got, while one shows its progress.
     var deleteProgress: DeleteProgress?
     /// Stops the delete being read or made, for Cancel.
     @ObservationIgnored var stopDelete: (() -> Void)?
 
-    init(backend: any ShellBackend, window: Window, now: @escaping () -> Date = Date.init) {
+    init(backend: any ShellBackend, window: Window, unsaved: UnsavedText, now: @escaping () -> Date = Date.init) {
         self.backend = backend
         self.window = window
+        self.unsaved = unsaved
         self.now = now
+    }
+
+    // MARK: Waiting for a delete
+
+    private func deleteStarted() {
+        problem = nil
+        underWay = unsaved.registerWork(Words.deletingItems) { [weak self] in
+            await self?.ended() ?? .nothingToSave
+        }
+    }
+
+    private func deleteEnded() {
+        if let underWay { unsaved.unregister(underWay) }
+        underWay = nil
+        let waiting = waitingForEnd
+        waitingForEnd = []
+        for wait in waiting { wait.resume() }
+    }
+
+    /// Waits for the delete under way to end, and says whether it went as asked.
+    private func ended() async -> FlushOutcome {
+        if isDeleting { await withCheckedContinuation { waitingForEnd.append($0) } }
+        return problem.map { .failed(reason: $0) } ?? .kept
+    }
+
+    /// Says what became of an action on items, and keeps its first failure as the delete's problem.
+    private func report(_ result: BatchResult, _ action: ItemAction, _ ids: [String]) {
+        if let first = result.failures.first {
+            problem = Words.failure(first.reason, count: result.failures.count, of: ids.count)
+        }
+        window.report(result, action, ids)
     }
 
     // MARK: Asking
@@ -267,6 +314,7 @@ final class DeleteFlow {
         defer { withExtendedLifetime(owner) {} }
         defer { deleteProgress = nil }
         if let unsaved = await window.unsavedBeforeBinning(preview.named) {
+            problem = unsaved
             return BatchResult(failures: preview.named.map { BatchResult.Failure(id: $0, reason: unsaved) })
         }
         let result =
@@ -274,15 +322,18 @@ final class DeleteFlow {
             ? BatchResult()
             : await backend.delete(preview) { showProgress(.deleting, done: $0, of: preview.named.count) }
         let outcome = BatchResult(failures: preview.refused + result.failures)
-        window.report(outcome, .moveToBin, preview.named + preview.refused.map(\.id))
+        report(outcome, .moveToBin, preview.named + preview.refused.map(\.id))
         return outcome
     }
 
     /// Moves `ids` to the Bin alone, where no preview could be read, once what must be saved first is saved.
     private func moveToBin(_ ids: [String]) async {
         guard !ids.isEmpty else { return }
-        if await window.unsavedBeforeBinning(ids) != nil { return }
-        window.report(await backend.apply(.moveToBin, to: ids), .moveToBin, ids)
+        if let unsaved = await window.unsavedBeforeBinning(ids) {
+            problem = unsaved
+            return
+        }
+        report(await backend.apply(.moveToBin, to: ids), .moveToBin, ids)
     }
 
     // MARK: Deleting for good
@@ -444,7 +495,7 @@ final class DeleteFlow {
             result = await deleteStoppably(preview)
         } else {
             result = await backend.apply(.moveToBin, to: [id])
-            window.report(result, .moveToBin, [id])
+            report(result, .moveToBin, [id])
         }
         if result.failures.isEmpty { window.collectionGone(id) }
     }
@@ -510,6 +561,7 @@ final class DeleteFlow {
     }
 
     private func showProblem(_ text: String) {
+        problem = text
         window.tell(ShellNotice(text: text, kind: .problem))
     }
 }

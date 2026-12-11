@@ -1,6 +1,17 @@
 {
   "sourceLanguage" : "en-GB",
   "strings" : {
+    "%lld files you chose haven’t been added." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld files you chose haven’t been added."
+          }
+        }
+      }
+    },
     "%lld items archived." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -78,6 +89,17 @@
         }
       }
     },
+    "1 file you chose hasn’t been added." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 file you chose hasn’t been added."
+          }
+        }
+      }
+    },
     "A collection gathers the items you choose, of any type." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -96,6 +118,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A view keeps a list’s filters and order. Filter any list, then choose Save as View."
+          }
+        }
+      }
+    },
+    "Add Files" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Files"
           }
         }
       }
@@ -349,6 +382,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Delete"
+          }
+        }
+      }
+    },
+    "Deleting items" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deleting items"
           }
         }
       }

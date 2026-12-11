@@ -48,9 +48,10 @@ struct DeleteFlowTests {
     private let backend = FakeBackend()
     private let recorded = RecordingWindow()
     private let clock = Date(timeIntervalSince1970: 1_000)
+    private let unsaved = UnsavedText()
 
     private func flow() -> DeleteFlow {
-        DeleteFlow(backend: backend, window: recorded.window, now: { clock })
+        DeleteFlow(backend: backend, window: recorded.window, unsaved: unsaved, now: { clock })
     }
 
     private var aLongDelete: [String] { (0..<50).map { "i\($0)" } }
@@ -104,7 +105,7 @@ struct DeleteFlowTests {
     @Test func aQuestionOlderThanTheGraceDoesNotStopTheNextDelete() async throws {
         recorded.bin = FakeListing(rows: [.make("a", state: .trashed)])
         var now = clock
-        let deletes = DeleteFlow(backend: backend, window: recorded.window, now: { now })
+        let deletes = DeleteFlow(backend: backend, window: recorded.window, unsaved: unsaved, now: { now })
         deletes.requestEmptyBin()
         let stale = try #require(deletes.confirmation)
 
@@ -231,6 +232,49 @@ struct DeleteFlowTests {
         #expect(deletes.confirmation == nil)
         deletes.progressSheetDismissed()
         #expect(deletes.confirmation?.kind == .moveToBin)
+    }
+
+    // MARK: A quit
+
+    /// A quit as the app decides one, which records what its Quit Anyway question shows and answers Don't Quit.
+    private func quit(asking shown: @escaping @MainActor (FlushReport) -> Void) -> QuitDecision {
+        QuitDecision(
+            text: unsaved, flush: { [unsaved] in await unsaved.flushAll(reportShown: true) },
+            signOutIsRunning: { false },
+            work: QuitDecision.Work(isUnderWay: { false }, askToStop: { true }, stop: {}),
+            askQuitAnyway: {
+                shown($0)
+                return false
+            })
+    }
+
+    @Test(arguments: [false, true])
+    func aQuitWaitsForTheDeleteAndStopsWithWhyWhenItFails(fails: Bool) async throws {
+        let deletes = flow()
+        if fails { backend.failing = ["i3"] }
+        let (gate, open) = AsyncStream<Void>.makeStream()
+        backend.groupGate = gate
+        let preview = DeletePreview(named: aLongDelete)
+        let deleting = Task {
+            await deletes.confirm(DeleteFlow.Confirmation(kind: .moveToBin, ids: aLongDelete, preview: preview))
+        }
+        try await reach { deletes.deleteProgress?.stage == .deleting }
+
+        var shown: [FlushReport] = []
+        let quit = quit { shown.append($0) }
+        #expect(quit.unstartedQuit() == .later)
+        var quits: Bool?
+        let deciding = Task { quits = await quit.decide() }
+        // A quit that did not wait would answer within this wait, which ends at once if it does.
+        #expect(!(await eventually(timeout: .milliseconds(100)) { quits != nil }))
+        open.yield()
+        await deleting.value
+        await deciding.value
+
+        #expect(quits == !fails)
+        let why = FlushReport.Failure(name: "Deleting items", reason: "1 of 50 items could not be changed. No.")
+        #expect(shown == (fails ? [FlushReport(unfinished: [why])] : []))
+        #expect(!unsaved.hasWork)
     }
 
     // MARK: Saving before the Bin

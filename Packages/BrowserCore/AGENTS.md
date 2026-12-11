@@ -20,7 +20,8 @@ Add a field or a type here only in a pull request that says why more than one pa
 - `ShellBackend`: what the browser window asks of the data layer beyond listings and documents: types, views and tags,
   item actions, deletes, making items (`ItemMaking`), adding files, search, files, card thumbnails, counts by type and
   the reads an item's page and panel make. `MarfaShellBackend` implements it.
-- `UnsavedText`: the app-wide list of text fields that write Marfa data, and whether the app's Quit command is quitting.
+- `UnsavedText`: the app-wide list of text fields that write Marfa data and of work a quit waits for, and whether the
+  app's Quit command is quitting.
 - `UnkeptTextReport`: what a field could not keep as it went, with the text or the files that hold it. `ItemEditor`'s
   `UnkeptTextReports` shows every package's reports, so a feature package reports through `UnsavedText` and depends on
   no other.
@@ -84,7 +85,14 @@ Add a field or a type here only in a pull request that says why more than one pa
   and shows again when the quit stops (`UnsavedText.quitStopped()`).
 - **The name, tag and change-type sheets never refuse a quit** (`quitEndsSheet()`): the quit saves what they hold first,
   and ending one is not the person's dismissal, so its view shares that save. A name sheet's saves share one key, a new
-  item's ID. The delete progress sheet still refuses a quit and leaves its delete under way.
+  item's ID.
+- **A quit waits for work under way in a window, and stops with why when it does not finish**
+  (`UnsavedText.registerWork(_:finish:)`). The work finishes while the text saves, within the same patience, and what
+  did not finish is listed in the quit's alert (`FlushReport.unfinished`). A delete is work while it runs, so its
+  progress sheet never refuses a quit: the quit waits, and a delete that fails or outlasts the patience stops it. The
+  Add Files dialog is work: the quit waits for files being added and stops while files chosen are not added; with none
+  left to add, it goes ahead. Only a quit asks work to finish, never a text flush, so a delete that saves text first
+  never waits on itself.
 - **The app owns the Quit command and the quit Apple Event** that the Dock, a logout, a script and Sparkle's Install and
   Relaunch send, because SwiftUI shows a window's `dismissalConfirmationDialog` before the delegate, and its Close
   quits with no flush. `QuitDecision` decides every quit in its order, `AppRoot.quit(answer:)` starts it and sets

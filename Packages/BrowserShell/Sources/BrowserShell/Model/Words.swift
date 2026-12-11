@@ -160,6 +160,9 @@ enum Words {
         }
     }
 
+    /// Names a delete under way where a quit says it did not finish.
+    static var deletingItems: String { String(localized: "Deleting items", bundle: .module) }
+
     static func deleteProgressCount(_ done: Int, of total: Int) -> String {
         String(localized: "\(done) of \(total) items", bundle: .module)
     }

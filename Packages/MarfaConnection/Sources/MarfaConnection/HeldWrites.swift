@@ -375,7 +375,8 @@ public enum StayReason: Sendable, Hashable {
     public var words: String? {
         switch self {
         case .textNotKept(let report):
-            report.failures.map { Words.signOutFailureLine($0.name, reason: $0.reason) }.joined(separator: "\n")
+            (report.failures + report.unfinished).map { Words.signOutFailureLine($0.name, reason: $0.reason) }
+                .joined(separator: "\n")
         case .chose:
             nil
         case .failed(let reason):

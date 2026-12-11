@@ -52,6 +52,8 @@ adds how lists and the panel's properties behave, so a change to them keeps thes
   sets `isDeleting` until the server answers, so a second Delete does nothing.
 - **A delete is judged by its own result.** `delete(_:)` gives its `BatchResult`, and a collection's page closes only
   when that has no failures. Never read `notice` to decide what a delete did: anything can post one meanwhile.
+- **A quit waits for the running delete.** While `isDeleting` is set, the delete is work registered with `UnsavedText`,
+  and its first failure, or why it could not start, is the reason the quit's alert gives.
 - **Cancel stops the running delete** through `stopDelete`, which each delete that Cancel can stop sets as it starts:
   reading a delete's preview, and making a delete through `deleteStoppably(_:)`.
 

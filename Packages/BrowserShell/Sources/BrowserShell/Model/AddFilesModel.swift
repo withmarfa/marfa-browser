@@ -114,6 +114,12 @@ final class AddFilesModel: Identifiable {
         releaseScoped()
     }
 
+    /// Waits for files being added, and says whether every file the dialog would add is added.
+    func finished() async -> FlushOutcome {
+        for await adding in Observations({ @MainActor [self] in isAdding }) where !adding { break }
+        return toAdd.isEmpty ? .kept : .failed(reason: Words.filesNotAddedYet(toAdd.count))
+    }
+
     /// Holds the file chooser's access to `files` until the dialog is done with them.
     func holdAccess(to files: [URL]) {
         scoped += files
