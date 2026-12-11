@@ -1,3 +1,4 @@
+import BrowserCore
 import Foundation
 import Testing
 
@@ -22,7 +23,7 @@ struct EditorBridgeTests {
 
     @Test func everyMessageOfThePageDecodes() throws {
         let host = try entries("host")
-        #expect(host.count == 11)
+        #expect(host.count == 13)
         for (type, fields) in host {
             let body = fields.merging(["type": type]) { _, new in new }
             #expect(EditorMessage(body: body) != nil, "The message \(type) did not decode.")
@@ -45,6 +46,9 @@ struct EditorBridgeTests {
         #expect(try message("copy") == .copy("x"))
         #expect(try message("titleChanged") == .titleChanged("x"))
         #expect(try message("titleVisibility") == .titleVisibility(true))
+        #expect(try message("outline") == .outline([MarkdownHeading(level: 1, text: "x")]))
+        #expect(try message("headingInView") == .headingInView(0))
+        #expect(EditorMessage(body: ["type": "headingInView", "index": NSNull()]) == .headingInView(nil))
         #expect(
             try message("state")
                 == .state(
@@ -99,6 +103,9 @@ struct EditorBridgeTests {
         #expect(EditorMessage(body: ["type": "changed", "markdown": "x"]) == nil)
         #expect(EditorMessage(body: ["type": "titleChanged"]) == nil)
         #expect(EditorMessage(body: ["type": "titleVisibility", "visible": "yes"]) == nil)
+        // A heading left out would move every one after it, so the outline is taken whole or not at all.
+        let outline: [[String: Any]] = [["level": 1, "text": "x"], ["level": 7, "text": "y"]]
+        #expect(EditorMessage(body: ["type": "outline", "headings": outline]) == nil)
         #expect(EditorMessage(body: ["type": "somethingNew"]) == nil)
         #expect(EditorMessage(body: "not a dictionary") == nil)
         #expect(ItemRequest(body: ["type": "resolve", "item": "x", "links": [["raw": "[[x]]"]]]) == nil)

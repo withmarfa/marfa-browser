@@ -17,9 +17,10 @@ Add a field or a type here only in a pull request that says why more than one pa
 - `ItemListing`: the protocol the shell draws a list from. The data layer implements it over `LiveList`, and over pages
   read one at a time for a saved view and the Bin.
 - `ItemDocument`: the protocol the editor reads and writes one item's title and text through.
-- `HeadingNavigating` and `OutlineTarget`: the editor registers with its item page's `OutlineTarget` (the
-  `outlineTarget` environment value) while its text shows, and the panel's outline goes to a heading through it, by
-  the heading's place and text. The outline offers it only for the item the editor shows.
+- `HeadingNavigating`, `PageOutline` and `OutlineTarget`: the editor registers with its item page's `OutlineTarget`
+  (the `outlineTarget` environment value) while its text shows. The panel's outline then lists the editor's own
+  headings (`PageOutline`), marks the one in view and goes to one by its place. It does so only for the item the
+  editor shows, and only once the editor has read its headings.
 - `ShellBackend`: what the browser window asks of the data layer beyond listings and documents: types, views and tags,
   item actions, deletes, making items (`ItemMaking`), adding files, search, files, card thumbnails, counts by type and
   the reads an item's page and panel make. `MarfaShellBackend` implements it.

@@ -536,6 +536,37 @@ struct EditorHeadingPageTests {
         try await page.run("window.scrollTo(0, 0)")
         #expect(await drawing { place.titleIsVisible })
     }
+
+    @Test func theOutlineIsThePagesOwnAndGoesToTheHeadingItNamesWhichIsThenInView() async throws {
+        let filler = EditorPageTests.markdown(characters: 6_000, structured: false)
+        let body = "> ## Quoted\n\n\(filler)\n\nSetext\n======\n\n\(filler)\n\n## Days\n\n\(filler)\n\n## Days\n\n\(filler)"
+        let page = try Page(title: "Lisbon in May", body: body)
+        defer { page.controller.teardown() }
+        let window = NSWindow(
+            contentRect: page.controller.webView.frame, styleMask: [.borderless], backing: .buffered, defer: true)
+        window.contentView = page.controller.webView
+        let outline = page.controller.outline
+        // A line scanner sees neither the quoted heading nor the setext one.
+        await until { outline.headings != nil }
+        #expect(
+            outline.headings == [
+                MarkdownHeading(level: 2, text: "Quoted"), MarkdownHeading(level: 1, text: "Setext"),
+                MarkdownHeading(level: 2, text: "Days"), MarkdownHeading(level: 2, text: "Days"),
+            ])
+
+        // Of two headings that read the same, the place names one.
+        page.controller.goToHeading(at: 3, text: "Days")
+        #expect(
+            await eventuallyAsking {
+                _ = try? await page.controller.webView.takeSnapshot(configuration: nil)
+                return outline.current == 3
+            })
+        let top = try await page.number("document.querySelectorAll('.ProseMirror h2')[2].getBoundingClientRect().top")
+        #expect((0..<150).contains(top), "The heading went to the top of the view, not \(top) from it.")
+
+        page.controller.lock()
+        #expect(outline.headings == nil, "A page that takes no input offers no heading to go to.")
+    }
 }
 
 /// The page's heading against the design's own `ItemHeading`, which stands in for it while the page loads and which a

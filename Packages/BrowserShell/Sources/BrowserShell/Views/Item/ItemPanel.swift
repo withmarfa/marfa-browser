@@ -54,15 +54,23 @@ struct ItemPanelContents: View {
         }
     }
 
-    /// The headings, each going to its heading in the editor that shows this item, and only showing where none does,
-    /// as for a PDF.
-    @ViewBuilder private func outlineSection(_ headings: [MarkdownHeading]) -> some View {
-        if !headings.isEmpty {
-            let editor = outline.editor(for: row.id)
-            PanelSection(DesignWords.outline, count: headings.count) {
-                Outline(
-                    headings.map { Outline.Heading(level: $0.level, text: $0.text) },
-                    onSelect: editor.map { editor in { editor.goToHeading(at: $0, text: headings[$0].text) } })
+    /// The headings of the editor that shows this item, as it reads them, each going to its heading and the one in view
+    /// marked; until it has read them, or where no editor shows the item, those `read` from the item, only shown.
+    @ViewBuilder private func outlineSection(_ read: [MarkdownHeading]) -> some View {
+        if let editor = outline.editor(for: row.id), let headings = editor.outline.headings {
+            // An empty heading has no words to show, and keeps its place among the editor's headings.
+            let shown = headings.indices.filter { !headings[$0].text.allSatisfy(\.isWhitespace) }
+            if !shown.isEmpty {
+                PanelSection(DesignWords.outline, count: shown.count) {
+                    Outline(
+                        shown.map { Outline.Heading(level: headings[$0].level, text: headings[$0].text) },
+                        current: editor.outline.current.flatMap { shown.firstIndex(of: $0) },
+                        onSelect: { editor.goToHeading(at: shown[$0], text: headings[shown[$0]].text) })
+                }
+            }
+        } else if !read.isEmpty {
+            PanelSection(DesignWords.outline, count: read.count) {
+                Outline(read.map { Outline.Heading(level: $0.level, text: $0.text) })
             }
         }
     }

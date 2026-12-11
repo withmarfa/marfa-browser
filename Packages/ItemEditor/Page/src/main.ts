@@ -27,6 +27,12 @@ const editor = await ItemEditor.mount(root, {
   copy(text) {
     postToHost({ type: 'copy', text })
   },
+  outline(headings) {
+    postToHost({ type: 'outline', headings })
+  },
+  headingInView(index) {
+    postToHost({ type: 'headingInView', index })
+  },
 })
 
 const heading = new ItemHeading(headingRoot, () => editor.focus())
