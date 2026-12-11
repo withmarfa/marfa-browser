@@ -45,6 +45,27 @@ struct EditorSessionTests {
         #expect(document.saves == [.init(edit: DocumentEdit(title: "Renamed"), readAt: 1)])
     }
 
+    @Test func aTitleTypedBeforeTheTypeSaidItHasNoTitleGoesToAFileAndIsNeverSent() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = FakeDocument(item(title: "", body: "Old"))
+        let editor = session(document, rescue: scratch.rescue)
+        await editor.start()
+        editor.title = "Typed title"
+
+        var untitled = item(title: "", body: "Old")
+        untitled.hasTitleField = false
+        document.send(untitled)
+
+        #expect(await eventually { !editor.hasTitleField })
+        #expect(editor.title == "")
+        #expect(scratch.texts.contains { sameBytes($0, "Typed title") })
+        #expect(editor.notices.map(\.kind) == [.keptInFile])
+        editor.bodyEdited("New body")
+        await editor.save()
+        #expect(document.saves == [.init(edit: DocumentEdit(body: "New body"), readAt: 1)])
+    }
+
     @Test func switchingItemsSavesWhatWasTyped() async throws {
         let scratch = Scratch()
         defer { scratch.remove() }

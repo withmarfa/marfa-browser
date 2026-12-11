@@ -804,6 +804,17 @@
         }
       }
     },
+    "This item’s type has no title, so the title you typed wasn’t saved.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This item’s type has no title, so the title you typed wasn’t saved."
+          }
+        }
+      }
+    },
     "This item was deleted, so this text wasn’t saved.": {
       "extractionState": "manual",
       "localizations": {

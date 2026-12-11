@@ -166,6 +166,10 @@ final class EditorSession {
     ///
     /// This is advice: editing is allowed.
     private(set) var readOnly = false
+    /// Whether the item's type has a field for its title, so the title shows and is saved.
+    ///
+    /// It is `true` until the document says otherwise, as it does once it knows the type.
+    private(set) var hasTitleField = true
     /// Whether text typed since a save became a copy is kept in a file instead of going to the item.
     var holdsTextOfACopy: Bool { states.values.contains { $0.copy != nil } }
     /// The title, as the person has it in the field.
@@ -318,6 +322,7 @@ final class EditorSession {
     private func hasUnsentText(_ part: EditorPart) -> Bool {
         let state = states[part, default: PartLedger()]
         if state.sending != nil || !state.late.isEmpty { return true }
+        if part == .title, !hasTitleField { return false }
         guard isUnsaved(part), state.copy == nil, phase != .inBin else { return false }
         return !same(state.failed, draft(part))
     }
@@ -550,6 +555,7 @@ final class EditorSession {
     private func open(_ text: ItemText) {
         opened = true
         readOnly = text.readOnly
+        hasTitleField = text.hasTitleField
         latest = text
         for part in EditorPart.allCases {
             states[part] = PartLedger(held: Self.value(of: part, in: text), version: text.version)
@@ -825,11 +831,30 @@ final class EditorSession {
     /// Text that is not the item's, kept in a file the session never removes, and the person is told.
     ///
     /// It stays unkept until the person dismisses its notice, or answers Quit Anyway after a quit named it.
-    private func keepInFile(_ text: String, reason: Notice.Reason?, kind: Notice.Kind = .keptInFile) {
-        let place = rescue.keep(text, title: fileTitle, label: EditorPart.body.fieldName)
+    private func keepInFile(
+        _ text: String, reason: Notice.Reason?, kind: Notice.Kind = .keptInFile, of part: EditorPart = .body
+    ) {
+        let place = rescue.keep(text, title: fileTitle, label: part.fieldName)
         let id = UUID()
         telling.file(text, reason: reason?.words ?? NoticeWords.foldedText, at: place, id: id)
-        notices.append(Notice(id: id, kind: kind, reason: reason, unsent: DocumentEdit(body: text), file: place))
+        notices.append(Notice(id: id, kind: kind, reason: reason, unsent: Notice.edit(part, text), file: place))
+    }
+
+    /// Keeps a title typed for an item whose type has no title field in a file, tells the person, and goes back to the
+    /// item's own title, since nothing can save that title to the item.
+    ///
+    /// A title on its way to the item is left until it is answered: the Marfa refuses it, and this then files it.
+    private func fileTitleWithoutField() {
+        guard opened, !hasTitleField else { return }
+        let state = states[.title, default: PartLedger()]
+        guard state.sending == nil, state.queued == nil, state.copy == nil else { return }
+        if isUnsaved(.title) {
+            keepInFile(title, reason: .stated(NoticeWords.noTitleField), of: .title)
+            forget(.title)
+            removeNotices { $0.part == .title }
+            states[.title] = PartLedger(held: state.held, version: state.version)
+            showTitle(state.held)
+        }
     }
 
     /// Writes text that never went to the item again where its file is missing, and says whether each now has one.
@@ -896,8 +921,10 @@ final class EditorSession {
             holdForBin()
             return
         }
+        fileTitleWithoutField()
         while let text = states[.body]?.nextLate() { await send(text) }
         let ready = EditorPart.allCases.filter { part in
+            if part == .title, !hasTitleField { return false }
             let state = states[part, default: PartLedger()]
             let text = draft(part)
             guard !same(text, state.queued ?? state.held) else { return false }
@@ -1040,6 +1067,8 @@ final class EditorSession {
         case .refused(let unsent):
             keepUnsent(unsent.edit.isEmpty ? edit : unsent.edit, kind: .refused, reason: .stated(unsent.reason))
         }
+        // A title answered after the session learned its type has no title field can be filed only now.
+        fileTitleWithoutField()
     }
 
     /// The version a save of `edit` made, when its answer gave the version the save was based on instead.
@@ -1190,6 +1219,8 @@ final class EditorSession {
         }
         if text.version >= (latest?.version ?? 0) { latest = text }
         readOnly = text.readOnly
+        hasTitleField = text.hasTitleField
+        fileTitleWithoutField()
         // The Marfa shows a save of this editor at once, and may take it back: nothing is replaced until it answers.
         guard !hasQueued else {
             heldBack = text

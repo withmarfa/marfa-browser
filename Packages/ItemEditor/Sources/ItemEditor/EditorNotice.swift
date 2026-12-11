@@ -202,6 +202,10 @@ enum NoticeWords {
         String(localized: "This item was deleted, so this text wasn’t saved.", bundle: .module)
     }
 
+    static var noTitleField: String {
+        String(localized: "This item’s type has no title, so the title you typed wasn’t saved.", bundle: .module)
+    }
+
     static var inBin: String {
         String(
             localized:

@@ -20,6 +20,7 @@ const look: Heading['look'] = {
   placeholder: { light: '#aeaeb2ff', dark: '#636366ff' },
 }
 const plain: Heading = {
+  title: true,
   placeholder: 'Title',
   line: 'Edited today at 09:14',
   link: null,
@@ -255,6 +256,12 @@ test('the heading shows the line and the link the app gives, and hides what it d
   heading.set({ ...plain, line: null })
   expect((root.querySelector('.heading-line') as HTMLElement).hidden).toBe(true)
   expect((root.querySelector('.heading-link') as HTMLElement).hidden).toBe(true)
+
+  // An item whose type has no title field has no title, and the keyboard goes to the text.
+  heading.set({ ...plain, title: false })
+  expect(field.hidden).toBe(true)
+  heading.focus(0, 0)
+  expect(returns).toBe(1)
 })
 
 test('a click on the link asks the app to open it, and the page goes nowhere', () => {

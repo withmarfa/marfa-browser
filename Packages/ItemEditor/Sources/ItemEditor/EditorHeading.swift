@@ -10,6 +10,8 @@ import SwiftUI
 /// The page draws the heading above the item's text, so the two scroll as one. It copies no size and no color by hand:
 /// each one here is a design token, sent with the heading as the highlight's color is sent with the settings.
 struct EditorHeading: Equatable, Sendable {
+    /// Whether the heading has a title, which an item whose type has no title field does not.
+    var hasTitle = true
     /// What the title's field shows while the title is empty.
     var placeholder: String
     var lines: ItemHeadingLines
@@ -20,6 +22,7 @@ struct EditorHeading: Equatable, Sendable {
     /// The heading as the page's `setHeading` takes it.
     @MainActor var page: [String: Any] {
         [
+            "title": hasTitle,
             "placeholder": placeholder,
             "line": lines.line ?? NSNull(),
             "link": lines.link.map { ["href": $0.url.absoluteString, "shown": $0.shown] } ?? NSNull(),
