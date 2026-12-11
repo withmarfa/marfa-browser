@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { InkKitError, type InkKitEditor } from '@withmarfa/inkkit'
 import { askLinks, suggestItems } from '../src/bridge'
 import {
@@ -257,6 +257,31 @@ test('pictures a paste attached but left out of the text are told to the app', a
       expect(editor.snapshot().text).toBe('One\n')
       expect(posted).toEqual([
         { type: 'picturesNotPlaced', pictures: [{ reference: 'c.png', alt: 'c.png' }] },
+      ])
+
+      // An answer that comes after the next paste began still reports its own picture: lock while the app attaches
+      // a.png, unlock, paste b.png, then the app answers a.png.
+      posted.length = 0
+      editor.setEditable(true)
+      let release: (reply: unknown) => void = () => {}
+      const before = asked.length
+      answer = () =>
+        asked.length === before + 1
+          ? new Promise((resolve) => {
+              editor.setEditable(false)
+              release = resolve
+            })
+          : { reference: 'b.png' }
+      const first = engine.paste({ text: '', images: [picture('a.png')] })
+      first.catch(() => {})
+      await vi.waitFor(() => expect(asked.length).toBe(before + 1))
+      editor.setEditable(true)
+      await engine.paste({ text: '', images: [picture('b.png')] })
+      release({ reference: 'a.png' })
+      await expect(first).rejects.toThrow('changed while images were importing')
+      expect(editor.snapshot().text).toContain('](b.png)')
+      expect(posted).toEqual([
+        { type: 'picturesNotPlaced', pictures: [{ reference: 'a.png', alt: 'a.png' }] },
       ])
 
       // A picture that goes in is not told of.

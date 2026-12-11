@@ -206,8 +206,16 @@ export class ItemEditor {
   private generation = 0
   /** The pictures the running paste or drop has attached, by the signal InkKit gives that one import. InkKit runs
    *  one at a time. */
-  private importing?: { signal: AbortSignal; pictures: PlacedPicture[]; asking: boolean }
+  private importing?: {
+    signal: AbortSignal
+    pictures: PlacedPicture[]
+    asking: boolean
+    /** The text as it stood when the import began. */
+    before: string
+  }
   private item = ''
+  /** The latest text the engine reported or was given, which a paste in progress keeps from being read. */
+  private known = ''
   private links!: ItemLinkStatus
   private reported = ''
   private original = ''
@@ -225,6 +233,7 @@ export class ItemEditor {
       root,
       {
         changed({ text, generation }) {
+          host.known = text
           host.pendingChanged = { text, generation }
           queueMicrotask(() => host.flushChanges())
         },
@@ -255,8 +264,12 @@ export class ItemEditor {
           presentation: picturePresentation,
           async importImage(image, context) {
             if (host.importing?.signal !== context.signal) {
-              host.settleImport()
-              host.importing = { signal: context.signal, pictures: [], asking: false }
+              host.importing = {
+                signal: context.signal,
+                pictures: [],
+                asking: false,
+                before: host.known,
+              }
             }
             const batch = host.importing
             // Checked before the bytes are encoded, which is what fails past the limit.
@@ -278,7 +291,7 @@ export class ItemEditor {
             }
             batch.pictures.push({ reference, alt: image.filename ?? '' })
             // An import InkKit cancelled meanwhile has ended, and this picture will not go in.
-            if (context.signal.aborted) host.settleImport()
+            if (context.signal.aborted) host.settleImport(batch)
             return { reference }
           },
           exportImage: (reference, context) => exportPicture(context.documentId, reference),
@@ -421,6 +434,7 @@ export class ItemEditor {
         else this.engine.loadDocument(input)
         this.engine.setEditable(editable)
         this.generation = generation
+        this.known = text
         this.reported = text
         this.original = text
         if (!reload) window.scrollTo(0, 0)
@@ -480,7 +494,15 @@ export class ItemEditor {
   private caretPlace(): { source: boolean; codeBlock: boolean } {
     try {
       const state = this.engine.commandState()
-      return { source: state.mode === 'source', codeBlock: state.caret.block.type === 'codeBlock' }
+      // InkKit holds a preserved Markdown block as code but reports it as a paragraph.
+      const anchor = window.getSelection()?.anchorNode
+      const literal = !!(anchor instanceof Element ? anchor : anchor?.parentElement)?.closest(
+        'pre.inkkit-literal-markdown',
+      )
+      return {
+        source: state.mode === 'source',
+        codeBlock: state.caret.block.type === 'codeBlock' || literal,
+      }
     } catch {
       return { source: false, codeBlock: false }
     }
@@ -488,8 +510,7 @@ export class ItemEditor {
 
   /** Ends the record of the last import once InkKit has finished it, however it ended. The app is told of each picture
    *  the import attached that the text does not hold, so the person gets its embed. */
-  private settleImport() {
-    const batch = this.importing
+  private settleImport(batch = this.importing) {
     // A picture the app is attaching is settled once it answers.
     if (!batch || batch.asking) return
     let text: string
@@ -498,8 +519,15 @@ export class ItemEditor {
     } catch {
       return
     }
-    this.importing = undefined
-    const missing = batch.pictures.filter((picture) => !text.includes(`](${picture.reference})`))
+    if (this.importing === batch) this.importing = undefined
+    // A picture is placed when its embed is in the text more often than before the paste: the text may already hold
+    // the same path, such as an earlier embed of an attachment since removed.
+    const count = (of: string, reference: string) => of.split(`](${reference})`).length - 1
+    const missing = batch.pictures.filter(
+      (picture) =>
+        batch.before === null ||
+        count(text, picture.reference) <= count(batch.before, picture.reference),
+    )
     if (missing.length) postToHost({ type: 'picturesNotPlaced', pictures: missing })
   }
 
