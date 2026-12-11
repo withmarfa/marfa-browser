@@ -17,6 +17,8 @@ enum Words {
     static var item: String { String(localized: "Item", bundle: .module) }
     static var yourMarfa: String { String(localized: "Your Marfa", bundle: .module) }
     static var goMenu: String { String(localized: "Go", bundle: .module) }
+    /// The Edit menu's submenu that holds the find commands.
+    static var findMenu: String { String(localized: "Find", bundle: .module) }
 
     // MARK: Toolbar and menus
     static var back: String { String(localized: "Back", bundle: .module) }

@@ -27,6 +27,7 @@ struct ShellWindow: View {
         .addFiles(model.sheets)
         .onChange(of: model.place) { model.rememberPlace() }
         .focusedSceneValue(\.shell, model)
+        .environment(\.findTarget, model.findTarget)
         // Escape dismisses a sheet through its binding without running Cancel, so these bindings cancel the sheet.
         .sheet(item: model.sheets.dismissing(\.nameSheet)) { NameSheet(sheets: model.sheets, kind: $0) }
         .sheet(item: Bindable(model.sheets).tagSheet) { TagSheet(sheets: model.sheets, target: $0) }

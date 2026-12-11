@@ -182,16 +182,20 @@ adds how lists and the panel's properties behave, so a change to them keeps thes
 
 ## The menu bar
 
-- **The menu bar's File, View and Go items follow Settings > Appearance > Menu style.** `Commands` have no window to read
-  the environment from, so the app gives `ShellCommands` the choice (`menuIcons`), and an item shows its symbol only under
-  With Icons. The commands are listed in `fileSections`, `viewSections` and `goSections`, and each has a symbol, so a
-  menu's items all show one or none do.
+- **The menu bar's File, Edit > Find, View and Go items follow Settings > Appearance > Menu style.** `Commands` have
+  no window to read the environment from, so the app gives `ShellCommands` the choice (`menuIcons`), and an item shows
+  its symbol only under With Icons. The commands are listed in `fileSections`, `editSections`, `viewSections` and
+  `goSections`, and each has a symbol, so a menu's items all show one or none do.
 - **With no browser window, the menus still work.** While no browser window has the keyboard (every one closed, or Settings
   or the setup window in front), New Item, Quick Add, Search Items, Search Commands and the Go places stay enabled
   (`NoWindowCommands`). Choosing one hands the command to the shared `NavigationHub` and brings a browser window forward,
   opened first when none is open (the app's `ShownWindow.bringForward`), and the window that opens takes the request as an
   item's own window's request is taken. A command that acts on an item stays dimmed. The Window menu's item named for the
   app (Command-0) shows the browser window the same way. With no Marfa open, the commands stay dimmed.
-- **Each command is under the menu that lists it.** A command's `menu` is the menu whose `fileSections`, `viewSections` or
-  `goSections` hold it, because the Shortcuts pane groups by it. A command no menu item or palette row can run is not in
-  the catalog.
+- **Each command is under the menu that lists it.** A command's `menu` is the menu whose `fileSections`, `editSections`,
+  `viewSections` or `goSections` hold it, because the Shortcuts pane groups by it. A command no menu item or palette row
+  can run is not in the catalog.
+- **Find, Find Next and Find Previous act on the page that shows** (`editSections`, in Edit > Find). A page that can
+  find registers with its window's `FindTarget` (`BrowserCore`) as it appears: the editor's note and the PDF viewer
+  (`PDFFind`, which searches its own copy of the file off the main actor). Elsewhere, such as a text file or a saved
+  web page, the commands are dimmed.

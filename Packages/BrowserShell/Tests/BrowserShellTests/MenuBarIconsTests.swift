@@ -7,7 +7,8 @@ import Testing
 @MainActor
 struct MenuBarIconsTests {
     private static let menus: [(name: String, sections: [[BrowserCommand]])] = [
-        ("File", ShellCommands.fileSections), ("View", ShellCommands.viewSections), ("Go", ShellCommands.goSections),
+        ("File", ShellCommands.fileSections), ("Edit", ShellCommands.editSections),
+        ("View", ShellCommands.viewSections), ("Go", ShellCommands.goSections),
     ]
 
     @Test func everyCommandOfAMenuShowsASymbolOrNoneDoes() {

@@ -98,6 +98,17 @@ extension BrowserCommand {
     public static let closeItem = BrowserCommand(
         id: "item.close", title: String(localized: "Close Item", bundle: .module),
         defaultShortcut: CommandShortcut("w", [.command, .shift]), menu: .go)
+
+    /// Shows the find bar of the page that shows, in a note or a PDF.
+    public static let find = BrowserCommand(
+        id: "find", title: String(localized: "Find…", bundle: .module), defaultShortcut: CommandShortcut("f"),
+        menu: .edit)
+    public static let findNext = BrowserCommand(
+        id: "find.next", title: String(localized: "Find Next", bundle: .module), defaultShortcut: CommandShortcut("g"),
+        menu: .edit)
+    public static let findPrevious = BrowserCommand(
+        id: "find.previous", title: String(localized: "Find Previous", bundle: .module),
+        defaultShortcut: CommandShortcut("g", [.command, .shift]), menu: .edit)
 }
 
 extension BrowserShell {
@@ -109,7 +120,8 @@ extension BrowserShell {
         .showAsGallery,
         .toggleArchived, .openItem, .quickLook, .copyLink, .keepInLibrary, .moveToFeed, .archive, .unarchive, .addTag,
         .moveToBin, .restore, .toggleInfo, .emptyBin, .closeItem, .saveAsView, .deleteView,
-        .newCollection, .renameCollection, .deleteCollection, .changeType, .addWebAddress,
+        .newCollection, .renameCollection, .deleteCollection, .changeType, .addWebAddress, .find, .findNext,
+        .findPrevious,
     ]
 
     /// Whether the command's shortcut is live only while the list has focus.

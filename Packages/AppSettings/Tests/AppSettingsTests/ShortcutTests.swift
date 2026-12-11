@@ -288,7 +288,6 @@ struct ShortcutStoreTests {
         let scratch = try ScratchDefaults.make("AppSettingsTests")
         let store = ShortcutStore(catalog: CommandCatalog(BrowserCommand.foundation), defaults: scratch)
         #expect(store.sections.map(\.menu) == [.file, .go])
-        #expect(!store.commands.map(\.id).contains("find"))
     }
 }
 

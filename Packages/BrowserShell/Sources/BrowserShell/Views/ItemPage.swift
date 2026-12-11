@@ -101,6 +101,7 @@ public struct ItemWindowView: View {
             openWindow(value: value)
         }
         .focusedSceneValue(\.shell, shell)
+        .environment(\.findTarget, shell.findTarget)
         .sheet(item: shell.sheets.dismissing(\.changeTypeTarget)) { ChangeTypeSheet(sheets: shell.sheets, target: $0) }
         .deleteDialogs(shell.deletes, catalog: shell.marfa.catalog)
         .navigationTitle(watcher.row.map(RowText.name) ?? Words.item)
