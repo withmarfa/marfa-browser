@@ -53,7 +53,7 @@ struct EditorPageCallTests {
         let list = try #require(
             EditorBridgeTests.pageFunctions, "The list of the page's functions was not found.")
         let testOnly = Set(list.filter { $0.value["testOnly"] as? Bool == true }.keys)
-        #expect(testOnly == ["markdown"])
+        #expect(testOnly == ["markdown", "replaceSource"])
 
         let controller = try controller()
         defer { controller.teardown() }

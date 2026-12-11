@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { expect, test, vi } from 'vitest'
 import { InkKitError, type InkKitEditor } from '@withmarfa/inkkit'
-import { askLinks, suggestItems } from '../src/bridge'
+import { askLinks, suggestItems, type TextReport } from '../src/bridge'
 import {
   ItemEditor,
   guardedCommand,
@@ -13,6 +13,7 @@ import {
   type OutlineHeading,
 } from '../src/editor'
 
+/** Each text the page reported, whole, with its showing. */
 type Changes = [string, number][]
 
 async function withEditor(
@@ -23,14 +24,37 @@ async function withEditor(
   document.body.append(root)
   const changes: Changes = []
   const outlines: OutlineHeading[][] = []
+  // The text of each showing as the app holds it, which each report changes as the app's does.
+  const held = new Map<number, string>()
+  const report = (report: TextReport) => {
+    let text: string
+    if (report.type === 'changed') text = report.markdown
+    else {
+      const before = held.get(report.generation) ?? ''
+      text =
+        before.slice(0, report.start) +
+        report.inserted +
+        before.slice(report.start + report.removed)
+      expect(text.length).toBe(report.length)
+    }
+    held.set(report.generation, text)
+    changes.push([text, report.generation])
+  }
   const editor = await ItemEditor.mount(root, {
-    changed: (text, generation) => changes.push([text, generation]),
+    changed: report,
     stateChanged() {},
     openLink() {},
     copy() {},
     outline: (headings) => outlines.push(headings),
     headingInView() {},
   })
+  for (const name of ['load', 'reload'] as const) {
+    const replace = editor[name].bind(editor)
+    editor[name] = (text, generation, editable) => {
+      held.set(generation, text)
+      replace(text, generation, editable)
+    }
+  }
   editor.setItem('note')
   editor.load(source, 1)
   try {
@@ -104,7 +128,7 @@ test('a flush of a generation the page has reloaded past hands back nothing, sin
 test('explicit flush returns a pending edit without a later duplicate report', async () =>
   withEditor('Milk\n', async (editor, changes) => {
     editor.format('taskList')
-    expect(editor.flush(1)).toEqual({ markdown: '- [ ] Milk\n', generation: 1 })
+    expect(editor.flush(1)).toEqual({ markdown: '- [ ] Milk\n', generation: 1, sequence: 1 })
     await Promise.resolve()
     expect(changes).toEqual([])
     expect(editor.flush(1)).toBeNull()
@@ -114,7 +138,7 @@ test('a flush hands over the number of the showing its text was typed into', asy
   withEditor('Milk\n', (editor) => {
     editor.reload('Bread\n', 4)
     editor.format('taskList')
-    expect(editor.flush(4)).toEqual({ markdown: '- [ ] Bread\n', generation: 4 })
+    expect(editor.flush(4)).toEqual({ markdown: '- [ ] Bread\n', generation: 4, sequence: 1 })
   }))
 
 test('text typed and not yet reported goes to the app before a load replaces it', async () =>

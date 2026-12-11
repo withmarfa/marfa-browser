@@ -32,7 +32,8 @@ const host: Samples<EditorMessage> = {
   error: { message: 'x' },
   diagnostic: { message: 'x' },
   hiddenText: { text: 'x' },
-  changed: { markdown: 'x', generation: 1 },
+  changed: { markdown: 'x', generation: 1, sequence: 1 },
+  spliced: { generation: 1, sequence: 1, length: 1, start: 0, removed: 0, inserted: 'x' },
   state: {
     marks: ['bold'],
     block: { type: 'paragraph' },
@@ -58,7 +59,10 @@ const items: Samples<ItemRequest> = {
 
 /** The answers the app reads, typed by the page's own types. */
 const answers: Record<string, unknown> = {
-  flush: { markdown: 'x', generation: 1 } satisfies Exclude<ReturnType<ItemEditor['flush']>, null>,
+  flush: { markdown: 'x', generation: 1, sequence: 1 } satisfies Exclude<
+    ReturnType<ItemEditor['flush']>,
+    null
+  >,
 }
 
 test('the page answers with the fields and value types the list names', () => {

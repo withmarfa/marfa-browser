@@ -27,6 +27,11 @@ window closing, a quit).
   into.** The session remembers the version each recent showing was based on. Text from a showing the page has since
   replaced is saved on that showing's version, so the Marfa merges it or keeps it as a copy and never writes it over
   the newer text.
+- **The page reports a change to the body, never the whole body, as typing goes** (`spliced`): what it replaced since
+  its last report of the showing, in UTF-16 code units, with the report's number and the new length. The app applies
+  it to its copy of that showing (`PageText`). A report out of turn, or one that does not fit the copy, never guesses:
+  the app takes no report of that showing until the page sends its whole text (`resendText`). A flush hands the whole
+  text over whenever the app does not hold the page's last report.
 - **`SaveOutcome.saved(version:)` is the version the write itself made.** The editor raises the version it bases its
   next save on only to that one, and takes up a later change it heard of meanwhile from `ItemDocument.updates()`. When
   the answer carries no version, the data layer gives the version the save was based on; the editor then reads the item,
