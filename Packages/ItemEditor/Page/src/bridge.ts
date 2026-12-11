@@ -1,5 +1,5 @@
 import { canOpenLink } from '@withmarfa/inkkit'
-import type { CaretState, OutlineHeading } from './editor'
+import type { CaretState, LeftOut, OutlineHeading, PlacedPicture } from './editor'
 import type { Splice } from './page-text'
 
 /** What the page says to the app, through the `host` message handler. `bridge-messages.json` lists each message with a
@@ -28,6 +28,11 @@ export type EditorMessage =
   | { type: 'outline'; headings: OutlineHeading[] }
   /** The index of the heading at the top of the view, or null when none is. */
   | { type: 'headingInView'; index: number | null }
+  /** The person pasted files into the text that do not go in, and why. With `notAPicture`, the pictures among them
+   *  still go in. */
+  | { type: 'filesLeftOut'; reason: LeftOut }
+  /** A paste or a drop ended with these pictures in the item's attachments but not in its text. */
+  | { type: 'picturesNotPlaced'; pictures: PlacedPicture[] }
 
 /** What the page tells the app of the body's text. Each report of a showing has the next `sequence`, counted from 0 for
  *  the text the showing loaded, so the app finds a report it missed and asks for the whole text instead. */
@@ -52,18 +57,32 @@ export interface LinkRef {
   alias?: string
 }
 
-/** What the page asks of the app's items, through the `items` message handler: names to offer after `[[`, and what
- *  each link of an item names. */
+/** What the page asks of the app's items, through the `items` message handler: names to offer after `[[`, what each
+ *  link of an item names, and the item's pictures. A picture's bytes cross as base64. */
 export type ItemRequest =
   | { type: 'suggest'; query: string; item: string }
   | { type: 'resolve'; item: string; links: LinkRef[] }
+  /** Adds a pasted picture to the item's attachments. `name` is the file name the paste gave, or empty. `earlier` are
+   *  the pictures the same paste attached before it, which a refusal leaves out of the text. */
+  | {
+      type: 'importPicture'
+      item: string
+      data: string
+      mimeType: string
+      name: string
+      earlier: PlacedPicture[]
+    }
+  /** The bytes of the picture `reference` names, for a copy that carries the picture itself. */
+  | { type: 'exportPicture'; item: string; reference: string }
 
 declare global {
   interface Window {
     webkit?: {
       messageHandlers?: {
         host?: { postMessage(message: EditorMessage): void }
-        /** Answers a `suggest` with item names and a `resolve` with `{ missing }` for each link, in the order asked. */
+        /** Answers a `suggest` with item names, a `resolve` with `{ missing }` for each link in the order asked, an
+         *  `importPicture` with `{ reference }` or `{ refused: true }`, and an `exportPicture` with
+         *  `{ data, mimeType }` or null. */
         items?: { postMessage(request: ItemRequest): Promise<unknown> }
       }
     }
@@ -111,4 +130,71 @@ export async function askLinks(item: string, links: LinkRef[]): Promise<boolean[
     missing.push(flag)
   }
   return missing
+}
+
+export function toBase64(bytes: Uint8Array): string {
+  let binary = ''
+  // In pieces, since a call takes only so many arguments.
+  for (let start = 0; start < bytes.length; start += 0x8000)
+    binary += String.fromCharCode(...bytes.subarray(start, start + 0x8000))
+  return btoa(binary)
+}
+
+export function fromBase64(text: string): Uint8Array {
+  const binary = atob(text)
+  const bytes = new Uint8Array(binary.length)
+  for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index)
+  return bytes
+}
+
+/** Asks the app to add a pasted picture to the item's attachments. The reference to write into the text, or null when
+ *  the app refused the picture and has told the person why, and of the `earlier` pictures of the same paste. Throws
+ *  when the app gives no answer the page can read. */
+export async function importPicture(
+  item: string,
+  image: { bytes: Uint8Array; mimeType: string; filename?: string },
+  earlier: PlacedPicture[],
+): Promise<string | null> {
+  const answer: unknown = await window.webkit?.messageHandlers?.items?.postMessage({
+    type: 'importPicture',
+    item,
+    data: toBase64(image.bytes),
+    mimeType: image.mimeType,
+    name: image.filename ?? '',
+    earlier,
+  })
+  if (answer && typeof answer === 'object') {
+    const { reference, refused } = answer as { reference?: unknown; refused?: unknown }
+    if (typeof reference === 'string' && reference) return reference
+    if (refused === true) return null
+  }
+  throw new Error('The picture wasn’t added.')
+}
+
+/** The bytes and type of the picture `reference` names. Throws when the app has none to give. */
+export async function exportPicture(
+  item: string,
+  reference: string,
+): Promise<{ bytes: Uint8Array; mimeType: string }> {
+  const answer: unknown = await window.webkit?.messageHandlers?.items?.postMessage({
+    type: 'exportPicture',
+    item,
+    reference,
+  })
+  if (answer && typeof answer === 'object') {
+    const { data, mimeType } = answer as { data?: unknown; mimeType?: unknown }
+    if (typeof data === 'string' && typeof mimeType === 'string')
+      return { bytes: fromBase64(data), mimeType }
+  }
+  throw new Error('The picture is unavailable.')
+}
+
+/** Where the page shows the picture `reference` names: the app serves the item's pictures from its own scheme. A
+ *  reference with a scheme of its own, such as a web address, names no picture of the item, so it is shown as its
+ *  text, as before; a `data:` picture shows as it is. */
+export function picturePresentation(reference: string): { url: string } | undefined {
+  if (/^data:image\//i.test(reference)) return { url: reference }
+  if (!reference || /^[a-z][a-z0-9+.-]*:/i.test(reference) || reference.startsWith('//'))
+    return undefined
+  return { url: `marfa-picture://picture/${encodeURIComponent(reference)}` }
 }

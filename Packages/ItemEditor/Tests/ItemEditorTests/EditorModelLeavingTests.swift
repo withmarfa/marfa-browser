@@ -74,4 +74,28 @@ struct EditorModelLeavingTests {
         #expect(document.current?.title == "Typed")
         #expect(document.saves.count == 1)
     }
+
+    @Test func aPictureThatComesAsTheEditorLeavesIsRefusedAndThePasteTellsOfItsEarlierPicturesWithTheirEmbeds()
+        async throws
+    {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let told = EditorClosingTests.Told()
+        let model = EditorModel(
+            folder: try #require(ItemEditor.pageFolder), document: FakeDocument(item()), unsavedText: UnsavedText(),
+            links: NoLinks(), navigation: NavigationHub(), rescue: scratch.rescue,
+            preferences: try untouchedPreferences(), reports: told.reporting)
+        await model.start()
+        await model.stop()
+
+        let answer = await model.importPicture(
+            Data("x".utf8), mimeType: "image/png", name: "b.png",
+            earlier: [PlacedPicture(reference: "a.png", alt: "a [1].png")])
+        #expect(answer["refused"] as? Bool == true)
+        await told.reporting.answered()
+        #expect(told.reports.count == 1)
+        let report = try #require(told.reports.first)
+        #expect(sameBytes(report.text, "![a \\[1\\].png](a.png)"))
+        #expect(report.failures.map(\.reason) == [EditorPictures.closedFirst(1)])
+    }
 }

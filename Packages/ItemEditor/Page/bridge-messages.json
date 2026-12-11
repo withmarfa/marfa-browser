@@ -63,6 +63,17 @@
     },
     "headingInView": {
       "index": 0
+    },
+    "filesLeftOut": {
+      "reason": "notAPicture"
+    },
+    "picturesNotPlaced": {
+      "pictures": [
+        {
+          "reference": "x.png",
+          "alt": "x"
+        }
+      ]
     }
   },
   "items": {
@@ -78,6 +89,22 @@
           "target": "x"
         }
       ]
+    },
+    "importPicture": {
+      "item": "x",
+      "data": "eA==",
+      "mimeType": "image/png",
+      "name": "x.png",
+      "earlier": [
+        {
+          "reference": "y.png",
+          "alt": "y"
+        }
+      ]
+    },
+    "exportPicture": {
+      "item": "x",
+      "reference": "x.png"
     }
   },
   "pageFunctions": {
@@ -147,6 +174,10 @@
     },
     "focusTitle": {
       "arguments": ["from", "to"]
+    },
+    "insertPictures": {
+      "arguments": ["pictures", "x", "y"],
+      "answer": true
     }
   }
 }

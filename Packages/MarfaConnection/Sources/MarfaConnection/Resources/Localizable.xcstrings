@@ -1096,6 +1096,17 @@
         }
       }
     },
+    "picture.missing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The picture was added to the item’s attachments, but this Mac can’t find it to show it."
+          }
+        }
+      }
+    },
     "save.blockedAncestorUnavailable": {
       "extractionState": "manual",
       "localizations": {

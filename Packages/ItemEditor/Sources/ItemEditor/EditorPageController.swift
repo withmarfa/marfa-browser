@@ -18,6 +18,8 @@ struct EditorPageHandlers {
     /// The person changed the title in the page's field.
     var titleChanged: @MainActor (_ title: String) -> Void = { _ in }
     var hiddenText: @MainActor (_ text: String) -> Void = { _ in }
+    var filesLeftOut: @MainActor (EditorPictures.LeftOut) -> Void = { _ in }
+    var picturesNotPlaced: @MainActor ([PlacedPicture]) -> Void = { _ in }
     var failed: @MainActor (_ message: String) -> Void = { _ in }
     var pageLost: @MainActor () -> Void = {}
     var openItemLink: @MainActor (_ item: String, _ link: PageLink) -> Void = { _, _ in }
@@ -81,7 +83,11 @@ public final class EditorPageController: NSObject, EditorPageDriving, HeadingNav
     ///   - folder: The editor page's folder, which holds `index.html`.
     ///   - flushLimit: How long the page has to hand its text over or to answer an offered title.
     ///   - failureMemory: How long a failed hand-over stands for the page's other field.
-    init(folder: URL, itemID: String, flushLimit: Duration = .seconds(5), failureMemory: Duration = .seconds(1)) {
+    ///   - picture: The picture an embed of a reference in the text names, which the page shows.
+    init(
+        folder: URL, itemID: String, flushLimit: Duration = .seconds(5), failureMemory: Duration = .seconds(1),
+        picture: @escaping @MainActor (String) async -> PictureBytes? = { _ in nil }
+    ) {
         self.folder = folder
         self.pageURL = folder.appending(path: "index.html")
         self.itemID = itemID
@@ -89,6 +95,7 @@ public final class EditorPageController: NSObject, EditorPageDriving, HeadingNav
         self.failureMemory = failureMemory
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
+        configuration.setURLSchemeHandler(PictureSchemeHandler(picture: picture), forURLScheme: EditorPictures.scheme)
         webView = EditorWebKitView(frame: .zero, configuration: configuration)
         super.init()
         // The script handlers hold the router until `teardown()` removes them.
@@ -153,6 +160,19 @@ public final class EditorPageController: NSObject, EditorPageDriving, HeadingNav
 
     /// Whether the page has loaded and taken in the text.
     var showsText: Bool { isReady && textIsShown }
+
+    /// Whether pictures dropped now could go in the text: not in Markdown source, which shows the text as it is.
+    var takesPictures: Bool { takesInput && textIsShown && !caret.state.sourceMode }
+
+    /// Puts pictures attached to the item into the text at `point` in the web view, and says whether they went in.
+    func insertPictures(_ pictures: [PlacedPicture], at point: CGPoint) async -> Bool {
+        guard isReady,
+            let arguments = prepare(.insertPictures, [pictures.map(\.page), Double(point.x), Double(point.y)])
+        else { return false }
+        let answer = await run("return \(EditorPageFunction.insertPictures.expression)", arguments, within: flushLimit)
+        guard case .value(let box) = answer else { return false }
+        return box.value as? Bool == true
+    }
 
     // MARK: Page calls
 
@@ -606,6 +626,10 @@ public final class EditorPageController: NSObject, EditorPageDriving, HeadingNav
             NSPasteboard.general.setString(text, forType: .string)
         case .hiddenText(let text):
             handlers.hiddenText(text)
+        case .filesLeftOut(let reason):
+            handlers.filesLeftOut(reason)
+        case .picturesNotPlaced(let pictures):
+            handlers.picturesNotPlaced(pictures)
         case .error(let message):
             handlers.failed(message)
         case .diagnostic:

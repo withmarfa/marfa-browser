@@ -80,6 +80,10 @@ enum EditorMessage: Equatable, Sendable {
     case outline([MarkdownHeading])
     /// The index in the outline of the heading at the top of the view, or `nil` when none is.
     case headingInView(Int?)
+    /// The person pasted files into the text that stay out of it, and why.
+    case filesLeftOut(EditorPictures.LeftOut)
+    /// A paste or a drop ended with these pictures in the item's attachments but not in its text.
+    case picturesNotPlaced([PlacedPicture])
 
     init?(body: Any) {
         guard let dictionary = body as? [String: Any], let type = dictionary["type"] as? String else { return nil }
@@ -144,6 +148,13 @@ enum EditorMessage: Equatable, Sendable {
         case "headingInView":
             guard dictionary.keys.contains("index") else { return nil }
             self = .headingInView(dictionary["index"] as? Int)
+        case "filesLeftOut":
+            guard let reason = (dictionary["reason"] as? String).flatMap(EditorPictures.LeftOut.init(rawValue:))
+            else { return nil }
+            self = .filesLeftOut(reason)
+        case "picturesNotPlaced":
+            guard let pictures = PlacedPicture.list(dictionary["pictures"]) else { return nil }
+            self = .picturesNotPlaced(pictures)
         default:
             return nil
         }
@@ -192,6 +203,11 @@ enum ItemRequest: Equatable, Sendable {
     case suggest(String, item: String)
     /// What each link of an item names.
     case resolve(item: String, links: [PageLink])
+    /// Adds a pasted picture to the item's attachments. `name` is the file name the paste gave, or empty. `earlier` are
+    /// the pictures the same paste attached before it, which a refusal leaves out of the text.
+    case importPicture(item: String, data: Data, mimeType: String, name: String, earlier: [PlacedPicture])
+    /// The bytes of the picture `reference` names, for a copy that carries the picture itself.
+    case exportPicture(item: String, reference: String)
 
     init?(body: Any) {
         guard let dictionary = body as? [String: Any], let type = dictionary["type"] as? String,
@@ -206,6 +222,15 @@ enum ItemRequest: Equatable, Sendable {
             let decoded = links.compactMap(PageLink.init(page:))
             guard decoded.count == links.count else { return nil }
             self = .resolve(item: item, links: decoded)
+        case "importPicture":
+            guard let encoded = dictionary["data"] as? String, let data = Data(base64Encoded: encoded),
+                let mimeType = dictionary["mimeType"] as? String, let name = dictionary["name"] as? String,
+                let earlier = PlacedPicture.list(dictionary["earlier"])
+            else { return nil }
+            self = .importPicture(item: item, data: data, mimeType: mimeType, name: name, earlier: earlier)
+        case "exportPicture":
+            guard let reference = dictionary["reference"] as? String else { return nil }
+            self = .exportPicture(item: item, reference: reference)
         default:
             return nil
         }
@@ -219,7 +244,7 @@ enum ItemRequest: Equatable, Sendable {
 enum EditorPageFunction: String, CaseIterable, Sendable {
     case load, reload, markdown, replaceSource, flush, resendText, format, focus, goToHeading, setHostActive
     case normalizeLinkAddress, undo, redo, setItem, linksChanged, setSettings, setHeading, showTitle, flushTitle
-    case focusTitle
+    case focusTitle, insertPictures
 
     /// The page's parameter names, in order.
     ///
@@ -240,6 +265,7 @@ enum EditorPageFunction: String, CaseIterable, Sendable {
         case .setHeading: ["heading"]
         case .showTitle: ["text", "expected"]
         case .focusTitle: ["from", "to"]
+        case .insertPictures: ["pictures", "x", "y"]
         }
     }
 
