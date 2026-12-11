@@ -467,14 +467,14 @@ private struct ListFilterRow: View {
             hasFilters: narrowing.hasFilters, isEditing: $isEditing, onSave: model.page.canSaveAsView ? saveAsView : nil
         ) {
             if let tier = narrowing.tier {
-                FilterToken(value: Text(verbatim: RowText.tier(tier.tier) ?? "")) {
+                FilterToken(value: RowText.tier(tier.tier) ?? "") {
                     var changed = model.page.narrowing
                     changed.tier = nil
                     model.page.setNarrowing(changed)
                 }
             }
             ForEach(narrowing.tags, id: \.self) { tag in
-                FilterToken(label: Text(DesignWords.filterTagged), value: Text(verbatim: tag)) {
+                FilterToken(label: DesignWords.filterTagged.string, value: tag) {
                     var changed = model.page.narrowing
                     changed.tags.removeAll { $0 == tag }
                     model.page.setNarrowing(changed)
@@ -482,8 +482,7 @@ private struct ListFilterRow: View {
             }
             ForEach(narrowing.conditions) { condition in
                 FilterToken(
-                    label: Text(verbatim: Words.filterField(condition.field)),
-                    value: Text(verbatim: FilterValues.name(condition, model: model))
+                    label: Words.filterField(condition.field), value: FilterValues.name(condition, model: model)
                 ) {
                     var changed = model.page.narrowing
                     changed.conditions.removeAll { $0.id == condition.id }

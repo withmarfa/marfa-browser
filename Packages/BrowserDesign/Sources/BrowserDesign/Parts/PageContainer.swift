@@ -247,7 +247,7 @@ struct PageContainerGallery: View {
                 PageContainer(.reading, top: .item, hasBottomBar: true) {
                     ItemHeading(
                         Text(verbatim: "Walk from Belém to Cais do Sodré"),
-                        line: Text(Words.recorded("yesterday at 11:48")))
+                        line: Text(Words.recorded(.now)))
                     Text(verbatim: "Four nights in Lisbon, 14 to 18 May. We stay in Alfama and keep two days free.")
                         .textStyle(.reading)
                         .padding(.top, Spacing.step24)
@@ -264,7 +264,7 @@ struct PageContainerGallery: View {
             sheet {
                 PageContainer(.reading, top: .item, hasBottomBar: true) {
                     ItemHeading(
-                        Text(verbatim: "Call with the builder"), line: Text(Words.recorded("yesterday at 11:48")))
+                        Text(verbatim: "Call with the builder"), line: Text(Words.recorded(.now)))
                 }
                 .bottomBar {
                     BottomBar(isFolded: .constant(true)) {
@@ -303,7 +303,7 @@ struct PageContainerGallery: View {
                     ScrollView {
                         PageColumn(.reading) {
                             ItemHeading(
-                                Text(verbatim: "Lisbon in May: what we decided"), line: Text(Words.edited("just now")))
+                                Text(verbatim: "Lisbon in May: what we decided"), line: Text(Words.edited(.now)))
                             Text(verbatim: "The heading and the text scroll under the advice, which stays put.")
                                 .textStyle(.reading)
                                 .padding(.vertical, Spacing.step24)

@@ -61,7 +61,7 @@ public enum Symbol: String, CaseIterable, Sendable {
     case openWith = "arrow.up.forward.app"
     case saveCopy = "square.and.arrow.down"
     case print = "printer"
-    /// A checklist in text, and the panel with Customise Panel.
+    /// A checklist in text, and the panel with Customize Panel.
     case checklist = "checklist"
 
     // MARK: A task's status
