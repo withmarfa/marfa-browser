@@ -79,8 +79,9 @@ Add a field or a type here only in a pull request that says why more than one pa
 ## Quit
 
 - **A quit is never refused without a word.** A SwiftUI alert, confirmation dialog or sheet with more than one button
-  refuses a quit silently, so every dialog a quit can meet in the browser and item windows carries
-  `.dialogPreventsAppTermination(false)`. A quit ends such a dialog without running a button, as a dismissal does.
+  refuses a quit silently, so every alert and confirmation dialog a quit can meet in the browser and item windows
+  carries `.dialogPreventsAppTermination(false)`, and every sheet `.presentationPreventsAppTermination(false)` in its
+  content. A quit ends such a dialog without running a button, as a dismissal does.
 - **A report's alert is only hidden** (`UnkeptTextReports.hideForQuit`), stays registered so the quit's alert lists it,
   and shows again when the quit stops (`UnsavedText.quitStopped()`).
 - **The name, tag and change-type sheets never refuse a quit** (`quitEndsSheet()`): the quit saves what they hold first,
