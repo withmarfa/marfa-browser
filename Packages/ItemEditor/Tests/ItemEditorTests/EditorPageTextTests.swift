@@ -167,6 +167,17 @@ struct EditorPageTextTests {
         }
         window.webkit.messageHandlers.host.postMessage(report)
         """
+
+    /// The walk above never delivers an older whole text, so a refusal of one needs a test of its own.
+    @Test
+    func anOlderWholeTextIsRefused() {
+        var text = PageText()
+        text.show("start", generation: 1)
+        let newer = text.take("newer", generation: 1, sequence: 3)
+        let older = text.take("older", generation: 1, sequence: 2)
+        #expect(newer)
+        #expect(!older)
+    }
 }
 
 /// A seeded generator, so a failing walk can be run again from the seed its expectations name.

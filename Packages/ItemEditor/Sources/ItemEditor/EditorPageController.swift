@@ -602,8 +602,9 @@ public final class EditorPageController: NSObject, EditorPageDriving {
     }
 
     /// A change from the page did not decode, so the text held may be behind the page's.
-    fileprivate func unreadableSplice() {
-        if pageText.doubt(generation) { askForWholeText(of: generation) }
+    fileprivate func unreadableSplice(of showing: Int?) {
+        let showing = showing ?? generation
+        if pageText.doubt(showing) { askForWholeText(of: showing) }
     }
 
     /// The page's process ended: the page loads again, and the person is told that typing may be lost.
@@ -647,7 +648,9 @@ public final class EditorPageController: NSObject, EditorPageDriving {
             guard let decoded = EditorMessage(body: message.body) else {
                 // A change that did not decode still holds the person's text, so it is kept, never dropped.
                 if let text = EditorMessage.unreadableChange(message.body) { controller.handlers.hiddenText(text) }
-                if EditorMessage.isUnreadableSplice(message.body) { controller.unreadableSplice() }
+                if EditorMessage.isUnreadableSplice(message.body) {
+                    controller.unreadableSplice(of: (message.body as? [String: Any])?["generation"] as? Int)
+                }
                 return
             }
             controller.receive(decoded)
