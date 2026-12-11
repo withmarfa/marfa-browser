@@ -161,6 +161,10 @@ public enum Words: String, CaseIterable, Sendable {
     case gettingYourMarfaDetail = "message.gettingYourMarfaDetail"
     case keptOnThisMac = "message.keptOnThisMac"
     case changedElsewhere = "message.changedElsewhere"
+    /// The find bar's reading when the page holds no match of the words.
+    case noMatches = "message.noMatches"
+    /// The find bar's reading when the page holds no text to search, as a scanned PDF does.
+    case noTextToFind = "message.noTextToFind"
 
     // MARK: Statuses
 
@@ -184,9 +188,13 @@ public enum Words: String, CaseIterable, Sendable {
     case showControls = "tip.showControls"
     case skipBack = "tip.skipBack"
     case skipForward = "tip.skipForward"
+    case findNext = "tip.findNext"
+    case findPrevious = "tip.findPrevious"
 
     /// What every search field says before anything is typed, wherever it is.
     case search = "placeholder.search"
+    /// The find bar's field.
+    case find = "placeholder.find"
     /// The palette's field while it finds items.
     case searchItemsPrompt = "placeholder.searchItems"
     /// The palette's field while it finds commands.
@@ -404,6 +412,16 @@ extension Words {
         LocalizedStringResource("bar.pageOf", defaultValue: "\(page) of \(count)", bundle: bundle)
     }
 
+    /// "3 of 12", the selected match in the find bar.
+    public static func match(_ match: Int, of count: Int) -> LocalizedStringResource {
+        LocalizedStringResource("bar.matchOf", defaultValue: "\(match) of \(count)", bundle: bundle)
+    }
+
+    /// "12 matches", the find bar's reading when no match is selected.
+    public static func matchCount(_ count: Int) -> LocalizedStringResource {
+        LocalizedStringResource("message.matchCount", defaultValue: "\(count) matches", bundle: bundle)
+    }
+
     /// "New Note “azulejo workshop booking”", the palette's offer when nothing is found: Return makes the item.
     public static func newItemNamed(type: String, title: String) -> LocalizedStringResource {
         LocalizedStringResource("message.newItemNamed", defaultValue: "New \(type) “\(title)”", bundle: bundle)
@@ -434,7 +452,7 @@ extension Words {
         "message.restoreFor", "message.restoreForOne", "message.changesNotTaken", "message.changesNotAccepted",
         "message.catchUp", "message.startedAt", "message.andMore", "message.itemCount", "message.binKeeps",
         "message.binExpiresInDays", "message.deleteAlertTitle", "message.notAcceptedRequired",
-        "message.binAlertTitle", "message.willOverwrite", "bar.pageOf", "message.newItemNamed", "message.resultCount",
+        "message.binAlertTitle", "message.willOverwrite", "bar.pageOf", "bar.matchOf", "message.matchCount", "message.newItemNamed", "message.resultCount",
         "message.resultCountAtLeast", "message.resultCountAtLeastSpoken",
     ]
 }

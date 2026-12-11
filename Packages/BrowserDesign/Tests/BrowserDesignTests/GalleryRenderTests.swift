@@ -45,7 +45,7 @@ import Testing
     static var galleries: [(String, AnyView)] {
         [
             ("Desk", AnyView(DeskGallery())), ("BottomBar", AnyView(BottomBarGallery())),
-            ("SelectionBar", AnyView(SelectionBarGallery())),
+            ("SelectionBar", AnyView(SelectionBarGallery())), ("FindBar", AnyView(FindBarGallery())),
             ("Panel", AnyView(PanelGallery())), ("PanelProperties", AnyView(PanelPropertiesGallery())),
             ("TagPicker", AnyView(TagPickerGallery())), ("Tokens", AnyView(TokenGallery())),
             ("Controls", AnyView(ControlsGallery())), ("Notice", AnyView(NoticeGallery())),
