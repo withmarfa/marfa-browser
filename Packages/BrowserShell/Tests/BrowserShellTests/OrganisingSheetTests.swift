@@ -231,7 +231,7 @@ struct OrganisingSheetTests {
     @Test func aBareDomainIsSavedAsHTTPSAndNamedByItsHostWhenItsPageHasNoTitle() async throws {
         let rig = try rig()
         let sheet = sheet(rig, .addWebAddress, text: "www.Example.com ")
-        #expect(sheet.note == Words.savesAs("https://www.example.com"))
+        #expect(sheet.note == ShellWords.savesAs("https://www.example.com"))
         await sheet.submit()
         #expect(rig.backend.addresses.map(\.absoluteString) == ["https://www.example.com"])
         #expect(rig.backend.addressTitles == ["example.com"])
@@ -256,8 +256,8 @@ struct OrganisingSheetTests {
         await sheet.submit()
         #expect(rig.backend.addressIDs.isEmpty)
         #expect(sheet.duplicate == NamedItem(id: "b1", title: "Example"))
-        #expect(sheet.message == Words.bookmarkHeld("Example"))
-        #expect(sheet.mainButton == Words.addAnother)
+        #expect(sheet.message == ShellWords.bookmarkHeld("Example"))
+        #expect(sheet.mainButton == ShellWords.addAnother.string)
 
         sheet.text = "https://example.com/b"
         #expect(sheet.duplicate == nil)
@@ -299,18 +299,18 @@ struct OrganisingSheetTests {
         rig.model.perform(.deleteView)
         let asked = try #require(rig.model.deletes.confirmation)
         #expect(asked.kind == .deleteView)
-        #expect(Words.confirmTitle(asked) == "Delete the view “Trip tasks”?")
+        #expect(ShellWords.confirmTitle(asked) == "Delete the view “Trip tasks”?")
         #expect(
-            Words.confirmMessage(asked, names: rig.marfa.catalog.typeNames)
+            ShellWords.confirmMessage(asked, names: rig.marfa.catalog.typeNames)
                 == "It’s deleted for every app. Its items stay.")
-        #expect(Words.confirmButton(asked.kind) == "Delete View")
+        #expect(ShellWords.confirmButton(asked.kind) == "Delete View")
         #expect(rig.backend.deletedViews.isEmpty)
 
         await rig.model.deletes.confirm(asked)
         #expect(rig.backend.deletedViews == ["v1"])
         #expect(rig.model.place == .views)
         #expect(rig.marfa.catalog.savedViews.isEmpty)
-        #expect(rig.model.notice?.text == Words.viewDeleted)
+        #expect(rig.model.notice?.text == ShellWords.viewDeleted.string)
     }
 
     @Test func aViewThatCannotBeDeletedSaysWhyAndStaysOpen() async throws {
@@ -343,9 +343,9 @@ struct OrganisingSheetTests {
         let asked = try #require(rig.model.deletes.confirmation)
         #expect(asked.kind == .deleteCollection)
         #expect(rig.backend.previewed == [["c1"]])
-        #expect(Words.confirmButton(asked.kind) == "Delete Collection")
+        #expect(ShellWords.confirmButton(asked.kind) == "Delete Collection")
         #expect(
-            Words.confirmMessage(asked, names: rig.marfa.catalog.typeNames)
+            ShellWords.confirmMessage(asked, names: rig.marfa.catalog.typeNames)
                 == "2 Collections and 1 Comment also go to the Bin. Everything else in it stays. "
                 + "Restore brings back all of it.")
         #expect(rig.backend.deleted.isEmpty)
@@ -363,7 +363,7 @@ struct OrganisingSheetTests {
         await rig.model.deletes.prepareDeleteCollection("c1", named: rig.model.page.collectionName)
         let asked = try #require(rig.model.deletes.confirmation)
         #expect(
-            Words.confirmMessage(asked, names: rig.marfa.catalog.typeNames)
+            ShellWords.confirmMessage(asked, names: rig.marfa.catalog.typeNames)
                 == "Nothing else goes to the Bin with it. Its items stay. Restore brings back all of it.")
     }
 
@@ -387,7 +387,7 @@ struct OrganisingSheetTests {
         let asked = try #require(rig.model.deletes.confirmation)
         #expect(asked.preview == nil)
         #expect(
-            Words.confirmMessage(asked, names: rig.marfa.catalog.typeNames)
+            ShellWords.confirmMessage(asked, names: rig.marfa.catalog.typeNames)
                 == "Your Marfa can’t be reached, so what goes to the Bin with this collection can’t be shown. "
                 + "Restore brings back all of it.")
         await rig.model.deletes.confirm(asked)
@@ -588,7 +588,7 @@ struct OrganisingSheetTests {
 
         model.values["species"] = "Pteridium"
         let report = await rig.model.services.unsavedText.flushAll(reportShown: true)
-        #expect(report.failures.map(\.reason) == [Words.fieldNeeded("Genus")])
+        #expect(report.failures.map(\.reason) == [ShellWords.fieldNeeded("Genus")])
         #expect(model.values["species"] == "Pteridium")
 
         model.values["genus"] = "Pteridium"

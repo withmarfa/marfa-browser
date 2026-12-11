@@ -191,7 +191,7 @@ struct RowColumns {
                 case .type: Text(verbatim: Words.columnName(.type))
                 case .source: Text(verbatim: Words.columnName(.source))
                 case .tier: Text(DesignWords.columnTier)
-                case .count: Text(verbatim: Words.items)
+                case .count: Text(verbatim: Words.items.string)
                 case .deleted: Text(DesignWords.columnDeleted)
                 case .expires: Text(DesignWords.columnExpires)
                 case .time:
@@ -427,7 +427,7 @@ struct RowMenu: View {
             Divider()
             if let link = model.shareLink(of: row.id) {
                 // The menu has no icons, so Share carries none either.
-                ShareLink(item: link) { Text(Words.share) }
+                ShareLink(item: link) { Text(Words.share.string) }
             }
             CommandItem(.copyLink) { act(.copyLink) }
             Divider()

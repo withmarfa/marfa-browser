@@ -73,7 +73,7 @@ struct PropertyRowView: View {
 
     private var valueWords: Text {
         guard let text = row.text else {
-            return Text(verbatim: edit == nil ? Words.noValueReadOnly : Words.noValue)
+            return Text(verbatim: edit == nil ? Words.noValueReadOnly.string : Words.noValue.string)
                 .foregroundStyle(DesignColor.textSecondary)
         }
         guard let note = row.note else { return Text(verbatim: text) }
@@ -150,8 +150,8 @@ struct SetAsideNotices: View {
                         .textSelection(.enabled)
                         .foregroundStyle(DesignColor.textSecondary)
                     Spacer(minLength: 0)
-                    Button(Words.copyValue) { Pasteboard.copy(changes.copyText(of: aside.id) ?? "") }
-                    Button(Words.discard) { changes.discard(aside.id) }
+                    Button(Words.copyValue.string) { Pasteboard.copy(changes.copyText(of: aside.id) ?? "") }
+                    Button(Words.discard.string) { changes.discard(aside.id) }
                 }
                 .buttonStyle(.borderless)
                 .controlSize(.small)

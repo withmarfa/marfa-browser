@@ -82,9 +82,9 @@ struct CommandTests {
     }
 
     @Test func whatARestoreSaysUsesTheDesignsWord() {
-        #expect(Words.done(.restore, count: 1) == "Restored.")
-        #expect(Words.done(.restore, count: 3) == "3 items restored.")
-        #expect(ItemWords.fileShowsWhenRestored == "The file shows once the item is restored.")
+        #expect(ShellWords.done(.restore, count: 1) == "Restored.")
+        #expect(ShellWords.done(.restore, count: 3) == "3 items restored.")
+        #expect(ShellWords.fileShowsWhenRestored.string == "The file shows once the item is restored.")
     }
 
     @Test func aDeleteShortcutIsLiveOnlyWhileTheListHasFocus() {
@@ -158,7 +158,7 @@ struct CommandTests {
         #expect(LinkState.online.canAskServer)
         #expect(!LinkState.offline.canAskServer)
         #expect(!LinkState.signInRefused.canAskServer)
-        #expect(Words.linkNotice(.online) == nil)
-        #expect(Words.linkNotice(.offline) != nil)
+        #expect(ShellWords.linkNotice(.online) == nil)
+        #expect(ShellWords.linkNotice(.offline) != nil)
     }
 }

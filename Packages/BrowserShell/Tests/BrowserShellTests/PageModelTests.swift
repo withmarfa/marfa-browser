@@ -138,7 +138,7 @@ struct PageModelTests {
         viewPage.page.viewQueries["v1"] = SavedViewQuery(query: ItemQuery(), orderApplied: false)
         viewPage.hub.go(to: .view("v1"))
         _ = viewPage.page.sync()
-        #expect(viewPage.told.notices == [Words.viewOrderNotApplied])
+        #expect(viewPage.told.notices == [ShellWords.viewOrderNotApplied.string])
     }
 }
 

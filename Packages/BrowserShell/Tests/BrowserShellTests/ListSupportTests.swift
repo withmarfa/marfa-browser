@@ -109,7 +109,7 @@ struct PlaceQueryTests {
     @Test func anArchivedItemShowsArchivedInTheTiersPlaceAsAnOutline() throws {
         let archived = ItemRow.make("a", tier: .feed, state: .archived)
         let label = try #require(RowText.tierLabel(archived))
-        #expect(label.name == Words.stateName(.archived))
+        #expect(label.name == ShellWords.stateName(.archived))
         #expect(label.style == .outline)
         #expect(RowText.tierLabel(ItemRow.make("b", tier: .feed))?.style == .feed)
         #expect(RowText.tierLabel(ItemRow.make("c", tier: .library))?.style == .library)

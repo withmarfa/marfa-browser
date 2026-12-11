@@ -11,7 +11,7 @@ extension ItemPageView {
             if case .here(let item) = original, let open = openItem {
                 Notice(
                     Text(DesignWords.conflictedCopy), detail: detail,
-                    actionTitle: Text(verbatim: ItemWords.openOriginal), onAction: { open(item.id) })
+                    actionTitle: Text(verbatim: Words.openOriginal.string), onAction: { open(item.id) })
             } else {
                 Notice(Text(DesignWords.conflictedCopy), detail: detail)
             }
@@ -25,9 +25,9 @@ extension ItemPageView {
     /// A page that cannot open an item, such as the one in an item's own window, says where the original opens from.
     static func conflictedCopyDetail(_ original: ConflictedCopyOriginal, canOpen: Bool) -> String? {
         switch original {
-        case .here: canOpen ? nil : ItemWords.openOriginalFromMainWindow
-        case .inBin: ItemWords.originalInBin
-        case .notOnThisMac: ItemWords.originalNotOnThisMac
+        case .here: canOpen ? nil : Words.openOriginalFromMainWindow.string
+        case .inBin: Words.originalInBin.string
+        case .notOnThisMac: Words.originalNotOnThisMac.string
         }
     }
 }

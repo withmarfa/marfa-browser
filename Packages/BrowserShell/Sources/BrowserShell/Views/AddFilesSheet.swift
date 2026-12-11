@@ -21,8 +21,8 @@ struct AddFilesSheet: View {
                     size: row.size.map { Text($0, format: .byteCount(style: .file)) },
                     icon: names.entry(row.type)?.icon, family: names.family(row.type), isHeld: row.isHeld,
                     isSkipped: model.isSkipped(row), problem: row.failure.map { Text(verbatim: $0) })
-            }, heldWords: Text(verbatim: Words.alreadyInMarfa),
-            skip: model.check == .unavailable ? nil : (Text(verbatim: Words.skipFilesInMarfa), $model.skipHeld),
+            }, heldWords: Text(verbatim: Words.alreadyInMarfa.string),
+            skip: model.check == .unavailable ? nil : (Text(verbatim: Words.skipFilesInMarfa.string), $model.skipHeld),
             cancel: Text(DesignWords.cancel), action: Text(DesignWords.addFiles(count: model.toAdd.count)),
             canAdd: !model.toAdd.isEmpty && !model.isAdding, canCancel: !model.isAdding, isTargeted: isTargeted,
             onCancel: onCancel, onAdd: { Task { await model.add() } }
@@ -46,7 +46,7 @@ struct AddFilesSheet: View {
                     + Words.filesFailed(model.result.failures.count))
         }
         switch model.check {
-        case .unavailable: return Text(verbatim: Words.copiesUnchecked)
+        case .unavailable: return Text(verbatim: Words.copiesUnchecked.string)
         case .checking, .done:
             return model.heldCount > 0
                 ? Text(verbatim: Words.filesHeld(model.heldCount, of: model.rows.count)) : nil

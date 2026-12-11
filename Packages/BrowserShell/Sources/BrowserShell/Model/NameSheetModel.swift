@@ -19,32 +19,32 @@ enum NameSheetKind: Hashable, Identifiable {
     var title: String {
         switch self {
         case .saveAsView: DesignWords.saveAsView.string
-        case .newCollection, .newCollectionToJoin: Words.newCollection
-        case .renameCollection: Words.renameCollection
-        case .addWebAddress: Words.addWebAddress
+        case .newCollection, .newCollectionToJoin: Words.newCollection.string
+        case .renameCollection: Words.renameCollection.string
+        case .addWebAddress: Words.addWebAddress.string
         }
     }
 
     var message: String? {
         switch self {
-        case .saveAsView: Words.saveAsViewMessage
-        case .addWebAddress: Words.addWebAddressMessage
+        case .saveAsView: Words.saveAsViewMessage.string
+        case .addWebAddress: Words.addWebAddressMessage.string
         case .newCollection, .newCollectionToJoin, .renameCollection: nil
         }
     }
 
     var placeholder: String {
         switch self {
-        case .saveAsView, .newCollection, .newCollectionToJoin, .renameCollection: Words.name
-        case .addWebAddress: Words.webAddress
+        case .saveAsView, .newCollection, .newCollectionToJoin, .renameCollection: Words.name.string
+        case .addWebAddress: Words.webAddress.string
         }
     }
 
     /// The words of the main button.
     var mainButton: String {
         switch self {
-        case .saveAsView: Words.save
-        case .newCollection, .newCollectionToJoin: Words.create
+        case .saveAsView: Words.save.string
+        case .newCollection, .newCollectionToJoin: Words.create.string
         case .renameCollection: DesignWords.rename.string
         case .addWebAddress: DesignWords.add.string
         }
@@ -87,7 +87,7 @@ enum NameSheetKind: Hashable, Identifiable {
     func problem(with text: String) -> String? {
         let text = Self.cleaned(text)
         guard self == .addWebAddress, !text.isEmpty, WebAddress(typed: text) == nil else { return nil }
-        return Words.notAWebAddress
+        return Words.notAWebAddress.string
     }
 }
 
@@ -167,7 +167,7 @@ final class NameSheetModel: SheetText {
     var note: String? { message == nil ? kind.note(for: text) : nil }
 
     /// The words of the main button.
-    var mainButton: String { duplicate == nil ? kind.mainButton : Words.addAnother }
+    var mainButton: String { duplicate == nil ? kind.mainButton : Words.addAnother.string }
 
     /// Adds the sheet to the list of text fields that write Marfa data.
     ///

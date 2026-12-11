@@ -134,10 +134,10 @@ extension ShellModel {
     /// Puts the link of the item `id` on the pasteboard, as the app's link.
     func copyLink(of id: String?) {
         guard let id, let url = appLink(of: id) else {
-            showProblem(Words.noLink)
+            showProblem(Words.noLink.string)
             return
         }
         Pasteboard.copy(url.absoluteString)
-        showNotice(Words.linkCopied)
+        showNotice(Words.linkCopied.string)
     }
 }

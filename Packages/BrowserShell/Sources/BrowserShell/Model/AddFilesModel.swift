@@ -187,8 +187,10 @@ final class AddFilesModel: Identifiable {
     }
 
     private static func reason(for row: Row, _ error: any Error) -> String {
-        if (try? row.file.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true { return Words.fileIsFolder }
-        if row.copies == .unreadable { return Words.fileUnreadable }
+        if (try? row.file.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true {
+            return Words.fileIsFolder.string
+        }
+        if row.copies == .unreadable { return Words.fileUnreadable.string }
         return Words.makingProblem(error)
     }
 

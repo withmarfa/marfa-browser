@@ -355,7 +355,8 @@ final class DeleteFlow {
         let unshown = ids.filter { id in !shown.contains { $0.id == id } }
         let checked = shown.isEmpty ? PurgePlan(items: []) : await backend.purgePlan(of: shown)
         let plan = PurgePlan(
-            items: checked.items, refused: checked.refused + unshown.map { .init(id: $0, reason: Words.notShownInBin) })
+            items: checked.items,
+            refused: checked.refused + unshown.map { .init(id: $0, reason: Words.notShownInBin.string) })
         guard !plan.items.isEmpty else {
             reportPurge(BatchResult(failures: plan.refused), on: plan.refused.map(\.id))
             return
@@ -483,7 +484,7 @@ final class DeleteFlow {
         do {
             try await backend.deleteView(id)
             await window.viewDeleted(id)
-            showNotice(Words.viewDeleted)
+            showNotice(Words.viewDeleted.string)
         } catch {
             showProblem(Words.couldNotDeleteView(Words.reason(error)))
         }
@@ -545,7 +546,7 @@ final class DeleteFlow {
             if let first = result.failures.first {
                 showProblem(Words.failure(first.reason, count: result.failures.count, of: plan.items.count))
             } else if bin?.count == 0, bin?.hasMore == false {
-                showNotice(Words.binEmptied)
+                showNotice(Words.binEmptied.string)
             } else {
                 showNotice(Words.purged(count: plan.items.count))
             }

@@ -198,7 +198,7 @@ final class TagPickerModel {
     /// What a tag write did, for a quit or a picker that went: any item that did not take it is a failure.
     private static func outcome(_ change: TagChange) -> FlushOutcome {
         if let problem = change.problem { return .failed(reason: problem) }
-        return change.kept.isEmpty ? .failed(reason: Words.tagNotChanged) : .kept
+        return change.kept.isEmpty ? .failed(reason: Words.tagNotChanged.string) : .kept
     }
 
     /// Takes in what became of a change, marking the tag on the items that took it; `false` where none did.

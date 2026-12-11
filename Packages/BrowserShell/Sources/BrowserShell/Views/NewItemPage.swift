@@ -32,7 +32,7 @@ struct NewItemPage: View {
                 if page.hasText {
                     PageColumn(column) {
                         PlainTextArea(
-                            text: $page.text, label: Words.newItemText,
+                            text: $page.text, label: Words.newItemText.string,
                             fontSize: CGFloat(preferences.editorTextSize),
                             usesSmartQuotes: preferences.usesSmartQuotes, checksSpelling: preferences.checksSpelling,
                             keyboardRequest: page.keyboardRequest(for: .text))
@@ -60,27 +60,27 @@ struct NewItemPage: View {
             }
         }
         .alert(
-            Words.newItemLeaveTitle,
+            Words.newItemLeaveTitle.string,
             isPresented: Binding(
                 get: { shell.sheets.newItemLeave != nil }, set: { if !$0 { shell.sheets.keepEditingNewItem() } })
         ) {
-            Button(Words.keepEditing, role: .cancel) { shell.sheets.keepEditingNewItem() }
+            Button(Words.keepEditing.string, role: .cancel) { shell.sheets.keepEditingNewItem() }
                 .keyboardShortcut(.defaultAction)
-            Button(Words.discard, role: .destructive) { shell.sheets.discardNewItem() }
+            Button(Words.discard.string, role: .destructive) { shell.sheets.discardNewItem() }
         } message: {
-            Text(Words.newItemLeaveMessage)
+            Text(Words.newItemLeaveMessage.string)
         }
         // A quit ends the question as Keep Editing does, rather than being refused without a word.
         .dialogPreventsAppTermination(false)
         .dismissalConfirmationDialog(
-            Text(Words.newItemLeaveTitle),
+            Text(Words.newItemLeaveTitle.string),
             shouldPresent: page.asksBeforeClosing && !shell.services.unsavedText.quitting
         ) {
-            Button(Words.discard, role: .destructive) { shell.sheets.discardNewItemAsWindowCloses() }
-            Button(Words.keepEditing, role: .cancel) {}
+            Button(Words.discard.string, role: .destructive) { shell.sheets.discardNewItemAsWindowCloses() }
+            Button(Words.keepEditing.string, role: .cancel) {}
                 .keyboardShortcut(.defaultAction)
         } message: {
-            Text(Words.newItemLeaveMessage)
+            Text(Words.newItemLeaveMessage.string)
         }
     }
 
@@ -113,7 +113,7 @@ struct NewItemPage: View {
         VStack(alignment: .leading, spacing: 0) {
             if page.showsTitle {
                 ItemHeading(
-                    title: $page.title, placeholder: Words.newItemTitle, onSubmit: { page.titleSubmitted() },
+                    title: $page.title, placeholder: Words.newItemTitle.string, onSubmit: { page.titleSubmitted() },
                     onLock: { page.titleCaret = $0 }
                 )
                 .takesKeyboard(once: page.keyboardRequest(for: .title))
@@ -151,7 +151,7 @@ struct NewItemPage: View {
             collections: Text(verbatim: collectionWords ?? DesignWords.addToCollection.string),
             hasCollections: !page.collections.isEmpty, collectionsShown: $collectionsShown,
             collectionPicker: { collectionPicker },
-            addTag: Text(verbatim: page.tags.isEmpty ? Words.addTag : page.tags.joined(separator: ", ")),
+            addTag: Text(verbatim: page.tags.isEmpty ? Words.addTag.string : page.tags.joined(separator: ", ")),
             tagPickerShown: $tagsShown, tagPicker: { tagPickerView })
     }
 
@@ -163,7 +163,7 @@ struct NewItemPage: View {
     private func name(of id: String) -> String {
         if let name = page.names[id], !name.isEmpty { return name }
         if id == shell.page.collectionID, !shell.page.collectionName.isEmpty { return shell.page.collectionName }
-        return Words.untitled
+        return Words.untitled.string
     }
 
     @ViewBuilder private var collectionPicker: some View {
@@ -219,10 +219,10 @@ struct NewItemPage: View {
                 PanelSection(.links) {
                     PanelLinks([
                         PanelLinkGroup(
-                            id: "parent", label: Text(verbatim: Words.quickAddParent),
+                            id: "parent", label: Text(verbatim: Words.quickAddParent.string),
                             links: [
                                 PanelLink(
-                                    id: parent, name: page.names[parent] ?? Words.untitled, icon: nil,
+                                    id: parent, name: page.names[parent] ?? Words.untitled.string, icon: nil,
                                     family: .of(type: "", ancestors: []))
                             ])
                     ])
@@ -278,7 +278,7 @@ private struct NewItemProperties: View {
 
     private func value(of field: NewItemField) -> Text {
         guard let words = page.properties[field.name].flatMap(NewItemModel.words) else {
-            return Text(verbatim: Words.noValue).foregroundStyle(DesignColor.textSecondary)
+            return Text(verbatim: Words.noValue.string).foregroundStyle(DesignColor.textSecondary)
         }
         if case .choice = field.kind, case .text(let choice)? = page.properties[field.name] {
             return Text(verbatim: ItemProperties.choiceWords(choice, of: field.name))

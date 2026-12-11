@@ -331,7 +331,7 @@ final class QuickAddModel {
 
     /// Adds what an offer in a key row names, as if it were typed and chosen.
     func choose(tag name: String) {
-        addChip(.tag(name), label: Words.quickAddTag, value: name)
+        addChip(.tag(name), label: Words.quickAddTag.string, value: name)
         finishToken()
     }
 
@@ -723,12 +723,12 @@ final class QuickAddModel {
     private func commit(_ kind: Match.Kind, title: String) {
         switch kind {
         case .tag(let name), .newTag(let name):
-            addChip(.tag(name), label: Words.quickAddTag, value: name)
+            addChip(.tag(name), label: Words.quickAddTag.string, value: name)
         case .item(let id, let itemType):
             if itemType == MarfaTypes.collection && type != MarfaTypes.collection {
-                addChip(.collection(id: id), label: Words.quickAddCollection, value: title)
+                addChip(.collection(id: id), label: Words.quickAddCollection.string, value: title)
             } else {
-                addChip(.parent(id: id), label: Words.quickAddParent, value: title)
+                addChip(.parent(id: id), label: Words.quickAddParent.string, value: title)
             }
         case .field(let field):
             choose(field: field)
@@ -777,7 +777,7 @@ final class QuickAddModel {
         guard isShown else { return }
         if holdsWords, registration == nil {
             // Held strongly: what was typed must outlive the view until it is added or reported.
-            registration = unsaved.register(Words.quickAdd, flush: { await self.flush() })
+            registration = unsaved.register(Words.quickAdd.string, flush: { await self.flush() })
         } else if !holdsWords, !isAdding, let registration {
             unsaved.unregister(registration)
             self.registration = nil
@@ -793,7 +793,7 @@ final class QuickAddModel {
             case .failure(let error): return .failed(reason: Words.makingProblem(error))
             }
         }
-        return holdsWords ? .failed(reason: Words.quickAddNotAdded) : .nothingToSave
+        return holdsWords ? .failed(reason: Words.quickAddNotAdded.string) : .nothingToSave
     }
 
     /// What was typed, for the person to copy: the title, each chip, and a chip being typed.

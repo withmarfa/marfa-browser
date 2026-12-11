@@ -117,7 +117,7 @@ public struct ShellCommands: Commands {
         }
         CommandGroup(after: .pasteboard) {
             Divider()
-            Menu(Words.findMenu) {
+            Menu(Words.findMenu.string) {
                 sections(Self.editSections)
             }
         }
@@ -125,7 +125,7 @@ public struct ShellCommands: Commands {
             sections(Self.fileSections)
             if let closeMarfa {
                 Divider()
-                menuItem(Words.closeMarfa, symbol: Self.closeMarfaSymbol(icons: menuIcons)) {
+                menuItem(Words.closeMarfa.string, symbol: Self.closeMarfaSymbol(icons: menuIcons)) {
                     closeMarfa.action()
                 }
                 .disabled(!closeMarfa.isEnabled)
@@ -135,7 +135,7 @@ public struct ShellCommands: Commands {
             Divider()
             sections(Self.viewSections)
         }
-        CommandMenu(Words.goMenu) {
+        CommandMenu(Words.goMenu.string) {
             sections(Self.goSections)
         }
         if let noWindow {

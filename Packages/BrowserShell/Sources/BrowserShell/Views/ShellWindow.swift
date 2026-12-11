@@ -78,7 +78,7 @@ private struct DeleteDialogs: ViewModifier {
             .alert(
                 Words.confirmTitle(deletes.confirmation), isPresented: confirming, presenting: deletes.confirmation
             ) { confirmation in
-                Button(Words.cancel, role: .cancel) {}
+                Button(Words.cancel.string, role: .cancel) {}
                 Button(Words.confirmButton(confirmation), role: .destructive) {
                     Task { await deletes.confirm(confirmation) }
                 }
@@ -117,7 +117,7 @@ struct DeleteProgressSheet: View {
             } currentValueLabel: {
                 Text(Words.deleteProgressCount(progress.done, of: progress.total))
             }
-            Button(Words.cancel, role: .cancel) { deletes.cancelDelete() }
+            Button(Words.cancel.string, role: .cancel) { deletes.cancelDelete() }
                 .keyboardShortcut(.cancelAction)
         }
         .padding(Spacing.step24)
@@ -134,19 +134,19 @@ struct DeleteProgressSheet: View {
 enum WindowTitle {
     static func text(for model: ShellModel) -> String {
         switch model.place {
-        case .home: Words.home
+        case .home: Words.home.string
         case .allItems:
             model.page.narrowing.types.count == 1
-                ? model.marfa.catalog.typeNames.plural(model.page.narrowing.types[0]) : Words.allItems
-        case .library: Words.library
-        case .feed: Words.feed
-        case .bin: Words.bin
+                ? model.marfa.catalog.typeNames.plural(model.page.narrowing.types[0]) : Words.allItems.string
+        case .library: Words.library.string
+        case .feed: Words.feed.string
+        case .bin: Words.bin.string
         case .type(let id): model.marfa.catalog.typeNames.plural(id)
         case .tag(let name): name
-        case .view(let id): model.marfa.catalog.savedViews.first { $0.id == id }?.title ?? Words.items
+        case .view(let id): model.marfa.catalog.savedViews.first { $0.id == id }?.title ?? Words.items.string
         case .views: DesignWords.views.string
-        case .collection: Words.items
-        case .yourMarfa: Words.yourMarfa
+        case .collection: Words.items.string
+        case .yourMarfa: Words.yourMarfa.string
         }
     }
 }

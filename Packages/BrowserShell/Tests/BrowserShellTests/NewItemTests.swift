@@ -69,7 +69,7 @@ struct NewItemTests {
 
         rig.model.newItem(type: "app.plant")
         #expect(rig.model.sheets.newItem == nil)
-        #expect(rig.model.notice?.text == Words.cannotMake("Plant"))
+        #expect(rig.model.notice?.text == ShellWords.cannotMake("Plant"))
     }
 
     // MARK: Its panel
@@ -359,7 +359,7 @@ struct NewItemTests {
         #expect(rig.backend.made.count == 1)
         #expect(rig.model.sheets.newItem == nil)
         #expect(rig.model.place == .home)
-        #expect(rig.model.notice?.text == Words.added("Tiles"))
+        #expect(rig.model.notice?.text == ShellWords.added("Tiles"))
         #expect(rig.model.notice?.opens == "made-1")
         #expect(rig.model.services.unsavedText.count == 0)
     }
@@ -595,7 +595,7 @@ struct NewItemTests {
         try await reach { told.reports.count == 1 }
         let report = try #require(told.reports.first)
         #expect(report.item == "New Plant")
-        #expect(report.failures.map(\.reason) == [Words.newItemNotAdded])
+        #expect(report.failures.map(\.reason) == [ShellWords.newItemNotAdded.string])
         let text = try #require(report.text)
         #expect(text.utf8.elementsEqual(("Monstera\nSpecies: Monstera deliciosa\n\n" + Self.untidyText).utf8))
         #expect(unsaved.count == 1)
@@ -619,7 +619,7 @@ struct NewItemTests {
         let page = try await open(rig, type: "core.note")
         page.title = "Tiles"
         let report = await rig.model.services.unsavedText.flushAll(reportShown: true)
-        #expect(report.failures == [.init(name: "New Note", reason: Words.newItemNotAdded)])
+        #expect(report.failures == [.init(name: "New Note", reason: ShellWords.newItemNotAdded.string)])
         #expect(rig.backend.made.isEmpty)
     }
 

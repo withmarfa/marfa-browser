@@ -65,7 +65,7 @@ public struct ItemWindowView: View {
         if value.instanceID == marfa.instanceID {
             content
         } else {
-            EmptyState(Text(verbatim: Words.otherMarfa))
+            EmptyState(Text(verbatim: Words.otherMarfa.string))
         }
     }
 
@@ -104,7 +104,7 @@ public struct ItemWindowView: View {
         .environment(\.findTarget, shell.findTarget)
         .sheet(item: shell.sheets.dismissing(\.changeTypeTarget)) { ChangeTypeSheet(sheets: shell.sheets, target: $0) }
         .deleteDialogs(shell.deletes, catalog: shell.marfa.catalog)
-        .navigationTitle(watcher.row.map(RowText.name) ?? Words.item)
+        .navigationTitle(watcher.row.map(RowText.name) ?? Words.item.string)
         .frame(minWidth: 480, minHeight: 360)
     }
 }

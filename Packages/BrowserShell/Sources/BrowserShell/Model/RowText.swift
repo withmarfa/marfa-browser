@@ -53,15 +53,15 @@ enum RowText {
     /// A name, or `Untitled` for none.
     static func name(title: String?) -> String {
         guard let title, !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            return String(localized: "Untitled", bundle: .module)
+            return Words.untitled.string
         }
         return title
     }
 
     static func tier(_ tier: Tier?) -> String? {
         switch tier {
-        case .library: String(localized: "Library", bundle: .module)
-        case .feed: String(localized: "Feed", bundle: .module)
+        case .library: Words.library.string
+        case .feed: Words.feed.string
         case nil: nil
         }
     }

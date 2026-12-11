@@ -95,7 +95,7 @@ final class ChangeTypeModel: SheetText {
         isShown = true
         if registration == nil {
             // Held strongly: what was typed must outlive the sheet until it is kept or reported.
-            registration = unsaved.register(Words.changeType) { await self.flush() }
+            registration = unsaved.register(Words.changeType.string) { await self.flush() }
         }
         if current == nil, reading == nil { loadCurrent() }
     }
