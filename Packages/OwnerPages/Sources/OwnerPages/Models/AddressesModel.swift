@@ -64,9 +64,7 @@ final class AddressesModel: OwnerDraftHolding {
     func saveDraft() async -> OwnerFailure? {
         guard hasUnsavedDraft else { return nil }
         return .rejected(
-            String(
-                localized: "The address change isn’t made yet. Check it and make it, or discard it first.",
-                bundle: .module))
+            Words.draftAddressNotMade.string)
     }
 
     /// What the owner asked for, against what the Marfa holds.

@@ -3,6 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "ItemLinks",
+    defaultLocalization: "en",
     platforms: [.macOS(.v27)],
     products: [
         .library(name: "ItemLinks", targets: ["ItemLinks"])

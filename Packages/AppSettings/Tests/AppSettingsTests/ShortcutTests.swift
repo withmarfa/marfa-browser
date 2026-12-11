@@ -314,7 +314,7 @@ struct ShortcutRecordingTests {
         recording.start(newItem)
         recording.record(CommandShortcut("o"), for: newItem)
         #expect(recording.notice == .replace(CommandShortcut("o"), on: .command(newItem), holder: .command(open)))
-        #expect(recording.notice?.title == Words.replaceTitle)
+        #expect(recording.notice?.title == Words.replaceTitle.string)
         #expect(recording.notice?.message == Words.replaceMessage(holder: "Open", keys: "⌘O"))
         #expect(recording.store.shortcut(for: newItem) == CommandShortcut("n"))
         #expect(recording.store.shortcut(for: open) == CommandShortcut("o"))

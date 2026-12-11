@@ -16,14 +16,15 @@ struct AppearancePane: View {
 
     var body: some View {
         SettingsPage {
-            SettingsSection(title: Words.theme) {
-                SettingsRow(title: Words.colourScheme) { schemeTiles }
+            SettingsSection(title: Words.theme.string) {
+                SettingsRow(title: Words.colourScheme.string) { schemeTiles }
                 SettingsPopUpRow(
                     title: DesignWords.interfaceStyle.string, selection: animated($preferences.interfaceStyle),
                     choices: InterfaceStyleChoice.allCases, name: \.title)
                 // The open windows change bar at once, without fading: a bar cannot fade into a toolbar.
                 SettingsPopUpRow(
-                    title: Words.toolbar, selection: $preferences.toolbarStyle, choices: ToolbarStyleChoice.allCases,
+                    title: Words.toolbar.string, selection: $preferences.toolbarStyle,
+                    choices: ToolbarStyleChoice.allCases,
                     name: \.title)
                 SettingsRow(title: DesignWords.windowTint.string, note: preferences.windowTint.summary) {
                     tintSwatches
@@ -31,18 +32,18 @@ struct AppearancePane: View {
             }
             SettingsSection(title: DesignWords.colour.string) {
                 SettingsRow(title: DesignWords.accentColour.string, note: preferences.accent.name) { accentSwatches }
-                SettingsRow(title: Words.highlightColour) { highlightPopUp }
+                SettingsRow(title: Words.highlightColour.string) { highlightPopUp }
                 SettingsPopUpRow(
-                    title: Words.typeIcons, selection: animated($preferences.typeIconStyle),
+                    title: Words.typeIcons.string, selection: animated($preferences.typeIconStyle),
                     choices: TypeIconChoice.allCases, name: \.title)
-                SettingsRow(title: Words.appIcon, note: Words.inTheDock) { iconTiles }
+                SettingsRow(title: Words.appIcon.string, note: Words.inTheDock.string) { iconTiles }
             }
-            SettingsSection(title: Words.menusAndText) {
+            SettingsSection(title: Words.menusAndText.string) {
                 SettingsPopUpRow(
-                    title: Words.menuStyle, note: preferences.menuStyle.note, selection: $preferences.menuStyle,
+                    title: Words.menuStyle.string, note: preferences.menuStyle.note, selection: $preferences.menuStyle,
                     choices: MenuStyleChoice.allCases, name: \.title)
                 SettingsPopUpRow(
-                    title: Words.textSize, selection: $preferences.interfaceTextSize,
+                    title: Words.textSize.string, selection: $preferences.interfaceTextSize,
                     choices: AppPreferences.interfaceTextSizes, name: { Words.points($0) })
             }
         }
@@ -67,7 +68,7 @@ struct AppearancePane: View {
     private var schemeTiles: some View {
         let themes = AppTheme.allCases
         return ChoiceGroup(
-            label: Words.colourScheme, count: themes.count, selected: themes.firstIndex(of: preferences.theme),
+            label: Words.colourScheme.string, count: themes.count, selected: themes.firstIndex(of: preferences.theme),
             name: { themes[$0].title },
             choose: { index in change { preferences.theme = themes[index] } },
             tile: { index, isSelected, hasKeyboard in
@@ -96,7 +97,7 @@ struct AppearancePane: View {
         return ChoiceGroup(
             label: DesignWords.windowTint.string, count: customIndex + 1,
             selected: tints.firstIndex(of: preferences.windowTint) ?? customIndex,
-            name: { $0 < customIndex ? tints[$0].name : Words.chooseYourOwn },
+            name: { $0 < customIndex ? tints[$0].name : Words.chooseYourOwn.string },
             choosesOnMove: { $0 < customIndex || customTint != nil },
             dividesBefore: { $0 == 1 || $0 == customIndex },
             choose: { index in
@@ -136,7 +137,7 @@ struct AppearancePane: View {
         return ChoiceGroup(
             label: DesignWords.accentColour.string, count: customIndex + 1,
             selected: accents.firstIndex(of: preferences.accent) ?? customIndex,
-            name: { $0 < customIndex ? accents[$0].name : Words.chooseYourOwn },
+            name: { $0 < customIndex ? accents[$0].name : Words.chooseYourOwn.string },
             choosesOnMove: { $0 < customIndex || customAccent != nil },
             dividesBefore: { $0 == 1 || $0 == customIndex },
             choose: { index in
@@ -169,7 +170,7 @@ struct AppearancePane: View {
 
     /// The six colours and the accent, each with a swatch of how a highlight looks.
     private var highlightPopUp: some View {
-        SettingsPopUp(title: Words.highlightColour, selection: $preferences.highlight) {
+        SettingsPopUp(title: Words.highlightColour.string, selection: $preferences.highlight) {
             ForEach(HighlightChoice.allCases, id: \.self) { choice in
                 Label {
                     Text(choice.title)
@@ -187,7 +188,7 @@ struct AppearancePane: View {
     private var iconTiles: some View {
         let choices = AppIconChoice.allCases
         return ChoiceGroup(
-            label: Words.appIcon, count: choices.count, selected: choices.firstIndex(of: icon.choice),
+            label: Words.appIcon.string, count: choices.count, selected: choices.firstIndex(of: icon.choice),
             name: { choices[$0].title }, choose: { icon.choice = choices[$0] },
             tile: { index, isSelected, hasKeyboard in
                 Group {

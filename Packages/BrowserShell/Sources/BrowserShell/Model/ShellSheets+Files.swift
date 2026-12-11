@@ -10,6 +10,17 @@ extension ShellSheets {
     /// Whether files dropped now would be taken: not while the dialog is adding files, so a drop then is refused.
     var takesDroppedFiles: Bool { addingFiles?.isAdding != true }
 
+    /// Takes the files among `urls` dropped on the window, or on a view in it that hands them on, such as the editor's
+    /// text, and shows the dialog that adds them.
+    ///
+    /// - Returns: Whether the files were taken.
+    func takeDroppedFiles(_ urls: [URL]) -> Bool {
+        let files = urls.filter(\.isFileURL)
+        guard !files.isEmpty, takesDroppedFiles else { return false }
+        Task { await addFiles(files) }
+        return true
+    }
+
     /// Shows the dialog that adds `files`: chosen in the file chooser, or dropped on the window or a list.
     ///
     /// Files dropped while the dialog shows join its list, except while it is adding files.

@@ -10,6 +10,9 @@ import {
 } from '@withmarfa/inkkit'
 import {
   askLinks,
+  exportPicture,
+  importPicture,
+  picturePresentation,
   postToHost,
   suggestItems,
   type EditorMessage,
@@ -22,6 +25,51 @@ import { splice } from './page-text'
 
 /** How many showings the page replaced it keeps the last text of, for an app that asks again. The app remembers as many. */
 const replacedKept = 8
+
+/** A picture was refused and the person told why. InkKit ends a paste on any refusal but `image-unavailable`, so
+ *  nothing of the paste goes in. */
+export class PictureRefused extends InkKitError {
+  constructor() {
+    super('image-unsupported', 'The picture was refused.')
+  }
+}
+
+/** A picture to put in the text, by the reference the app attached it under. */
+export interface PlacedPicture {
+  reference: string
+  alt: string
+}
+
+/** The largest picture a paste can carry. Its bytes cross to the app as base64 text, and a JavaScript string holds at
+ *  most 2^31 − 1 characters. A dropped file never crosses, so a drop has no limit. */
+export const largestPaste = Math.floor((2 ** 31 - 1) / 4) * 3
+
+/** Why files pasted into the text stay out of it. */
+export type LeftOut = 'notAPicture' | 'tooLarge' | 'codeBlock' | 'source'
+
+/** Why some of the files a paste into the text carries stay out of it, and whether the rest of the paste goes ahead.
+ *  InkKit takes only pictures, and none in a code block or in Markdown source, and leaves the rest out without a word.
+ *  A picture too large to cross to the app stops the whole paste, before any picture is attached. A paste of files
+ *  that are not pictures, beside text, is the text. A paste into the title is not the editor's. */
+export function leftOut(
+  data: DataTransfer | null,
+  target: EventTarget | null,
+  where: { source: boolean; codeBlock: boolean },
+): { reason: LeftOut; goesAhead: boolean } | undefined {
+  if (!data || (target instanceof Element && target.closest('textarea'))) return undefined
+  const files = [...data.files]
+  const pictures = files.filter((file) => file.type.startsWith('image/'))
+  const carriesText = !!(data.getData('text/plain') || data.getData('text/html'))
+  if (pictures.length) {
+    if (where.source) return { reason: 'source', goesAhead: carriesText }
+    if (where.codeBlock) return { reason: 'codeBlock', goesAhead: carriesText }
+    if (pictures.some((picture) => picture.size > largestPaste))
+      return { reason: 'tooLarge', goesAhead: false }
+  }
+  if (!carriesText && pictures.length < files.length)
+    return { reason: 'notAPicture', goesAhead: pictures.length > 0 }
+  return undefined
+}
 
 /** A preview that could not be drawn is a diagnostic for the log, not an error in the person's edit. */
 export function isPreviewDiagnostic(error: Error): boolean {
@@ -204,7 +252,18 @@ export class ItemEditor {
   private engine!: InkKitEditor
   private finder?: FindSession
   private generation = 0
+  /** The pictures the running paste or drop has attached, by the signal InkKit gives that one import. InkKit runs
+   *  one at a time. */
+  private importing?: {
+    signal: AbortSignal
+    pictures: PlacedPicture[]
+    asking: boolean
+    /** The text as it stood when the import began. */
+    before: string
+  }
   private item = ''
+  /** The latest text the engine reported or was given, which a paste in progress keeps from being read. */
+  private known = ''
   private links!: ItemLinkStatus
   /** The text the app was last told of in this showing, and the number of that report. */
   private reported = ''
@@ -234,12 +293,14 @@ export class ItemEditor {
       root,
       {
         changed({ text, generation }) {
+          host.known = text
           host.pendingChanged = { text, generation }
           queueMicrotask(() => host.flushChanges())
           clearTimeout(host.outlineTimer)
           host.outlineTimer = setTimeout(() => host.sendOutline(), outlinePause)
         },
         commandStateChanged(state) {
+          if (!state.pending) host.settleImport()
           events.stateChanged({
             ...state.caret,
             sourceMode: state.mode === 'source',
@@ -252,13 +313,51 @@ export class ItemEditor {
         openLink: events.openLink,
         copy: events.copy,
         error(error) {
-          postToHost(hostMessage(error))
+          if (!(error instanceof PictureRefused)) postToHost(hostMessage(error))
         },
       },
       {
-        // No `files` or `images` adapter: an embed or a picture stays the Markdown the item holds, and is saved as
-        // written. Because the wiki link adapter below is set, a link typed in full, such as `[[Note]]`, becomes a
-        // link and is saved as typed.
+        // A pasted picture goes to the app, which adds it to the item's attachments and gives the reference to write
+        // into the text. The app shows each picture from its own scheme. Pictures dropped from Finder the app takes
+        // itself and puts in with `insertPictures`, since InkKit imports only drops that carry HTML. No `files`
+        // adapter: any other embed stays the Markdown the item holds. Because the wiki link adapter below is set, a
+        // link typed in full, such as `[[Note]]`, becomes a link and is saved as typed.
+        images: {
+          presentation: picturePresentation,
+          async importImage(image, context) {
+            if (host.importing?.signal !== context.signal) {
+              host.importing = {
+                signal: context.signal,
+                pictures: [],
+                asking: false,
+                before: host.known,
+              }
+            }
+            const batch = host.importing
+            // Checked before the bytes are encoded, which is what fails past the limit.
+            if (image.bytes.length > largestPaste) {
+              postToHost({ type: 'filesLeftOut', reason: 'tooLarge' })
+              throw new PictureRefused()
+            }
+            batch.asking = true
+            let reference: string | null
+            try {
+              reference = await importPicture(context.documentId, image, [...batch.pictures])
+            } finally {
+              batch.asking = false
+            }
+            if (reference === null) {
+              // The app has told the person of the pictures this import attached before.
+              if (host.importing === batch) host.importing = undefined
+              throw new PictureRefused()
+            }
+            batch.pictures.push({ reference, alt: image.filename ?? '' })
+            // An import InkKit cancelled meanwhile has ended, and this picture will not go in.
+            if (context.signal.aborted) host.settleImport(batch)
+            return { reference }
+          },
+          exportImage: (reference, context) => exportPicture(context.documentId, reference),
+        },
         wikiLinks: {
           // The app matches names against its items; a request the person has typed past is not sent.
           suggest: wikiSuggest,
@@ -280,6 +379,20 @@ export class ItemEditor {
       },
     )
     host.engine.setViewport({ scrollContainer: document.body })
+    root.addEventListener(
+      'paste',
+      (event) => {
+        const left = leftOut(event.clipboardData, event.target, host.caretPlace())
+        if (!left) return
+        postToHost({ type: 'filesLeftOut', reason: left.reason })
+        // With nothing to put in, InkKit would replace the selection with nothing.
+        if (!left.goesAhead) {
+          event.preventDefault()
+          event.stopPropagation()
+        }
+      },
+      true,
+    )
     // Captured, since a scroll of an element does not bubble.
     document.addEventListener('scroll', () => host.lookForHeadingInView(), {
       capture: true,
@@ -513,6 +626,7 @@ export class ItemEditor {
             if (kept <= this.generation - replacedKept) this.replaced.delete(kept)
         }
         this.generation = generation
+        this.known = text
         this.reported = text
         this.sequence = 0
         this.original = text
@@ -576,6 +690,58 @@ export class ItemEditor {
 
   focus() {
     this.engine.focus()
+  }
+
+  /** Where the caret is, for what a paste of pictures can do there. */
+  private caretPlace(): { source: boolean; codeBlock: boolean } {
+    try {
+      const state = this.engine.commandState()
+      // InkKit holds a preserved Markdown block as code but reports it as a paragraph.
+      const anchor = window.getSelection()?.anchorNode
+      const literal = !!(anchor instanceof Element ? anchor : anchor?.parentElement)?.closest(
+        'pre.inkkit-literal-markdown',
+      )
+      return {
+        source: state.mode === 'source',
+        codeBlock: state.caret.block.type === 'codeBlock' || literal,
+      }
+    } catch {
+      return { source: false, codeBlock: false }
+    }
+  }
+
+  /** Ends the record of the last import once InkKit has finished it, however it ended. The app is told of each picture
+   *  the import attached that the text does not hold, so the person gets its embed. */
+  private settleImport(batch = this.importing) {
+    // A picture the app is attaching is settled once it answers.
+    if (!batch || batch.asking) return
+    let text: string
+    try {
+      text = this.engine.snapshot().text
+    } catch {
+      return
+    }
+    if (this.importing === batch) this.importing = undefined
+    // A picture is placed when its embed is in the text more often than before the paste: the text may already hold
+    // the same path, such as an earlier embed of an attachment since removed.
+    const count = (of: string, reference: string) => of.split(`](${reference})`).length - 1
+    const missing = batch.pictures.filter(
+      (picture) =>
+        batch.before === null ||
+        count(text, picture.reference) <= count(batch.before, picture.reference),
+    )
+    if (missing.length) postToHost({ type: 'picturesNotPlaced', pictures: missing })
+  }
+
+  /** Puts pictures the app has attached into the text where they were dropped, at `x` and `y` in the page's view.
+   *  Whether they went in: in Markdown source, they do not. */
+  insertPictures(
+    pictures: PlacedPicture[],
+    x: number,
+    y: number,
+    expected = this.generation,
+  ): boolean {
+    return this.engine.insertImages(pictures, { clientX: x, clientY: y }, expected)
   }
 
   /** Native window activation, forwarded to InkKit, which paints the selection from

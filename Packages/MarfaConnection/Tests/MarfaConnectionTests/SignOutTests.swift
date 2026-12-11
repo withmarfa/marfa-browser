@@ -657,7 +657,7 @@ struct SignOutTests {
         let question = SignOutQuestion(writes: HeldWrite.unsent(in: queue))
         // Withdrawing `held` refuses `link`, which then can never go, so Discard Changes takes it.
         #expect(Set(question.discards.map(\.id)) == ["held", "link"])
-        let words = "Discard Changes removes 2 changes that will not be sent and keeps the other one"
+        let words = "Discard Changes removes 2 changes that will not be sent, and keeps the other one"
         #expect(question.message.contains(words))
     }
 
@@ -703,7 +703,7 @@ struct SignOutTests {
                 + "This Mac set aside one change and will not send it. "
                 + "2 changes depend on changes that will not be sent, so this Mac will not send them either. "
                 + "If you keep changes on this Mac, the ones that can still be sent go after you sign in to this Marfa "
-                + "again. Discard Changes removes 3 changes that will not be sent and keeps the other 3 on this Mac.")
+                + "again. Discard Changes removes 3 changes that will not be sent, and keeps the other 3 on this Mac.")
     }
 
     @Test func aWriteWaitingForASignInMakesTheWritesWaitingOnItWaitForTheSignInToo() throws {

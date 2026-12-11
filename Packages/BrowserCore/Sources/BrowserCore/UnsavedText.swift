@@ -331,7 +331,7 @@ public final class UnsavedText {
             switch answers[id] {
             case .nothingToSave, .kept: nil
             case .failed(let reason): FlushReport.Failure(name: entry.name, reason: reason)
-            case nil: FlushReport.Failure(name: entry.name, reason: "It did not finish saving in time.")
+            case nil: FlushReport.Failure(name: entry.name, reason: Words.unsavedDidNotFinish.string)
             }
         }
         let failed = pending.compactMap { id, entry -> Entry? in

@@ -623,7 +623,7 @@ public final class MarfaShellBackend: ShellBackend {
     // MARK: Helpers
 
     /// The property of a file item that names the bytes it holds.
-    static let fileField = "blob_ref"
+    nonisolated static let fileField = "blob_ref"
 
     /// A file's copy for another app could not be made, though its bytes are here.
     struct CopyFailed: Error {}

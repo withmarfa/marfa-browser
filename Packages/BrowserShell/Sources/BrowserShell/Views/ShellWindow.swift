@@ -38,11 +38,12 @@ struct ShellWindow: View {
         .quickLookPanel(model.quickLook)
         // A drop while files are being added is refused, so it is never taken and then lost.
         .dropDestination(for: URL.self) { urls, _ in
-            let files = urls.filter(\.isFileURL)
-            guard !files.isEmpty, model.sheets.takesDroppedFiles else { return false }
-            Task { await model.sheets.addFiles(files) }
-            return true
+            return model.sheets.takeDroppedFiles(urls)
         }
+        // The editor's text takes its own drops, and hands on every drop of files but pictures.
+        .environment(
+            \.addDroppedFiles, DroppedFilesAction { [sheets = model.sheets] files in sheets.takeDroppedFiles(files) }
+        )
         .task { await model.openStartPlace() }
         .task { model.sync() }
         .onChange(of: model.navigation.place) { model.sync() }

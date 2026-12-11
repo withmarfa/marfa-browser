@@ -23,7 +23,7 @@ struct EditorBridgeTests {
 
     @Test func everyMessageOfThePageDecodes() throws {
         let host = try entries("host")
-        #expect(host.count == 15)
+        #expect(host.count == 17)
         for (type, fields) in host {
             let body = fields.merging(["type": type]) { _, new in new }
             #expect(EditorMessage(body: body) != nil, "The message \(type) did not decode.")
@@ -54,6 +54,8 @@ struct EditorBridgeTests {
         #expect(try message("outline") == .outline([MarkdownHeading(level: 1, text: "x")]))
         #expect(try message("headingInView") == .headingInView(0))
         #expect(EditorMessage(body: ["type": "headingInView", "index": NSNull()]) == .headingInView(nil))
+        #expect(try message("filesLeftOut") == .filesLeftOut(.notAPicture))
+        #expect(try message("picturesNotPlaced") == .picturesNotPlaced([PlacedPicture(reference: "x.png", alt: "x")]))
         #expect(
             try message("state")
                 == .state(
@@ -66,7 +68,7 @@ struct EditorBridgeTests {
 
     @Test func everyRequestForItemsDecodes() throws {
         let items = try entries("items")
-        #expect(items.count == 2)
+        #expect(items.count == 4)
         for (type, fields) in items {
             let body = fields.merging(["type": type]) { _, new in new }
             #expect(ItemRequest(body: body) != nil, "The request \(type) did not decode.")
@@ -75,6 +77,14 @@ struct EditorBridgeTests {
         #expect(ItemRequest(body: suggest) == .suggest("x", item: "x"))
         let resolve = try #require(items["resolve"]).merging(["type": "resolve"]) { _, new in new }
         #expect(ItemRequest(body: resolve) == .resolve(item: "x", links: [PageLink(raw: "[[x]]", target: "x")]))
+        let importPicture = try #require(items["importPicture"]).merging(["type": "importPicture"]) { _, new in new }
+        #expect(
+            ItemRequest(body: importPicture)
+                == .importPicture(
+                    item: "x", data: Data("x".utf8), mimeType: "image/png", name: "x.png",
+                    earlier: [PlacedPicture(reference: "y.png", alt: "y")]))
+        let exportPicture = try #require(items["exportPicture"]).merging(["type": "exportPicture"]) { _, new in new }
+        #expect(ItemRequest(body: exportPicture) == .exportPicture(item: "x", reference: "x.png"))
     }
 
     @Test func theAppCallsExactlyTheFunctionsThePageDefinesWithTheArgumentsItNames() throws {
@@ -89,7 +99,8 @@ struct EditorBridgeTests {
     @Test func everyAnswerOfThePageThatTheAppReadsDecodes() throws {
         let page = try #require(Self.list["pageFunctions"] as? [String: [String: Any]])
         let answered = page.filter { $0.value["answer"] != nil }.map(\.key)
-        #expect(answered == ["flush"], "Each answer the list gives is read by the app.")
+        #expect(Set(answered) == ["flush", "insertPictures"], "Each answer the list gives is read by the app.")
+        #expect(page["insertPictures"]?["answer"] as? Bool == true)
         let answer = page["flush"]?["answer"]
         #expect(FlushAnswer(page: answer)?.text == HandedOverText(markdown: "x", generation: 1))
         #expect(FlushAnswer(page: answer)?.sequence == 1)

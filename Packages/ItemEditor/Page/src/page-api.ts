@@ -1,5 +1,11 @@
 import { normalizeLinkAddress } from '@withmarfa/inkkit'
-import { guardedCommand, type EditorSettings, type FormatCommand, type ItemEditor } from './editor'
+import {
+  guardedCommand,
+  type EditorSettings,
+  type FormatCommand,
+  type ItemEditor,
+  type PlacedPicture,
+} from './editor'
 import type { HandedOver } from './bridge'
 import type { Heading, ItemHeading, TitleShown } from './heading'
 
@@ -33,6 +39,11 @@ export interface PageApi {
   find(query: string, direction: 'next' | 'previous' | null): void
   closeFind(): void
   setTopInset(inset: number): void
+  insertPictures(
+    pictures: PlacedPicture[],
+    x: number,
+    y: number,
+  ): boolean | { commandError: string; message: string }
 }
 
 /** The functions the app calls, over the editor and the heading. */
@@ -65,5 +76,6 @@ export function pageApi(editor: ItemEditor, titleField: ItemHeading): PageApi {
     find: (query, direction) => editor.find(query, direction),
     closeFind: () => editor.closeFind(),
     setTopInset: (inset) => editor.setTopInset(inset),
+    insertPictures: (pictures, x, y) => guardedCommand(() => editor.insertPictures(pictures, x, y)),
   }
 }

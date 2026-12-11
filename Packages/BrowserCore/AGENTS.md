@@ -17,6 +17,10 @@ Add a field or a type here only in a pull request that says why more than one pa
 - `ItemListing`: the protocol the shell draws a list from. The data layer implements it over `LiveList`, and over pages
   read one at a time for a saved view and the Bin.
 - `ItemDocument`: the protocol the editor reads and writes one item's title and text through.
+- `PictureAttaching`: a document whose item takes pictures. The data layer attaches each picture as a file item and
+  gives the reference the editor writes into the text.
+- `DroppedFilesAction` (`EnvironmentValues.addDroppedFiles`): a browser window's Add Files for files dropped on it. The
+  editor hands on every drop of files except pictures it puts in the text.
 - `HeadingNavigating`, `PageOutline` and `OutlineTarget`: the editor registers with its item page's `OutlineTarget`
   (the `outlineTarget` environment value) while its text shows. The panel's outline then lists the editor's own
   headings (`PageOutline`), marks the one in view and goes to one by its place. It does so only for the item the
@@ -43,6 +47,9 @@ Add a field or a type here only in a pull request that says why more than one pa
 - `WindowOrder`: the order a set of windows was used in, and `tracksWindow(in:as:)`, the one modifier that reports a
   window's appearance, activation and close to it; the sign-out question, the reports and links each keep one.
 - `QuitDecision`: decides every quit, in an order that keeps the person's text (see Quit).
+- `Words`: the words the app target and this package show (the quit alert, the Quit and Check for Updates commands, OK, and why a
+  field could not keep its text). Their keys are in `Localizable.xcstrings`; add a word to the catalog and to `Words` together,
+  and `WordsTests` fails when they differ. The app target types no words of its own.
 
 ## Text fields
 

@@ -3,6 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "BrowserCore",
+    defaultLocalization: "en",
     platforms: [.macOS(.v27)],
     products: [
         .library(name: "BrowserCore", targets: ["BrowserCore"])
@@ -15,6 +16,7 @@ let package = Package(
         .target(
             name: "BrowserCore",
             dependencies: [.product(name: "Marfa", package: "marfa-swift")],
+            resources: [.process("Resources")],
             swiftSettings: [
                 .swiftLanguageMode(.v6), .treatAllWarnings(as: .error),
                 .enableUpcomingFeature("NonisolatedNonsendingByDefault"),

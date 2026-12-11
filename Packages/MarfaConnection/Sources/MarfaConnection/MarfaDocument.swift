@@ -134,8 +134,10 @@ struct PartFields: Hashable, Sendable {
 struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
     let id: String
 
-    private let copy: WorkingCopy
-    private let keeper: any CopyKeeping
+    let copy: WorkingCopy
+    let keeper: any CopyKeeping
+    /// The pictures this document attached, by the reference its body names each by.
+    let pictures = AttachedPictures()
     private let ledger: SettlementLedger
     private let patience: Duration
     private let keyChangePause: Duration

@@ -52,10 +52,20 @@ const host: Samples<EditorMessage> = {
   findState: { query: 'x', current: 1, total: 1, totalIsAtLeast: true },
   outline: { headings: [{ level: 1, text: 'x' }] },
   headingInView: { index: 0 },
+  filesLeftOut: { reason: 'notAPicture' },
+  picturesNotPlaced: { pictures: [{ reference: 'x.png', alt: 'x' }] },
 }
 const items: Samples<ItemRequest> = {
   suggest: { query: 'x', item: 'x' },
   resolve: { item: 'x', links: [{ raw: '[[x]]', target: 'x' }] },
+  importPicture: {
+    item: 'x',
+    data: 'eA==',
+    mimeType: 'image/png',
+    name: 'x.png',
+    earlier: [{ reference: 'y.png', alt: 'y' }],
+  },
+  exportPicture: { item: 'x', reference: 'x.png' },
 }
 
 /** The answers the app reads, typed by the page's own types. */
@@ -64,6 +74,7 @@ const answers: Record<string, unknown> = {
     ReturnType<ItemEditor['flush']>,
     null
   >,
+  insertPictures: true satisfies ReturnType<ItemEditor['insertPictures']>,
 }
 
 test('the page answers with the fields and value types the list names', () => {

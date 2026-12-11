@@ -122,8 +122,8 @@ public final class AccountPaneModel {
     var exportUnavailable: String? {
         switch account?.reach {
         case .reachable: nil
-        case .signInRefused: Words.whenSignInAccepted
-        default: Words.whenReachable
+        case .signInRefused: Words.whenSignInAccepted.string
+        default: Words.whenReachable.string
         }
     }
 

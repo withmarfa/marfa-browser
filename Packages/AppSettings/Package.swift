@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "AppSettings",
-    defaultLocalization: "en-GB",
+    defaultLocalization: "en",
     platforms: [.macOS(.v27)],
     products: [
         .library(name: "AppSettings", targets: ["AppSettings"])

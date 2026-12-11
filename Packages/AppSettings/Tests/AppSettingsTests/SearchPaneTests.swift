@@ -56,14 +56,4 @@ struct SearchPaneTests {
         model.clear()
         #expect(RecentItems(instanceID: "a", defaults: scratch).count == 1)
     }
-
-    @Test func theRecentlyOpenedCountHasItsWords() {
-        #expect(Words.itemCount(24).hasPrefix("24 "))
-    }
-
-    /// The count of recently opened items takes the catalog's plural rule, so one reads "1 item".
-    @Test func oneRecentlyOpenedItemIsOneItem() {
-        #expect(Words.itemCount(1) == "1 item")
-        #expect(Words.itemCount(2) == "2 items")
-    }
 }

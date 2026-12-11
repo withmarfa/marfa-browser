@@ -10,9 +10,9 @@ struct OpenLinksRow: View {
     let model: OpenLinksModel
 
     var body: some View {
-        SettingsRow(title: Words.openLinksIn, note: note, isError: model.refusal != nil) {
-            SettingsPopUp(title: Words.openLinksIn, selection: selection) {
-                if model.apps.isEmpty { Text(Words.noApp).tag(URL?.none) }
+        SettingsRow(title: Words.openLinksIn.string, note: note, isError: model.refusal != nil) {
+            SettingsPopUp(title: Words.openLinksIn.string, selection: selection) {
+                if model.apps.isEmpty { Text(Words.noApp.string).tag(URL?.none) }
                 ForEach(model.apps) { app in
                     Text(app.title).tag(URL?.some(app.url))
                 }
@@ -27,9 +27,9 @@ struct OpenLinksRow: View {
 
     private var note: String {
         if let refusal = model.refusal {
-            return refusal.keptTitle.map { Words.changeRefused(keeping: $0) } ?? Words.couldNotChange
+            return refusal.keptTitle.map { Words.changeRefused(keeping: $0) } ?? Words.couldNotChange.string
         }
-        return model.apps.isEmpty ? Words.noLinkApps : Words.openLinksNote
+        return model.apps.isEmpty ? Words.noLinkApps.string : Words.openLinksNote.string
     }
 
     /// What macOS holds.

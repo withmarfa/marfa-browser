@@ -22,17 +22,17 @@ private struct ItemLinkAlerts: ViewModifier {
                 isPresented: Binding(get: { router.showsRefusal }, set: { router.showsRefusal = $0 }),
                 presenting: router.refusal
             ) { _ in
-                Button(Words.ok) { router.dismissRefusal() }
+                Button(Words.ok.string) { router.dismissRefusal() }
             } message: { reason in
                 Text(verbatim: reason.message)
             }
             .alert(
-                Words.makeDefaultTitle,
+                Words.makeDefaultTitle.string,
                 isPresented: Binding(get: { router.showsOffer }, set: { router.showsOffer = $0 }),
                 presenting: router.defaultOffer.pending
             ) { _ in
-                Button(Words.makeDefault) { Task { await router.defaultOffer.accept() } }
-                Button(Words.notNow, role: .cancel) { router.defaultOffer.decline() }
+                Button(Words.makeDefault.string) { Task { await router.defaultOffer.accept() } }
+                Button(Words.notNow.string, role: .cancel) { router.defaultOffer.decline() }
             } message: { pending in
                 Text(verbatim: Words.makeDefaultMessage(otherApp: pending.otherApp))
             }

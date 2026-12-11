@@ -236,16 +236,11 @@ final class TypesModel: OwnerDraftHolding {
         switch row.group {
         case .yours: nil
         case .fromApps:
-            String(localized: "An app made this type. Its fields change when the app does.", bundle: .module)
+            Words.typeFromApps.string
         case .fromPlugins:
-            String(
-                localized:
-                    "A plugin installed this type, so it changes only with the plugin. You can still choose its icon.",
-                bundle: .module)
+            Words.typeFromPlugins.string
         case .builtIn:
-            String(
-                localized: "Marfa ships this type. You can choose its icon and make a type based on it.",
-                bundle: .module)
+            Words.typeFromMarfa.string
         }
     }
 
@@ -373,7 +368,7 @@ final class TypesModel: OwnerDraftHolding {
         guard canChange else { return fail(id, .notPermitted(InstancePermission.schemaWrite.rawValue)) }
         guard let definitions else {
             return fail(
-                id, .failed(String(localized: "This app cannot change a type’s definition yet.", bundle: .module)))
+                id, .failed(Words.typeDefinitionUnsupported.string))
         }
         guard held.group == .yours || held.group == .fromApps else {
             return fail(id, .failed(fixedLine(of: held) ?? ""))
@@ -391,7 +386,7 @@ final class TypesModel: OwnerDraftHolding {
         } catch let error as MarfaError {
             return fail(id, OwnerFailure(error))
         } catch {
-            return fail(id, .rejected(String(localized: "The change could not be made to this type.", bundle: .module)))
+            return fail(id, .rejected(Words.typeChangeFailed.string))
         }
         let client = Client(context.server)
         let checked = await context.callAny { _ in _ = try await client.check(itemType: input) }
@@ -449,7 +444,7 @@ final class TypesModel: OwnerDraftHolding {
             return fail(
                 new.id,
                 .rejected(
-                    String(localized: "The type’s name can use lower case letters, digits and dots.", bundle: .module)))
+                    Words.typeNameRule.string))
         }
         let client = Client(context.server)
         let checked = await context.callAny { _ in _ = try await client.check(itemType: definition) }
