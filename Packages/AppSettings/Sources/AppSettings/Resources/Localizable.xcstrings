@@ -100,7 +100,7 @@
         }
       }
     },
-    "accent.yourOwnColour" : {
+    "accent.yourOwnColor" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -530,7 +530,7 @@
         }
       }
     },
-    "appearance.colourScheme" : {
+    "appearance.colorScheme" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -541,7 +541,7 @@
         }
       }
     },
-    "appearance.iconsGrey" : {
+    "appearance.iconsGray" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -1400,7 +1400,7 @@
         }
       }
     },
-    "highlight.colour" : {
+    "highlight.color" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -1829,7 +1829,7 @@
         }
       }
     },
-    "purpose.minimise" : {
+    "purpose.minimize" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
