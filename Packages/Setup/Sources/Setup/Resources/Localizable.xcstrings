@@ -331,28 +331,6 @@
         }
       }
     },
-    "host.checked" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Up to date, checked %@."
-          }
-        }
-      }
-    },
-    "host.checkedToday" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Up to date, checked today at %@."
-          }
-        }
-      }
-    },
     "host.dailyUpdates" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -452,28 +430,6 @@
         }
       }
     },
-    "host.lineThree" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ %2$@ %3$@"
-          }
-        }
-      }
-    },
-    "host.lineTwo" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ %2$@"
-          }
-        }
-      }
-    },
     "host.named" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -503,17 +459,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Not linked to a Marfa."
-          }
-        }
-      }
-    },
-    "host.notRunning" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "It isn’t running."
           }
         }
       }
@@ -694,17 +639,6 @@
         }
       }
     },
-    "marfa.line" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ %2$@"
-          }
-        }
-      }
-    },
     "marfa.named" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -723,50 +657,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Running, but not answering."
-          }
-        }
-      }
-    },
-    "marfa.reachLogin" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "It starts when you log in, and only this Mac can reach it."
-          }
-        }
-      }
-    },
-    "marfa.reachNoLogin" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "It doesn’t start when you log in. Only this Mac can reach it."
-          }
-        }
-      }
-    },
-    "marfa.reachOtherLogin" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "It starts when you log in, and other devices reach it at %@."
-          }
-        }
-      }
-    },
-    "marfa.reachOtherNoLogin" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "It doesn’t start when you log in. Other devices reach it at %@."
           }
         }
       }
@@ -1618,17 +1508,6 @@
         }
       }
     },
-    "update.available" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Version %@ is available."
-          }
-        }
-      }
-    },
     "wait.answer" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1724,6 +1603,380 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Updating to %@"
+          }
+        }
+      }
+    },
+    "marfa.line.runningAvailable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Running. Version %@ is available."
+          }
+        }
+      }
+    },
+    "marfa.line.runningLogin" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Running. It starts when you log in, and only this Mac can reach it."
+          }
+        }
+      }
+    },
+    "marfa.line.runningLoginOther" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Running. It starts when you log in, and other devices reach it at %@."
+          }
+        }
+      }
+    },
+    "marfa.line.runningNoLogin" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Running. It doesn’t start when you log in. Only this Mac can reach it."
+          }
+        }
+      }
+    },
+    "marfa.line.runningNoLoginOther" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Running. It doesn’t start when you log in. Other devices reach it at %@."
+          }
+        }
+      }
+    },
+    "marfa.line.stoppedLogin" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stopped. It starts when you log in, and only this Mac can reach it."
+          }
+        }
+      }
+    },
+    "marfa.line.stoppedLoginOther" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stopped. It starts when you log in, and other devices reach it at %@."
+          }
+        }
+      }
+    },
+    "marfa.line.stoppedNoLogin" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stopped. It doesn’t start when you log in. Only this Mac can reach it."
+          }
+        }
+      }
+    },
+    "marfa.line.stoppedNoLoginOther" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stopped. It doesn’t start when you log in. Other devices reach it at %@."
+          }
+        }
+      }
+    },
+    "marfa.line.notAnsweringLogin" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Running, but not answering. It starts when you log in, and only this Mac can reach it."
+          }
+        }
+      }
+    },
+    "marfa.line.notAnsweringLoginOther" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Running, but not answering. It starts when you log in, and other devices reach it at %@."
+          }
+        }
+      }
+    },
+    "marfa.line.notAnsweringNoLogin" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Running, but not answering. It doesn’t start when you log in. Only this Mac can reach it."
+          }
+        }
+      }
+    },
+    "marfa.line.notAnsweringNoLoginOther" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Running, but not answering. It doesn’t start when you log in. Other devices reach it at %@."
+          }
+        }
+      }
+    },
+    "host.line.notLinkedAvailable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not linked to a Marfa. Version %@ is available."
+          }
+        }
+      }
+    },
+    "host.line.notLinkedCheckedToday" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not linked to a Marfa. Up to date, checked today at %@."
+          }
+        }
+      }
+    },
+    "host.line.notLinkedChecked" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not linked to a Marfa. Up to date, checked %@."
+          }
+        }
+      }
+    },
+    "host.line.notLinkedNotRunning" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not linked to a Marfa. It isn’t running."
+          }
+        }
+      }
+    },
+    "host.line.notLinkedNotRunningAvailable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not linked to a Marfa. It isn’t running. Version %@ is available."
+          }
+        }
+      }
+    },
+    "host.line.notLinkedNotRunningCheckedToday" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not linked to a Marfa. It isn’t running. Up to date, checked today at %@."
+          }
+        }
+      }
+    },
+    "host.line.notLinkedNotRunningChecked" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not linked to a Marfa. It isn’t running. Up to date, checked %@."
+          }
+        }
+      }
+    },
+    "host.line.linkedAvailable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linked to your Marfa. Version %@ is available."
+          }
+        }
+      }
+    },
+    "host.line.linkedCheckedToday" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linked to your Marfa. Up to date, checked today at %@."
+          }
+        }
+      }
+    },
+    "host.line.linkedChecked" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linked to your Marfa. Up to date, checked %@."
+          }
+        }
+      }
+    },
+    "host.line.linkedNotRunning" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linked to your Marfa. It isn’t running."
+          }
+        }
+      }
+    },
+    "host.line.linkedNotRunningAvailable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linked to your Marfa. It isn’t running. Version %@ is available."
+          }
+        }
+      }
+    },
+    "host.line.linkedNotRunningCheckedToday" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linked to your Marfa. It isn’t running. Up to date, checked today at %@."
+          }
+        }
+      }
+    },
+    "host.line.linkedNotRunningChecked" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linked to your Marfa. It isn’t running. Up to date, checked %@."
+          }
+        }
+      }
+    },
+    "host.line.linkedToAvailable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linked to %1$@. Version %2$@ is available."
+          }
+        }
+      }
+    },
+    "host.line.linkedToCheckedToday" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linked to %1$@. Up to date, checked today at %2$@."
+          }
+        }
+      }
+    },
+    "host.line.linkedToChecked" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linked to %1$@. Up to date, checked %2$@."
+          }
+        }
+      }
+    },
+    "host.line.linkedToNotRunning" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linked to %@. It isn’t running."
+          }
+        }
+      }
+    },
+    "host.line.linkedToNotRunningAvailable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linked to %1$@. It isn’t running. Version %2$@ is available."
+          }
+        }
+      }
+    },
+    "host.line.linkedToNotRunningCheckedToday" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linked to %1$@. It isn’t running. Up to date, checked today at %2$@."
+          }
+        }
+      }
+    },
+    "host.line.linkedToNotRunningChecked" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linked to %1$@. It isn’t running. Up to date, checked %2$@."
           }
         }
       }

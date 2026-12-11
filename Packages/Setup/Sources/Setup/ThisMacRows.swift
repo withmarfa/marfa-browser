@@ -112,10 +112,10 @@ struct ThisMacRows {
             return ProgramRow(
                 name: name, line: RowLine(words: words(for: problem), needsYou: true), end: .buttons(buttons))
         }
-        let second = offersUpdate(status) ? Words.available(programs.serverUpdate?.newest ?? "") : reach(status)
-        return ProgramRow(
-            name: name, line: RowLine(words: Words.marfaLine(stateSentence(status), second)),
-            end: .buttons(lifecycleButtons(status)))
+        let words =
+            offersUpdate(status)
+            ? Words.marfaRunningAvailable(programs.serverUpdate?.newest ?? "") : marfaLine(status)
+        return ProgramRow(name: name, line: RowLine(words: words), end: .buttons(lifecycleButtons(status)))
     }
 
     /// Whether the Marfa open in the window is this Mac's own: when This Mac can't read its own, any Marfa open on this
@@ -167,13 +167,11 @@ struct ThisMacRows {
         return status.answering ? Words.marfaRunning.string : Words.marfaNotAnswering.string
     }
 
-    private func reach(_ status: ServerStatus) -> String {
-        let atLogin = status.autostart == "on"
-        guard status.access == "local" else {
-            let address = Self.shown(status.address)
-            return atLogin ? Words.marfaReachOtherLogin(address) : Words.marfaReachOtherNoLogin(address)
-        }
-        return atLogin ? Words.marfaReachLogin.string : Words.marfaReachNoLogin.string
+    private func marfaLine(_ status: ServerStatus) -> String {
+        let state: Words.MarfaState = !status.running ? .stopped : status.answering ? .running : .notAnswering
+        return Words.marfaLine(
+            state, startsAtLogin: status.autostart == "on",
+            otherDevicesAt: status.access == "local" ? nil : Self.shown(status.address))
     }
 
     private func words(for task: MarfaTask) -> String {
@@ -311,13 +309,11 @@ struct ThisMacRows {
                 name: hostName(status), line: RowLine(words: words(for: problem), needsYou: true),
                 end: .buttons(buttons))
         }
-        var parts = [link(status)]
-        if !status.running, status.service?.installed == true { parts.append(Words.hostNotRunning.string) }
-        if let check {
-            parts.append(available ? Words.available(check.update.newest) : checked(check.checkedAt))
-        }
-        return ProgramRow(
-            name: hostName(status), line: RowLine(words: Words.hostLine(parts)), end: .buttons(buttons))
+        let found: Words.HostCheck =
+            check.map { available ? .available($0.update.newest) : checked($0.checkedAt) } ?? .notChecked
+        let words = Words.hostLine(
+            hostLink(status), notRunning: !status.running && status.service?.installed == true, check: found)
+        return ProgramRow(name: hostName(status), line: RowLine(words: words), end: .buttons(buttons))
     }
 
     private func hostName(_ status: ConnectorHostStatus) -> String {
@@ -325,18 +321,22 @@ struct ThisMacRows {
     }
 
     private func link(_ status: ConnectorHostStatus) -> String {
-        guard status.linked else { return Words.hostNotLinked.string }
-        if SameMarfa.matches(status.origin, context.control?.address) { return Words.hostLinked.string }
-        return Words.hostLinkedTo(Self.shown(status.origin ?? ""))
+        Words.hostLine(hostLink(status))
     }
 
-    private func checked(_ date: Date) -> String {
+    private func hostLink(_ status: ConnectorHostStatus) -> Words.HostLink {
+        guard status.linked else { return .notLinked }
+        if SameMarfa.matches(status.origin, context.control?.address) { return .linked }
+        return .linkedTo(Self.shown(status.origin ?? ""))
+    }
+
+    private func checked(_ date: Date) -> Words.HostCheck {
         if calendar.isDate(date, inSameDayAs: now) {
-            return Words.hostCheckedToday(Self.time(date, calendar: calendar, locale: locale))
+            return .checkedToday(Self.time(date, calendar: calendar, locale: locale))
         }
         let style = Date.FormatStyle(
             date: .abbreviated, time: .shortened, locale: locale, calendar: calendar, timeZone: calendar.timeZone)
-        return Words.hostChecked(date.formatted(style))
+        return .checked(date.formatted(style))
     }
 
     /// A time of day as this Mac writes it.

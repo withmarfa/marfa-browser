@@ -112,8 +112,6 @@ enum Words: String, CaseIterable, Sendable {
     case marfaRunning = "marfa.running"
     case marfaStopped = "marfa.stopped"
     case marfaNotAnswering = "marfa.notAnswering"
-    case marfaReachLogin = "marfa.reachLogin"
-    case marfaReachNoLogin = "marfa.reachNoLogin"
     case marfaFiles = "marfa.files"
     case marfaRemoveRow = "marfa.removeRow"
     case marfaCaption = "marfa.caption"
@@ -134,7 +132,6 @@ enum Words: String, CaseIterable, Sendable {
     case hostFailed = "host.failed"
     case hostLinked = "host.linked"
     case hostNotLinked = "host.notLinked"
-    case hostNotRunning = "host.notRunning"
     case hostStillListed = "host.stillListed"
     case hostRemovedListingUnknown = "host.removedListingUnknown"
     case hostMayBeListed = "host.mayBeListed"
@@ -160,21 +157,48 @@ extension Words {
         "allow.say",
         "allow.sayOwned",
         "allow.title",
-        "host.checked",
-        "host.checkedToday",
+        "host.line.linkedAvailable",
+        "host.line.linkedChecked",
+        "host.line.linkedCheckedToday",
+        "host.line.linkedNotRunning",
+        "host.line.linkedNotRunningAvailable",
+        "host.line.linkedNotRunningChecked",
+        "host.line.linkedNotRunningCheckedToday",
+        "host.line.linkedToAvailable",
+        "host.line.linkedToChecked",
+        "host.line.linkedToCheckedToday",
+        "host.line.linkedToNotRunning",
+        "host.line.linkedToNotRunningAvailable",
+        "host.line.linkedToNotRunningChecked",
+        "host.line.linkedToNotRunningCheckedToday",
+        "host.line.notLinkedAvailable",
+        "host.line.notLinkedChecked",
+        "host.line.notLinkedCheckedToday",
+        "host.line.notLinkedNotRunning",
+        "host.line.notLinkedNotRunningAvailable",
+        "host.line.notLinkedNotRunningChecked",
+        "host.line.notLinkedNotRunningCheckedToday",
         "host.linkRefused",
         "host.linkedTo",
         "host.mayBeListedElsewhere",
-        "host.lineThree",
-        "host.lineTwo",
         "host.named",
         "host.stillListedElsewhere",
         "marfa.filesAt",
         "marfa.filesInHome",
-        "marfa.line",
+        "marfa.line.notAnsweringLogin",
+        "marfa.line.notAnsweringLoginOther",
+        "marfa.line.notAnsweringNoLogin",
+        "marfa.line.notAnsweringNoLoginOther",
+        "marfa.line.runningAvailable",
+        "marfa.line.runningLogin",
+        "marfa.line.runningLoginOther",
+        "marfa.line.runningNoLogin",
+        "marfa.line.runningNoLoginOther",
+        "marfa.line.stoppedLogin",
+        "marfa.line.stoppedLoginOther",
+        "marfa.line.stoppedNoLogin",
+        "marfa.line.stoppedNoLoginOther",
         "marfa.named",
-        "marfa.reachOtherLogin",
-        "marfa.reachOtherNoLogin",
         "owner.say",
         "owner.sayElsewhere",
         "page.lead",
@@ -198,7 +222,6 @@ extension Words {
         "signIn.say",
         "stopMarfa.messageOpen",
         "thisMac.say",
-        "update.available",
         "work.updatingTo",
     ]
 
@@ -315,21 +338,6 @@ extension Words {
         String(localized: LocalizedStringResource("marfa.named", defaultValue: "Marfa \(release)", bundle: bundle))
     }
 
-    static func marfaReachOtherLogin(_ address: String) -> String {
-        String(
-            localized: LocalizedStringResource(
-                "marfa.reachOtherLogin",
-                defaultValue: "It starts when you log in, and other devices reach it at \(address).", bundle: bundle))
-    }
-
-    static func marfaReachOtherNoLogin(_ address: String) -> String {
-        String(
-            localized: LocalizedStringResource(
-                "marfa.reachOtherNoLogin",
-                defaultValue: "It doesn’t start when you log in. Other devices reach it at \(address).", bundle: bundle)
-        )
-    }
-
     static func filesInHome(_ folder: String) -> String {
         String(
             localized: LocalizedStringResource(
@@ -338,12 +346,6 @@ extension Words {
 
     static func filesAt(_ folder: String) -> String {
         String(localized: LocalizedStringResource("marfa.filesAt", defaultValue: "In \(folder).", bundle: bundle))
-    }
-
-    static func available(_ release: String) -> String {
-        String(
-            localized: LocalizedStringResource(
-                "update.available", defaultValue: "Version \(release) is available.", bundle: bundle))
     }
 
     static func workUpdatingTo(_ release: String) -> String {
@@ -434,18 +436,6 @@ extension Words {
             localized: LocalizedStringResource("host.linkedTo", defaultValue: "Linked to \(address).", bundle: bundle))
     }
 
-    static func hostCheckedToday(_ time: String) -> String {
-        String(
-            localized: LocalizedStringResource(
-                "host.checkedToday", defaultValue: "Up to date, checked today at \(time).", bundle: bundle))
-    }
-
-    static func hostChecked(_ date: String) -> String {
-        String(
-            localized: LocalizedStringResource(
-                "host.checked", defaultValue: "Up to date, checked \(date).", bundle: bundle))
-    }
-
     static func hostStillListedElsewhere(_ address: String) -> String {
         String(
             localized: LocalizedStringResource(
@@ -470,24 +460,145 @@ extension Words {
 }
 
 extension Words {
-    /// A Marfa row's two sentences, its state then what it can do next.
-    static func marfaLine(_ state: String, _ next: String) -> String {
-        String(
-            localized: LocalizedStringResource("marfa.line", defaultValue: "\(state) \(next)", bundle: bundle))
+    /// Whether Marfa on this Mac runs and answers, as its row says.
+    enum MarfaState: Sendable {
+        case running, stopped, notAnswering
     }
 
-    /// A host row's sentences, one to three, in the order given.
-    static func hostLine(_ parts: [String]) -> String {
-        switch parts.count {
-        case 2:
-            String(
-                localized: LocalizedStringResource(
-                    "host.lineTwo", defaultValue: "\(parts[0]) \(parts[1])", bundle: bundle))
-        case 3:
-            String(
-                localized: LocalizedStringResource(
-                    "host.lineThree", defaultValue: "\(parts[0]) \(parts[1]) \(parts[2])", bundle: bundle))
-        default: parts.first ?? ""
+    /// What the connector host is linked to, as its row says.
+    enum HostLink: Sendable {
+        case notLinked, linked
+        case linkedTo(String)
+    }
+
+    /// What the connector host's last check for an update found, as its row says.
+    enum HostCheck: Sendable {
+        case notChecked
+        case available(String)
+        case checkedToday(String)
+        case checked(String)
+    }
+
+    private static func text(_ key: StaticString, _ value: String.LocalizationValue) -> String {
+        String(localized: LocalizedStringResource(key, defaultValue: value, bundle: bundle))
+    }
+
+    /// The Marfa row's line when an update is on offer, which it is only while Marfa runs and answers.
+    static func marfaRunningAvailable(_ release: String) -> String {
+        text("marfa.line.runningAvailable", "Running. Version \(release) is available.")
+    }
+
+    /// The Marfa row's line: its state, then when it starts and what can reach it.
+    static func marfaLine(_ state: MarfaState, startsAtLogin: Bool, otherDevicesAt address: String?) -> String {
+        switch (state, startsAtLogin, address) {
+        case (.running, true, nil):
+            text("marfa.line.runningLogin", "Running. It starts when you log in, and only this Mac can reach it.")
+        case (.running, true, let address?):
+            text(
+                "marfa.line.runningLoginOther",
+                "Running. It starts when you log in, and other devices reach it at \(address).")
+        case (.running, false, nil):
+            text("marfa.line.runningNoLogin", "Running. It doesn’t start when you log in. Only this Mac can reach it.")
+        case (.running, false, let address?):
+            text(
+                "marfa.line.runningNoLoginOther",
+                "Running. It doesn’t start when you log in. Other devices reach it at \(address).")
+        case (.stopped, true, nil):
+            text("marfa.line.stoppedLogin", "Stopped. It starts when you log in, and only this Mac can reach it.")
+        case (.stopped, true, let address?):
+            text(
+                "marfa.line.stoppedLoginOther",
+                "Stopped. It starts when you log in, and other devices reach it at \(address).")
+        case (.stopped, false, nil):
+            text("marfa.line.stoppedNoLogin", "Stopped. It doesn’t start when you log in. Only this Mac can reach it.")
+        case (.stopped, false, let address?):
+            text(
+                "marfa.line.stoppedNoLoginOther",
+                "Stopped. It doesn’t start when you log in. Other devices reach it at \(address).")
+        case (.notAnswering, true, nil):
+            text(
+                "marfa.line.notAnsweringLogin",
+                "Running, but not answering. It starts when you log in, and only this Mac can reach it.")
+        case (.notAnswering, true, let address?):
+            text(
+                "marfa.line.notAnsweringLoginOther",
+                "Running, but not answering. It starts when you log in, and other devices reach it at \(address).")
+        case (.notAnswering, false, nil):
+            text(
+                "marfa.line.notAnsweringNoLogin",
+                "Running, but not answering. It doesn’t start when you log in. Only this Mac can reach it.")
+        case (.notAnswering, false, let address?):
+            text(
+                "marfa.line.notAnsweringNoLoginOther",
+                "Running, but not answering. It doesn’t start when you log in. Other devices reach it at \(address).")
+        }
+    }
+
+    /// The connector host row's line: what it is linked to, whether it runs, and what its last check found.
+    static func hostLine(_ link: HostLink, notRunning: Bool = false, check: HostCheck = .notChecked) -> String {
+        switch (link, notRunning, check) {
+        case (.notLinked, false, .notChecked): hostNotLinked.string
+        case (.notLinked, false, .available(let release)):
+            text("host.line.notLinkedAvailable", "Not linked to a Marfa. Version \(release) is available.")
+        case (.notLinked, false, .checkedToday(let time)):
+            text("host.line.notLinkedCheckedToday", "Not linked to a Marfa. Up to date, checked today at \(time).")
+        case (.notLinked, false, .checked(let date)):
+            text("host.line.notLinkedChecked", "Not linked to a Marfa. Up to date, checked \(date).")
+        case (.notLinked, true, .notChecked):
+            text("host.line.notLinkedNotRunning", "Not linked to a Marfa. It isn’t running.")
+        case (.notLinked, true, .available(let release)):
+            text(
+                "host.line.notLinkedNotRunningAvailable",
+                "Not linked to a Marfa. It isn’t running. Version \(release) is available.")
+        case (.notLinked, true, .checkedToday(let time)):
+            text(
+                "host.line.notLinkedNotRunningCheckedToday",
+                "Not linked to a Marfa. It isn’t running. Up to date, checked today at \(time).")
+        case (.notLinked, true, .checked(let date)):
+            text(
+                "host.line.notLinkedNotRunningChecked",
+                "Not linked to a Marfa. It isn’t running. Up to date, checked \(date).")
+        case (.linked, false, .notChecked): hostLinked.string
+        case (.linked, false, .available(let release)):
+            text("host.line.linkedAvailable", "Linked to your Marfa. Version \(release) is available.")
+        case (.linked, false, .checkedToday(let time)):
+            text("host.line.linkedCheckedToday", "Linked to your Marfa. Up to date, checked today at \(time).")
+        case (.linked, false, .checked(let date)):
+            text("host.line.linkedChecked", "Linked to your Marfa. Up to date, checked \(date).")
+        case (.linked, true, .notChecked): text("host.line.linkedNotRunning", "Linked to your Marfa. It isn’t running.")
+        case (.linked, true, .available(let release)):
+            text(
+                "host.line.linkedNotRunningAvailable",
+                "Linked to your Marfa. It isn’t running. Version \(release) is available.")
+        case (.linked, true, .checkedToday(let time)):
+            text(
+                "host.line.linkedNotRunningCheckedToday",
+                "Linked to your Marfa. It isn’t running. Up to date, checked today at \(time).")
+        case (.linked, true, .checked(let date)):
+            text(
+                "host.line.linkedNotRunningChecked",
+                "Linked to your Marfa. It isn’t running. Up to date, checked \(date).")
+        case (.linkedTo(let address), false, .notChecked): hostLinkedTo(address)
+        case (.linkedTo(let address), false, .available(let release)):
+            text("host.line.linkedToAvailable", "Linked to \(address). Version \(release) is available.")
+        case (.linkedTo(let address), false, .checkedToday(let time)):
+            text("host.line.linkedToCheckedToday", "Linked to \(address). Up to date, checked today at \(time).")
+        case (.linkedTo(let address), false, .checked(let date)):
+            text("host.line.linkedToChecked", "Linked to \(address). Up to date, checked \(date).")
+        case (.linkedTo(let address), true, .notChecked):
+            text("host.line.linkedToNotRunning", "Linked to \(address). It isn’t running.")
+        case (.linkedTo(let address), true, .available(let release)):
+            text(
+                "host.line.linkedToNotRunningAvailable",
+                "Linked to \(address). It isn’t running. Version \(release) is available.")
+        case (.linkedTo(let address), true, .checkedToday(let time)):
+            text(
+                "host.line.linkedToNotRunningCheckedToday",
+                "Linked to \(address). It isn’t running. Up to date, checked today at \(time).")
+        case (.linkedTo(let address), true, .checked(let date)):
+            text(
+                "host.line.linkedToNotRunningChecked",
+                "Linked to \(address). It isn’t running. Up to date, checked \(date).")
         }
     }
 }
