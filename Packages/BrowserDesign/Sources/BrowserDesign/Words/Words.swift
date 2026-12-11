@@ -413,13 +413,23 @@ extension Words {
     }
 
     /// "3 of 12", the selected match in the find bar.
-    public static func match(_ match: Int, of count: Int) -> LocalizedStringResource {
+    static func match(_ match: Int, of count: Int) -> LocalizedStringResource {
         LocalizedStringResource("bar.matchOf", defaultValue: "\(match) of \(count)", bundle: bundle)
     }
 
+    /// "3 of 1,000+", the selected match in the find bar when the page stopped counting.
+    static func match(_ match: Int, ofAtLeast count: Int) -> LocalizedStringResource {
+        LocalizedStringResource("bar.matchOfAtLeast", defaultValue: "\(match) of \(count)+", bundle: bundle)
+    }
+
     /// "12 matches", the find bar's reading when no match is selected.
-    public static func matchCount(_ count: Int) -> LocalizedStringResource {
+    static func matchCount(_ count: Int) -> LocalizedStringResource {
         LocalizedStringResource("message.matchCount", defaultValue: "\(count) matches", bundle: bundle)
+    }
+
+    /// "1,000+ matches", the find bar's reading when no match is selected and the page stopped counting.
+    static func matchCountAtLeast(_ count: Int) -> LocalizedStringResource {
+        LocalizedStringResource("message.matchCountAtLeast", defaultValue: "\(count)+ matches", bundle: bundle)
     }
 
     /// "New Note “azulejo workshop booking”", the palette's offer when nothing is found: Return makes the item.
@@ -452,7 +462,8 @@ extension Words {
         "message.restoreFor", "message.restoreForOne", "message.changesNotTaken", "message.changesNotAccepted",
         "message.catchUp", "message.startedAt", "message.andMore", "message.itemCount", "message.binKeeps",
         "message.binExpiresInDays", "message.deleteAlertTitle", "message.notAcceptedRequired",
-        "message.binAlertTitle", "message.willOverwrite", "bar.pageOf", "bar.matchOf", "message.matchCount",
+        "message.binAlertTitle", "message.willOverwrite", "bar.pageOf", "bar.matchOf", "bar.matchOfAtLeast",
+        "message.matchCount", "message.matchCountAtLeast",
         "message.newItemNamed", "message.resultCount",
         "message.resultCountAtLeast", "message.resultCountAtLeastSpoken",
     ]

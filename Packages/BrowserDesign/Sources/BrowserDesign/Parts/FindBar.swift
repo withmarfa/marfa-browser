@@ -4,10 +4,23 @@ import SwiftUI
 public enum FindCount: Equatable, Sendable {
     /// Nothing yet: the field is empty, or the page has not answered the words in it.
     case waiting
-    /// The matches of the words in the field, and which of them is selected, from 1, or 0 for none.
-    case found(current: Int, total: Int)
+    /// The matches of the words in the field, and which of them is selected, from 1, or 0 for none. With
+    /// `totalIsAtLeast`, the page stopped counting at `total`, so it holds at least that many.
+    case found(current: Int, total: Int, totalIsAtLeast: Bool = false)
     /// The page holds no text to search, as a scanned PDF does.
     case noText
+
+    /// What the bar reads, or `nil` while it waits.
+    var reading: LocalizedStringResource? {
+        switch self {
+        case .waiting: nil
+        case .found(_, 0, _): Words.noMatches.text
+        case .found(0, let total, let atLeast): atLeast ? Words.matchCountAtLeast(total) : Words.matchCount(total)
+        case .found(let current, let total, let atLeast):
+            atLeast ? Words.match(current, ofAtLeast: total) : Words.match(current, of: total)
+        case .noText: Words.noTextToFind.text
+        }
+    }
 }
 
 /// The find bar: one floating capsule at the top of a page, with the words to find, how many the page holds, the
@@ -80,26 +93,23 @@ public struct FindBar: View {
         .lineLimit(1)
         .fixedSize()
         .floatingSurface(in: Capsule(), shadow: .bar)
+        // VoiceOver reads the field, not the reading beside it, so the reading is spoken as it changes.
+        .onChange(of: count) { _, count in
+            if let words = count.reading { AccessibilityNotification.Announcement(String(localized: words)).post() }
+        }
     }
 
     private var canStep: Bool {
-        if case .found(_, let total) = count { return total > 0 }
+        if case .found(_, let total, _) = count { return total > 0 }
         return false
     }
 
     @ViewBuilder private var reading: some View {
-        switch count {
-        case .waiting:
+        if let words = count.reading {
+            BarReading(Text(words))
+        } else {
             // Holds the reading's width, so the bar keeps its size while the page answers.
             Color.clear.frame(width: 0, height: 0)
-        case .found(_, 0):
-            BarReading(Text(Words.noMatches))
-        case .found(0, let total):
-            BarReading(Text(Words.matchCount(total)))
-        case .found(let current, let total):
-            BarReading(Text(Words.match(current, of: total)))
-        case .noText:
-            BarReading(Text(Words.noTextToFind))
         }
     }
 }
@@ -115,6 +125,12 @@ struct FindBarGallery: View {
             FindBar(
                 query: .constant("tram"), count: .found(current: 0, total: 12), focusRequest: 0, next: {},
                 previous: {}, close: {})
+            FindBar(
+                query: .constant("a"), count: .found(current: 3, total: 1000, totalIsAtLeast: true), focusRequest: 0,
+                next: {}, previous: {}, close: {})
+            FindBar(
+                query: .constant("a"), count: .found(current: 0, total: 1000, totalIsAtLeast: true), focusRequest: 0,
+                next: {}, previous: {}, close: {})
             FindBar(
                 query: .constant("azulejo"), count: .found(current: 0, total: 0), focusRequest: 0, next: {},
                 previous: {}, close: {})

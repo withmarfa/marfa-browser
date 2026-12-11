@@ -21,7 +21,8 @@ The root `AGENTS.md` governs; read this file before you change a screen or add a
 - **Parts with no system equivalent** are built once here, with previews in light and dark, and never styled on a
   screen: the page on its desk (`Desk`, `PageSheet`, `PageColumn`, `PageContainer`), the window's bar (`BarRow` and its
   controls), `BottomBar` (the formatting bar, the players and the selection bar are built on it), `SelectionBar`,
-  `FindBar` (a page's find, since neither the web view nor `PDFView` has the system's find bar on the Mac), `ListRow`,
+  `FindBar` (one find for a note and a PDF: `PDFView` has no find bar on the Mac, `WKWebView` is not a documented
+  `NSTextFinderClient`, and InkKit's find searches only the note's text and opens folded parts), `ListRow`,
   `Panel`, the notices (`Notice`, `FloatingNotice`, `Advice`), `SurfaceGroup`, `SurfaceSection`, `SurfaceRow` and
   `ChoiceRow` (the settings rows), `ItemBar` and `ItemHeading`, the palette parts, `QuickAdd`, `PlainTextArea` (a new
   item's text, held byte for byte before the item exists), and the setup window's parts (`SetupWindow`, `LabelField`,
