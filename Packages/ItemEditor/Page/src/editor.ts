@@ -201,6 +201,8 @@ export class ItemEditor {
   private headingCount = 0
   private sentHeadingInView: number | null | undefined
   private lookingForHeading = false
+  /** The heading the outline last went to, and where that left the page. */
+  private wentTo?: { index: number; scrollY: number }
   private constructor(private events: EditorEvents) {}
 
   static async mount(root: HTMLElement, events: EditorEvents): Promise<ItemEditor> {
@@ -297,13 +299,21 @@ export class ItemEditor {
   }
 
   /** Tells the app which heading is at the top of the view when that changed: the last one drawn above a line a
-   *  quarter of the way down. The headings drawn stand for the outline only while there are as many of them, so an
-   *  edit the outline has not caught up with, or source mode, which draws none, marks none. */
+   *  quarter of the way down, or above the bottom of the view once the text is scrolled to its end, since a heading
+   *  there can never reach the line. A heading the outline went to stays the one until the page scrolls, since one
+   *  near the end of the text cannot reach the top. The headings drawn stand for the outline only while there are as
+   *  many of them, so an edit the outline has not caught up with, or source mode, which draws none, marks none. */
   private sendHeadingInView() {
     const drawn = this.root.querySelectorAll('.ProseMirror :is(h1, h2, h3, h4, h5, h6)')
     let index: number | null = null
-    if (drawn.length === this.headingCount) {
-      const line = window.innerHeight / 4
+    if (this.wentTo && this.wentTo.scrollY !== window.scrollY) this.wentTo = undefined
+    if (drawn.length !== this.headingCount) {
+      this.wentTo = undefined
+    } else if (this.wentTo) {
+      index = this.wentTo.index
+    } else {
+      const end = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1
+      const line = end ? window.innerHeight : window.innerHeight / 4
       for (const [at, heading] of drawn.entries()) {
         const rect = heading.getBoundingClientRect()
         // A heading in a folded section is not drawn.
@@ -395,9 +405,12 @@ export class ItemEditor {
   /** Scrolls the heading the outline chose (`chooseHeading`) to the top and puts the caret at its start, opening a
    *  folded section that holds it. Whether there was one. */
   goToHeading(index: number, text: string): boolean {
-    const heading = chooseHeading(this.engine.headings(this.generation), index, text)
-    if (!heading) return false
-    return this.engine.navigateHeading(heading, { align: 'start' })
+    const headings = this.engine.headings(this.generation)
+    const heading = chooseHeading(headings, index, text)
+    if (!heading || !this.engine.navigateHeading(heading, { align: 'start' })) return false
+    this.wentTo = { index: headings.indexOf(heading), scrollY: window.scrollY }
+    this.sendHeadingInView()
+    return true
   }
 
   private flushChanges() {

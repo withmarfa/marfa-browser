@@ -157,11 +157,12 @@ say to each other, and both sides test against it.
   a callout or a list item, a setext heading and an empty one, with their words as InkKit reads them. The page sends
   them as the text loads, then after a pause in changes (`outlinePause`) only when they differ, never per keystroke.
   While the page scrolls it sends, at most every tenth of a second and only on a change, the heading drawn above a line
-  a quarter of the way down (`headingInView`). The app forgets both as the page locks or ends, so the panel offers a
-  heading to go to only while the page takes input. A click names the heading by its place and its text
-  (`goToHeading`); when an edit the outline has not caught up with has moved it, the page goes to the first heading
-  that reads the same. The heading scrolls to the top with the caret at its start; InkKit opens a folded section the
-  caret goes into.
+  a quarter of the way down, or above the bottom of the view at the end of the text (`headingInView`). The app forgets
+  both as the page locks or ends, so the panel offers a heading to go to only while the page takes input. A click
+  names the heading by its place and its text (`goToHeading`); when an edit the outline has not caught up with has
+  moved it, the page goes to the first heading that reads the same. The heading scrolls to the top with the caret at
+  its start, and InkKit opens a folded section the caret goes into. It is the heading in view until the page scrolls,
+  since one near the end of the text cannot reach the top.
 - **The open item follows the Editor settings, live** (`EditorTextSettings`, sent with the page's `setSettings`). The
   fonts, the size and the column's width are InkKit's styling tokens on the page's root, and change only how the text
   is drawn. So does the highlight's color from Appearance, the page's own `--marfa-highlight` on the root, because
