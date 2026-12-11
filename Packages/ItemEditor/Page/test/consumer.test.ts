@@ -310,7 +310,7 @@ test('the outline goes to the heading at its place, or to the first with its tex
       // Two headings read "Days": the place chooses between them.
       expect(editor.goToHeading(2, 'Days')).toBe(true)
       expect(caret()).toBe(shown.lastIndexOf('Days'))
-      // A heading added above moves the rest down, so the text finds the one meant.
+      // A place that reads other text, as after a heading was added above, goes to the first with the text.
       expect(editor.goToHeading(2, 'trams')).toBe(true)
       expect(caret()).toBe(shown.indexOf('Trams'))
       expect(editor.goToHeading(0, 'Gone')).toBe(false)
