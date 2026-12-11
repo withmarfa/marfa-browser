@@ -635,7 +635,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Start with"
+            "value" : "Start With"
           }
         }
       }
@@ -1549,7 +1549,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open Marfa Links in"
+            "value" : "Open Marfa Links In"
           }
         }
       }
@@ -1934,7 +1934,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Search in"
+            "value" : "Search In"
           }
         }
       }
@@ -2045,7 +2045,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Order Results by"
+            "value" : "Order Results By"
           }
         }
       }
