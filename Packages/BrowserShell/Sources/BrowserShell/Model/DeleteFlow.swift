@@ -118,7 +118,7 @@ final class DeleteFlow {
     @ObservationIgnored private var underWay: UnsavedText.Registration?
     /// What went wrong in the delete under way or last made, as the person is told it.
     @ObservationIgnored private var problem: String?
-    /// The quits and sign-outs waiting for the delete under way to end.
+    /// The quits waiting for the delete under way to end.
     @ObservationIgnored private var waitingForEnd: [CheckedContinuation<Void, Never>] = []
     /// How far a long delete has got, while one shows its progress.
     var deleteProgress: DeleteProgress?
