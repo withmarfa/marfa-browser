@@ -38,19 +38,19 @@ struct EditorSample: View {
         .padding(Spacing.step8)
         .background(DesignColor.desk, in: .rect(cornerRadius: Radius.surface))
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(Words.sample)
+        .accessibilityLabel(Words.sample.string)
     }
 
     private var passage: some View {
         let body = Double(size)
         return VStack(alignment: .leading, spacing: Spacing.step8) {
-            Text(Words.sampleHeading)
+            Text(Words.sampleHeading.string)
                 .font(text(size: body * Self.headingSize).weight(.semibold))
                 .lineHeight(.exact(points: body * Self.headingSize * Self.lineRatio))
-            Text(Words.sampleSentence)
+            Text(Words.sampleSentence.string)
                 .font(text(size: body))
                 .lineHeight(.exact(points: body * Self.lineRatio))
-            Text(Words.sampleCode)
+            Text(Words.sampleCode.string)
                 .font(code(size: body * Self.codeSize))
                 .lineHeight(.exact(points: body * Self.codeSize * Self.lineRatio))
                 .padding(.horizontal, Spacing.step6)

@@ -33,13 +33,13 @@ extension TintChoice {
     /// The name VoiceOver and the tip give, and the row's second line shows.
     var name: String {
         switch self {
-        case .system: Words.tintSystemTip
+        case .system: Words.tintSystemTip.string
         case .sky: DesignWords.tintSky.string
         case .navy: DesignWords.tintNavy.string
         case .sand: DesignWords.tintSand.string
         case .sage: DesignWords.tintSage.string
         case .rose: DesignWords.tintRose.string
-        case .custom: Words.yourOwnColour
+        case .custom: Words.yourOwnColour.string
         }
     }
 
@@ -67,15 +67,15 @@ extension AccentChoice {
 
     var name: String {
         switch self {
-        case .system: Words.accentSystem
-        case .purple: Words.accentPurple
-        case .pink: Words.accentPink
-        case .red: Words.accentRed
-        case .orange: Words.accentOrange
-        case .yellow: Words.accentYellow
-        case .green: Words.accentGreen
-        case .graphite: Words.accentGraphite
-        case .custom: Words.yourOwnColour
+        case .system: Words.accentSystem.string
+        case .purple: Words.accentPurple.string
+        case .pink: Words.accentPink.string
+        case .red: Words.accentRed.string
+        case .orange: Words.accentOrange.string
+        case .yellow: Words.accentYellow.string
+        case .green: Words.accentGreen.string
+        case .graphite: Words.accentGraphite.string
+        case .custom: Words.yourOwnColour.string
         }
     }
 }
@@ -96,13 +96,13 @@ extension HighlightChoice {
 
     var title: String {
         switch self {
-        case .yellow: Words.accentYellow
-        case .blue: Words.highlightBlue
-        case .green: Words.accentGreen
-        case .pink: Words.accentPink
-        case .orange: Words.accentOrange
-        case .purple: Words.accentPurple
-        case .accent: Words.highlightAccent
+        case .yellow: Words.accentYellow.string
+        case .blue: Words.highlightBlue.string
+        case .green: Words.accentGreen.string
+        case .pink: Words.accentPink.string
+        case .orange: Words.accentOrange.string
+        case .purple: Words.accentPurple.string
+        case .accent: Words.highlightAccent.string
         }
     }
 }
@@ -118,16 +118,16 @@ extension MenuStyleChoice {
 
     var title: String {
         switch self {
-        case .withIcons: Words.menuStyleWithIcons
-        case .mac: Words.accentSystem
+        case .withIcons: Words.menuStyleWithIcons.string
+        case .mac: Words.accentSystem.string
         }
     }
 
     /// The row's second line, which says what the choice does.
     var note: String {
         switch self {
-        case .withIcons: Words.menuStyleWithIconsNote
-        case .mac: Words.menuStyleMacNote
+        case .withIcons: Words.menuStyleWithIconsNote.string
+        case .mac: Words.menuStyleMacNote.string
         }
     }
 }
@@ -135,9 +135,9 @@ extension MenuStyleChoice {
 extension WebPictureLoading {
     var title: String {
         switch self {
-        case .ask: Words.ask
-        case .always: Words.always
-        case .never: Words.never
+        case .ask: Words.ask.string
+        case .always: Words.always.string
+        case .never: Words.never.string
         }
     }
 }
@@ -163,8 +163,8 @@ extension ToolbarStyleChoice {
 
     var title: String {
         switch self {
-        case .standard: Words.standard
-        case .native: Words.toolbarNative
+        case .standard: Words.standard.string
+        case .native: Words.toolbarNative.string
         }
     }
 }
@@ -180,7 +180,7 @@ extension TypeIconChoice {
     var title: String {
         switch self {
         case .colour: DesignWords.colour.string
-        case .grey: Words.iconsGrey
+        case .grey: Words.iconsGrey.string
         }
     }
 }
@@ -200,7 +200,7 @@ extension StartingPlace {
     var title: String {
         switch self {
         case .home: DesignWords.home.string
-        case .whereYouLeftOff: Words.whereYouLeftOff
+        case .whereYouLeftOff: Words.whereYouLeftOff.string
         case .items: DesignWords.items.string
         }
     }

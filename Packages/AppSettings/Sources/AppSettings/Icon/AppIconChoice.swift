@@ -11,12 +11,12 @@ public enum AppIconChoice: String, CaseIterable, Identifiable, Sendable {
 
     public var title: String {
         switch self {
-        case .sky: Words.iconSky
-        case .cobalt: Words.iconCobalt
-        case .sea: Words.iconSea
-        case .leaf: Words.iconLeaf
-        case .marigold: Words.iconMarigold
-        case .adobe: Words.iconAdobe
+        case .sky: Words.iconSky.string
+        case .cobalt: Words.iconCobalt.string
+        case .sea: Words.iconSea.string
+        case .leaf: Words.iconLeaf.string
+        case .marigold: Words.iconMarigold.string
+        case .adobe: Words.iconAdobe.string
         }
     }
 

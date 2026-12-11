@@ -19,7 +19,7 @@ struct AccountPane: View {
                 copy
             } else {
                 SettingsSection {
-                    Text(Words.notOpen)
+                    Text(Words.notOpen.string)
                         .textStyle(.body)
                         .foregroundStyle(DesignColor.textSecondary)
                         .settingsRow()
@@ -34,11 +34,11 @@ struct AccountPane: View {
         .onChange(of: preferences.fileCacheLimit) {
             Task { await model.measure() }
         }
-        .alert(Words.clearTitle, isPresented: $model.confirmingClear) {
-            Button(Words.clear, role: .destructive) { Task { await model.clearNow() } }
-            Button(Words.cancel, role: .cancel) {}
+        .alert(Words.clearTitle.string, isPresented: $model.confirmingClear) {
+            Button(Words.clear.string, role: .destructive) { Task { await model.clearNow() } }
+            Button(Words.cancel.string, role: .cancel) {}
         } message: {
-            Text(Words.clearOfflineMessage)
+            Text(Words.clearOfflineMessage.string)
         }
         // A quit answers Cancel here rather than being refused without a word.
         .dialogPreventsAppTermination(false)
@@ -47,16 +47,16 @@ struct AccountPane: View {
     // MARK: Marfa
 
     private func marfa(_ account: AccountState) -> some View {
-        SettingsSection(title: Words.marfa) {
-            SettingsRow(title: Words.address, note: addressLine(account)) {
+        SettingsSection(title: Words.marfa.string) {
+            SettingsRow(title: Words.address.string, note: addressLine(account)) {
                 HStack(spacing: Spacing.step8) {
                     SettingsValue(account.host)
-                    SettingsButton(Words.signOut) { Task { await model.signOut() } }
+                    SettingsButton(Words.signOut.string) { Task { await model.signOut() } }
                         .disabled(model.isAllowing || account.isAllowingMore)
                 }
             }
             SettingsRow(
-                title: Words.permissions, note: model.allowProblem ?? permissionsLine(account.permissions),
+                title: Words.permissions.string, note: model.allowProblem ?? permissionsLine(account.permissions),
                 isError: model.allowProblem != nil
             ) {
                 HStack(spacing: Spacing.step8) {
@@ -66,74 +66,76 @@ struct AccountPane: View {
                                 ? Words.allPermissions(permissions.total)
                                 : Words.somePermissions(permissions.held, of: permissions.total))
                         if permissions.canAllowMore {
-                            SettingsButton(Words.allowMore, isProminent: true) {
+                            SettingsButton(Words.allowMore.string, isProminent: true) {
                                 Task { await model.allowMore(using: webAuthenticationSession) }
                             }
                             .disabled(model.isAllowing || account.isAllowingMore || account.isSigningOut)
                         }
                     } else if model.isRefreshing {
-                        Spinner(label: Words.loading)
+                        Spinner(label: Words.loading.string)
                     }
                 }
             }
-            SettingsRow(title: Words.unsentChanges, note: unsentLine(account)) {
-                SettingsValue(account.unsent > 0 ? Words.changes(account.unsent) : Words.noChanges)
+            SettingsRow(title: Words.unsentChanges.string, note: unsentLine(account)) {
+                SettingsValue(account.unsent > 0 ? Words.changes(account.unsent) : Words.noChanges.string)
             }
         }
     }
 
     private func addressLine(_ account: AccountState) -> String? {
-        let reach: String? =
-            switch account.reach {
+        guard let name = account.username else {
+            return switch account.reach {
             case .reachable: account.version.map(Words.marfaVersion)
-            case .connecting: Words.connecting
-            case .unreachable: Words.cantReach
-            case .signInRefused: Words.signInRefused
+            case .connecting: Words.connecting.string
+            case .unreachable: Words.cantReach.string
+            case .signInRefused: Words.signInRefused.string
             }
-        let parts = [account.username.map(Words.signedInAs), reach].compactMap(\.self)
-        return parts.isEmpty ? nil : parts.joined(separator: " ")
+        }
+        return switch account.reach {
+        case .reachable: account.version.map { Words.signedInAs(name, version: $0) } ?? Words.signedInAs(name)
+        case .connecting: Words.signedInAsConnecting(name)
+        case .unreachable: Words.signedInAsCantReach(name)
+        case .signInRefused: Words.signedInAsRefused(name)
+        }
     }
 
     private func permissionsLine(_ permissions: AccountPermissions?) -> String? {
         guard let permissions else { return nil }
-        guard permissions.isShort else { return Words.everyPermission }
-        var lines: [String] = []
-        if !permissions.notAllowed.isEmpty {
-            let list = permissions.notAllowed.formatted(.list(type: .or))
-            lines.append(permissions.holder == .key ? Words.keyDoesNotAllow(list) : Words.signInDoesNotAllow(list))
+        guard permissions.isShort else { return Words.everyPermission.string }
+        guard !permissions.notAllowed.isEmpty else { return Words.signInLacksItemAccess.string }
+        let list = permissions.notAllowed.formatted(.list(type: .or))
+        return switch (permissions.holder, permissions.lacksItemAccess) {
+        case (.key, false): Words.keyDoesNotAllow(list)
+        case (.key, true): Words.keyDoesNotAllowNorItems(list)
+        case (.signIn, false): Words.signInDoesNotAllow(list)
+        case (.signIn, true): Words.signInDoesNotAllowNorItems(list)
         }
-        if permissions.lacksItemAccess { lines.append(Words.signInLacksItemAccess) }
-        return lines.joined(separator: " ")
     }
 
     /// Which unsent changes the Marfa didn't take, and when the rest send.
     private func unsentLine(_ account: AccountState) -> String? {
-        var lines: [String] = []
-        if account.stuck > 0 {
-            lines.append(account.stuck == account.unsent ? Words.notTakenAll : Words.notTaken(account.stuck))
-        }
-        if account.unsent > account.stuck, account.reach != .reachable {
-            lines.append(
-                account.stuck > 0
-                    ? Words.othersSendWhenReachable(account.host) : Words.sendWhenReachable(account.host))
-        }
-        return lines.isEmpty ? nil : lines.joined(separator: " ")
+        let othersWait = account.unsent > account.stuck && account.reach != .reachable
+        guard account.stuck > 0 else { return othersWait ? Words.sendWhenReachable(account.host) : nil }
+        if account.stuck == account.unsent { return Words.notTakenAll.string }
+        return othersWait
+            ? Words.notTaken(account.stuck, othersSendWhenReachable: account.host) : Words.notTaken(account.stuck)
     }
 
     // MARK: Downloaded Files
 
     private var files: some View {
-        SettingsSection(title: Words.downloadedFiles, caption: Words.downloadedFilesNote) {
+        SettingsSection(title: Words.downloadedFiles.string, caption: Words.downloadedFilesNote.string) {
             SettingsPopUpRow(
-                title: Words.keepOpenedFiles, selection: $preferences.fileCacheLimit, choices: FileCacheLimit.choices,
+                title: Words.keepOpenedFiles.string, selection: $preferences.fileCacheLimit,
+                choices: FileCacheLimit.choices,
                 name: \.title)
-            SettingsRow(title: Words.attachments) {
+            SettingsRow(title: Words.attachments.string) {
                 Size(bytes: model.sizes.attachments, isMeasuring: model.isMeasuring)
             }
-            SettingsRow(title: Words.openedFiles, note: model.filesProblem, isError: model.filesProblem != nil) {
+            SettingsRow(title: Words.openedFiles.string, note: model.filesProblem, isError: model.filesProblem != nil) {
                 HStack(spacing: Spacing.step8) {
                     Size(bytes: model.sizes.opened, isMeasuring: model.isMeasuring)
-                    SettingsButton(Words.clear) { Task { await model.clear() } }
+                    SettingsButton(Words.clear.string) { Task { await model.clear() } }
                         .disabled(model.isClearing || (model.sizes.opened ?? 0) == 0)
                 }
             }
@@ -143,38 +145,40 @@ struct AccountPane: View {
     // MARK: This Mac's Copy
 
     private var copy: some View {
-        SettingsSection(title: Words.thisMacsCopy, caption: Words.thisMacsCopyNote) {
-            SettingsRow(title: Words.spaceUsed, note: model.copySize.map { Words.spaceUsedNote(items: $0.items) }) {
+        SettingsSection(title: Words.thisMacsCopy.string, caption: Words.thisMacsCopyNote.string) {
+            SettingsRow(
+                title: Words.spaceUsed.string, note: model.copySize.map { Words.spaceUsedNote(items: $0.items) }
+            ) {
                 Size(bytes: model.copySize?.bytes, isMeasuring: model.isMeasuringCopy)
             }
-            SettingsRow(title: Words.exportEverything, note: exportLine, isError: exportFailed) {
+            SettingsRow(title: Words.exportEverything.string, note: exportLine, isError: exportFailed) {
                 HStack(spacing: Spacing.step8) {
                     if model.export == .running || model.export == .waiting {
-                        Spinner(label: Words.exporting)
-                        SettingsButton(Words.cancel) { model.cancelExport() }
+                        Spinner(label: Words.exporting.string)
+                        SettingsButton(Words.cancel.string) { model.cancelExport() }
                     } else {
                         if case .finished(let file) = model.export {
-                            SettingsButton(Words.showInFinder) {
+                            SettingsButton(Words.showInFinder.string) {
                                 NSWorkspace.shared.activateFileViewerSelecting([file])
                             }
                         }
-                        SettingsButton(Words.export) { Task { await chooseAndExport() } }
+                        SettingsButton(Words.export.string) { Task { await chooseAndExport() } }
                             .disabled(!model.canReachMarfa)
                     }
                 }
             }
             SettingsRow(
-                title: Words.exportAutomatically, note: scheduleLine, secondNote: lastExportLine,
+                title: Words.exportAutomatically.string, note: scheduleLine, secondNote: lastExportLine,
                 isError: scheduleFailed,
                 cutsNoteInMiddle: !scheduleFailed
             ) {
                 HStack(spacing: Spacing.step8) {
                     if model.isExportingAutomatically {
-                        Spinner(label: Words.exporting)
-                        SettingsButton(Words.cancel) { model.cancelAutomaticExport() }
+                        Spinner(label: Words.exporting.string)
+                        SettingsButton(Words.cancel.string) { model.cancelAutomaticExport() }
                     }
                     SettingsPopUp(
-                        title: Words.exportAutomatically,
+                        title: Words.exportAutomatically.string,
                         selection: Binding(
                             get: { model.interval },
                             set: { interval in Task { await model.choose(interval, chooseFolder: chooseFolder) } })
@@ -191,14 +195,14 @@ struct AccountPane: View {
     /// Why exports on their own stopped, or the folder they go to.
     private var scheduleLine: String? {
         if let problem = model.scheduleProblem { return problem }
-        if model.folderMissing { return Words.folderMissing }
+        if model.folderMissing { return Words.folderMissing.string }
         guard model.interval != .never, let folder = model.folder else { return nil }
         return folder.path(percentEncoded: false)
     }
 
     /// When the open Marfa last exported on its own, in the Mac's date style, or nothing when it never did.
     private var lastExportLine: String? {
-        model.lastExport.map { Words.lastExported($0.formatted(date: .abbreviated, time: .shortened)) }
+        model.lastExport.map(Words.lastExported)
     }
 
     private var exportFailed: Bool {
@@ -209,7 +213,7 @@ struct AccountPane: View {
         switch model.export {
         case .failed(let reason): reason
         case .finished(let file): Words.exportedTo(file.lastPathComponent)
-        case .waiting: Words.exportWaits
+        case .waiting: Words.exportWaits.string
         case .idle, .running: model.exportUnavailable
         }
     }
@@ -229,8 +233,8 @@ struct AccountPane: View {
         panel.canChooseDirectories = true
         panel.canCreateDirectories = true
         panel.allowsMultipleSelection = false
-        panel.message = Words.chooseFolder
-        panel.prompt = Words.choose
+        panel.message = Words.chooseFolder.string
+        panel.prompt = Words.choose.string
         guard await panel.begin() == .OK else { return nil }
         return panel.url
     }
@@ -249,7 +253,7 @@ private struct Size: View {
                 .contentTransition(.numericText())
                 .animation(.default, value: bytes)
         } else if isMeasuring {
-            Spinner(label: Words.measuring)
+            Spinner(label: Words.measuring.string)
         }
     }
 }

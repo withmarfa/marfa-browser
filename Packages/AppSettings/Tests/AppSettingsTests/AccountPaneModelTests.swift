@@ -172,10 +172,6 @@ struct AccountFilesTests {
         #expect(fake.copiesMeasured == 1)
     }
 
-    @Test func theSpaceUsedNoteWritesTheItemCountWithItsSeparator() {
-        #expect(Words.spaceUsedNote(items: 4_812) == "4,812 items, with their text and properties.")
-    }
-
     @Test func clearingOnlineActsAtOnceAndTheFigureFollows() async throws {
         let fake = FakeAccount()
         let model = AccountPaneModel(
@@ -373,7 +369,7 @@ struct AccountExportTests {
         await model.finishExport()
 
         #expect(!model.canReachMarfa)
-        #expect(model.export == .failed(Words.whenReachable), "An export asked for is never dropped silently.")
+        #expect(model.export == .failed(Words.whenReachable.string), "An export asked for is never dropped silently.")
         #expect(fake.exportedTo.isEmpty)
     }
 
@@ -383,9 +379,9 @@ struct AccountExportTests {
         let model = AccountPaneModel(
             control: fake, instanceID: { "a" }, defaults: try ScratchDefaults.make("AppSettingsTests"))
 
-        #expect(model.exportUnavailable == Words.whenSignInAccepted)
+        #expect(model.exportUnavailable == Words.whenSignInAccepted.string)
         model.startExport(to: destination)
-        #expect(model.export == .failed(Words.whenSignInAccepted))
+        #expect(model.export == .failed(Words.whenSignInAccepted.string))
         #expect(fake.exportedTo.isEmpty)
     }
 

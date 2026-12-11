@@ -16,7 +16,7 @@ final class ShortcutRecording {
         /// The shortcut is another slot's: replacing takes it from that slot.
         case replace(CommandShortcut, on: Slot, holder: Slot)
 
-        var title: String { Words.replaceTitle }
+        var title: String { Words.replaceTitle.string }
 
         var message: String {
             switch self {

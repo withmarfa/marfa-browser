@@ -15,33 +15,33 @@ struct EditorPane: View {
                     font: fonts.textFont(preferences.editorFont), codeFont: fonts.codeFont(preferences.editorCodeFont),
                     size: preferences.editorTextSize, width: preferences.editorPageWidth)
             }
-            SettingsSection(title: Words.text, caption: Words.textNote) {
+            SettingsSection(title: Words.text.string, caption: Words.textNote.string) {
                 SettingsPopUpRow(
-                    title: Words.font,
+                    title: Words.font.string,
                     selection: Binding(
                         get: { fonts.textFont(preferences.editorFont) }, set: { preferences.editorFont = $0 }),
-                    choices: fonts.textChoices, name: { $0 == AppPreferences.systemFont ? Words.system : $0 })
+                    choices: fonts.textChoices, name: { $0 == AppPreferences.systemFont ? Words.system.string : $0 })
                 SettingsPopUpRow(
-                    title: Words.codeFont,
+                    title: Words.codeFont.string,
                     selection: Binding(
                         get: { fonts.codeFont(preferences.editorCodeFont) }, set: { preferences.editorCodeFont = $0 }),
-                    choices: fonts.codeChoices, name: { $0 == AppPreferences.systemFont ? Words.sfMono : $0 })
+                    choices: fonts.codeChoices, name: { $0 == AppPreferences.systemFont ? Words.sfMono.string : $0 })
                 SettingsPopUpRow(
-                    title: Words.textSize, selection: $preferences.editorTextSize,
+                    title: Words.textSize.string, selection: $preferences.editorTextSize,
                     choices: AppPreferences.editorTextSizes, name: { Words.points($0) })
                 SettingsPopUpRow(
-                    title: Words.pageWidth, selection: $preferences.editorPageWidth,
+                    title: Words.pageWidth.string, selection: $preferences.editorPageWidth,
                     choices: EditorPageWidth.allCases, name: \.title)
             }
-            SettingsSection(title: Words.formatting) {
+            SettingsSection(title: Words.formatting.string) {
                 SettingsToggleRow(
-                    title: Words.showFormattingBar, note: Words.showFormattingBarNote,
+                    title: Words.showFormattingBar.string, note: Words.showFormattingBarNote.string,
                     isOn: $preferences.showsFormattingBar)
             }
-            SettingsSection(title: Words.typing) {
-                SettingsToggleRow(title: Words.checkSpelling, isOn: $preferences.checksSpelling)
-                SettingsToggleRow(title: Words.smartQuotes, isOn: $preferences.usesSmartQuotes)
-                SettingsToggleRow(title: Words.continueLists, isOn: $preferences.continuesLists)
+            SettingsSection(title: Words.typing.string) {
+                SettingsToggleRow(title: Words.checkSpelling.string, isOn: $preferences.checksSpelling)
+                SettingsToggleRow(title: Words.smartQuotes.string, isOn: $preferences.usesSmartQuotes)
+                SettingsToggleRow(title: Words.continueLists.string, isOn: $preferences.continuesLists)
             }
         }
     }
@@ -50,9 +50,9 @@ struct EditorPane: View {
 extension EditorPageWidth {
     var title: String {
         switch self {
-        case .narrow: Words.narrow
-        case .standard: Words.standard
-        case .wide: Words.wide
+        case .narrow: Words.narrow.string
+        case .standard: Words.standard.string
+        case .wide: Words.wide.string
         }
     }
 }

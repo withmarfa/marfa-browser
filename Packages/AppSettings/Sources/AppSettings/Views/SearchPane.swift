@@ -13,30 +13,30 @@ struct SearchPane: View {
 
     var body: some View {
         SettingsPage {
-            SettingsSection(title: Words.results) {
-                SettingsRow(title: Words.orderResultsBy) {
-                    SettingsPopUp(title: Words.orderResultsBy, selection: $preferences.searchOrder) {
+            SettingsSection(title: Words.results.string) {
+                SettingsRow(title: Words.orderResultsBy.string) {
+                    SettingsPopUp(title: Words.orderResultsBy.string, selection: $preferences.searchOrder) {
                         ForEach(SearchOrder.allCases, id: \.self) { order in
                             Text(order.title).tag(order).selectionDisabled(!order.isAvailable)
                         }
                     }
-                    .help(Words.orderByDateLater)
+                    .help(Words.orderByDateLater.string)
                 }
                 SettingsPopUpRow(
-                    title: Words.searchIn, selection: $preferences.searchScope, choices: SearchScope.allCases,
+                    title: Words.searchIn.string, selection: $preferences.searchScope, choices: SearchScope.allCases,
                     name: \.title)
                 SettingsToggleRow(
-                    title: Words.showMatchingText, note: Words.showMatchingTextNote,
+                    title: Words.showMatchingText.string, note: Words.showMatchingTextNote.string,
                     isOn: $preferences.showsMatchingLine)
             }
-            SettingsSection(title: Words.beforeYouType) {
-                SettingsToggleRow(title: Words.showRecentlyOpened, isOn: $preferences.showsRecentlyOpened)
-                SettingsRow(title: Words.recentlyOpened, note: Words.keptOnThisMac) {
+            SettingsSection(title: Words.beforeYouType.string) {
+                SettingsToggleRow(title: Words.showRecentlyOpened.string, isOn: $preferences.showsRecentlyOpened)
+                SettingsRow(title: Words.recentlyOpened.string, note: Words.keptOnThisMac.string) {
                     HStack(spacing: Spacing.step8) {
                         if let count = recentlyOpened.count {
                             SettingsValue(Words.itemCount(count))
                         }
-                        SettingsButton(Words.clear) { recentlyOpened.clear() }
+                        SettingsButton(Words.clear.string) { recentlyOpened.clear() }
                             .disabled(!recentlyOpened.canClear)
                     }
                 }
@@ -53,9 +53,9 @@ struct SearchPane: View {
 extension SearchOrder {
     var title: String {
         switch self {
-        case .bestMatch: Words.bestMatch
-        case .newestFirst: Words.newestFirst
-        case .oldestFirst: Words.oldestFirst
+        case .bestMatch: Words.bestMatch.string
+        case .newestFirst: Words.newestFirst.string
+        case .oldestFirst: Words.oldestFirst.string
         }
     }
 }
@@ -63,8 +63,8 @@ extension SearchOrder {
 extension SearchScope {
     var title: String {
         switch self {
-        case .libraryAndFeed: Words.libraryAndFeed
-        case .library: Words.library
+        case .libraryAndFeed: Words.libraryAndFeed.string
+        case .library: Words.library.string
         }
     }
 }
