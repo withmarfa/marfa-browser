@@ -52,6 +52,17 @@
     },
     "titleVisibility": {
       "visible": true
+    },
+    "outline": {
+      "headings": [
+        {
+          "level": 1,
+          "text": "x"
+        }
+      ]
+    },
+    "headingInView": {
+      "index": 0
     }
   },
   "items": {
@@ -100,6 +111,9 @@
     },
     "focus": {
       "arguments": []
+    },
+    "goToHeading": {
+      "arguments": ["index", "text"]
     },
     "setHostActive": {
       "arguments": ["active"]

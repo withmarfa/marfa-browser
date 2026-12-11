@@ -1,5 +1,5 @@
 import { canOpenLink } from '@withmarfa/inkkit'
-import type { CaretState } from './editor'
+import type { CaretState, OutlineHeading } from './editor'
 import type { Splice } from './page-text'
 
 /** What the page says to the app, through the `host` message handler. `bridge-messages.json` lists each message with a
@@ -24,6 +24,10 @@ export type EditorMessage =
   | { type: 'titleChanged'; text: string }
   /** The title scrolled out of the page's view, or back into it. */
   | { type: 'titleVisibility'; visible: boolean }
+  /** The text's headings as InkKit reads them, in order; the panel's outline lists these and goes to one by its index. */
+  | { type: 'outline'; headings: OutlineHeading[] }
+  /** The index of the heading at the top of the view, or null when none is. */
+  | { type: 'headingInView'; index: number | null }
 
 /** What the page tells the app of the body's text. Each report of a showing has the next `sequence`, counted from 0 for
  *  the text the showing loaded, so the app finds a report it missed and asks for the whole text instead. */

@@ -1,3 +1,4 @@
+import BrowserCore
 import Foundation
 
 /// A `[[link]]` as the page posts it.
@@ -75,6 +76,10 @@ enum EditorMessage: Equatable, Sendable {
     case titleChanged(String)
     /// The title scrolled out of the page's view, or back into it.
     case titleVisibility(Bool)
+    /// The text's headings as InkKit reads them, in order.
+    case outline([MarkdownHeading])
+    /// The index in the outline of the heading at the top of the view, or `nil` when none is.
+    case headingInView(Int?)
 
     init?(body: Any) {
         guard let dictionary = body as? [String: Any], let type = dictionary["type"] as? String else { return nil }
@@ -126,6 +131,19 @@ enum EditorMessage: Equatable, Sendable {
         case "titleVisibility":
             guard let visible = dictionary["visible"] as? Bool else { return nil }
             self = .titleVisibility(visible)
+        case "outline":
+            guard let entries = dictionary["headings"] as? [[String: Any]] else { return nil }
+            let headings = entries.compactMap { entry -> MarkdownHeading? in
+                guard let level = entry["level"] as? Int, (1...6).contains(level), let text = entry["text"] as? String
+                else { return nil }
+                return MarkdownHeading(level: level, text: text)
+            }
+            // An index names a heading by its place, so one heading left out would move every one after it.
+            guard headings.count == entries.count else { return nil }
+            self = .outline(headings)
+        case "headingInView":
+            guard dictionary.keys.contains("index") else { return nil }
+            self = .headingInView(dictionary["index"] as? Int)
         default:
             return nil
         }
@@ -199,8 +217,9 @@ enum ItemRequest: Equatable, Sendable {
 /// Every call the app makes is built from a case and its argument names, so a rename here or in the page fails a
 /// test. `Page/bridge-messages.json` lists the same names, and both sides test against it.
 enum EditorPageFunction: String, CaseIterable, Sendable {
-    case load, reload, markdown, replaceSource, flush, resendText, format, focus, setHostActive, normalizeLinkAddress
-    case undo, redo, setItem, linksChanged, setSettings, setHeading, showTitle, flushTitle, focusTitle
+    case load, reload, markdown, replaceSource, flush, resendText, format, focus, goToHeading, setHostActive
+    case normalizeLinkAddress, undo, redo, setItem, linksChanged, setSettings, setHeading, showTitle, flushTitle
+    case focusTitle
 
     /// The page's parameter names, in order.
     ///
@@ -213,6 +232,7 @@ enum EditorPageFunction: String, CaseIterable, Sendable {
         case .flush: ["expected", "sequence"]
         case .resendText, .undo, .redo: ["expected"]
         case .format: ["command", "arg", "expected"]
+        case .goToHeading: ["index", "text"]
         case .setHostActive: ["active"]
         case .normalizeLinkAddress: ["input"]
         case .setItem: ["id"]

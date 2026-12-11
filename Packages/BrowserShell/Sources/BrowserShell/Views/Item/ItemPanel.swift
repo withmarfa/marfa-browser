@@ -18,6 +18,8 @@ struct ItemPanelContents: View {
     let setTier: (Tier) -> Void
     /// Opens a linked item, or `nil` where this page cannot.
     let openItem: (@MainActor @Sendable (String) -> Void)?
+    /// The editor the outline goes to headings in, when it shows this item's text.
+    let outline: OutlineTarget
     /// What changes the item's properties and tags, or `nil` where the panel only shows them, as in the Bin.
     let editing: PanelEditing?
     /// Reads the item again after a change made here.
@@ -35,9 +37,7 @@ struct ItemPanelContents: View {
         }
         if let detail {
             properties(detail)
-            if !detail.headings.isEmpty {
-                PanelSection(DesignWords.outline, count: detail.headings.count) { Outline(detail.headings) }
-            }
+            outlineSection(detail.headings)
             links(detail)
             tags(detail)
         }
@@ -51,6 +51,27 @@ struct ItemPanelContents: View {
             PropertiesSection(
                 itemID: row.id, itemType: row.type, itemName: RowText.name(row), version: detail.version,
                 rows: rows, model: editing?.properties, reload: reload)
+        }
+    }
+
+    /// The headings of the editor that shows this item, as it reads them, each going to its heading and the one in view
+    /// marked; until it has read them, or where no editor shows the item, those `read` from the item, only shown.
+    @ViewBuilder private func outlineSection(_ read: [MarkdownHeading]) -> some View {
+        if let editor = outline.editor(for: row.id), let headings = editor.outline.headings {
+            // An empty heading has no words to show, and keeps its place among the editor's headings.
+            let shown = headings.indices.filter { !headings[$0].text.allSatisfy(\.isWhitespace) }
+            if !shown.isEmpty {
+                PanelSection(DesignWords.outline, count: shown.count) {
+                    Outline(
+                        shown.map { Outline.Heading(level: headings[$0].level, text: headings[$0].text) },
+                        current: editor.outline.current.flatMap { shown.firstIndex(of: $0) },
+                        onSelect: { editor.goToHeading(at: shown[$0], text: headings[shown[$0]].text) })
+                }
+            }
+        } else if !read.isEmpty {
+            PanelSection(DesignWords.outline, count: read.count) {
+                Outline(read.map { Outline.Heading(level: $0.level, text: $0.text) })
+            }
         }
     }
 

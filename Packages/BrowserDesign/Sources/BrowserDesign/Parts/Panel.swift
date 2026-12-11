@@ -450,25 +450,47 @@ public struct PanelLinks: View {
 
 /// The headings of an item's text, in the panel: 6 apart, 10 in behind a hairline, with the one in view in primary
 /// words and the rest quiet.
+///
+/// Each heading steps in by its level below the shallowest heading the text holds, so in a text with no level-1
+/// heading, the level-2 headings sit at the hairline. With `onSelect`, each heading is a button that goes to it.
 public struct Outline: View {
-    private let headings: [String]
+    /// A heading of the text.
+    public struct Heading: Hashable, Sendable {
+        /// 1 to 6.
+        public var level: Int
+        public var text: String
+
+        public init(level: Int, text: String) {
+            self.level = level
+            self.text = text
+        }
+    }
+
+    private let headings: [Heading]
     private let current: Int?
+    private let onSelect: (@MainActor (Int) -> Void)?
 
     /// Creates the outline.
     ///
     /// - Parameters:
     ///   - headings: The headings, in order.
     ///   - current: The index of the heading in view.
-    public init(_ headings: [String], current: Int? = nil) {
+    ///   - onSelect: Goes to the heading at an index, or `nil` where nothing shows the text to go to.
+    public init(_ headings: [Heading], current: Int? = nil, onSelect: (@MainActor (Int) -> Void)? = nil) {
         self.headings = headings
         self.current = current
+        self.onSelect = onSelect
     }
 
     public var body: some View {
+        let shallowest = headings.map(\.level).min() ?? 1
         VStack(alignment: .leading, spacing: Spacing.step6) {
             ForEach(headings.indices, id: \.self) { index in
-                Text(verbatim: headings[index])
+                let heading = headings[index]
+                row(heading, index: index)
                     .foregroundStyle(index == current ? DesignColor.text : DesignColor.textSecondary)
+                    .padding(.leading, CGFloat(heading.level - shallowest) * Spacing.nestedStep)
+                    .accessibilityValue(Text(Words.headingLevel(heading.level)))
                     .accessibilityAddTraits(index == current ? .isSelected : [])
             }
         }
@@ -476,6 +498,21 @@ public struct Outline: View {
         .padding(.leading, Spacing.related)
         .overlay(alignment: .leading) {
             Rectangle().fill(DesignColor.line).frame(width: Spacing.hairline)
+        }
+    }
+
+    @ViewBuilder private func row(_ heading: Heading, index: Int) -> some View {
+        if let onSelect {
+            Button {
+                onSelect(index)
+            } label: {
+                Text(verbatim: heading.text)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+        } else {
+            Text(verbatim: heading.text)
         }
     }
 }
@@ -597,7 +634,11 @@ struct PanelGallery: View {
             .frame(height: 120)
             Panel {
                 PanelPlace(.feed, onChoose: { _ in })
-                Outline(["Where to stay", "Getting about", "What to eat", "Day trips"], current: 1)
+                Outline(
+                    [
+                        .init(level: 2, text: "Where to stay"), .init(level: 2, text: "Getting about"),
+                        .init(level: 3, text: "Trams"), .init(level: 2, text: "What to eat"),
+                    ], current: 1, onSelect: { _ in })
                 Tags(["travel", "lisbon", "2027", "food", "a tag long enough to start the next line", "trains"])
             }
             Color.clear

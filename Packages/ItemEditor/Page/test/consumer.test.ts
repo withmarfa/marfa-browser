@@ -1,20 +1,29 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { InkKitError, type InkKitEditor } from '@withmarfa/inkkit'
 import { askLinks, suggestItems, type TextReport } from '../src/bridge'
-import { ItemEditor, guardedCommand, hostMessage, linkRef, wikiSuggest } from '../src/editor'
+import {
+  ItemEditor,
+  guardedCommand,
+  hostMessage,
+  linkRef,
+  outlinePause,
+  wikiSuggest,
+  type OutlineHeading,
+} from '../src/editor'
 
 /** Each text the page reported, whole, with its showing. */
 type Changes = [string, number][]
 
 async function withEditor(
   source: string,
-  run: (editor: ItemEditor, changes: Changes) => void | Promise<void>,
+  run: (editor: ItemEditor, changes: Changes, outlines: OutlineHeading[][]) => void | Promise<void>,
 ) {
   const root = document.createElement('div')
   document.body.append(root)
   const changes: Changes = []
+  const outlines: OutlineHeading[][] = []
   // The text of each showing as the app holds it, which each report changes as the app's does.
   const held = new Map<number, string>()
   const report = (report: TextReport) => {
@@ -36,6 +45,8 @@ async function withEditor(
     stateChanged() {},
     openLink() {},
     copy() {},
+    outline: (headings) => outlines.push(headings),
+    headingInView() {},
   })
   for (const name of ['load', 'reload'] as const) {
     const replace = editor[name].bind(editor)
@@ -47,7 +58,7 @@ async function withEditor(
   editor.setItem('note')
   editor.load(source, 1)
   try {
-    await run(editor, changes)
+    await run(editor, changes, outlines)
   } finally {
     await editor.destroy()
     root.remove()
@@ -322,4 +333,56 @@ test('a link whose brackets touch more opening brackets stays exact source', asy
       expect(document.querySelectorAll('.inkkit-wiki-link'), inner).toHaveLength(0)
       expect(editor.snapshot().text).toBe(`[[${inner}]]\n`)
     })
+})
+
+test('the outline goes to the heading at its place, or to the first with its text once the text has moved', async () => {
+  await withEditor(
+    '# Plan\n\ntext\n\n## Days\n\none\n\n## **Days**\n\ntwo\n\n### Trams\n',
+    (editor) => {
+      const engine = engineOf(editor)
+      const shown = engine.textSnapshot(1).text
+      const caret = () => engine.textSnapshot(1).selection.from
+      // Two headings read "Days": the place chooses between them.
+      expect(editor.goToHeading(2, 'Days')).toBe(true)
+      expect(caret()).toBe(shown.lastIndexOf('Days'))
+      // A place that reads other text, as after a heading was added above, goes to the first with the text.
+      expect(editor.goToHeading(2, 'trams')).toBe(true)
+      expect(caret()).toBe(shown.indexOf('Trams'))
+      expect(editor.goToHeading(0, 'Gone')).toBe(false)
+      expect(caret()).toBe(shown.indexOf('Trams'))
+    },
+  )
+})
+
+test('the page tells the app its outline as it loads, then only after a pause in changes that changed it', async () => {
+  await withEditor(
+    '> ## Quoted\n\nSetext\n======\n\n- ## In a list\n\n# ==Key== `points`\n\n#\n\ntail\n',
+    (editor, _changes, outlines) => {
+      expect(outlines).toEqual([
+        [
+          { level: 2, text: 'Quoted' },
+          { level: 1, text: 'Setext' },
+          { level: 2, text: 'In a list' },
+          { level: 1, text: 'Key points' },
+          { level: 1, text: '' },
+        ],
+      ])
+      vi.useFakeTimers()
+      try {
+        // Typing that leaves the headings as they were tells the app nothing.
+        typeAtEnd(editor, 'more')
+        vi.advanceTimersByTime(outlinePause)
+        expect(outlines).toHaveLength(1)
+        editor.format('heading', 2)
+        typeAtEnd(editor, ' words')
+        vi.advanceTimersByTime(outlinePause - 1)
+        expect(outlines).toHaveLength(1)
+        vi.advanceTimersByTime(1)
+        expect(outlines).toHaveLength(2)
+        expect(outlines[1]?.at(-1)).toEqual({ level: 2, text: 'tailmore words' })
+      } finally {
+        vi.useRealTimers()
+      }
+    },
+  )
 })

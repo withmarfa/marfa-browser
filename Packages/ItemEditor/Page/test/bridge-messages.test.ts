@@ -49,6 +49,8 @@ const host: Samples<EditorMessage> = {
   copy: { text: 'x' },
   titleChanged: { text: 'x' },
   titleVisibility: { visible: true },
+  outline: { headings: [{ level: 1, text: 'x' }] },
+  headingInView: { index: 0 },
 }
 const items: Samples<ItemRequest> = {
   suggest: { query: 'x', item: 'x' },

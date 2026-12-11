@@ -536,6 +536,58 @@ struct EditorHeadingPageTests {
         try await page.run("window.scrollTo(0, 0)")
         #expect(await drawing { place.titleIsVisible })
     }
+
+    @Test func theOutlineIsThePagesOwnAndGoesToTheHeadingItNamesWhichIsThenInView() async throws {
+        let filler = EditorPageTests.markdown(characters: 6_000, structured: false)
+        // The last two headings are too near the end of the text to reach the top of the view.
+        let body = [
+            "> ## Quoted", filler, "Setext\n======", filler, "## Days", filler,
+            "## Days", "Short.", "## End", "The end.",
+        ].joined(separator: "\n\n")
+        let page = try Page(title: "Lisbon in May", body: body)
+        defer { page.controller.teardown() }
+        let window = NSWindow(
+            contentRect: page.controller.webView.frame, styleMask: [.borderless], backing: .buffered, defer: true)
+        window.contentView = page.controller.webView
+        let outline = page.controller.outline
+        // A line scanner sees neither the quoted heading nor the setext one.
+        await until { outline.headings != nil }
+        #expect(
+            outline.headings == [
+                MarkdownHeading(level: 2, text: "Quoted"), MarkdownHeading(level: 1, text: "Setext"),
+                MarkdownHeading(level: 2, text: "Days"), MarkdownHeading(level: 2, text: "Days"),
+                MarkdownHeading(level: 2, text: "End"),
+            ])
+
+        let marks = { (heading: Int) in
+            await eventuallyAsking {
+                _ = try? await page.controller.webView.takeSnapshot(configuration: nil)
+                return outline.current == heading
+            }
+        }
+        let top = { (heading: Int) in
+            try await page.number(
+                "document.querySelectorAll('.ProseMirror h2')[\(heading)].getBoundingClientRect().top")
+        }
+
+        // Of two headings that read the same, the place names one, and it is the one in view though it is not at the
+        // top and another is drawn below it.
+        page.controller.goToHeading(at: 3, text: "Days")
+        #expect(await marks(3))
+        #expect(try await top(2) < page.number("innerHeight"), "The page went to the second Days.")
+
+        page.controller.goToHeading(at: 2, text: "Days")
+        #expect(await marks(2))
+        let first = try await top(1)
+        #expect((-1..<150).contains(first), "The heading went to the top of the view, not \(first) from it.")
+
+        // Scrolled to the end, the last heading drawn is the one in view.
+        try await page.run("window.scrollTo(0, document.documentElement.scrollHeight)")
+        #expect(await marks(4))
+
+        page.controller.lock()
+        #expect(outline.headings == nil, "A page that takes no input offers no heading to go to.")
+    }
 }
 
 /// The page's heading against the design's own `ItemHeading`, which stands in for it while the page loads and which a

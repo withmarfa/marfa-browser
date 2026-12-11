@@ -3,6 +3,7 @@ import {
   InkKitError,
   type CaretState as InkCaret,
   type FormatCommand as InkFormat,
+  type Heading,
   type TableCommand,
   type WikiLinkReference,
 } from '@withmarfa/inkkit'
@@ -83,12 +84,29 @@ export type FormatCommand =
   | 'deleteRow'
   | 'deleteColumn'
   | 'alignColumn'
+/** A heading of the text, as InkKit reads it: one in a quote, a callout or a list item too, and an empty one. */
+export interface OutlineHeading {
+  /** 1 to 6. */
+  level: number
+  text: string
+}
 export interface EditorEvents {
   changed(report: TextReport): void
   stateChanged(state: CaretState): void
   openLink(href: string): void
   copy(text: string): void
+  /** The text's headings, at most `outlineMost` of them, once it loads and after a pause in changes that changed
+   *  them. */
+  outline(headings: OutlineHeading[]): void
+  /** The index in the outline of the heading at the top of the view, or null when none is, as it changes. */
+  headingInView(index: number | null): void
 }
+/** The most headings the page tells the app of, as the app's `MarkdownHeadings.most`. */
+const outlineMost = 200
+/** How long the text rests after a change before the page reads its outline again, in milliseconds. */
+export const outlinePause = 300
+/** How often the page looks for the heading in view while the text scrolls, in milliseconds. */
+const headingInViewPause = 100
 const tables: Partial<Record<FormatCommand, TableCommand>> = {
   table: 'insert',
   addRowAbove: 'addRowBefore',
@@ -157,6 +175,19 @@ function headingKey(text: string): string {
   return text.trim().replace(/\s+/g, ' ').toLowerCase()
 }
 
+/** The heading the panel's outline means by its position among the headings and its text: the one at `index` when it
+ *  reads `text`, or else the first that does, since the text may have changed since the app read it. */
+function chooseHeading<H extends { text: string }>(
+  headings: readonly H[],
+  index: number,
+  text: string,
+): H | undefined {
+  const wanted = headingKey(text)
+  const at = headings[index]
+  if (at && headingKey(at.text) === wanted) return at
+  return headings.find((heading) => headingKey(heading.text) === wanted)
+}
+
 /** The app bridge uses only InkKit's public facade; the app keeps the save policy. */
 export class ItemEditor {
   private engine!: InkKitEditor
@@ -173,6 +204,14 @@ export class ItemEditor {
   private replacement = 0
   private root!: HTMLElement
   private settingsRequest = 0
+  private outlineTimer?: ReturnType<typeof setTimeout>
+  private sentOutline = ''
+  /** How many headings the text held when the page last read its outline. */
+  private headingCount = 0
+  private sentHeadingInView: number | null | undefined
+  private lookingForHeading = false
+  /** The heading the outline last went to, and where that left the page. */
+  private wentTo?: { index: number; scrollY: number }
   private constructor(private events: EditorEvents) {}
 
   static async mount(root: HTMLElement, events: EditorEvents): Promise<ItemEditor> {
@@ -185,6 +224,8 @@ export class ItemEditor {
         changed({ text, generation }) {
           host.pendingChanged = { text, generation }
           queueMicrotask(() => host.flushChanges())
+          clearTimeout(host.outlineTimer)
+          host.outlineTimer = setTimeout(() => host.sendOutline(), outlinePause)
         },
         commandStateChanged(state) {
           events.stateChanged({
@@ -227,7 +268,73 @@ export class ItemEditor {
       },
     )
     host.engine.setViewport({ scrollContainer: document.body })
+    // Captured, since a scroll of an element does not bubble.
+    document.addEventListener('scroll', () => host.lookForHeadingInView(), {
+      capture: true,
+      passive: true,
+    })
     return host
+  }
+
+  /** Tells the app the text's headings, when they differ from the ones it was told last. */
+  private sendOutline() {
+    clearTimeout(this.outlineTimer)
+    this.outlineTimer = undefined
+    let headings: readonly Heading[]
+    try {
+      headings = this.engine.headings(this.generation)
+    } catch (error) {
+      // A page with no text, or one that has ended, has no outline to tell.
+      if (error instanceof InkKitError) return
+      throw error
+    }
+    this.headingCount = headings.length
+    const outline = headings.slice(0, outlineMost).map(({ level, text }) => ({ level, text }))
+    const key = JSON.stringify(outline)
+    if (key !== this.sentOutline) {
+      this.sentOutline = key
+      this.events.outline(outline)
+    }
+    this.sendHeadingInView()
+  }
+
+  private lookForHeadingInView() {
+    if (this.lookingForHeading) return
+    this.lookingForHeading = true
+    setTimeout(() => {
+      this.lookingForHeading = false
+      this.sendHeadingInView()
+    }, headingInViewPause)
+  }
+
+  /** Tells the app which heading is at the top of the view when that changed: the last one drawn above a line a
+   *  quarter of the way down, or above the bottom of the view once the text is scrolled to its end, since a heading
+   *  there can never reach the line. A heading the outline went to stays the one until the page scrolls, since one
+   *  near the end of the text cannot reach the top. The headings drawn stand for the outline only while there are as
+   *  many of them, so an edit the outline has not caught up with, or source mode, which draws none, marks none. */
+  private sendHeadingInView() {
+    const drawn = this.root.querySelectorAll('.ProseMirror :is(h1, h2, h3, h4, h5, h6)')
+    let index: number | null = null
+    if (this.wentTo && this.wentTo.scrollY !== window.scrollY) this.wentTo = undefined
+    if (drawn.length !== this.headingCount) {
+      this.wentTo = undefined
+    } else if (this.wentTo) {
+      index = this.wentTo.index
+    } else {
+      const end = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1
+      const line = end ? window.innerHeight : window.innerHeight / 4
+      for (const [at, heading] of drawn.entries()) {
+        const rect = heading.getBoundingClientRect()
+        // A heading in a folded section is not drawn.
+        if (rect.height === 0) continue
+        if (rect.top > line) break
+        index = at
+      }
+    }
+    if (index !== null && index >= outlineMost) index = null
+    if (index === this.sentHeadingInView) return
+    this.sentHeadingInView = index
+    this.events.headingInView(index)
   }
 
   /** Sets the item's text as the person chose in the Editor settings. The fonts, size and width are the engine's
@@ -301,6 +408,17 @@ export class ItemEditor {
     const snapshot = this.engine.textSnapshot(expected)
     const at = snapshot.selection.from
     this.engine.revealTextRange({ snapshotId: snapshot.snapshotId, from: at, to: at })
+    return true
+  }
+
+  /** Scrolls the heading the outline chose (`chooseHeading`) to the top and puts the caret at its start, opening a
+   *  folded section that holds it. Whether there was one. */
+  goToHeading(index: number, text: string): boolean {
+    const headings = this.engine.headings(this.generation)
+    const heading = chooseHeading(headings, index, text)
+    if (!heading || !this.engine.navigateHeading(heading, { align: 'start' })) return false
+    this.wentTo = { index: headings.indexOf(heading), scrollY: window.scrollY }
+    this.sendHeadingInView()
     return true
   }
 
@@ -387,6 +505,7 @@ export class ItemEditor {
         this.sequence = 0
         this.original = text
         if (!reload) window.scrollTo(0, 0)
+        this.sendOutline()
       } catch (error) {
         if (
           error instanceof InkKitError &&
@@ -485,6 +604,7 @@ export class ItemEditor {
   }
 
   destroy() {
+    clearTimeout(this.outlineTimer)
     this.links.end()
     this.replacement++
     this.settingsRequest++

@@ -29,10 +29,11 @@ struct EditorPageHandlers {
 /// The page is a fixed, bundled file: it loads nothing else and follows no link. It reports each change as it is made, so
 /// the app holds the text, and it hands over anything not yet reported when asked.
 @MainActor
-public final class EditorPageController: NSObject, EditorPageDriving {
+public final class EditorPageController: NSObject, EditorPageDriving, HeadingNavigating {
     let webView: EditorWebKitView
     let caret = EditorCaret()
     let headingPlace = EditorHeadingPlace()
+    public let outline = PageOutline()
     var handlers = EditorPageHandlers()
 
     private let pageURL: URL
@@ -40,7 +41,7 @@ public final class EditorPageController: NSObject, EditorPageDriving {
     private let flushLimit: Duration
     /// How long a failed hand-over stands for the page's other field.
     private let failureMemory: Duration
-    private var itemID = ""
+    public let itemID: String
     private var isReady = false
     private(set) var generation = 0
     private var hasText = false
@@ -138,6 +139,13 @@ public final class EditorPageController: NSObject, EditorPageDriving {
     /// The page still hands over what it holds.
     func lock() {
         webView.lock()
+        forgetOutline()
+    }
+
+    /// Stops the panel's outline offering headings to go to, as the page takes no input or has gone.
+    private func forgetOutline() {
+        outline.headings = nil
+        outline.current = nil
     }
 
     /// Whether the page is ready and the person may still change it.
@@ -249,6 +257,12 @@ public final class EditorPageController: NSObject, EditorPageDriving {
         guard takesInput else { return }
         webView.window?.makeFirstResponder(webView)
         call(.focus)
+    }
+
+    public func goToHeading(at index: Int, text: String) {
+        guard takesInput else { return }
+        webView.window?.makeFirstResponder(webView)
+        call(.goToHeading, index, text)
     }
 
     /// Sets the item's text as the Editor settings say, now and each time the page loads again.
@@ -575,6 +589,12 @@ public final class EditorPageController: NSObject, EditorPageDriving {
             handlers.titleChanged(text)
         case .titleVisibility(let visible):
             headingPlace.titleIsVisible = visible
+        case .outline(let headings):
+            guard !webView.locked else { return }
+            outline.headings = headings
+        case .headingInView(let index):
+            guard !webView.locked else { return }
+            outline.current = index
         case .state(let state):
             caret.state = state
         case .openLink(let href):
@@ -616,6 +636,7 @@ public final class EditorPageController: NSObject, EditorPageDriving {
         titleIsShown = false
         headingPlace.isDrawn = false
         headingPlace.titleIsVisible = true
+        forgetOutline()
         if hadText { handlers.pageLost() }
         loadPage()
     }
