@@ -110,6 +110,12 @@ struct PartLedger: Hashable, Sendable {
         self.reason = reason
     }
 
+    /// The cause of the failure is gone, so the failed text is sent again.
+    mutating func letFailureGo() {
+        failed = nil
+        reason = nil
+    }
+
     // MARK: Copies
 
     /// The Marfa kept its own text and wrote `text` to a copy.

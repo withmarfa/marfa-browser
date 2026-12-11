@@ -12,6 +12,17 @@
         }
       }
     },
+    "%@ A copy of your title is in %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ A copy of your title is in %2$@."
+          }
+        }
+      }
+    },
     "%@ in “%@”": {
       "extractionState": "manual",
       "localizations": {

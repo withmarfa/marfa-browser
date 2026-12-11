@@ -51,7 +51,12 @@ struct EditorSessionTests {
         let document = FakeDocument(item(title: "", body: "Old"))
         let editor = session(document, rescue: scratch.rescue)
         await editor.start()
+        // The data layer knew the type first, and refused the title and the text in one edit.
+        document.answer = .refused("This item’s type has no title, so the change wasn’t saved.")
         editor.title = "Typed title"
+        editor.bodyEdited("New body")
+        await editor.save()
+        document.answer = .server
 
         var untitled = item(title: "", body: "Old")
         untitled.hasTitleField = false
@@ -60,10 +65,21 @@ struct EditorSessionTests {
         #expect(await eventually { !editor.hasTitleField })
         #expect(editor.title == "")
         #expect(scratch.texts.contains { sameBytes($0, "Typed title") })
-        #expect(editor.notices.map(\.kind) == [.keptInFile])
-        editor.bodyEdited("New body")
+        // The text refused with the title goes again at the next pause, with no Try Again.
         await editor.save()
-        #expect(document.saves == [.init(edit: DocumentEdit(body: "New body"), readAt: 1)])
+        #expect(
+            document.saves == [
+                .init(edit: DocumentEdit(title: "Typed title", body: "New body"), readAt: 1),
+                .init(edit: DocumentEdit(body: "New body"), readAt: 1),
+            ])
+        #expect(editor.notices.map(\.kind) == [.keptInFile])
+        #expect(editor.notices.first?.message.contains("A copy of your title is in") == true)
+        guard case .failed(let reason) = await editor.flush(.title) else {
+            Issue.record("A flush of the title did not name the title in its file.")
+            return
+        }
+        #expect(reason.contains("A copy of your title is in"))
+        #expect(await editor.flush(.body) == .nothingToSave)
     }
 
     @Test func switchingItemsSavesWhatWasTyped() async throws {

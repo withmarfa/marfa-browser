@@ -153,10 +153,10 @@ extension EditorSession {
             case .pageTrouble:
                 return reason?.words ?? ""
             case .foldedText:
-                return NoticeWords.kept(NoticeWords.foldedText, in: file)
+                return NoticeWords.kept(NoticeWords.foldedText, in: file, of: .body)
             case .keptInFile:
                 let why = reason?.words ?? NoticeWords.notSaved
-                return NoticeWords.kept(why, in: file)
+                return NoticeWords.kept(why, in: file, of: unsent?.title != nil ? .title : .body)
             }
         }
     }
@@ -213,10 +213,14 @@ enum NoticeWords {
             bundle: .module)
     }
 
-    /// `reason`, a whole sentence, and where the text is: the file at `place`, or the reason alone with no file.
-    static func kept(_ reason: String, in place: URL?) -> String {
+    /// `reason`, a whole sentence, and where the text of `part` is: the file at `place`, or the reason alone with no
+    /// file.
+    static func kept(_ reason: String, in place: URL?, of part: EditorPart) -> String {
         guard let path = place?.path else { return reason }
-        return String(localized: "\(reason) A copy of your text is in \(path).", bundle: .module)
+        switch part {
+        case .title: return String(localized: "\(reason) A copy of your title is in \(path).", bundle: .module)
+        case .body: return String(localized: "\(reason) A copy of your text is in \(path).", bundle: .module)
+        }
     }
 
     /// `reason`, a whole sentence, and that the text could not be written to a file.
