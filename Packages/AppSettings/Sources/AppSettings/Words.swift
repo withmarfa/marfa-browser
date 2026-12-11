@@ -210,11 +210,17 @@ extension Words {
         "account.changes",
         "account.keyDoesNotAllow",
         "account.marfaVersion",
+        "account.keyDoesNotAllowNorItems",
         "account.notTaken",
-        "account.othersSendWhenReachable",
+        "account.notTakenOthersSend",
         "account.sendWhenReachable",
         "account.signInDoesNotAllow",
+        "account.signInDoesNotAllowNorItems",
         "account.signedInAs",
+        "account.signedInAsCantReach",
+        "account.signedInAsConnecting",
+        "account.signedInAsRefused",
+        "account.signedInAsVersion",
         "account.somePermissions",
         "appearance.points",
         "copy.exportedTo",
@@ -222,7 +228,6 @@ extension Words {
         "copy.spaceUsedNote",
         "links.changeRefused",
         "search.itemCount",
-        "sentences.two",
         "shortcuts.replaceMessage",
         "shortcuts.reservedLine",
         "shortcuts.systemKeptLine",
@@ -231,15 +236,6 @@ extension Words {
 
     private static func text(_ key: StaticString, _ value: String.LocalizationValue) -> String {
         String(localized: LocalizedStringResource(key, defaultValue: value, bundle: bundle))
-    }
-
-    /// One line made of sentences that each stand alone, such as an account's address and the state of its sign-in.
-    static func sentences(_ parts: [String]) -> String {
-        switch parts.count {
-        case 0: ""
-        case 1: parts[0]
-        default: text("sentences.two", "\(parts[0]) \(parts[1])")
-        }
     }
 
     static func itemCount(_ count: Int) -> String {
@@ -279,6 +275,18 @@ extension Words {
     static func signedInAs(_ name: String) -> String {
         text("account.signedInAs", "Signed in as \(name).")
     }
+    static func signedInAs(_ name: String, version: String) -> String {
+        text("account.signedInAsVersion", "Signed in as \(name). Marfa \(version).")
+    }
+    static func signedInAsConnecting(_ name: String) -> String {
+        text("account.signedInAsConnecting", "Signed in as \(name). Connecting…")
+    }
+    static func signedInAsCantReach(_ name: String) -> String {
+        text("account.signedInAsCantReach", "Signed in as \(name). Can’t reach it now.")
+    }
+    static func signedInAsRefused(_ name: String) -> String {
+        text("account.signedInAsRefused", "Signed in as \(name). Your Marfa refused the sign-in.")
+    }
     static func marfaVersion(_ version: String) -> String {
         text("account.marfaVersion", "Marfa \(version).")
     }
@@ -294,6 +302,16 @@ extension Words {
     static func keyDoesNotAllow(_ list: String) -> String {
         text("account.keyDoesNotAllow", "This key doesn’t allow \(list).")
     }
+    static func signInDoesNotAllowNorItems(_ list: String) -> String {
+        text(
+            "account.signInDoesNotAllowNorItems",
+            "This sign-in doesn’t allow \(list). This sign-in doesn’t allow access to some of your items and settings.")
+    }
+    static func keyDoesNotAllowNorItems(_ list: String) -> String {
+        text(
+            "account.keyDoesNotAllowNorItems",
+            "This key doesn’t allow \(list). This sign-in doesn’t allow access to some of your items and settings.")
+    }
     static func changes(_ count: Int) -> String {
         text("account.changes", "\(count) changes")
     }
@@ -303,8 +321,10 @@ extension Words {
     static func notTaken(_ count: Int) -> String {
         text("account.notTaken", "Your Marfa didn’t take \(count) of them.")
     }
-    static func othersSendWhenReachable(_ host: String) -> String {
-        text("account.othersSendWhenReachable", "The others send when \(host) can be reached.")
+    static func notTaken(_ count: Int, othersSendWhenReachable host: String) -> String {
+        text(
+            "account.notTakenOthersSend",
+            "Your Marfa didn’t take \(count) of them. The others send when \(host) can be reached.")
     }
     /// "Last exported Dec 10, 2026 at 9:14 AM", the date as the system writes it.
     static func lastExported(_ when: Date) -> String {

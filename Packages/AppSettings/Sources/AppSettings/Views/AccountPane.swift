@@ -83,41 +83,42 @@ struct AccountPane: View {
     }
 
     private func addressLine(_ account: AccountState) -> String? {
-        let reach: String? =
-            switch account.reach {
+        guard let name = account.username else {
+            return switch account.reach {
             case .reachable: account.version.map(Words.marfaVersion)
             case .connecting: Words.connecting.string
             case .unreachable: Words.cantReach.string
             case .signInRefused: Words.signInRefused.string
             }
-        let parts = [account.username.map(Words.signedInAs), reach].compactMap(\.self)
-        return parts.isEmpty ? nil : Words.sentences(parts)
+        }
+        return switch account.reach {
+        case .reachable: account.version.map { Words.signedInAs(name, version: $0) } ?? Words.signedInAs(name)
+        case .connecting: Words.signedInAsConnecting(name)
+        case .unreachable: Words.signedInAsCantReach(name)
+        case .signInRefused: Words.signedInAsRefused(name)
+        }
     }
 
     private func permissionsLine(_ permissions: AccountPermissions?) -> String? {
         guard let permissions else { return nil }
         guard permissions.isShort else { return Words.everyPermission.string }
-        var lines: [String] = []
-        if !permissions.notAllowed.isEmpty {
-            let list = permissions.notAllowed.formatted(.list(type: .or))
-            lines.append(permissions.holder == .key ? Words.keyDoesNotAllow(list) : Words.signInDoesNotAllow(list))
+        guard !permissions.notAllowed.isEmpty else { return Words.signInLacksItemAccess.string }
+        let list = permissions.notAllowed.formatted(.list(type: .or))
+        return switch (permissions.holder, permissions.lacksItemAccess) {
+        case (.key, false): Words.keyDoesNotAllow(list)
+        case (.key, true): Words.keyDoesNotAllowNorItems(list)
+        case (.signIn, false): Words.signInDoesNotAllow(list)
+        case (.signIn, true): Words.signInDoesNotAllowNorItems(list)
         }
-        if permissions.lacksItemAccess { lines.append(Words.signInLacksItemAccess.string) }
-        return Words.sentences(lines)
     }
 
     /// Which unsent changes the Marfa didn't take, and when the rest send.
     private func unsentLine(_ account: AccountState) -> String? {
-        var lines: [String] = []
-        if account.stuck > 0 {
-            lines.append(account.stuck == account.unsent ? Words.notTakenAll.string : Words.notTaken(account.stuck))
-        }
-        if account.unsent > account.stuck, account.reach != .reachable {
-            lines.append(
-                account.stuck > 0
-                    ? Words.othersSendWhenReachable(account.host) : Words.sendWhenReachable(account.host))
-        }
-        return lines.isEmpty ? nil : Words.sentences(lines)
+        let othersWait = account.unsent > account.stuck && account.reach != .reachable
+        guard account.stuck > 0 else { return othersWait ? Words.sendWhenReachable(account.host) : nil }
+        if account.stuck == account.unsent { return Words.notTakenAll.string }
+        return othersWait
+            ? Words.notTaken(account.stuck, othersSendWhenReachable: account.host) : Words.notTaken(account.stuck)
     }
 
     // MARK: Downloaded Files

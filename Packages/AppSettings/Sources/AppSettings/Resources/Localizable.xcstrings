@@ -211,6 +211,17 @@
         }
       }
     },
+    "account.keyDoesNotAllowNorItems" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This key doesn’t allow %@. This sign-in doesn’t allow access to some of your items and settings."
+          }
+        }
+      }
+    },
     "account.marfa" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -266,13 +277,13 @@
         }
       }
     },
-    "account.othersSendWhenReachable" : {
+    "account.notTakenOthersSend" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The others send when %@ can be reached."
+            "value" : "Your Marfa didn’t take %1$lld of them. The others send when %2$@ can be reached."
           }
         }
       }
@@ -310,6 +321,17 @@
         }
       }
     },
+    "account.signInDoesNotAllowNorItems" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This sign-in doesn’t allow %@. This sign-in doesn’t allow access to some of your items and settings."
+          }
+        }
+      }
+    },
     "account.signOut" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -328,6 +350,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Signed in as %@."
+          }
+        }
+      }
+    },
+    "account.signedInAsCantReach" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signed in as %@. Can’t reach it now."
+          }
+        }
+      }
+    },
+    "account.signedInAsConnecting" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signed in as %@. Connecting…"
+          }
+        }
+      }
+    },
+    "account.signedInAsRefused" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signed in as %@. Your Marfa refused the sign-in."
+          }
+        }
+      }
+    },
+    "account.signedInAsVersion" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signed in as %1$@. Marfa %2$@."
           }
         }
       }
@@ -2046,17 +2112,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Search"
-          }
-        }
-      }
-    },
-    "sentences.two" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ %2$@"
           }
         }
       }
