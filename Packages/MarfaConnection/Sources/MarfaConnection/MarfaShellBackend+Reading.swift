@@ -141,13 +141,13 @@ extension MarfaShellBackend {
     }
 
     private static let outgoingKinds: [String: LinkKind] = [
-        Edge.inCollection: .inCollection, Edge.inFolder: .inFolder, Edge.attachedTo: .attachedTo,
-        Edge.references: .references, Edge.about: .about,
+        Edge.parentOf: .children, Edge.inCollection: .inCollection, Edge.inFolder: .inFolder,
+        Edge.inThread: .inThread, Edge.attachedTo: .attachedTo, Edge.references: .references, Edge.about: .about,
     ]
 
     private static let incomingKinds: [String: LinkKind] = [
-        Edge.attachedTo: .attachments, Edge.references: .referencedBy, Edge.about: .subjectOf,
-        Edge.excerptOf: .excerpts,
+        Edge.parentOf: .parent, Edge.inCollection: .contents, Edge.attachedTo: .attachments,
+        Edge.references: .referencedBy, Edge.about: .subjectOf, Edge.excerptOf: .excerpts,
     ]
 
     /// The IDs in their first order, each once, and not `own`.
@@ -193,8 +193,10 @@ extension MarfaShellBackend {
 }
 
 extension Edge {
+    fileprivate static let parentOf = "parent-of"
     fileprivate static let inCollection = "in-collection"
     fileprivate static let inFolder = "in-folder"
+    fileprivate static let inThread = "in-thread"
     fileprivate static let attachedTo = "attached-to"
     fileprivate static let references = "references"
     fileprivate static let about = "about"

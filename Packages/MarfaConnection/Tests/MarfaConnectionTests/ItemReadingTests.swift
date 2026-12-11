@@ -153,21 +153,35 @@ struct ItemDetailTests {
                 ShellFixtures.item("a", title: "Host"), ShellFixtures.item("c", title: "Box"),
                 ShellFixtures.item("m", title: "Mentioned"), ShellFixtures.item("r", title: "Mentions"),
                 ShellFixtures.item("f", title: "Attached", type: "core.image"),
+                ShellFixtures.item("p", title: "Project"), ShellFixtures.item("k", title: "Subtask"),
+                ShellFixtures.item("t", title: "Thread", type: "core.conversation"),
             ],
             edges: [
                 ReadFixtures.edge("e1", "a", "c", "in-collection"), ReadFixtures.edge("e2", "a", "m", "references"),
                 ReadFixtures.edge("e3", "r", "a", "references"), ReadFixtures.edge("e4", "f", "a", "attached-to"),
+                ReadFixtures.edge("e5", "p", "a", "parent-of"), ReadFixtures.edge("e6", "a", "k", "parent-of"),
+                ReadFixtures.edge("e7", "a", "t", "in-thread"),
             ])
         let detail = try #require(await rig.backend.detail(of: "a", properties: []))
-        func titles(_ kind: LinkKind) -> [String?] {
+        func titles(_ kind: LinkKind, in detail: ItemDetail) -> [String?] {
             detail.links.first { $0.kind == kind }?.items.map(\.title) ?? []
         }
-        #expect(titles(.inCollection) == ["Box"])
-        #expect(titles(.references) == ["Mentioned"])
-        #expect(titles(.referencedBy) == ["Mentions"])
-        #expect(titles(.attachments) == ["Attached"])
-        #expect(titles(.attachedTo).isEmpty)
-        #expect(detail.links.map(\.kind) == [.inCollection, .attachments, .references, .referencedBy])
+        #expect(titles(.parent, in: detail) == ["Project"])
+        #expect(titles(.children, in: detail) == ["Subtask"])
+        #expect(titles(.inCollection, in: detail) == ["Box"])
+        #expect(titles(.inThread, in: detail) == ["Thread"])
+        #expect(titles(.references, in: detail) == ["Mentioned"])
+        #expect(titles(.referencedBy, in: detail) == ["Mentions"])
+        #expect(titles(.attachments, in: detail) == ["Attached"])
+        #expect(titles(.attachedTo, in: detail).isEmpty)
+        #expect(
+            detail.links.map(\.kind) == [
+                .parent, .children, .inCollection, .inThread, .attachments, .references, .referencedBy,
+            ])
+
+        let box = try #require(await rig.backend.detail(of: "c", properties: []))
+        #expect(titles(.contents, in: box) == ["Host"])
+        #expect(box.links.map(\.kind) == [.contents])
     }
 
     @Test func aLinkInTheTextCountsOnceWithTheEdgeThatNamesTheSameItem() async throws {

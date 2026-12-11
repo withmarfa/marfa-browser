@@ -18,10 +18,18 @@ public struct RelatedItem: Hashable, Sendable, Identifiable {
 
 /// How an item links to the items in a group, seen from the item whose panel shows them.
 public enum LinkKind: Hashable, Sendable, CaseIterable {
+    /// This is the item's parent (`parent-of`, incoming).
+    case parent
+    /// These are the item's children, such as a task's subtasks (`parent-of`, outgoing).
+    case children
     /// The item is a member of these (`in-collection`, outgoing).
     case inCollection
+    /// These are the members of the item, a container (`in-collection`, incoming).
+    case contents
     /// The item's file sits in these folders (`in-folder`, outgoing).
     case inFolder
+    /// The item is a message in this thread (`in-thread`, outgoing).
+    case inThread
     /// The item is an attachment of these (`attached-to`, outgoing).
     case attachedTo
     /// These are attachments of the item (`attached-to`, incoming).
