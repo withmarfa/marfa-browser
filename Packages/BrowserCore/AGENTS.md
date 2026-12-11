@@ -28,6 +28,9 @@ Add a field or a type here only in a pull request that says why more than one pa
 - `AccountControl`: what the Account settings read and do. `MarfaAccount` implements it.
 - `BrowserCommand` and `CommandCatalog`: the identifier, words, default shortcut and menu of a command. A package lists
   its own commands in a `commands` array, and `AppRoot` gathers every array into one catalog.
+- `PageFinding` and `FindTarget`: a page that finds text in what it shows registers with its window's `FindTarget`
+  (the `findTarget` environment value) as it appears, and the shell's Edit > Find commands act on it. `ItemEditor`'s
+  note and the shell's PDF viewer each draw their own find, so the commands live in the shell.
 - `AppPreferences`: the keys and value types of the app's own settings, stored in `UserDefaults`.
 - `FontCatalogue`: the font families an item's text can be set in, and the family a stored choice draws in when it is no
   longer installed.
