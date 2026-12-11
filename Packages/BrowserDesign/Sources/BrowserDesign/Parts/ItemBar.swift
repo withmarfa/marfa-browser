@@ -147,7 +147,7 @@ public struct ItemBar<Lead: View, MoreMenu: View>: View {
             Spacer(minLength: Spacing.step8)
             if let onFavourite {
                 IconButton(
-                    isFavourite ? .starFilled : .star, isFavourite ? .removeFromFavourites : .addToFavourites,
+                    isFavourite ? .starFilled : .star, isFavourite ? .removeFromFavorites : .addToFavorites,
                     tint: isFavourite ? .star : .quiet, action: onFavourite)
             }
             IconMenu(.more, .more) { menu }

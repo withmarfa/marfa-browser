@@ -14,7 +14,7 @@ public enum Words: String, CaseIterable, Sendable {
     case cancel = "button.cancel"
     case choose = "button.choose"
     case clear = "button.clear"
-    case customisePanel = "button.customizePanel"
+    case customizePanel = "button.customizePanel"
     case delete = "button.delete"
     case deselectAll = "button.deselectAll"
     case dismiss = "button.dismiss"
@@ -43,7 +43,7 @@ public enum Words: String, CaseIterable, Sendable {
     case addLinkCommand = "menu.addLink"
     case addTagCommand = "menu.addTag"
     case addToCollection = "menu.addToCollection"
-    case addToFavourites = "menu.addToFavorites"
+    case addToFavorites = "menu.addToFavorites"
     case archive = "menu.archive"
     case archivedHide = "menu.archivedHide"
     case archivedItems = "menu.archivedItems"
@@ -66,7 +66,7 @@ public enum Words: String, CaseIterable, Sendable {
     case quickAdd = "menu.quickAdd"
     case searchItems = "menu.searchItems"
     case searchCommands = "menu.searchCommands"
-    case removeFromFavourites = "menu.removeFromFavorites"
+    case removeFromFavorites = "menu.removeFromFavorites"
     case renameCommand = "menu.rename"
     case saveAsViewCommand = "menu.saveAsView"
     case showColumnLabels = "menu.showColumnLabels"
@@ -126,8 +126,8 @@ public enum Words: String, CaseIterable, Sendable {
 
     case bin = "place.bin"
     case collections = "place.collections"
-    case favourite = "place.favorite"
-    case favourites = "place.favorites"
+    case favorite = "place.favorite"
+    case favorites = "place.favorites"
     case feed = "place.feed"
     case home = "place.home"
     case items = "place.items"
@@ -168,7 +168,7 @@ public enum Words: String, CaseIterable, Sendable {
 
     // MARK: Statuses
 
-    case statusCancelled = "status.canceled"
+    case statusCanceled = "status.canceled"
     case statusCompleted = "status.completed"
     case statusInProgress = "status.inProgress"
     case statusNotStarted = "status.notStarted"
@@ -222,10 +222,10 @@ public enum Words: String, CaseIterable, Sendable {
 
     // MARK: Settings
 
-    case accentColour = "settings.accentColor"
+    case accentColor = "settings.accentColor"
     case allTab = "tab.all"
     case classic = "settings.classic"
-    case colour = "settings.color"
+    case color = "settings.color"
     case glass = "settings.glass"
     case interfaceStyle = "settings.interfaceStyle"
     case windowTint = "settings.windowTint"

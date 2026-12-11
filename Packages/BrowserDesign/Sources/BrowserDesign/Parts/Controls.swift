@@ -497,7 +497,7 @@ struct ControlsGallery: View {
             HStack(spacing: Spacing.step8) {
                 IconButton(.filter, .filter, isOn: true, action: nothing)
                 IconButton(.filter, .filter, action: nothing)
-                IconButton(.starFilled, .addToFavourites, tint: .star, action: nothing)
+                IconButton(.starFilled, .addToFavorites, tint: .star, action: nothing)
                 IconButton(.warning, .more, tint: .warning, action: nothing)
                 IconButton(.close, .dismiss, action: nothing).disabled(true)
                 IconButton(.plus, .addFilter, size: .small, action: nothing)

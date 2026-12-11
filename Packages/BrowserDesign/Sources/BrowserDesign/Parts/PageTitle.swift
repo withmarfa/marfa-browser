@@ -186,7 +186,7 @@ public struct CollectionHeading<Icon: View, MoreMenu: View>: View {
                 icon.scaledFrame(width: PartSize.titleIcon, height: PartSize.titleIcon)
             } controls: {
                 IconButton(
-                    isFavourite ? .starFilled : .star, isFavourite ? .removeFromFavourites : .addToFavourites,
+                    isFavourite ? .starFilled : .star, isFavourite ? .removeFromFavorites : .addToFavorites,
                     tint: isFavourite ? .star : .quiet, action: onFavourite)
                 IconMenu(.more, .more) { menu }
                 IconButton(.filter, .filter, isOn: filterIsOn, action: onFilter)

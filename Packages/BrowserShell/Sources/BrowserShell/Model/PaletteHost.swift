@@ -240,7 +240,7 @@ final class PaletteHost {
         case .open: .open
         case .openInNewWindow: .openInNewWindow
         case .copyLink: .copyLink
-        case .favourite: marfa.isFavourite(item.id) ? .removeFromFavourites : .addToFavourites
+        case .favourite: marfa.isFavourite(item.id) ? .removeFromFavorites : .addToFavorites
         case .moveToBin: .moveToBin
         }
     }

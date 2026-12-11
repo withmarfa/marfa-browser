@@ -7,7 +7,7 @@ import SwiftUI
 /// never a color of the part's own. A destructive command's symbol is the bin's.
 public enum Command: CaseIterable, Sendable {
     case open, openBesideTheList, openInNewWindow
-    case addToFavourites, removeFromFavourites
+    case addToFavorites, removeFromFavorites
     case moveToLibrary, moveToFeed
     case addTag, addLink, copyLink, addToCollection, changeType
     case showVersions, archive, unarchive, restore
@@ -22,8 +22,8 @@ public enum Command: CaseIterable, Sendable {
         case .open: .open
         case .openBesideTheList: .openBesideTheList
         case .openInNewWindow: .openInNewWindow
-        case .addToFavourites: .addToFavourites
-        case .removeFromFavourites: .removeFromFavourites
+        case .addToFavorites: .addToFavorites
+        case .removeFromFavorites: .removeFromFavorites
         case .moveToLibrary: .moveToLibrary
         case .moveToFeed: .moveToFeed
         case .addTag: .addTagCommand
@@ -64,7 +64,7 @@ public enum Command: CaseIterable, Sendable {
         case .open: .external
         case .openBesideTheList: .sidebarTrailing
         case .openInNewWindow: .newWindow
-        case .addToFavourites, .removeFromFavourites: .star
+        case .addToFavorites, .removeFromFavorites: .star
         case .moveToLibrary: .library
         case .moveToFeed: .feed
         case .addTag: .tag

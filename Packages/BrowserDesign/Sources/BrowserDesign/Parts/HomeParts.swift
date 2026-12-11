@@ -400,7 +400,7 @@ struct HomePartsGallery: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.homeSection) {
             VStack(alignment: .leading, spacing: Spacing.step8) {
-                SectionHeading(Text(Words.favourites))
+                SectionHeading(Text(Words.favorites))
                 FavouriteTiles {
                     FavouriteTile(Text(verbatim: "Packing list for Lisbon"), open: nothing) {
                         TypeIcon(nil, family: .of(type: "core.note"))

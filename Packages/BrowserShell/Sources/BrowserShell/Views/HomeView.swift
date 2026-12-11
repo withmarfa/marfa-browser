@@ -48,7 +48,7 @@ private struct HomeFavourites: View {
     var body: some View {
         if let favourites = model.marfa.favourites, favourites.count > 0 {
             VStack(alignment: .leading, spacing: Spacing.step12) {
-                SectionHeading(Text(DesignWords.favourites))
+                SectionHeading(Text(DesignWords.favorites))
                 FavouriteTiles {
                     ForEach(0..<model.page.homeFavouriteCount, id: \.self) { index in
                         if let row = favourites.row(at: index) {

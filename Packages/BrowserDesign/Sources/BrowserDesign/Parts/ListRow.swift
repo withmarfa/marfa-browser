@@ -92,7 +92,7 @@ public struct RowName: View {
                 }
             }
             if isFavourite {
-                SymbolIcon(.starFilled, size: IconSize.selectionClose, label: Text(Words.favourite))
+                SymbolIcon(.starFilled, size: IconSize.selectionClose, label: Text(Words.favorite))
                     .foregroundStyle(DesignColor.star)
             }
         }

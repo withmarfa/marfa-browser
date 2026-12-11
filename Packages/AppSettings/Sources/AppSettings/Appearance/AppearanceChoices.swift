@@ -179,7 +179,7 @@ extension TypeIconChoice {
 
     var title: String {
         switch self {
-        case .colour: DesignWords.colour.string
+        case .colour: DesignWords.color.string
         case .grey: Words.iconsGrey.string
         }
     }

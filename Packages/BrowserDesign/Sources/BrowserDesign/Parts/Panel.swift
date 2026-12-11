@@ -49,7 +49,7 @@ struct PanelBody<Content: View>: View {
                 Divider()
                 HStack {
                     CommandButton(.plain, isSmall: true, minimumWidth: 0, action: onCustomise) {
-                        Label(.customisePanel, symbol: .checklist)
+                        Label(.customizePanel, symbol: .checklist)
                     }
                     Spacer(minLength: 0)
                 }
