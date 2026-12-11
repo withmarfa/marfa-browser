@@ -70,7 +70,7 @@ for (const name of readdirSync(corpus).filter((name) => name.endsWith('.md'))) {
   )
 }
 
-test('an embed or a picture stays the Markdown the item holds, since the page draws none', async () => {
+test('an embed or a picture stays the Markdown the item holds', async () => {
   const source = 'Look ![[photo.png|400]] and ![alt](https://example.com/a.png) and ![](b.png)\n'
   await withEditor(source, (editor) => {
     expect(editor.markdown()).toBeNull()
