@@ -48,10 +48,13 @@ adds how lists and the panel's properties behave, so a change to them keeps thes
 - **A delete never goes to the Bin unsaved.** `unsavedBeforeBinning` is the one step before every request `DeleteFlow`
   sends to the Bin. When the window's model has gone, it gives a reason instead of `nil`, so the delete fails for each
   item it named.
-- **One delete at a time.** Every request checks `DeleteFlow.isDeleting` and `isAsking`, and every case of `confirm(_:)`
-  sets `isDeleting` until the server answers, so a second Delete does nothing.
+- **One delete at a time.** Every request checks `DeleteFlow.isDeleting` and `isAsking`, and every delete sets its kind
+  (`DeleteFlow.deleting`) until the server answers, so a second Delete does nothing.
 - **A delete is judged by its own result.** `delete(_:)` gives its `BatchResult`, and a collection's page closes only
   when that has no failures. Never read `notice` to decide what a delete did: anything can post one meanwhile.
+- **A quit waits for the running delete.** While `isDeleting` is set, the delete is work registered with `UnsavedText`
+  and named by its kind, and its first failure, why it could not start, or that it is still running is the reason the
+  quit's alert gives.
 - **Cancel stops the running delete** through `stopDelete`, which each delete that Cancel can stop sets as it starts:
   reading a delete's preview, and making a delete through `deleteStoppably(_:)`.
 

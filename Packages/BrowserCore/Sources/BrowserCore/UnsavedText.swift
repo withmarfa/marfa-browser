@@ -11,7 +11,7 @@ public enum FlushOutcome: Hashable, Sendable {
     case failed(reason: String)
 }
 
-/// What every registered text field did when asked to save.
+/// What every registered text field did when asked to save, and which work a quit waited for did not finish.
 public struct FlushReport: Hashable, Sendable {
     /// One field that could not keep its text.
     public struct Failure: Hashable, Sendable {
@@ -26,13 +26,17 @@ public struct FlushReport: Hashable, Sendable {
     }
 
     public var failures: [Failure]
+    /// Work in a window that a quit waited for and that did not finish as asked
+    /// (``UnsavedText/registerWork(_:outOfTime:finish:)``).
+    public var unfinished: [Failure]
 
-    public init(failures: [Failure] = []) {
+    public init(failures: [Failure] = [], unfinished: [Failure] = []) {
         self.failures = failures
+        self.unfinished = unfinished
     }
 
-    /// Whether every field kept its text, so the app may quit or sign out.
-    public var canProceed: Bool { failures.isEmpty }
+    /// Whether every field kept its text and all work finished, so the app may quit or sign out.
+    public var canProceed: Bool { failures.isEmpty && unfinished.isEmpty }
 }
 
 /// The app-wide list of text fields that write Marfa data, so the app can save them all before it quits or signs out.
@@ -73,6 +77,7 @@ public final class UnsavedText {
     public private(set) var quitting = false
 
     @ObservationIgnored private var entries: [UUID: Entry] = [:]
+    @ObservationIgnored private var work: [UUID: (name: String, outOfTime: String, finish: Flush)] = [:]
     @ObservationIgnored private let timeout: Duration
     @ObservationIgnored private var quitAnswers: [@MainActor (Bool) -> Void] = []
 
@@ -81,7 +86,8 @@ public final class UnsavedText {
     /// The app's list of reports sets it. With none set, such a field still stays registered, so a quit asks about it.
     @ObservationIgnored public var tellNotKept: (@MainActor (UnkeptTextReport) -> Void)?
 
-    /// How long a quit or a disconnect waits for a field, or for a sign-out, before it goes on without the answer.
+    /// How long a quit or a disconnect waits for a field, for a sign-out or for work, before it goes on without the
+    /// answer.
     public static let patience: Duration = .seconds(15)
 
     /// A list whose flush gives up on a field that has not answered after `timeout`.
@@ -108,6 +114,46 @@ public final class UnsavedText {
         entries[registration.id] = Entry(
             name: name, flush: flush, wentAhead: wentAhead, quitStopped: quitStopped, reported: reported)
         return registration
+    }
+
+    /// Adds work under way in a window that a quit must not cut short or drop without a word, such as a delete or files
+    /// chosen to add. `name` says what the work is, for the words shown if it does not finish.
+    ///
+    /// Only a quit asks it to finish (``finishWork()``). A flush of text never does, so work that saves text first, as a
+    /// delete does, never waits on itself.
+    ///
+    /// - Parameters:
+    ///   - outOfTime: Why the quit stops when the work has not finished in time: that it is still running, and what a
+    ///     quit then leaves undone.
+    ///   - finish: Waits for the work to end, and says whether it went as asked.
+    public func registerWork(_ name: String, outOfTime: String, finish: @escaping Flush) -> Registration {
+        let registration = Registration(id: UUID())
+        work[registration.id] = (name, outOfTime, finish)
+        return registration
+    }
+
+    /// Whether work a quit waits for is under way.
+    public var hasWork: Bool { !work.isEmpty }
+
+    /// Waits for every piece of work registered to finish, all at once, and gives what did not finish as asked.
+    ///
+    /// Work that has not finished when the time runs out counts as unfinished, with its own words for that.
+    public func finishWork() async -> [FlushReport.Failure] {
+        let pending = work
+        guard !pending.isEmpty else { return [] }
+        let received = FlushAnswers()
+        let asking = pending.map { id, work in
+            Task { received.record(id, await work.finish()) }
+        }
+        _ = await TaskWait.value(of: Task { for asked in asking { await asked.value } }, within: timeout)
+        let answers = received.outcomes
+        return pending.sorted { $0.value.name < $1.value.name }.compactMap { id, work -> FlushReport.Failure? in
+            switch answers[id] {
+            case .nothingToSave, .kept: nil
+            case .failed(let reason): FlushReport.Failure(name: work.name, reason: reason)
+            case nil: FlushReport.Failure(name: work.name, reason: work.outOfTime)
+            }
+        }
     }
 
     /// Gives a field a new name, such as when the item it belongs to is renamed.
@@ -154,11 +200,12 @@ public final class UnsavedText {
         for answer in answers { answer(quits) }
     }
 
-    /// Removes a field.
+    /// Removes a field, or work.
     ///
     /// Unregistering twice does nothing.
     public func unregister(_ registration: Registration) {
         entries[registration.id] = nil
+        work[registration.id] = nil
     }
 
     /// Whether a field is still registered.

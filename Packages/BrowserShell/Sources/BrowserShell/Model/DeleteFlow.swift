@@ -88,6 +88,7 @@ final class DeleteFlow {
 
     @ObservationIgnored private let backend: any ShellBackend
     @ObservationIgnored private let window: Window
+    @ObservationIgnored private let unsaved: UnsavedText
     /// What the flow reads the time from, which a test replaces.
     @ObservationIgnored var now: () -> Date
 
@@ -103,17 +104,69 @@ final class DeleteFlow {
     /// keys, so a request that comes later was not made while the question was showing; one that comes at once is a key
     /// held down.
     static let questionGrace: TimeInterval = 1
-    /// Whether a delete is being read, asked about or made, so a second request does nothing.
-    @ObservationIgnored var isDeleting = false
+    /// The kind of delete being read or made, so a second request does nothing.
+    ///
+    /// While it is set, the delete is work a quit waits for (``UnsavedText/registerWork(_:outOfTime:finish:)``), named
+    /// by its kind, and a delete that fails stops the quit with why.
+    @ObservationIgnored private var deleting: Confirmation.Kind? {
+        didSet {
+            switch (oldValue, deleting) {
+            case (nil, let kind?): deleteStarted(kind)
+            case (.some, nil): deleteEnded()
+            default: break
+            }
+        }
+    }
+    /// Whether a delete is being read or made.
+    var isDeleting: Bool { deleting != nil }
+    /// The delete's place in ``UnsavedText`` while one is under way.
+    @ObservationIgnored private var underWay: UnsavedText.Registration?
+    /// What went wrong in the delete under way or last made, as the person is told it.
+    @ObservationIgnored private var problem: String?
+    /// The quits waiting for the delete under way to end.
+    @ObservationIgnored private var waitingForEnd: [CheckedContinuation<Void, Never>] = []
     /// How far a long delete has got, while one shows its progress.
     var deleteProgress: DeleteProgress?
     /// Stops the delete being read or made, for Cancel.
     @ObservationIgnored var stopDelete: (() -> Void)?
 
-    init(backend: any ShellBackend, window: Window, now: @escaping () -> Date = Date.init) {
+    init(backend: any ShellBackend, window: Window, unsaved: UnsavedText, now: @escaping () -> Date = Date.init) {
         self.backend = backend
         self.window = window
+        self.unsaved = unsaved
         self.now = now
+    }
+
+    // MARK: Waiting for a delete
+
+    private func deleteStarted(_ kind: Confirmation.Kind) {
+        problem = nil
+        underWay = unsaved.registerWork(Words.deleteWork(kind), outOfTime: Words.deleteOutOfTime(kind)) {
+            [weak self] in
+            await self?.ended() ?? .nothingToSave
+        }
+    }
+
+    private func deleteEnded() {
+        if let underWay { unsaved.unregister(underWay) }
+        underWay = nil
+        let waiting = waitingForEnd
+        waitingForEnd = []
+        for wait in waiting { wait.resume() }
+    }
+
+    /// Waits for the delete under way to end, and says whether it went as asked.
+    private func ended() async -> FlushOutcome {
+        if isDeleting { await withCheckedContinuation { waitingForEnd.append($0) } }
+        return problem.map { .failed(reason: $0) } ?? .kept
+    }
+
+    /// Says what became of an action on items, and keeps its first failure as the delete's problem.
+    private func report(_ result: BatchResult, _ action: ItemAction, _ ids: [String]) {
+        if let first = result.failures.first {
+            problem = Words.failure(first.reason, count: result.failures.count, of: ids.count)
+        }
+        window.report(result, action, ids)
     }
 
     // MARK: Asking
@@ -136,7 +189,7 @@ final class DeleteFlow {
         guard !ids.isEmpty, !isDeleting, !isAsking else { return }
         heldConfirmation = nil
         confirmation = nil
-        isDeleting = true
+        deleting = permanently ? .purge : .moveToBin
         let owner = window.owner()
         if permanently {
             Task {
@@ -209,9 +262,9 @@ final class DeleteFlow {
     /// be reached, the person is told that what goes cannot be shown, and asked. Where the server refuses to say for any
     /// other reason, the person is told why, and nothing is deleted.
     func prepareDelete(_ ids: [String]) async {
-        isDeleting = true
+        deleting = .moveToBin
         defer {
-            isDeleting = false
+            deleting = nil
             deleteProgress = nil
         }
         let preview: DeletePreview
@@ -267,6 +320,7 @@ final class DeleteFlow {
         defer { withExtendedLifetime(owner) {} }
         defer { deleteProgress = nil }
         if let unsaved = await window.unsavedBeforeBinning(preview.named) {
+            problem = unsaved
             return BatchResult(failures: preview.named.map { BatchResult.Failure(id: $0, reason: unsaved) })
         }
         let result =
@@ -274,15 +328,18 @@ final class DeleteFlow {
             ? BatchResult()
             : await backend.delete(preview) { showProgress(.deleting, done: $0, of: preview.named.count) }
         let outcome = BatchResult(failures: preview.refused + result.failures)
-        window.report(outcome, .moveToBin, preview.named + preview.refused.map(\.id))
+        report(outcome, .moveToBin, preview.named + preview.refused.map(\.id))
         return outcome
     }
 
     /// Moves `ids` to the Bin alone, where no preview could be read, once what must be saved first is saved.
     private func moveToBin(_ ids: [String]) async {
         guard !ids.isEmpty else { return }
-        if await window.unsavedBeforeBinning(ids) != nil { return }
-        window.report(await backend.apply(.moveToBin, to: ids), .moveToBin, ids)
+        if let unsaved = await window.unsavedBeforeBinning(ids) {
+            problem = unsaved
+            return
+        }
+        report(await backend.apply(.moveToBin, to: ids), .moveToBin, ids)
     }
 
     // MARK: Deleting for good
@@ -292,8 +349,8 @@ final class DeleteFlow {
     /// The delete for good goes at those versions, so an item that changed after it was shown is refused. An item the
     /// list does not show is not in the Bin as far as the person knows, and is refused before the server is asked.
     func preparePurge(_ ids: [String]) async {
-        isDeleting = true
-        defer { isDeleting = false }
+        deleting = .purge
+        defer { deleting = nil }
         let shown = shownInBin(ids)
         let unshown = ids.filter { id in !shown.contains { $0.id == id } }
         let checked = shown.isEmpty ? PurgePlan(items: []) : await backend.purgePlan(of: shown)
@@ -391,7 +448,7 @@ final class DeleteFlow {
     /// Starts Delete Collection, unless another delete is being read, asked about or made.
     func requestDeleteCollection(_ id: String, named name: String) {
         guard !isDeleting, !isAsking else { return }
-        isDeleting = true
+        deleting = .deleteCollection
         let owner = window.owner()
         let task = Task {
             await prepareDeleteCollection(id, named: name)
@@ -405,9 +462,9 @@ final class DeleteFlow {
     /// Where the Marfa cannot be reached, the person is told that what goes cannot be shown, and asked. Where the server
     /// refuses to say for any other reason, the person is told why, and nothing is deleted.
     func prepareDeleteCollection(_ id: String, named name: String) async {
-        isDeleting = true
+        deleting = .deleteCollection
         defer {
-            isDeleting = false
+            deleting = nil
             deleteProgress = nil
         }
         switch await readDelete(of: [id]) {
@@ -444,7 +501,7 @@ final class DeleteFlow {
             result = await deleteStoppably(preview)
         } else {
             result = await backend.apply(.moveToBin, to: [id])
-            window.report(result, .moveToBin, [id])
+            report(result, .moveToBin, [id])
         }
         if result.failures.isEmpty { window.collectionGone(id) }
     }
@@ -455,39 +512,31 @@ final class DeleteFlow {
         let owner = window.owner()
         defer { withExtendedLifetime(owner) {} }
         self.confirmation = nil
+        guard !isDeleting else { return }
+        deleting = confirmation.kind
+        defer { deleting = nil }
         switch confirmation.kind {
         case .moveToBin:
-            guard !isDeleting else { return }
-            isDeleting = true
-            defer { isDeleting = false }
             if let preview = confirmation.preview {
                 await deleteStoppably(preview)
             } else {
                 await moveToBin(confirmation.ids)
             }
         case .purge:
-            guard let plan = confirmation.purge, !isDeleting else { return }
-            isDeleting = true
-            defer { isDeleting = false }
+            guard let plan = confirmation.purge else { return }
             let result = await backend.purge(plan)
             reportPurge(
                 BatchResult(failures: plan.refused + result.failures),
                 on: plan.items.map(\.id) + plan.refused.map(\.id))
             await refreshBin()
         case .deleteView:
-            guard let id = confirmation.ids.first, !isDeleting else { return }
-            isDeleting = true
-            defer { isDeleting = false }
+            guard let id = confirmation.ids.first else { return }
             await deleteView(id)
         case .deleteCollection:
-            guard let id = confirmation.ids.first, !isDeleting else { return }
-            isDeleting = true
-            defer { isDeleting = false }
+            guard let id = confirmation.ids.first else { return }
             await deleteCollection(id, as: confirmation.preview)
         case .emptyBin:
-            guard let plan = confirmation.purge, !isDeleting else { return }
-            isDeleting = true
-            defer { isDeleting = false }
+            guard let plan = confirmation.purge else { return }
             let result = await backend.purge(plan)
             let failed = Set(result.failures.map(\.id))
             window.emptiedBin(plan.items.map(\.id).filter { !failed.contains($0) })
@@ -510,6 +559,7 @@ final class DeleteFlow {
     }
 
     private func showProblem(_ text: String) {
+        problem = text
         window.tell(ShellNotice(text: text, kind: .problem))
     }
 }
