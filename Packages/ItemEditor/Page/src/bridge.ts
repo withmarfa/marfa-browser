@@ -29,9 +29,9 @@ export type EditorMessage =
  *  the text the showing loaded, so the app finds a report it missed and asks for the whole text instead. */
 export type TextReport = Extract<EditorMessage, { type: 'changed' | 'spliced' }>
 
-/** The body's text the page hands over when the app asks (`flush`), with the number of the showing it was typed into,
- *  so text from a showing the app has since replaced is not taken for the newer text, and the `sequence` of the report
- *  it stands for. */
+/** The body's text the page hands over when the app asks (`flush`), with the `sequence` of the report it stands for and
+ *  the number of the showing it was typed into, so text from a showing the app has since replaced is not taken for the
+ *  newer text. */
 export interface HandedOver {
   markdown: string
   generation: number

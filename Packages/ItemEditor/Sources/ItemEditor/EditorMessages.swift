@@ -152,7 +152,6 @@ public struct HandedOverText: Hashable, Sendable {
         self.markdown = markdown
         self.generation = generation
     }
-
 }
 
 /// The page's answer to `flush`: the body's text, and the number of the report it stands for.
