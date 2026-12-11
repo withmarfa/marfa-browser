@@ -404,7 +404,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld of %lld"
+            "value" : "%1$lld of %2$lld"
           }
         }
       }
@@ -2177,7 +2177,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ already uses %@. If you replace it, %@ has no shortcut."
+            "value" : "%1$@ already uses %2$@. If you replace it, %3$@ has no shortcut."
           }
         }
       }
@@ -2199,7 +2199,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Mac uses %@ to %@."
+            "value" : "The Mac uses %1$@ to %2$@."
           }
         }
       }
