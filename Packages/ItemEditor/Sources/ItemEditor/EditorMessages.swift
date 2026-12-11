@@ -1,3 +1,4 @@
+import BrowserCore
 import Foundation
 
 /// A `[[link]]` as the page posts it.
@@ -63,7 +64,10 @@ enum EditorMessage: Equatable, Sendable {
     case diagnostic(String)
     /// An input reached folded text and the page dropped it. The text is what the person typed or pasted.
     case hiddenText(String)
-    case changed(String, generation: Int)
+    /// The body's whole text, as report `sequence` of its showing.
+    case changed(String, generation: Int, sequence: Int)
+    /// A change to the body since the page's last report of its showing.
+    case spliced(PageSplice)
     case state(CaretState)
     case openLink(String)
     case openItemLink(item: String, link: PageLink)
@@ -72,6 +76,10 @@ enum EditorMessage: Equatable, Sendable {
     case titleChanged(String)
     /// The title scrolled out of the page's view, or back into it.
     case titleVisibility(Bool)
+    /// The text's headings as InkKit reads them, in order.
+    case outline([MarkdownHeading])
+    /// The index in the outline of the heading at the top of the view, or `nil` when none is.
+    case headingInView(Int?)
     /// The person pasted files into the text that stay out of it, and why.
     case filesLeftOut(EditorPictures.LeftOut)
     /// A paste or a drop ended with these pictures in the item's attachments but not in its text.
@@ -89,9 +97,19 @@ enum EditorMessage: Equatable, Sendable {
             guard let text = dictionary["text"] as? String else { return nil }
             self = .hiddenText(text)
         case "changed":
-            guard let markdown = dictionary["markdown"] as? String, let generation = dictionary["generation"] as? Int
+            guard let markdown = dictionary["markdown"] as? String, let generation = dictionary["generation"] as? Int,
+                let sequence = dictionary["sequence"] as? Int
             else { return nil }
-            self = .changed(markdown, generation: generation)
+            self = .changed(markdown, generation: generation, sequence: sequence)
+        case "spliced":
+            guard let generation = dictionary["generation"] as? Int, let sequence = dictionary["sequence"] as? Int,
+                let start = dictionary["start"] as? Int, let removed = dictionary["removed"] as? Int,
+                let inserted = dictionary["inserted"] as? String, let length = dictionary["length"] as? Int
+            else { return nil }
+            self = .spliced(
+                PageSplice(
+                    generation: generation, sequence: sequence, start: start, removed: removed, inserted: inserted,
+                    length: length))
         case "state":
             guard let block = CaretState.Block(dictionary["block"]) else { return nil }
             self = .state(
@@ -117,6 +135,19 @@ enum EditorMessage: Equatable, Sendable {
         case "titleVisibility":
             guard let visible = dictionary["visible"] as? Bool else { return nil }
             self = .titleVisibility(visible)
+        case "outline":
+            guard let entries = dictionary["headings"] as? [[String: Any]] else { return nil }
+            let headings = entries.compactMap { entry -> MarkdownHeading? in
+                guard let level = entry["level"] as? Int, (1...6).contains(level), let text = entry["text"] as? String
+                else { return nil }
+                return MarkdownHeading(level: level, text: text)
+            }
+            // An index names a heading by its place, so one heading left out would move every one after it.
+            guard headings.count == entries.count else { return nil }
+            self = .outline(headings)
+        case "headingInView":
+            guard dictionary.keys.contains("index") else { return nil }
+            self = .headingInView(dictionary["index"] as? Int)
         case "filesLeftOut":
             guard let reason = (dictionary["reason"] as? String).flatMap(EditorPictures.LeftOut.init(rawValue:))
             else { return nil }
@@ -134,6 +165,11 @@ enum EditorMessage: Equatable, Sendable {
         guard let dictionary = body as? [String: Any], dictionary["type"] as? String == "changed" else { return nil }
         return dictionary["markdown"] as? String
     }
+
+    /// Whether `body` is a `spliced` message that did not decode, which leaves the text the app holds behind the page's.
+    static func isUnreadableSplice(_ body: Any) -> Bool {
+        (body as? [String: Any])?["type"] as? String == "spliced"
+    }
 }
 
 /// The body's text the page hands over when asked (`flush`), with the number of the showing it was typed into.
@@ -145,12 +181,19 @@ public struct HandedOverText: Hashable, Sendable {
         self.markdown = markdown
         self.generation = generation
     }
+}
+
+/// The page's answer to `flush`: the body's text, and the number of the report it stands for.
+struct FlushAnswer: Hashable, Sendable {
+    var text: HandedOverText
+    var sequence: Int
 
     init?(page value: Any?) {
         guard let dictionary = value as? [String: Any], let markdown = dictionary["markdown"] as? String,
-            let generation = dictionary["generation"] as? Int
+            let generation = dictionary["generation"] as? Int, let sequence = dictionary["sequence"] as? Int
         else { return nil }
-        self.init(markdown: markdown, generation: generation)
+        text = HandedOverText(markdown: markdown, generation: generation)
+        self.sequence = sequence
     }
 }
 
@@ -199,8 +242,9 @@ enum ItemRequest: Equatable, Sendable {
 /// Every call the app makes is built from a case and its argument names, so a rename here or in the page fails a
 /// test. `Page/bridge-messages.json` lists the same names, and both sides test against it.
 enum EditorPageFunction: String, CaseIterable, Sendable {
-    case load, reload, markdown, flush, format, focus, setHostActive, normalizeLinkAddress, undo, redo
-    case setItem, linksChanged, setSettings, setHeading, showTitle, flushTitle, focusTitle, insertPictures
+    case load, reload, markdown, replaceSource, flush, resendText, format, focus, goToHeading, setHostActive
+    case normalizeLinkAddress, undo, redo, setItem, linksChanged, setSettings, setHeading, showTitle, flushTitle
+    case focusTitle, insertPictures
 
     /// The page's parameter names, in order.
     ///
@@ -209,8 +253,11 @@ enum EditorPageFunction: String, CaseIterable, Sendable {
         switch self {
         case .load, .reload: ["markdown", "generation", "editable"]
         case .markdown, .focus, .linksChanged, .flushTitle: []
-        case .flush, .undo, .redo: ["expected"]
+        case .replaceSource: ["text", "expected"]
+        case .flush: ["expected", "sequence"]
+        case .resendText, .undo, .redo: ["expected"]
         case .format: ["command", "arg", "expected"]
+        case .goToHeading: ["index", "text"]
         case .setHostActive: ["active"]
         case .normalizeLinkAddress: ["input"]
         case .setItem: ["id"]

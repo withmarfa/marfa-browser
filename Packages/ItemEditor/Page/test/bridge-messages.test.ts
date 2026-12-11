@@ -32,7 +32,8 @@ const host: Samples<EditorMessage> = {
   error: { message: 'x' },
   diagnostic: { message: 'x' },
   hiddenText: { text: 'x' },
-  changed: { markdown: 'x', generation: 1 },
+  changed: { markdown: 'x', generation: 1, sequence: 1 },
+  spliced: { generation: 1, sequence: 1, length: 1, start: 0, removed: 0, inserted: 'x' },
   state: {
     marks: ['bold'],
     block: { type: 'paragraph' },
@@ -48,6 +49,8 @@ const host: Samples<EditorMessage> = {
   copy: { text: 'x' },
   titleChanged: { text: 'x' },
   titleVisibility: { visible: true },
+  outline: { headings: [{ level: 1, text: 'x' }] },
+  headingInView: { index: 0 },
   filesLeftOut: { reason: 'notAPicture' },
   picturesNotPlaced: { pictures: [{ reference: 'x.png', alt: 'x' }] },
 }
@@ -66,7 +69,10 @@ const items: Samples<ItemRequest> = {
 
 /** The answers the app reads, typed by the page's own types. */
 const answers: Record<string, unknown> = {
-  flush: { markdown: 'x', generation: 1 } satisfies Exclude<ReturnType<ItemEditor['flush']>, null>,
+  flush: { markdown: 'x', generation: 1, sequence: 1 } satisfies Exclude<
+    ReturnType<ItemEditor['flush']>,
+    null
+  >,
   insertPictures: true satisfies ReturnType<ItemEditor['insertPictures']>,
 }
 

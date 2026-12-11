@@ -151,6 +151,7 @@
     "message.startedAt" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Started at %@" } } } },
     "message.andMore" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%lld more" } } } },
     "message.itemCount" : { "extractionState" : "manual", "localizations" : { "en" : { "variations" : { "plural" : { "one" : { "stringUnit" : { "state" : "translated", "value" : "%lld item" } }, "other" : { "stringUnit" : { "state" : "translated", "value" : "%lld items" } } } } } } },
+    "message.headingLevel" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Heading level %lld" } } } },
     "message.deleteAlertTitle" : { "extractionState" : "manual", "localizations" : { "en" : { "variations" : { "plural" : { "one" : { "stringUnit" : { "state" : "translated", "value" : "Delete %lld item permanently?" } }, "other" : { "stringUnit" : { "state" : "translated", "value" : "Delete %lld items permanently?" } } } } } } },
     "message.edited" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Edited %@" } } } },
     "message.emptyListDetail" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Drop files here to add them." } } } },

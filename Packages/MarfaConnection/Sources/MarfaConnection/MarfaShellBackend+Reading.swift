@@ -136,7 +136,7 @@ extension MarfaShellBackend {
     // MARK: Helpers
 
     /// The headings of an item's text, read off the main actor: a text can be megabytes long.
-    @concurrent static func headings(of body: String?) async -> [String] {
+    @concurrent static func headings(of body: String?) async -> [MarkdownHeading] {
         body.map(MarkdownHeadings.of) ?? []
     }
 

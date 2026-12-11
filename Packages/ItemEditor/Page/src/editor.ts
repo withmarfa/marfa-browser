@@ -3,6 +3,7 @@ import {
   InkKitError,
   type CaretState as InkCaret,
   type FormatCommand as InkFormat,
+  type Heading,
   type TableCommand,
   type WikiLinkReference,
 } from '@withmarfa/inkkit'
@@ -16,8 +17,13 @@ import {
   type EditorMessage,
   type HandedOver,
   type LinkRef,
+  type TextReport,
 } from './bridge'
 import { ItemLinkStatus } from './links'
+import { splice } from './page-text'
+
+/** How many showings the page replaced it keeps the last text of, for an app that asks again. The app remembers as many. */
+const replacedKept = 8
 
 /** A picture was refused and the person told why. InkKit ends a paste on any refusal but `image-unavailable`, so
  *  nothing of the paste goes in. */
@@ -126,12 +132,29 @@ export type FormatCommand =
   | 'deleteRow'
   | 'deleteColumn'
   | 'alignColumn'
+/** A heading of the text, as InkKit reads it: one in a quote, a callout or a list item too, and an empty one. */
+export interface OutlineHeading {
+  /** 1 to 6. */
+  level: number
+  text: string
+}
 export interface EditorEvents {
-  changed(text: string, generation: number): void
+  changed(report: TextReport): void
   stateChanged(state: CaretState): void
   openLink(href: string): void
   copy(text: string): void
+  /** The text's headings, at most `outlineMost` of them, once it loads and after a pause in changes that changed
+   *  them. */
+  outline(headings: OutlineHeading[]): void
+  /** The index in the outline of the heading at the top of the view, or null when none is, as it changes. */
+  headingInView(index: number | null): void
 }
+/** The most headings the page tells the app of, as the app's `MarkdownHeadings.most`. */
+const outlineMost = 200
+/** How long the text rests after a change before the page reads its outline again, in milliseconds. */
+export const outlinePause = 300
+/** How often the page looks for the heading in view while the text scrolls, in milliseconds. */
+const headingInViewPause = 100
 const tables: Partial<Record<FormatCommand, TableCommand>> = {
   table: 'insert',
   addRowAbove: 'addRowBefore',
@@ -200,6 +223,19 @@ function headingKey(text: string): string {
   return text.trim().replace(/\s+/g, ' ').toLowerCase()
 }
 
+/** The heading the panel's outline means by its position among the headings and its text: the one at `index` when it
+ *  reads `text`, or else the first that does, since the text may have changed since the app read it. */
+function chooseHeading<H extends { text: string }>(
+  headings: readonly H[],
+  index: number,
+  text: string,
+): H | undefined {
+  const wanted = headingKey(text)
+  const at = headings[index]
+  if (at && headingKey(at.text) === wanted) return at
+  return headings.find((heading) => headingKey(heading.text) === wanted)
+}
+
 /** The app bridge uses only InkKit's public facade; the app keeps the save policy. */
 export class ItemEditor {
   private engine!: InkKitEditor
@@ -217,12 +253,24 @@ export class ItemEditor {
   /** The latest text the engine reported or was given, which a paste in progress keeps from being read. */
   private known = ''
   private links!: ItemLinkStatus
+  /** The text the app was last told of in this showing, and the number of that report. */
   private reported = ''
+  private sequence = 0
+  /** The last text the app was told of in each showing the page replaced, and the number of that report. */
+  private replaced = new Map<number, { text: string; sequence: number }>()
   private original = ''
   private pendingChanged?: { text: string; generation: number }
   private replacement = 0
   private root!: HTMLElement
   private settingsRequest = 0
+  private outlineTimer?: ReturnType<typeof setTimeout>
+  private sentOutline = ''
+  /** How many headings the text held when the page last read its outline. */
+  private headingCount = 0
+  private sentHeadingInView: number | null | undefined
+  private lookingForHeading = false
+  /** The heading the outline last went to, and where that left the page. */
+  private wentTo?: { index: number; scrollY: number }
   private constructor(private events: EditorEvents) {}
 
   static async mount(root: HTMLElement, events: EditorEvents): Promise<ItemEditor> {
@@ -236,6 +284,8 @@ export class ItemEditor {
           host.known = text
           host.pendingChanged = { text, generation }
           queueMicrotask(() => host.flushChanges())
+          clearTimeout(host.outlineTimer)
+          host.outlineTimer = setTimeout(() => host.sendOutline(), outlinePause)
         },
         commandStateChanged(state) {
           if (!state.pending) host.settleImport()
@@ -331,7 +381,73 @@ export class ItemEditor {
       },
       true,
     )
+    // Captured, since a scroll of an element does not bubble.
+    document.addEventListener('scroll', () => host.lookForHeadingInView(), {
+      capture: true,
+      passive: true,
+    })
     return host
+  }
+
+  /** Tells the app the text's headings, when they differ from the ones it was told last. */
+  private sendOutline() {
+    clearTimeout(this.outlineTimer)
+    this.outlineTimer = undefined
+    let headings: readonly Heading[]
+    try {
+      headings = this.engine.headings(this.generation)
+    } catch (error) {
+      // A page with no text, or one that has ended, has no outline to tell.
+      if (error instanceof InkKitError) return
+      throw error
+    }
+    this.headingCount = headings.length
+    const outline = headings.slice(0, outlineMost).map(({ level, text }) => ({ level, text }))
+    const key = JSON.stringify(outline)
+    if (key !== this.sentOutline) {
+      this.sentOutline = key
+      this.events.outline(outline)
+    }
+    this.sendHeadingInView()
+  }
+
+  private lookForHeadingInView() {
+    if (this.lookingForHeading) return
+    this.lookingForHeading = true
+    setTimeout(() => {
+      this.lookingForHeading = false
+      this.sendHeadingInView()
+    }, headingInViewPause)
+  }
+
+  /** Tells the app which heading is at the top of the view when that changed: the last one drawn above a line a
+   *  quarter of the way down, or above the bottom of the view once the text is scrolled to its end, since a heading
+   *  there can never reach the line. A heading the outline went to stays the one until the page scrolls, since one
+   *  near the end of the text cannot reach the top. The headings drawn stand for the outline only while there are as
+   *  many of them, so an edit the outline has not caught up with, or source mode, which draws none, marks none. */
+  private sendHeadingInView() {
+    const drawn = this.root.querySelectorAll('.ProseMirror :is(h1, h2, h3, h4, h5, h6)')
+    let index: number | null = null
+    if (this.wentTo && this.wentTo.scrollY !== window.scrollY) this.wentTo = undefined
+    if (drawn.length !== this.headingCount) {
+      this.wentTo = undefined
+    } else if (this.wentTo) {
+      index = this.wentTo.index
+    } else {
+      const end = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1
+      const line = end ? window.innerHeight : window.innerHeight / 4
+      for (const [at, heading] of drawn.entries()) {
+        const rect = heading.getBoundingClientRect()
+        // A heading in a folded section is not drawn.
+        if (rect.height === 0) continue
+        if (rect.top > line) break
+        index = at
+      }
+    }
+    if (index !== null && index >= outlineMost) index = null
+    if (index === this.sentHeadingInView) return
+    this.sentHeadingInView = index
+    this.events.headingInView(index)
   }
 
   /** Sets the item's text as the person chose in the Editor settings. The fonts, size and width are the engine's
@@ -408,12 +524,75 @@ export class ItemEditor {
     return true
   }
 
+  /** Scrolls the heading the outline chose (`chooseHeading`) to the top and puts the caret at its start, opening a
+   *  folded section that holds it. Whether there was one. */
+  goToHeading(index: number, text: string): boolean {
+    const headings = this.engine.headings(this.generation)
+    const heading = chooseHeading(headings, index, text)
+    if (!heading || !this.engine.navigateHeading(heading, { align: 'start' })) return false
+    this.wentTo = { index: headings.indexOf(heading), scrollY: window.scrollY }
+    this.sendHeadingInView()
+    return true
+  }
+
   private flushChanges() {
     const pending = this.pendingChanged
     this.pendingChanged = undefined
-    if (!pending) return
-    if (pending.generation === this.generation) this.reported = pending.text
-    this.events.changed(pending.text, pending.generation)
+    // A change from a showing the page has since replaced is in the text `replace` reported before it loaded.
+    if (pending?.generation === this.generation) this.report(pending.text)
+  }
+
+  /** Tells the app of `text`, the showing's text now, as the change from the text it was last told of. */
+  private report(text: string) {
+    if (text === this.reported) return
+    const change = splice(this.reported, text)
+    this.reported = text
+    this.events.changed({
+      type: 'spliced',
+      generation: this.generation,
+      sequence: ++this.sequence,
+      length: text.length,
+      ...change,
+    })
+  }
+
+  /** Sends the whole text of showing `expected`, for an app that could not apply a change it was sent. For a showing
+   *  the page has replaced, that is the last text it told the app of, if it still keeps it. */
+  resendText(expected: number) {
+    const resend = () => {
+      if (expected !== this.generation) {
+        const last = this.replaced.get(expected)
+        if (last)
+          this.events.changed({
+            type: 'changed',
+            markdown: last.text,
+            generation: expected,
+            sequence: last.sequence,
+          })
+        return
+      }
+      try {
+        const { text } = this.snapshot(expected)
+        if (this.pendingChanged?.generation === expected) this.pendingChanged = undefined
+        this.reported = text
+        this.events.changed({
+          type: 'changed',
+          markdown: text,
+          generation: expected,
+          sequence: ++this.sequence,
+        })
+      } catch (error) {
+        if (
+          error instanceof InkKitError &&
+          (error.code === 'composition' || error.code === 'operation-pending')
+        ) {
+          setTimeout(resend, 50)
+          return
+        }
+        throw error
+      }
+    }
+    resend()
   }
 
   private replace(text: string, generation: number, editable: boolean, reload: boolean) {
@@ -424,20 +603,23 @@ export class ItemEditor {
       try {
         this.flushChanges()
         // Text the person typed that was not reported yet goes to the app before the page takes other text.
-        if (this.generation) {
-          const previous = this.snapshot()
-          if (previous.text !== this.reported)
-            this.events.changed(previous.text, previous.generation)
-        }
+        if (this.generation) this.report(this.snapshot().text)
         const input = { documentId, generation, format: 'md' as const, text }
         if (reload) this.engine.reloadDocument(input)
         else this.engine.loadDocument(input)
         this.engine.setEditable(editable)
+        if (this.generation) {
+          this.replaced.set(this.generation, { text: this.reported, sequence: this.sequence })
+          for (const kept of this.replaced.keys())
+            if (kept <= this.generation - replacedKept) this.replaced.delete(kept)
+        }
         this.generation = generation
         this.known = text
         this.reported = text
+        this.sequence = 0
         this.original = text
         if (!reload) window.scrollTo(0, 0)
+        this.sendOutline()
       } catch (error) {
         if (
           error instanceof InkKitError &&
@@ -475,15 +657,23 @@ export class ItemEditor {
     return snapshot.text === this.original ? null : snapshot.text
   }
 
-  /** The text not yet reported, with the showing it was typed into, or null when the app already has it. */
-  flush(expected = this.generation): HandedOver | null {
+  /** Replaces the whole text as one step the person can undo, as an edit does. For tests. */
+  replaceSource(text: string, expected = this.generation): boolean {
+    return this.engine.replaceSource(text, expected)
+  }
+
+  /** The whole text, with the showing it was typed into, or null when the app holds it already: when nothing was typed
+   *  since the report the app last applied, numbered `sequence`. */
+  flush(expected = this.generation, sequence = this.sequence): HandedOver | null {
     // A later load or reload reported this generation's text before it replaced it.
     if (expected < this.generation) return null
     const { text, generation } = this.snapshot(expected)
     if (this.pendingChanged?.generation === expected) this.pendingChanged = undefined
-    if (text === this.reported) return null
-    this.reported = text
-    return { markdown: text, generation }
+    if (text !== this.reported) {
+      this.reported = text
+      this.sequence++
+    } else if (sequence === this.sequence) return null
+    return { markdown: text, generation, sequence: this.sequence }
   }
 
   focus() {
@@ -580,6 +770,7 @@ export class ItemEditor {
   }
 
   destroy() {
+    clearTimeout(this.outlineTimer)
     this.links.end()
     this.replacement++
     this.settingsRequest++

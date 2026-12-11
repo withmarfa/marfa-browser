@@ -1,3 +1,4 @@
+import BrowserCore
 import Foundation
 import Testing
 
@@ -22,7 +23,7 @@ struct EditorBridgeTests {
 
     @Test func everyMessageOfThePageDecodes() throws {
         let host = try entries("host")
-        #expect(host.count == 13)
+        #expect(host.count == 16)
         for (type, fields) in host {
             let body = fields.merging(["type": type]) { _, new in new }
             #expect(EditorMessage(body: body) != nil, "The message \(type) did not decode.")
@@ -36,7 +37,10 @@ struct EditorBridgeTests {
             return try #require(EditorMessage(body: body))
         }
         #expect(try message("ready") == .ready)
-        #expect(try message("changed") == .changed("x", generation: 1))
+        #expect(try message("changed") == .changed("x", generation: 1, sequence: 1))
+        #expect(
+            try message("spliced")
+                == .spliced(PageSplice(generation: 1, sequence: 1, start: 0, removed: 0, inserted: "x", length: 1)))
         #expect(try message("hiddenText") == .hiddenText("x"))
         #expect(try message("openLink") == .openLink("https://example.com"))
         #expect(
@@ -45,6 +49,9 @@ struct EditorBridgeTests {
         #expect(try message("copy") == .copy("x"))
         #expect(try message("titleChanged") == .titleChanged("x"))
         #expect(try message("titleVisibility") == .titleVisibility(true))
+        #expect(try message("outline") == .outline([MarkdownHeading(level: 1, text: "x")]))
+        #expect(try message("headingInView") == .headingInView(0))
+        #expect(EditorMessage(body: ["type": "headingInView", "index": NSNull()]) == .headingInView(nil))
         #expect(try message("filesLeftOut") == .filesLeftOut(.notAPicture))
         #expect(try message("picturesNotPlaced") == .picturesNotPlaced([PlacedPicture(reference: "x.png", alt: "x")]))
         #expect(
@@ -93,9 +100,10 @@ struct EditorBridgeTests {
         #expect(Set(answered) == ["flush", "insertPictures"], "Each answer the list gives is read by the app.")
         #expect(page["insertPictures"]?["answer"] as? Bool == true)
         let answer = page["flush"]?["answer"]
-        #expect(HandedOverText(page: answer) == HandedOverText(markdown: "x", generation: 1))
-        #expect(HandedOverText(page: ["markdown": "x"]) == nil)
-        #expect(HandedOverText(page: "x") == nil)
+        #expect(FlushAnswer(page: answer)?.text == HandedOverText(markdown: "x", generation: 1))
+        #expect(FlushAnswer(page: answer)?.sequence == 1)
+        #expect(FlushAnswer(page: ["markdown": "x", "generation": 1]) == nil)
+        #expect(FlushAnswer(page: "x") == nil)
     }
 
     @Test func aCallNamesItsFunctionAndItsArgumentsAndTakesTheValuesByName() throws {
@@ -107,9 +115,13 @@ struct EditorBridgeTests {
     }
 
     @Test func aMessageWithMissingFieldsOrAnUnknownTypeIsNotTaken() {
-        #expect(EditorMessage(body: ["type": "changed", "markdown": "x"]) == nil)
+        #expect(EditorMessage(body: ["type": "changed", "markdown": "x", "generation": 1]) == nil)
+        #expect(EditorMessage(body: ["type": "spliced", "generation": 1, "sequence": 1, "start": 0]) == nil)
         #expect(EditorMessage(body: ["type": "titleChanged"]) == nil)
         #expect(EditorMessage(body: ["type": "titleVisibility", "visible": "yes"]) == nil)
+        // A heading left out would move every one after it, so the outline is taken whole or not at all.
+        let outline: [[String: Any]] = [["level": 1, "text": "x"], ["level": 7, "text": "y"]]
+        #expect(EditorMessage(body: ["type": "outline", "headings": outline]) == nil)
         #expect(EditorMessage(body: ["type": "somethingNew"]) == nil)
         #expect(EditorMessage(body: "not a dictionary") == nil)
         #expect(ItemRequest(body: ["type": "resolve", "item": "x", "links": [["raw": "[[x]]"]]]) == nil)

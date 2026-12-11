@@ -39,6 +39,7 @@ struct EditorPane: View {
 
 private struct EditorContent: View {
     @Bindable var model: EditorModel
+    @Environment(\.outlineTarget) private var outlineTarget
     let heading: ItemHeadingLines
     let preferences: AppPreferences
     let unsavedText: UnsavedText
@@ -131,6 +132,9 @@ private struct EditorContent: View {
             }
         } scrolling: {
             EditorWebView(controller: model.controller)
+                // The panel's outline goes to headings only in the text that shows.
+                .onAppear { outlineTarget?.show(model.controller) }
+                .onDisappear { outlineTarget?.remove(model.controller) }
                 .overlay(alignment: .top) {
                     // `ItemHeading` always has a title, so a heading without one waits for the page's.
                     if !place.isDrawn, model.session.hasTitleField { headingStandIn }

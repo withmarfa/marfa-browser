@@ -617,7 +617,7 @@ final class EditorSession {
     ///   longer remembers goes to a file.
     func bodyEdited(_ markdown: String, generation: Int? = nil) {
         guard opened else { return }
-        // Text from the page arrives as a bridged string, which every comparison would read again in full: read it
+        // Text from the page can arrive as a bridged string, which every comparison would read again in full: read it
         // into the session's own bytes once.
         var markdown = markdown
         markdown.makeContiguousUTF8()

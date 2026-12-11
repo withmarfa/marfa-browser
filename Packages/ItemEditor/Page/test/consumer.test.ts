@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { expect, test, vi } from 'vitest'
 import { InkKitError, type InkKitEditor } from '@withmarfa/inkkit'
-import { askLinks, suggestItems } from '../src/bridge'
+import { askLinks, suggestItems, type TextReport } from '../src/bridge'
 import {
   ItemEditor,
   guardedCommand,
@@ -10,28 +10,57 @@ import {
   largestPaste,
   leftOut,
   linkRef,
+  outlinePause,
   wikiSuggest,
+  type OutlineHeading,
 } from '../src/editor'
 
+/** Each text the page reported, whole, with its showing. */
 type Changes = [string, number][]
 
 async function withEditor(
   source: string,
-  run: (editor: ItemEditor, changes: Changes) => void | Promise<void>,
+  run: (editor: ItemEditor, changes: Changes, outlines: OutlineHeading[][]) => void | Promise<void>,
 ) {
   const root = document.createElement('div')
   document.body.append(root)
   const changes: Changes = []
+  const outlines: OutlineHeading[][] = []
+  // The text of each showing as the app holds it, which each report changes as the app's does.
+  const held = new Map<number, string>()
+  const report = (report: TextReport) => {
+    let text: string
+    if (report.type === 'changed') text = report.markdown
+    else {
+      const before = held.get(report.generation) ?? ''
+      text =
+        before.slice(0, report.start) +
+        report.inserted +
+        before.slice(report.start + report.removed)
+      expect(text.length).toBe(report.length)
+    }
+    held.set(report.generation, text)
+    changes.push([text, report.generation])
+  }
   const editor = await ItemEditor.mount(root, {
-    changed: (text, generation) => changes.push([text, generation]),
+    changed: report,
     stateChanged() {},
     openLink() {},
     copy() {},
+    outline: (headings) => outlines.push(headings),
+    headingInView() {},
   })
+  for (const name of ['load', 'reload'] as const) {
+    const replace = editor[name].bind(editor)
+    editor[name] = (text, generation, editable) => {
+      held.set(generation, text)
+      replace(text, generation, editable)
+    }
+  }
   editor.setItem('note')
   editor.load(source, 1)
   try {
-    await run(editor, changes)
+    await run(editor, changes, outlines)
   } finally {
     await editor.destroy()
     root.remove()
@@ -101,7 +130,7 @@ test('a flush of a generation the page has reloaded past hands back nothing, sin
 test('explicit flush returns a pending edit without a later duplicate report', async () =>
   withEditor('Milk\n', async (editor, changes) => {
     editor.format('taskList')
-    expect(editor.flush(1)).toEqual({ markdown: '- [ ] Milk\n', generation: 1 })
+    expect(editor.flush(1)).toEqual({ markdown: '- [ ] Milk\n', generation: 1, sequence: 1 })
     await Promise.resolve()
     expect(changes).toEqual([])
     expect(editor.flush(1)).toBeNull()
@@ -111,7 +140,7 @@ test('a flush hands over the number of the showing its text was typed into', asy
   withEditor('Milk\n', (editor) => {
     editor.reload('Bread\n', 4)
     editor.format('taskList')
-    expect(editor.flush(4)).toEqual({ markdown: '- [ ] Bread\n', generation: 4 })
+    expect(editor.flush(4)).toEqual({ markdown: '- [ ] Bread\n', generation: 4, sequence: 1 })
   }))
 
 test('text typed and not yet reported goes to the app before a load replaces it', async () =>
@@ -456,4 +485,56 @@ test('a link whose brackets touch more opening brackets stays exact source', asy
       expect(document.querySelectorAll('.inkkit-wiki-link'), inner).toHaveLength(0)
       expect(editor.snapshot().text).toBe(`[[${inner}]]\n`)
     })
+})
+
+test('the outline goes to the heading at its place, or to the first with its text once the text has moved', async () => {
+  await withEditor(
+    '# Plan\n\ntext\n\n## Days\n\none\n\n## **Days**\n\ntwo\n\n### Trams\n',
+    (editor) => {
+      const engine = engineOf(editor)
+      const shown = engine.textSnapshot(1).text
+      const caret = () => engine.textSnapshot(1).selection.from
+      // Two headings read "Days": the place chooses between them.
+      expect(editor.goToHeading(2, 'Days')).toBe(true)
+      expect(caret()).toBe(shown.lastIndexOf('Days'))
+      // A place that reads other text, as after a heading was added above, goes to the first with the text.
+      expect(editor.goToHeading(2, 'trams')).toBe(true)
+      expect(caret()).toBe(shown.indexOf('Trams'))
+      expect(editor.goToHeading(0, 'Gone')).toBe(false)
+      expect(caret()).toBe(shown.indexOf('Trams'))
+    },
+  )
+})
+
+test('the page tells the app its outline as it loads, then only after a pause in changes that changed it', async () => {
+  await withEditor(
+    '> ## Quoted\n\nSetext\n======\n\n- ## In a list\n\n# ==Key== `points`\n\n#\n\ntail\n',
+    (editor, _changes, outlines) => {
+      expect(outlines).toEqual([
+        [
+          { level: 2, text: 'Quoted' },
+          { level: 1, text: 'Setext' },
+          { level: 2, text: 'In a list' },
+          { level: 1, text: 'Key points' },
+          { level: 1, text: '' },
+        ],
+      ])
+      vi.useFakeTimers()
+      try {
+        // Typing that leaves the headings as they were tells the app nothing.
+        typeAtEnd(editor, 'more')
+        vi.advanceTimersByTime(outlinePause)
+        expect(outlines).toHaveLength(1)
+        editor.format('heading', 2)
+        typeAtEnd(editor, ' words')
+        vi.advanceTimersByTime(outlinePause - 1)
+        expect(outlines).toHaveLength(1)
+        vi.advanceTimersByTime(1)
+        expect(outlines).toHaveLength(2)
+        expect(outlines[1]?.at(-1)).toEqual({ level: 2, text: 'tailmore words' })
+      } finally {
+        vi.useRealTimers()
+      }
+    },
+  )
 })

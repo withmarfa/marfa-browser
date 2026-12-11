@@ -21,6 +21,10 @@ Add a field or a type here only in a pull request that says why more than one pa
   gives the reference the editor writes into the text.
 - `DroppedFilesAction` (`EnvironmentValues.addDroppedFiles`): a browser window's Add Files for files dropped on it. The
   editor hands on every drop of files except pictures it puts in the text.
+- `HeadingNavigating`, `PageOutline` and `OutlineTarget`: the editor registers with its item page's `OutlineTarget`
+  (the `outlineTarget` environment value) while its text shows. The panel's outline then lists the editor's own
+  headings (`PageOutline`), marks the one in view and goes to one by its place. It does so only for the item the
+  editor shows, and only once the editor has read its headings.
 - `ShellBackend`: what the browser window asks of the data layer beyond listings and documents: types, views and tags,
   item actions, deletes, making items (`ItemMaking`), adding files, search, files, card thumbnails, counts by type and
   the reads an item's page and panel make. `MarfaShellBackend` implements it.

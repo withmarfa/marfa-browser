@@ -72,7 +72,7 @@ struct ItemDetailTests {
         #expect(detail.isFavourite)
         #expect(detail.shownTags == ["later"])
         #expect(detail.properties.keys == ["status"])
-        #expect(detail.headings == ["One", "Two"])
+        #expect(detail.headings == [MarkdownHeading(level: 1, text: "One"), MarkdownHeading(level: 2, text: "Two")])
     }
 
     private func copyRig(

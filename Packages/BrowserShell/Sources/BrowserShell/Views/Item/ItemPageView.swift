@@ -43,6 +43,8 @@ struct ItemPageView: View {
     @State private var editorOpenFor: String?
     /// The item's title while its page has scrolled its heading out of view, which the bar then shows.
     @State private var scrolledTitle: String?
+    /// The editor the panel's outline goes to headings in.
+    @State private var outline = OutlineTarget()
 
     var body: some View {
         let status = watcher.status
@@ -253,6 +255,7 @@ struct ItemPageView: View {
                     if Self.showsEditor(for: itemID, inBin: inBin, editorOpenFor: editorOpenFor) {
                         context.panes.editor(itemID, heading(for: row).lines(titleCaret: context.titleCaret))
                             .id(itemID)
+                            .environment(\.outlineTarget, outline)
                             .onAppear { editorOpenFor = itemID }
                     } else if inBin {
                         BinnedItemText(
@@ -305,7 +308,8 @@ struct ItemPageView: View {
             ItemPanelContents(
                 row: row, lineage: ItemPageKind.lineage(of: row.type, in: context.types), types: context.types,
                 detail: read, fileFacts: facts, setTier: context.actions.setTier,
-                openItem: context.actions.openItem, editing: row.state == .trashed ? nil : context.editing,
+                openItem: context.actions.openItem, outline: outline,
+                editing: row.state == .trashed ? nil : context.editing,
                 reload: { [detail, reader = context.reader] in
                     await detail.reload(from: reader)
                 }, pickerShown: $tagPickerShown)

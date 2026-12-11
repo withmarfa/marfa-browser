@@ -27,6 +27,11 @@ window closing, a quit).
   into.** The session remembers the version each recent showing was based on. Text from a showing the page has since
   replaced is saved on that showing's version, so the Marfa merges it or keeps it as a copy and never writes it over
   the newer text.
+- **The page reports a change to the body, never the whole body, as typing goes** (`spliced`): what it replaced since
+  its last report of the showing, in UTF-16 code units, with the report's number and the new length. The app applies
+  it to its copy of that showing (`PageText`). A report out of turn, or one that does not fit the copy, never guesses:
+  the app takes no report of that showing until the page sends its whole text (`resendText`). A flush hands the whole
+  text over whenever the app does not hold the page's last report.
 - **`SaveOutcome.saved(version:)` is the version the write itself made.** The editor raises the version it bases its
   next save on only to that one, and takes up a later change it heard of meanwhile from `ItemDocument.updates()`. When
   the answer carries no version, the data layer gives the version the save was based on; the editor then reads the item,
@@ -153,6 +158,16 @@ The page is TypeScript over `@withmarfa/inkkit`, pinned exactly, in `Page/`. Its
 and fails when the committed file differs. `Page/bridge-messages.json` is the one list of what the page and the app
 say to each other, and both sides test against it.
 
+- **The panel's outline is the page's own** (`outline`, `PageOutline`): InkKit's headings, which count one in a quote,
+  a callout or a list item, a setext heading and an empty one, with their words as InkKit reads them. The page sends
+  them as the text loads, then after a pause in changes (`outlinePause`) only when they differ, never per keystroke.
+  While the page scrolls it sends, at most every tenth of a second and only on a change, the heading drawn above a line
+  a quarter of the way down, or above the bottom of the view at the end of the text (`headingInView`). The app forgets
+  both as the page locks or ends, so the panel offers a heading to go to only while the page takes input. A click
+  names the heading by its place and its text (`goToHeading`); when an edit the outline has not caught up with has
+  moved it, the page goes to the first heading that reads the same. The heading scrolls to the top with the caret at
+  its start, and InkKit opens a folded section the caret goes into. It is the heading in view until the page scrolls,
+  since one near the end of the text cannot reach the top.
 - **The open item follows the Editor settings, live** (`EditorTextSettings`, sent with the page's `setSettings`). The
   fonts, the size and the column's width are InkKit's styling tokens on the page's root, and change only how the text
   is drawn. So does the highlight's color from Appearance, the page's own `--marfa-highlight` on the root, because

@@ -17,15 +17,19 @@ const headingRoot = document.getElementById('heading')
 if (!headingRoot) throw new Error('heading missing')
 
 const editor = await ItemEditor.mount(root, {
-  changed(markdown, generation) {
-    postToHost({ type: 'changed', markdown, generation })
-  },
+  changed: postToHost,
   stateChanged(state) {
     postToHost({ type: 'state', ...state })
   },
   openLink,
   copy(text) {
     postToHost({ type: 'copy', text })
+  },
+  outline(headings) {
+    postToHost({ type: 'outline', headings })
+  },
+  headingInView(index) {
+    postToHost({ type: 'headingInView', index })
   },
 })
 
