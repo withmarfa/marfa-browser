@@ -144,7 +144,11 @@ final class PDFFind: PageFinding {
     private func select(_ index: Int) {
         current = index
         count = .found(current: index + 1, total: matches.count)
-        let match = matches[index]
+        // The selected match shows in the selection's color: a highlight would draw over it, and a selection draws in
+        // the color it carries.
+        view?.highlightedSelections = matches.enumerated().compactMap { $0.offset == index ? nil : $0.element }
+        let match = matches[index].copy() as? PDFSelection ?? matches[index]
+        match.color = nil
         view?.setCurrentSelection(match, animate: true)
         view?.go(to: match)
     }
