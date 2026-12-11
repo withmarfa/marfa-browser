@@ -191,7 +191,7 @@ private struct EditorContent: View {
         let notices = model.session.notices
         return PageColumn(column) {
             VStack(spacing: Spacing.step8) {
-                if model.find.isShown { findBar }
+                if model.find.isShown { findBar.transition(.motion(from: .top)) }
                 if let note = model.linkNote {
                     FloatingNotice(Text(note), edge: .top) { model.linkNote = nil }
                 }
