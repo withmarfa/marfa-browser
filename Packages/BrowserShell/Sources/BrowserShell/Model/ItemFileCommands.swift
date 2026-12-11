@@ -58,6 +58,8 @@ final class ItemFileCommands {
     @ObservationIgnored private var appsFound: (url: URL, apps: [FileApp])?
     /// The print operations running, each held until it ends so its copy can be removed.
     @ObservationIgnored private var printing: [ObjectIdentifier: PrintEnd] = [:]
+    /// The folder the last copy was saved in, where the next save panel opens.
+    @ObservationIgnored private var saveFolder: URL?
 
     init(window: Window = Window()) {
         self.window = window
@@ -158,9 +160,12 @@ final class ItemFileCommands {
 
     /// Asks where to save a copy of `file`, under its name, then puts the file's bytes there unchanged.
     ///
-    /// The save panel says when the name is taken and asks before it replaces anything.
+    /// The save panel says when the name is taken and asks before it replaces anything. It opens in the folder of the
+    /// last copy saved, or Downloads, as Mail's Save Attachment does; never in the folder the app chooser last showed,
+    /// which the panels share.
     func saveCopy(of file: ShownFile) {
         let panel = NSSavePanel()
+        panel.directoryURL = saveFolder ?? URL.downloadsDirectory
         panel.nameFieldStringValue = file.name
         panel.canCreateDirectories = true
         panel.isExtensionHidden = false
@@ -175,6 +180,7 @@ final class ItemFileCommands {
             guard let copy = await copy(of: file) else { return }
             do {
                 try await FilePlacing.place(copy, at: destination)
+                saveFolder = destination.deletingLastPathComponent()
             } catch {
                 window.tellProblem(ItemWords.cantSaveCopy)
             }

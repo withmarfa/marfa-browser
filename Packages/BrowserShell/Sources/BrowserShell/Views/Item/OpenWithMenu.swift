@@ -14,42 +14,56 @@ struct OpenWithMenu: View {
     var otherShortcut: KeyboardShortcut?
 
     var body: some View {
-        Menu {
-            if let file, let commands {
-                let apps = commands.apps(for: file)
-                ForEach(apps) { app in
-                    Button {
-                        commands.open(file, with: app.url)
-                    } label: {
-                        Label {
-                            Text(verbatim: app.isDefault ? ItemWords.defaultApp(app.name) : app.name)
-                        } icon: {
-                            Image(nsImage: app.icon)
-                        }
-                    }
-                    // An app's icon names the app, as Finder's Open With shows it, whatever the menu style.
-                    .labelStyle(.titleAndIcon)
-                    if app.isDefault, apps.count > 1 { Divider() }
-                }
-                if !apps.isEmpty { Divider() }
-                Button {
-                    commands.chooseApp(for: file)
-                } label: {
-                    Text(verbatim: ItemWords.otherApp)
-                }
-                .keyboardShortcut(otherShortcut)
+        if let file, let commands {
+            menu(file, commands)
+        } else {
+            // A menu bar's submenu stays enabled whatever SwiftUI's `disabled` says, so a dimmed item stands in for it.
+            Button {
+            } label: {
+                label
             }
-        } label: {
-            if let symbol {
-                Label {
-                    Text(verbatim: ItemWords.openWithMenu)
-                } icon: {
-                    Image(symbol: symbol)
-                }
-            } else {
-                Text(verbatim: ItemWords.openWithMenu)
-            }
+            .disabled(true)
         }
-        .disabled(file == nil || commands == nil)
+    }
+
+    private func menu(_ file: ShownFile, _ commands: ItemFileCommands) -> some View {
+        Menu {
+            let apps = commands.apps(for: file)
+            ForEach(apps) { app in
+                Button {
+                    commands.open(file, with: app.url)
+                } label: {
+                    Label {
+                        Text(verbatim: app.isDefault ? ItemWords.defaultApp(app.name) : app.name)
+                    } icon: {
+                        Image(nsImage: app.icon)
+                    }
+                }
+                // An app's icon names the app, as Finder's Open With shows it, whatever the menu style.
+                .labelStyle(.titleAndIcon)
+                if app.isDefault, apps.count > 1 { Divider() }
+            }
+            if !apps.isEmpty { Divider() }
+            Button {
+                commands.chooseApp(for: file)
+            } label: {
+                Text(verbatim: ItemWords.otherApp)
+            }
+            .keyboardShortcut(otherShortcut)
+        } label: {
+            label
+        }
+    }
+
+    @ViewBuilder private var label: some View {
+        if let symbol {
+            Label {
+                Text(verbatim: ItemWords.openWithMenu)
+            } icon: {
+                Image(symbol: symbol)
+            }
+        } else {
+            Text(verbatim: ItemWords.openWithMenu)
+        }
     }
 }
