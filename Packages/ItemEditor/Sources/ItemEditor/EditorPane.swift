@@ -172,10 +172,10 @@ private struct EditorContent: View {
     private var findBar: some View {
         let find = model.find
         return FindBar(
-            query: Bindable(find).query, count: find.count, focusRequest: find.focusRequests,
-            next: find.findNext, previous: find.findPrevious, close: { find.close() }
+            query: Bindable(find).query, count: find.count, focusRequest: find.focusRequests, next: find.findNext,
+            previous: find.findPrevious, close: { find.close() }
         )
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+        .onGeometryChange(for: CGFloat.self, of: \.size.height) { height in
             // The bar sits a gap below the page's top, and a match find selects stays a gap below the bar.
             model.controller.setTopInset(Double(height + Spacing.step8 * 2))
         }

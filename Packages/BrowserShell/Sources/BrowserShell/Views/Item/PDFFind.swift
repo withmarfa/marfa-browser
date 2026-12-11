@@ -104,8 +104,8 @@ final class PDFFind: PageFinding {
         isShown = true
         guard searched == query else { return search(stepping: offset) }
         guard !matches.isEmpty else { return }
-        let index = current.map { ($0 + offset + matches.count) % matches.count } ?? (offset > 0 ? 0 : matches.count - 1)
-        select(index)
+        let count = matches.count
+        select(current.map { ($0 + offset + count) % count } ?? (offset > 0 ? 0 : count - 1))
     }
 
     /// Searches for the words in the field and selects the first match from the page that shows, or with `stepping`

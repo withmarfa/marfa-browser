@@ -412,8 +412,9 @@ public final class EditorPageController: NSObject, EditorPageDriving {
 
     // MARK: Find
 
-    /// Finds `query` in the page: the first match at or after the selection, or with `direction` the next or previous
-    /// one. Find selects and highlights only, so it runs on a read-only or locked page too.
+    /// Finds `query` in the page: the first match at or after the selection, or the next or previous one.
+    ///
+    /// Find selects and highlights only, so it runs on a read-only or locked page too.
     ///
     /// The page runs one find at a time. New words replace the finds still waiting, since each searches the whole text
     /// and only the newest words matter, so typing in the find bar never queues a search of a long text per key.
