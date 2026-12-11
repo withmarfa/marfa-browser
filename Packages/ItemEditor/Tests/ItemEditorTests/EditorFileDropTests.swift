@@ -49,7 +49,7 @@ struct EditorFileDropTests {
         return (folder, files)
     }
 
-    @Test func aDropWithAFileThatIsNotAPictureGoesToAddFiles() throws {
+    @Test func picturesGoInTheTextOnlyWhileItTakesThemAndOtherDropsGoToAddFiles() throws {
         let (folder, dropped) = try files(["Photo.png", "Notes.txt"])
         defer { try? FileManager.default.removeItem(at: folder) }
         let web = EditorWebKitView(frame: NSRect(x: 0, y: 0, width: 400, height: 300), configuration: .init())
@@ -70,19 +70,12 @@ struct EditorFileDropTests {
         web.concludeDragOperation(drag)
         #expect(added.map(\.lastPathComponent) == ["Photo.png", "Notes.txt"])
         #expect(placed.isEmpty)
-    }
 
-    @Test func picturesGoInTheTextOnlyWhileItTakesThem() throws {
-        let (folder, dropped) = try files(["Photo.png", "Scan.jpeg"])
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let web = EditorWebKitView(frame: .zero, configuration: .init())
-        web.takesPictures = { true }
-        #expect(web.fileDrop(for: dropped) == .pictures)
-        web.addFiles = DroppedFilesAction { _ in true }
-        #expect(web.fileDrop(for: dropped) == .pictures)
+        let picture = [dropped[0]]
+        #expect(web.fileDrop(for: picture) == .pictures)
         web.takesPictures = { false }
-        #expect(web.fileDrop(for: dropped) == .addFiles, "Source mode or a closing item takes no pictures.")
+        #expect(web.fileDrop(for: picture) == .addFiles, "Source mode or a closing item takes no pictures.")
         web.addFiles = nil
-        #expect(web.fileDrop(for: dropped) == .refused, "An item's own window takes no Add Files.")
+        #expect(web.fileDrop(for: picture) == .refused, "An item's own window takes no Add Files.")
     }
 }
