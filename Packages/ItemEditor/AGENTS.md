@@ -154,9 +154,9 @@ and fails when the committed file differs. `Page/bridge-messages.json` is the on
 say to each other, and both sides test against it.
 
 - **The panel's outline goes to a heading by its place among the headings and its text** (`goToHeading`). The panel
-  reads the headings from the item as last read, the page holds the text as typed, so where the heading at that place reads
-  otherwise the page goes to the first that reads the same, and where none does, nowhere. The heading scrolls to the
-  top with the caret at its start; InkKit opens a folded section the caret goes into. The panel does not show which
+  reads the headings from the item as last read, and the page holds the text as typed, so when the heading at that place
+  reads otherwise, the page goes to the first that reads the same, and when none does, nowhere. The heading scrolls to
+  the top with the caret at its start; InkKit opens a folded section the caret goes into. The panel does not show which
   heading is in view: that would need a second message from the page as it scrolls.
 - **The open item follows the Editor settings, live** (`EditorTextSettings`, sent with the page's `setSettings`). The
   fonts, the size and the column's width are InkKit's styling tokens on the page's root, and change only how the text
