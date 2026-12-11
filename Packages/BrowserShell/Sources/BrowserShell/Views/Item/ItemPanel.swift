@@ -125,8 +125,12 @@ struct ItemPanelContents: View {
 
     static func label(of kind: LinkKind) -> Text {
         switch kind {
+        case .parent: Text(DesignWords.parent)
+        case .children: Text(DesignWords.children)
         case .inCollection: Text(DesignWords.inCollection)
+        case .contents: Text(DesignWords.contents)
         case .inFolder: Text(DesignWords.inFolder)
+        case .inThread: Text(DesignWords.inThread)
         case .attachedTo: Text(DesignWords.attachedTo)
         case .attachments: Text(DesignWords.attachments)
         case .references: Text(DesignWords.references)

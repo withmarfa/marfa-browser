@@ -55,7 +55,22 @@ final class ShellSheets {
     /// Leaving a new item's page while its Add runs, which waits for the Add to finish.
     @ObservationIgnored var newItemLeaveAfterAdd: NewItemLeave?
     /// The files chosen or dropped, while the dialog that adds them shows.
-    var addingFiles: AddFilesModel?
+    ///
+    /// While it shows, the dialog is work a quit waits for (``UnsavedText/registerWork(_:outOfTime:finish:)``): a quit
+    /// waits for files being added, and stops with why while files chosen are not added.
+    var addingFiles: AddFilesModel? {
+        didSet {
+            guard addingFiles !== oldValue else { return }
+            if let filesUnderWay { services.unsavedText.unregister(filesUnderWay) }
+            filesUnderWay = addingFiles.map { dialog in
+                services.unsavedText.registerWork(Words.addFilesWork, outOfTime: Words.filesStillAdding) {
+                    [weak dialog] in
+                    await dialog?.finished() ?? .nothingToSave
+                }
+            }
+        }
+    }
+    @ObservationIgnored private var filesUnderWay: UnsavedText.Registration?
     /// Whether the file chooser for Add Files shows.
     var isChoosingFiles = false
     /// The name or Change Type sheet that shows, which a dismissal the person chooses cancels.
@@ -65,6 +80,10 @@ final class ShellSheets {
         self.marfa = marfa
         self.page = page
         self.window = window
+    }
+
+    isolated deinit {
+        if let filesUnderWay { services.unsavedText.unregister(filesUnderWay) }
     }
 
     var backend: any ShellBackend { marfa.backend }

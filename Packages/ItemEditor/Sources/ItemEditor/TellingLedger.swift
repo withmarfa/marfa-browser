@@ -24,6 +24,8 @@ struct Seen: Hashable, Sendable {
 /// Text that never went to the item, kept in a file the session never removes.
 struct Filed: Hashable, Sendable {
     let id: UUID
+    /// The part the text was typed in.
+    let part: EditorPart
     let text: String
     let reason: String
     /// `nil` while writing the file fails.
@@ -57,9 +59,9 @@ struct TellingLedger: Hashable, Sendable {
 
     // MARK: Filed text
 
-    /// Text that is not the item's went to `file`, or to none when writing it failed.
-    mutating func file(_ text: String, reason: String, at file: URL?, id: UUID = UUID()) {
-        filed.append(Filed(id: id, text: text, reason: reason, file: file))
+    /// Text of `part` that is not the item's went to `file`, or to none when writing it failed.
+    mutating func file(_ text: String, of part: EditorPart, reason: String, at file: URL?, id: UUID = UUID()) {
+        filed.append(Filed(id: id, part: part, text: text, reason: reason, file: file))
     }
 
     /// Filed text whose file was missing went to `file`.

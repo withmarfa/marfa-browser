@@ -121,6 +121,8 @@ struct DeleteProgressSheet: View {
         .padding(Spacing.step24)
         .scaledFrame(width: PartSize.emptyDetail)
         .interactiveDismissDisabled()
+        // The quit waits for the delete instead (`DeleteFlow.isDeleting`), so the sheet never refuses it.
+        .presentationPreventsAppTermination(false)
         .onAppear { deletes.progressSheetAppeared() }
     }
 }

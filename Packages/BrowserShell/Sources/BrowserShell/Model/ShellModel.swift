@@ -95,7 +95,8 @@ final class ShellModel {
         let page = PageModel(marfa: marfa, window: Self.pageWindow(reference))
         self.page = page
         sheets = ShellSheets(marfa: marfa, page: page, window: Self.sheetsWindow(reference))
-        deletes = DeleteFlow(backend: marfa.backend, window: Self.deleteWindow(reference))
+        deletes = DeleteFlow(
+            backend: marfa.backend, window: Self.deleteWindow(reference), unsaved: marfa.services.unsavedText)
         quickLook = QuickLook(window: Self.quickLookWindow(reference))
         fileCommands = ItemFileCommands(window: Self.fileCommandsWindow(reference))
         self.marfa = marfa

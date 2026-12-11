@@ -3,9 +3,11 @@ import Foundation
 /// Decides a quit, in the order that keeps the person's text.
 ///
 /// A quit asks first about work under way on this Mac's programs, then stops a running sign-out and asks every text
-/// field to save, then, when a field could not keep its text, asks whether to quit anyway. Once the quit goes ahead it
-/// stops that work and returns only after it has ended. Don't Quit at either question ends the quit with the work still
-/// running and nothing acknowledged; Quit Anyway acknowledges what the question listed (``UnsavedText/wentAhead()``).
+/// field to save while it waits for the work under way in the windows
+/// (``UnsavedText/registerWork(_:outOfTime:finish:)``), then, when a field could not keep its text or work did not
+/// finish, asks whether to quit anyway. Once the quit goes ahead it stops that work and returns only after it has
+/// ended. Don't Quit at either question ends the quit with the work still running and nothing acknowledged; Quit Anyway
+/// acknowledges what the question listed (``UnsavedText/wentAhead()``).
 ///
 /// It cannot be made without everything it needs, so no quit is ever decided without the text fields. It names no
 /// feature package's types: the app passes the sign-outs and the programs in as closures.
@@ -59,7 +61,8 @@ public final class QuitDecision {
     ///   - flush: Stops a running sign-out, then asks every text field in `text` to save, within its time limit.
     ///   - signOutIsRunning: Whether a sign-out is running, which makes a quit the app did not start ask first.
     ///   - work: The work on this Mac's programs.
-    ///   - askQuitAnyway: Shows the person which text could not be kept, and answers `true` for Quit Anyway.
+    ///   - askQuitAnyway: Shows the person which text could not be kept and which work did not finish, and answers
+    ///     `true` for Quit Anyway.
     public init(
         text: UnsavedText, flush: @escaping @MainActor () async -> FlushReport,
         signOutIsRunning: @escaping @MainActor () -> Bool, work: Work,
@@ -85,8 +88,9 @@ public final class QuitDecision {
 
     /// Decides the quit, and answers whether the app quits.
     ///
-    /// It asks about the work on this Mac's programs, saves the text, asks whether to quit anyway when some could not
-    /// be kept, and once the quit goes ahead stops the work.
+    /// It asks about the work on this Mac's programs, saves the text while it waits for the work in the windows, asks
+    /// whether to quit anyway when some text could not be kept or some work did not finish, and once the quit goes
+    /// ahead stops the programs' work.
     ///
     /// A quit that stops tells every field and every asker (``UnsavedText/quitStopped()``). A call while a quit is
     /// deciding answers `false` and changes nothing, so it never stops the quit under way.
@@ -98,7 +102,9 @@ public final class QuitDecision {
             text.quitStopped()
             return false
         }
-        let report = await flush()
+        async let unfinished = text.finishWork()
+        var report = await flush()
+        report.unfinished = await unfinished
         if !report.canProceed {
             guard await askQuitAnyway(report) else {
                 text.quitStopped()
@@ -115,7 +121,7 @@ public final class QuitDecision {
     public func unstartedQuit() -> UnstartedQuit {
         if isDeciding { return .cancel }
         if isDecided { return .now }
-        guard text.count > 0 || signOutIsRunning() || work.isUnderWay() else { return .now }
+        guard text.count > 0 || text.hasWork || signOutIsRunning() || work.isUnderWay() else { return .now }
         guard text.quitStarted() else { return .cancel }
         return .later
     }

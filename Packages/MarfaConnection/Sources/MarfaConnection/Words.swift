@@ -107,6 +107,7 @@ enum Words: String, CaseIterable, Sendable {
     case saveKeptItsOwn = "save.keptItsOwn"
     case saveKeyChanging = "save.keyChanging"
     case saveNoAnswer = "save.noAnswer"
+    case saveNoTitleField = "save.noTitleField"
     case saveNotHereYet = "save.notHereYet"
     case saveTooLarge = "save.tooLarge"
 

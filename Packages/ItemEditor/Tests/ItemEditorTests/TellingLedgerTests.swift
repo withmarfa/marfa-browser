@@ -107,7 +107,7 @@ struct TellingLedgerTests {
     @Test func filedTextGoesOnceThePersonAcknowledgesIt() {
         var ledger = TellingLedger()
         let id = UUID()
-        ledger.file("Late", reason: "Closed.", at: nil, id: id)
+        ledger.file("Late", of: .body, reason: "Closed.", at: nil, id: id)
         #expect(ledger.filed.map(\.file) == [nil])
         ledger.refiled(id, at: file)
         #expect(ledger.filed.map(\.file) == [file])

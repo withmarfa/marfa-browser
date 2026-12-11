@@ -290,8 +290,8 @@ final class AppRoot {
     /// delegate's later reply never ended, and it took every quit after it.
     ///
     /// `terminate(_:)` runs from a timer set once the run loop is about to wait, after the windows have drawn with
-    /// `quitting`. When it returns, something stopped the quit before the delegate was asked, such as the delete
-    /// progress sheet. A quit asked for while one is under way starts nothing, and `answer` hears the first quit's
+    /// `quitting`. When it returns, something stopped the quit before the delegate was asked, such as a sheet that
+    /// refuses it. A quit asked for while one is under way starts nothing, and `answer` hears the first quit's
     /// decision.
     ///
     /// - Parameter answer: Told once whether the app quits: no at Don't Quit or when `terminate(_:)` returns, and yes

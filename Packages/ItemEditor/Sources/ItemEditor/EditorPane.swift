@@ -110,8 +110,8 @@ private struct EditorContent: View {
     /// What the page draws of the heading, from the lines the shell chose.
     private var pageHeading: EditorHeading {
         EditorHeading(
-            placeholder: String(localized: "Title", bundle: .module), lines: heading, topInset: Double(headingTop),
-            checksSpelling: preferences.checksSpelling)
+            hasTitle: model.session.hasTitleField, placeholder: String(localized: "Title", bundle: .module),
+            lines: heading, topInset: Double(headingTop), checksSpelling: preferences.checksSpelling)
     }
 
     /// The page draws the heading and the text in one column and scrolls them as one.
@@ -132,14 +132,15 @@ private struct EditorContent: View {
         } scrolling: {
             EditorWebView(controller: model.controller)
                 .overlay(alignment: .top) {
-                    if !place.isDrawn { headingStandIn }
+                    // `ItemHeading` always has a title, so a heading without one waits for the page's.
+                    if !place.isDrawn, model.session.hasTitleField { headingStandIn }
                 }
         }
         .bottomBar {
             FormattingBar(controller: model.controller, preferences: preferences)
                 .disabled(model.leaving)
         }
-        .scrolledItemTitle(place.titleIsVisible ? nil : model.session.title)
+        .scrolledItemTitle(place.titleIsVisible || !model.session.hasTitleField ? nil : model.session.title)
         .onChange(of: pageHeading, initial: true) { _, heading in model.controller.apply(heading) }
         .onChange(of: heading.titleCaret, initial: true) { _, caret in
             if let caret { model.controller.takeKeyboardInTitle(at: caret) }

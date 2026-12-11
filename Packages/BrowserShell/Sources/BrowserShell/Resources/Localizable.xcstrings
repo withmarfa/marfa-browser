@@ -23,6 +23,17 @@
         }
       }
     },
+    "%lld files you chose haven’t been added." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld files you chose haven’t been added."
+          }
+        }
+      }
+    },
     "%lld items archived." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -100,6 +111,17 @@
         }
       }
     },
+    "1 file you chose hasn’t been added." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 file you chose hasn’t been added."
+          }
+        }
+      }
+    },
     "A collection gathers the items you choose, of any type." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -118,6 +140,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A view keeps a list’s filters and order. Filter any list, then choose Save as View."
+          }
+        }
+      }
+    },
+    "Add Files" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Files"
           }
         }
       }
@@ -375,6 +408,50 @@
         }
       }
     },
+    "Deleting items permanently" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deleting items permanently"
+          }
+        }
+      }
+    },
+    "Deleting the collection" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deleting the collection"
+          }
+        }
+      }
+    },
+    "Deleting the view" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deleting the view"
+          }
+        }
+      }
+    },
+    "Emptying the Bin" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Emptying the Bin"
+          }
+        }
+      }
+    },
     "File" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -393,6 +470,72 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "File text"
+          }
+        }
+      }
+    },
+    "Files are still being added. If you quit, some may not be added." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Files are still being added. If you quit, some may not be added."
+          }
+        }
+      }
+    },
+    "It’s still running. If you quit, some items may not be deleted." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It’s still running. If you quit, some items may not be deleted."
+          }
+        }
+      }
+    },
+    "It’s still running. If you quit, some items may not be moved." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It’s still running. If you quit, some items may not be moved."
+          }
+        }
+      }
+    },
+    "It’s still running. If you quit, some items may stay in the Bin." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It’s still running. If you quit, some items may stay in the Bin."
+          }
+        }
+      }
+    },
+    "It’s still running. If you quit, some of its items may not be moved." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It’s still running. If you quit, some of its items may not be moved."
+          }
+        }
+      }
+    },
+    "It’s still running. If you quit, the view may not be deleted." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It’s still running. If you quit, the view may not be deleted."
           }
         }
       }
@@ -657,6 +800,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Moved to the Feed."
+          }
+        }
+      }
+    },
+    "Moving items to the Bin" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moving items to the Bin"
           }
         }
       }
