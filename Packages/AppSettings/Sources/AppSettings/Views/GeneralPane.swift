@@ -15,10 +15,10 @@ struct GeneralPane: View {
                 SettingsRow(title: AppVersion.line(), note: updates?.availableVersion.map { Words.versionReady($0) }) {
                     if let updates {
                         HStack(spacing: Spacing.step8) {
-                            SettingsButton(Words.checkForUpdates) { updates.checkForUpdates() }
+                            SettingsButton(Words.checkForUpdates.string) { updates.checkForUpdates() }
                                 .disabled(!updates.canCheckForUpdates)
                             if updates.availableVersion != nil {
-                                SettingsButton(Words.update, isProminent: true) { updates.checkForUpdates() }
+                                SettingsButton(Words.update.string, isProminent: true) { updates.checkForUpdates() }
                                     .disabled(!updates.canCheckForUpdates)
                             }
                         }
@@ -26,24 +26,27 @@ struct GeneralPane: View {
                 }
                 if let updates {
                     SettingsToggleRow(
-                        title: Words.updateAutomatically, note: Words.updateAutomaticallyNote,
+                        title: Words.updateAutomatically.string, note: Words.updateAutomaticallyNote.string,
                         isOn: updatesAutomatically(updates))
                     SettingsToggleRow(
-                        title: Words.betaVersions, note: Words.betaVersionsNote, isOn: betaVersions(updates))
+                        title: Words.betaVersions.string, note: Words.betaVersionsNote.string,
+                        isOn: betaVersions(updates))
                 }
             }
-            SettingsSection(title: Words.opening) {
+            SettingsSection(title: Words.opening.string) {
                 SettingsPopUpRow(
-                    title: Words.startWith, selection: $preferences.startingPlace, choices: StartingPlace.allCases,
+                    title: Words.startWith.string, selection: $preferences.startingPlace,
+                    choices: StartingPlace.allCases,
                     name: \.title)
                 SettingsPopUpRow(
-                    title: Words.openAnItem, selection: $preferences.itemOpening, choices: ItemOpening.choices,
+                    title: Words.openAnItem.string, selection: $preferences.itemOpening, choices: ItemOpening.choices,
                     name: \.title)
                 OpenLinksRow(model: links)
             }
-            SettingsSection(title: Words.privacy) {
+            SettingsSection(title: Words.privacy.string) {
                 SettingsPopUpRow(
-                    title: Words.loadPictures, note: Words.loadPicturesNote, selection: $preferences.webPictures,
+                    title: Words.loadPictures.string, note: Words.loadPicturesNote.string,
+                    selection: $preferences.webPictures,
                     choices: WebPictureLoading.allCases, name: \.title)
             }
         }

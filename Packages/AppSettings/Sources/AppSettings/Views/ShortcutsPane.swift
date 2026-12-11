@@ -26,16 +26,16 @@ struct ShortcutsPane: View {
             SettingsSearchField(text: $query, prompt: DesignWords.search.string)
                 .scaledFrame(width: ControlWidth.choice)
         } foot: {
-            SettingsButton(Words.restoreDefaults) { confirmsRestore = true }
+            SettingsButton(Words.restoreDefaults.string) { confirmsRestore = true }
                 .disabled(!store.hasChanges)
         } content: {
             if actions.isEmpty && sections.isEmpty {
-                EmptyState(Text(Words.noResults))
+                EmptyState(Text(Words.noResults.string))
                     .frame(maxWidth: .infinity)
                     .scaledFrame(minHeight: Metrics.windowHeight / 2)
             }
             if !actions.isEmpty {
-                SettingsSection(title: Words.anywhereTitle, caption: Words.anywhereNote) {
+                SettingsSection(title: Words.anywhereTitle.string, caption: Words.anywhereNote.string) {
                     ForEach(actions) { action in
                         ShortcutRow(recording: recording, slot: .anywhere(action))
                     }
@@ -50,14 +50,14 @@ struct ShortcutsPane: View {
             }
         }
         .onDisappear { recording.stop() }
-        .alert(Words.restoreTitle, isPresented: $confirmsRestore) {
-            Button(Words.restoreDefaults) {
+        .alert(Words.restoreTitle.string, isPresented: $confirmsRestore) {
+            Button(Words.restoreDefaults.string) {
                 recording.stop()
                 store.restoreDefaults()
             }
-            Button(Words.cancel, role: .cancel) {}
+            Button(Words.cancel.string, role: .cancel) {}
         } message: {
-            Text(Words.restoreMessage)
+            Text(Words.restoreMessage.string)
         }
         // A quit answers Cancel here rather than being refused without a word.
         .dialogPreventsAppTermination(false)
@@ -70,8 +70,8 @@ struct ShortcutsPane: View {
             },
             presenting: recording.notice
         ) { _ in
-            Button(Words.replace) { recording.confirmReplace() }
-            Button(Words.cancel, role: .cancel) {}
+            Button(Words.replace.string) { recording.confirmReplace() }
+            Button(Words.cancel.string, role: .cancel) {}
         } message: { notice in
             Text(notice.message)
         }

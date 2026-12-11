@@ -16,9 +16,9 @@ public enum AnywhereShortcut: String, CaseIterable, Hashable, Sendable, Identifi
     /// The row's name in the Shortcuts pane.
     public var title: String {
         switch self {
-        case .showApp: Words.anywhereShowApp
-        case .searchItems: Words.anywhereSearchItems
-        case .quickAdd: Words.anywhereQuickAdd
+        case .showApp: Words.anywhereShowApp.string
+        case .searchItems: Words.anywhereSearchItems.string
+        case .quickAdd: Words.anywhereQuickAdd.string
         }
     }
 }

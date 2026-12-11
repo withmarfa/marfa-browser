@@ -18,17 +18,17 @@ public enum ItemLinkRefusal: Hashable, Sendable {
     /// The copy was still opening when the wait ran out.
     case stillOpening
 
-    public var title: String { Words.cannotOpen }
+    public var title: String { Words.cannotOpen.string }
 
     public var message: String {
         switch self {
-        case .notSignedIn: Words.notSignedIn
-        case .couldNotOpen: Words.couldNotOpen
-        case .otherMarfa: Words.otherMarfa
-        case .notFound: Words.notFound
-        case .inBin: Words.inBin
+        case .notSignedIn: Words.notSignedIn.string
+        case .couldNotOpen: Words.couldNotOpen.string
+        case .otherMarfa: Words.otherMarfa.string
+        case .notFound: Words.notFound.string
+        case .inBin: Words.inBin.string
         case .couldNotRead(let reason): Words.couldNotRead(reason: reason)
-        case .stillOpening: Words.stillOpening
+        case .stillOpening: Words.stillOpening.string
         }
     }
 }

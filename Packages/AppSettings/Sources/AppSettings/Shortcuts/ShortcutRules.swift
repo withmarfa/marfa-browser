@@ -26,18 +26,18 @@ enum ReservedShortcut: CaseIterable, Sendable {
     /// What the Mac uses the shortcut for, to finish "The Mac uses ⌘Q to …".
     var purpose: String {
         switch self {
-        case .quit: Words.purposeQuit
-        case .hide: Words.purposeHide
-        case .hideOthers: Words.purposeHideOthers
-        case .minimise: Words.purposeMinimise
-        case .closeWindow: Words.purposeCloseWindow
-        case .settings: Words.purposeSettings
-        case .undo: Words.purposeUndo
-        case .redo: Words.purposeRedo
-        case .cut: Words.purposeCut
-        case .copy: Words.purposeCopy
-        case .paste: Words.purposePaste
-        case .selectAll: Words.purposeSelectAll
+        case .quit: Words.purposeQuit.string
+        case .hide: Words.purposeHide.string
+        case .hideOthers: Words.purposeHideOthers.string
+        case .minimise: Words.purposeMinimise.string
+        case .closeWindow: Words.purposeCloseWindow.string
+        case .settings: Words.purposeSettings.string
+        case .undo: Words.purposeUndo.string
+        case .redo: Words.purposeRedo.string
+        case .cut: Words.purposeCut.string
+        case .copy: Words.purposeCopy.string
+        case .paste: Words.purposePaste.string
+        case .selectAll: Words.purposeSelectAll.string
         }
     }
 
@@ -93,7 +93,7 @@ enum ShortcutRules {
         case "\u{F728}": return "⌦"
         case "\r": return "↩"
         case "\t": return "⇥"
-        case " ": return Words.spaceKey
+        case " ": return Words.spaceKey.string
         case "\u{F700}": return "↑"
         case "\u{F701}": return "↓"
         case "\u{F702}": return "←"

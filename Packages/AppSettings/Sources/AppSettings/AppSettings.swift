@@ -20,12 +20,12 @@ enum SettingsPane: String, CaseIterable, Hashable {
 
     var title: String {
         switch self {
-        case .general: Words.general
-        case .account: Words.account
-        case .appearance: Words.appearance
-        case .editor: Words.editor
-        case .search: Words.search
-        case .shortcuts: Words.shortcuts
+        case .general: Words.general.string
+        case .account: Words.account.string
+        case .appearance: Words.appearance.string
+        case .editor: Words.editor.string
+        case .search: Words.search.string
+        case .shortcuts: Words.shortcuts.string
         }
     }
 
@@ -349,9 +349,9 @@ private struct SidebarWidth: NSViewRepresentable {
 extension AppTheme {
     var title: String {
         switch self {
-        case .system: Words.themeAuto
-        case .light: Words.themeLight
-        case .dark: Words.themeDark
+        case .system: Words.themeAuto.string
+        case .light: Words.themeLight.string
+        case .dark: Words.themeDark.string
         }
     }
 }
@@ -359,9 +359,9 @@ extension AppTheme {
 extension ItemOpening {
     var title: String {
         switch self {
-        case .fullPane: Words.fullPane
-        case .besideList: Words.besideList
-        case .ownWindow: Words.newWindow
+        case .fullPane: Words.fullPane.string
+        case .besideList: Words.besideList.string
+        case .ownWindow: Words.newWindow.string
         }
     }
 }
@@ -369,8 +369,8 @@ extension ItemOpening {
 extension FileCacheLimit {
     var title: String {
         switch self {
-        case .automatic: Words.automatic
-        case .unlimited: Words.noLimit
+        case .automatic: Words.automatic.string
+        case .unlimited: Words.noLimit.string
         case .gigabytes(let count): Words.gigabytes(count)
         }
     }
@@ -379,9 +379,9 @@ extension FileCacheLimit {
 extension ExportInterval {
     var title: String {
         switch self {
-        case .never: Words.never
-        case .daily: Words.everyDay
-        case .weekly: Words.everyWeek
+        case .never: Words.never.string
+        case .daily: Words.everyDay.string
+        case .weekly: Words.everyWeek.string
         }
     }
 }

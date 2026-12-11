@@ -1,87 +1,10 @@
 {
-  "sourceLanguage" : "en-GB",
+  "sourceLanguage" : "en",
   "strings" : {
-    "%@ (%@) in %@" : {
+    "action.ok" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ (%@) in %@"
-          }
-        }
-      }
-    },
-    "%@ in %@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ in %@"
-          }
-        }
-      }
-    },
-    "Can’t open the link" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Can’t open the link"
-          }
-        }
-      }
-    },
-    "Links that start with marfa:// open in %@ now. You can change this at any time in Settings." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Links that start with marfa:// open in %@ now. You can change this at any time in Settings."
-          }
-        }
-      }
-    },
-    "Make Default" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Make Default"
-          }
-        }
-      }
-    },
-    "Marfa Browser isn’t signed in. Sign in, then open the link again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Marfa Browser isn’t signed in. Sign in, then open the link again."
-          }
-        }
-      }
-    },
-    "Not Now" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Not Now"
-          }
-        }
-      }
-    },
-    "OK" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "OK"
@@ -89,10 +12,65 @@
         }
       }
     },
-    "Open Marfa links in Marfa Browser?" : {
+    "app.inFolder" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en-GB" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ in %@"
+          }
+        }
+      }
+    },
+    "app.versionInFolder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (%@) in %@"
+          }
+        }
+      }
+    },
+    "default.makeDefault" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Make Default"
+          }
+        }
+      }
+    },
+    "default.message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Links that start with marfa:// open in %@ now. You can change this at any time in Settings."
+          }
+        }
+      }
+    },
+    "default.notNow" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not Now"
+          }
+        }
+      }
+    },
+    "default.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Open Marfa links in Marfa Browser?"
@@ -100,54 +78,21 @@
         }
       }
     },
-    "This item can’t be found in this Mac’s copy of your Marfa. It may have been deleted, or it may not have reached this Mac yet." : {
+    "link.cannotOpen" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en-GB" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This item can’t be found in this Mac’s copy of your Marfa. It may have been deleted, or it may not have reached this Mac yet."
+            "value" : "Can’t open the link"
           }
         }
       }
     },
-    "This item couldn’t be read from this Mac’s copy of your Marfa: %@" : {
+    "link.couldNotOpen" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This item couldn’t be read from this Mac’s copy of your Marfa: %@"
-          }
-        }
-      }
-    },
-    "This item is in the bin." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This item is in the bin."
-          }
-        }
-      }
-    },
-    "This link is to an item in another Marfa. Marfa Browser shows one Marfa at a time." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This link is to an item in another Marfa. Marfa Browser shows one Marfa at a time."
-          }
-        }
-      }
-    },
-    "Your Marfa can’t be opened right now. Check the connection, then open the link again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Your Marfa can’t be opened right now. Check the connection, then open the link again."
@@ -155,10 +100,65 @@
         }
       }
     },
-    "Your Marfa was still opening. Try the link again in a moment." : {
+    "link.couldNotRead" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en-GB" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This item couldn’t be read from this Mac’s copy of your Marfa: %@"
+          }
+        }
+      }
+    },
+    "link.inBin" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This item is in the bin."
+          }
+        }
+      }
+    },
+    "link.notFound" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This item can’t be found in this Mac’s copy of your Marfa. It may have been deleted, or it may not have reached this Mac yet."
+          }
+        }
+      }
+    },
+    "link.notSignedIn" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marfa Browser isn’t signed in. Sign in, then open the link again."
+          }
+        }
+      }
+    },
+    "link.otherMarfa" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This link is to an item in another Marfa. Marfa Browser shows one Marfa at a time."
+          }
+        }
+      }
+    },
+    "link.stillOpening" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Your Marfa was still opening. Try the link again in a moment."

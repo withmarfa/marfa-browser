@@ -1,98 +1,164 @@
 {
-  "sourceLanguage" : "en-GB",
+  "sourceLanguage" : "en",
   "strings" : {
-    "A menu command uses this shortcut." : {
+    "accent.chooseYourOwn" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en-GB" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A menu command uses this shortcut."
+            "value" : "Choose a color of your own"
           }
         }
       }
     },
-    "Accent Colour" : {
+    "accent.graphite" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en-GB" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Accent Colour"
+            "value" : "Graphite"
           }
         }
       }
     },
-    "Always" : {
+    "accent.green" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en-GB" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Always"
+            "value" : "Green"
           }
         }
       }
     },
-    "Another app uses this shortcut." : {
+    "accent.orange" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en-GB" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Another app uses this shortcut."
+            "value" : "Orange"
           }
         }
       }
     },
-    "Anywhere on This Mac" : {
+    "accent.pink" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en-GB" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Anywhere on This Mac"
+            "value" : "Pink"
           }
         }
       }
     },
-    "Ask" : {
+    "accent.purple" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en-GB" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ask"
+            "value" : "Purple"
           }
         }
       }
     },
-    "Blue" : {
+    "accent.red" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en-GB" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Blue"
+            "value" : "Red"
           }
         }
       }
     },
-    "Every command goes back to its own shortcut, and the shortcuts for use in any app are cleared." : {
+    "accent.system" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en-GB" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Every command goes back to its own shortcut, and the shortcuts for use in any app are cleared."
+            "value" : "The Mac’s"
           }
         }
       }
     },
-    "%lld changes" : {
+    "accent.yellow" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en-GB" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yellow"
+          }
+        }
+      }
+    },
+    "accent.yourOwnColour" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your Own"
+          }
+        }
+      }
+    },
+    "account.address" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Address"
+          }
+        }
+      }
+    },
+    "account.allPermissions" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All %lld"
+          }
+        }
+      }
+    },
+    "account.allowMore" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow More"
+          }
+        }
+      }
+    },
+    "account.cantReach" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can’t reach it now."
+          }
+        }
+      }
+    },
+    "account.changes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
           "variations" : {
             "plural" : {
               "one" : {
@@ -112,32 +178,692 @@
         }
       }
     },
-    "%@ already uses %@. If you replace it, %@ has no shortcut." : {
+    "account.connecting" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en-GB" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ already uses %@. If you replace it, %@ has no shortcut."
+            "value" : "Connecting…"
           }
         }
       }
     },
-    "%lld GB" : {
+    "account.everyPermission" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en-GB" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld GB"
+            "value" : "Every permission is allowed."
           }
         }
       }
     },
-    "%lld items, with their text and properties." : {
+    "account.keyDoesNotAllow" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en-GB" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This key doesn’t allow %@."
+          }
+        }
+      }
+    },
+    "account.marfa" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marfa"
+          }
+        }
+      }
+    },
+    "account.marfaVersion" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marfa %@."
+          }
+        }
+      }
+    },
+    "account.noChanges" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "None"
+          }
+        }
+      }
+    },
+    "account.notOpen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your Marfa isn’t open."
+          }
+        }
+      }
+    },
+    "account.notTaken" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your Marfa didn’t take %lld of them."
+          }
+        }
+      }
+    },
+    "account.othersSendWhenReachable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The others send when %@ can be reached."
+          }
+        }
+      }
+    },
+    "account.permissions" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permissions"
+          }
+        }
+      }
+    },
+    "account.sendWhenReachable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "They send when %@ can be reached."
+          }
+        }
+      }
+    },
+    "account.signInDoesNotAllow" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This sign-in doesn’t allow %@."
+          }
+        }
+      }
+    },
+    "account.signOut" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign Out"
+          }
+        }
+      }
+    },
+    "account.signedInAs" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signed in as %@."
+          }
+        }
+      }
+    },
+    "account.somePermissions" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld of %lld"
+          }
+        }
+      }
+    },
+    "account.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Account"
+          }
+        }
+      }
+    },
+    "account.unsentChanges" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unsent Changes"
+          }
+        }
+      }
+    },
+    "action.cancel" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel"
+          }
+        }
+      }
+    },
+    "action.replace" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Replace"
+          }
+        }
+      }
+    },
+    "anywhere.note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Off until you set one. They work in any app while Marfa Browser is open."
+          }
+        }
+      }
+    },
+    "anywhere.quickAdd" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quick Add"
+          }
+        }
+      }
+    },
+    "anywhere.searchItems" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search Items"
+          }
+        }
+      }
+    },
+    "anywhere.showApp" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show Marfa Browser"
+          }
+        }
+      }
+    },
+    "anywhere.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anywhere on This Mac"
+          }
+        }
+      }
+    },
+    "app.name" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marfa Browser"
+          }
+        }
+      }
+    },
+    "appearance.appIcon" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App Icon"
+          }
+        }
+      }
+    },
+    "appearance.colourScheme" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Color Scheme"
+          }
+        }
+      }
+    },
+    "appearance.iconsGrey" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gray"
+          }
+        }
+      }
+    },
+    "appearance.inTheDock" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In the Dock"
+          }
+        }
+      }
+    },
+    "appearance.menuStyle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menu Style"
+          }
+        }
+      }
+    },
+    "appearance.menuStyleMacNote" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menus show each command’s name only, as the Mac does."
+          }
+        }
+      }
+    },
+    "appearance.menuStyleWithIcons" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "With Icons"
+          }
+        }
+      }
+    },
+    "appearance.menuStyleWithIconsNote" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menus show an icon beside each command."
+          }
+        }
+      }
+    },
+    "appearance.menusAndText" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menus and Text"
+          }
+        }
+      }
+    },
+    "appearance.points" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld pt"
+          }
+        }
+      }
+    },
+    "appearance.startWith" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start with"
+          }
+        }
+      }
+    },
+    "appearance.theme" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Theme"
+          }
+        }
+      }
+    },
+    "appearance.themeAuto" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auto"
+          }
+        }
+      }
+    },
+    "appearance.themeDark" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dark"
+          }
+        }
+      }
+    },
+    "appearance.themeLight" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Light"
+          }
+        }
+      }
+    },
+    "appearance.tintSystemTip" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "System: the Mac’s own gray"
+          }
+        }
+      }
+    },
+    "appearance.toolbar" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toolbar"
+          }
+        }
+      }
+    },
+    "appearance.toolbarNative" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Native"
+          }
+        }
+      }
+    },
+    "appearance.typeIcons" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Type Icons"
+          }
+        }
+      }
+    },
+    "appearance.whereYouLeftOff" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Where You Left Off"
+          }
+        }
+      }
+    },
+    "copy.choose" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose"
+          }
+        }
+      }
+    },
+    "copy.chooseFolder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose a folder for exports"
+          }
+        }
+      }
+    },
+    "copy.everyDay" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every Day"
+          }
+        }
+      }
+    },
+    "copy.everyWeek" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every Week"
+          }
+        }
+      }
+    },
+    "copy.export" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export"
+          }
+        }
+      }
+    },
+    "copy.exportAutomatically" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export Automatically"
+          }
+        }
+      }
+    },
+    "copy.exportEverything" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export Everything"
+          }
+        }
+      }
+    },
+    "copy.exportWaits" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your export starts when the automatic one ends."
+          }
+        }
+      }
+    },
+    "copy.exportedTo" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exported to %@."
+          }
+        }
+      }
+    },
+    "copy.folderMissing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The folder for exports can’t be found."
+          }
+        }
+      }
+    },
+    "copy.lastExported" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last exported %@."
+          }
+        }
+      }
+    },
+    "copy.never" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Never"
+          }
+        }
+      }
+    },
+    "copy.notTakenAll" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your Marfa didn’t take them."
+          }
+        }
+      }
+    },
+    "copy.showInFinder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show in Finder"
+          }
+        }
+      }
+    },
+    "copy.signInLacksItemAccess" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This sign-in doesn’t allow access to some of your items and settings."
+          }
+        }
+      }
+    },
+    "copy.signInRefused" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your Marfa refused the sign-in."
+          }
+        }
+      }
+    },
+    "copy.spaceUsed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Space Used"
+          }
+        }
+      }
+    },
+    "copy.spaceUsedNote" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
           "variations" : {
             "plural" : {
               "one" : {
@@ -157,1286 +883,10 @@
         }
       }
     },
-    "%lld of %lld" : {
+    "copy.thisMacsCopy" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld of %lld"
-          }
-        }
-      }
-    },
-    "Account" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Account"
-          }
-        }
-      }
-    },
-    "Address" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Address"
-          }
-        }
-      }
-    },
-    "Adobe" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Adobe"
-          }
-        }
-      }
-    },
-    "All %lld" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "All %lld"
-          }
-        }
-      }
-    },
-    "Allow More" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Allow More"
-          }
-        }
-      }
-    },
-    "An export is an archive that any Marfa can restore." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "An export is an archive that any Marfa can restore."
-          }
-        }
-      }
-    },
-    "App icon" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "App icon"
-          }
-        }
-      }
-    },
-    "Appearance" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Appearance"
-          }
-        }
-      }
-    },
-    "Attachments" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Attachments"
-          }
-        }
-      }
-    },
-    "Attachments are always kept, so they open offline. Opened files are fetched again when you open them, and the least used go first when there’s no room." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Attachments are always kept, so they open offline. Opened files are fetched again when you open them, and the least used go first when there’s no room."
-          }
-        }
-      }
-    },
-    "Auto" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Auto"
-          }
-        }
-      }
-    },
-    "Automatic" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Automatic"
-          }
-        }
-      }
-    },
-    "Available when your Marfa accepts the sign-in." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Available when your Marfa accepts the sign-in."
-          }
-        }
-      }
-    },
-    "Available when your Marfa can be reached." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Available when your Marfa can be reached."
-          }
-        }
-      }
-    },
-    "Beside the List" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Beside the List"
-          }
-        }
-      }
-    },
-    "Beta Versions" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Beta Versions"
-          }
-        }
-      }
-    },
-    "Cancel" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cancel"
-          }
-        }
-      }
-    },
-    "Can’t reach it now." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Can’t reach it now."
-          }
-        }
-      }
-    },
-    "Check for Updates" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Check for Updates"
-          }
-        }
-      }
-    },
-    "Choose" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choose"
-          }
-        }
-      }
-    },
-    "Choose a folder for exports" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choose a folder for exports"
-          }
-        }
-      }
-    },
-    "Clear" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Clear"
-          }
-        }
-      }
-    },
-    "Clear opened files?" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Clear opened files?"
-          }
-        }
-      }
-    },
-    "Choose a colour of your own" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choose a colour of your own"
-          }
-        }
-      }
-    },
-    "Clear Shortcut" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Clear Shortcut"
-          }
-        }
-      }
-    },
-    "Cobalt" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cobalt"
-          }
-        }
-      }
-    },
-    "Colour scheme" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Colour scheme"
-          }
-        }
-      }
-    },
-    "Connecting…" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Connecting…"
-          }
-        }
-      }
-    },
-    "Couldn’t change it." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn’t change it."
-          }
-        }
-      }
-    },
-    "Couldn’t change it. Links still open in %@." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn’t change it. Links still open in %@."
-          }
-        }
-      }
-    },
-    "Dark" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dark"
-          }
-        }
-      }
-    },
-    "Downloaded Files" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Downloaded Files"
-          }
-        }
-      }
-    },
-    "Edit" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Edit"
-          }
-        }
-      }
-    },
-    "Editor" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Editor"
-          }
-        }
-      }
-    },
-    "Every Day" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Every Day"
-          }
-        }
-      }
-    },
-    "Every permission is allowed." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Every permission is allowed."
-          }
-        }
-      }
-    },
-    "Every Week" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Every Week"
-          }
-        }
-      }
-    },
-    "Export" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Export"
-          }
-        }
-      }
-    },
-    "Export automatically" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Export automatically"
-          }
-        }
-      }
-    },
-    "Export everything" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Export everything"
-          }
-        }
-      }
-    },
-    "Exported to %@." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Exported to %@."
-          }
-        }
-      }
-    },
-    "Exporting" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Exporting"
-          }
-        }
-      }
-    },
-    "File" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "File"
-          }
-        }
-      }
-    },
-    "Formatting" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Formatting"
-          }
-        }
-      }
-    },
-    "Full Pane" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Full Pane"
-          }
-        }
-      }
-    },
-    "General" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "General"
-          }
-        }
-      }
-    },
-    "Go" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Go"
-          }
-        }
-      }
-    },
-    "Highlight colour" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Highlight colour"
-          }
-        }
-      }
-    },
-    "In saved web pages." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "In saved web pages."
-          }
-        }
-      }
-    },
-    "Keep opened files" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Keep opened files"
-          }
-        }
-      }
-    },
-    "Graphite" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Graphite"
-          }
-        }
-      }
-    },
-    "Green" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Green"
-          }
-        }
-      }
-    },
-    "Grey" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Grey"
-          }
-        }
-      }
-    },
-    "In the Dock" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "In the Dock"
-          }
-        }
-      }
-    },
-    "Leaf" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Leaf"
-          }
-        }
-      }
-    },
-    "Light" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Light"
-          }
-        }
-      }
-    },
-    "Links that start with marfa:// open in the app you choose here." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Links that start with marfa:// open in the app you choose here."
-          }
-        }
-      }
-    },
-    "Load pictures from websites" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Load pictures from websites"
-          }
-        }
-      }
-    },
-    "Loading" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Loading"
-          }
-        }
-      }
-    },
-    "Marfa" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Marfa"
-          }
-        }
-      }
-    },
-    "Marfa %@." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Marfa %@."
-          }
-        }
-      }
-    },
-    "Marfa Browser" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Marfa Browser"
-          }
-        }
-      }
-    },
-    "Marigold" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Marigold"
-          }
-        }
-      }
-    },
-    "Measuring" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Measuring"
-          }
-        }
-      }
-    },
-    "Menu style" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Menu style"
-          }
-        }
-      }
-    },
-    "Menus and Text" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Menus and Text"
-          }
-        }
-      }
-    },
-    "Menus show an icon beside each command." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Menus show an icon beside each command."
-          }
-        }
-      }
-    },
-    "Menus show each command’s name only, as the Mac does." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Menus show each command’s name only, as the Mac does."
-          }
-        }
-      }
-    },
-    "Never" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Never"
-          }
-        }
-      }
-    },
-    "New Window" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "New Window"
-          }
-        }
-      }
-    },
-    "No app on this Mac opens Marfa links yet." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No app on this Mac opens Marfa links yet."
-          }
-        }
-      }
-    },
-    "No Limit" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No Limit"
-          }
-        }
-      }
-    },
-    "No Results" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No Results"
-          }
-        }
-      }
-    },
-    "None" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "None"
-          }
-        }
-      }
-    },
-    "Off until you set one. They work in any app while Marfa Browser is open." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Off until you set one. They work in any app while Marfa Browser is open."
-          }
-        }
-      }
-    },
-    "Offers test versions before they are released. They may have more faults." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Offers test versions before they are released. They may have more faults."
-          }
-        }
-      }
-    },
-    "Open Marfa links in" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Open Marfa links in"
-          }
-        }
-      }
-    },
-    "Open an item" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Open an item"
-          }
-        }
-      }
-    },
-    "Opened files" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Opened files"
-          }
-        }
-      }
-    },
-    "Opening" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Opening"
-          }
-        }
-      }
-    },
-    "Orange" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Orange"
-          }
-        }
-      }
-    },
-    "Other" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Other"
-          }
-        }
-      }
-    },
-    "Permissions" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Permissions"
-          }
-        }
-      }
-    },
-    "Pink" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pink"
-          }
-        }
-      }
-    },
-    "Privacy" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Privacy"
-          }
-        }
-      }
-    },
-    "Purple" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Purple"
-          }
-        }
-      }
-    },
-    "Record Shortcut" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Record Shortcut"
-          }
-        }
-      }
-    },
-    "Red" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Red"
-          }
-        }
-      }
-    },
-    "Replace" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Replace"
-          }
-        }
-      }
-    },
-    "Replace the shortcut?" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Replace the shortcut?"
-          }
-        }
-      }
-    },
-    "Restore Defaults" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Restore Defaults"
-          }
-        }
-      }
-    },
-    "Restore the default shortcuts?" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Restore the default shortcuts?"
-          }
-        }
-      }
-    },
-    "Sea" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sea"
-          }
-        }
-      }
-    },
-    "Search Items" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Search Items"
-          }
-        }
-      }
-    },
-    "Shortcuts" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Shortcuts"
-          }
-        }
-      }
-    },
-    "Show in Finder" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Show in Finder"
-          }
-        }
-      }
-    },
-    "Show Marfa Browser" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Show Marfa Browser"
-          }
-        }
-      }
-    },
-    "Show the formatting bar" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Show the formatting bar"
-          }
-        }
-      }
-    },
-    "Sign Out" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sign Out"
-          }
-        }
-      }
-    },
-    "Signed in as %@." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Signed in as %@."
-          }
-        }
-      }
-    },
-    "Sky" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sky"
-          }
-        }
-      }
-    },
-    "Space" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Space"
-          }
-        }
-      }
-    },
-    "Space used" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Space used"
-          }
-        }
-      }
-    },
-    "The folder for exports can’t be found." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The folder for exports can’t be found."
-          }
-        }
-      }
-    },
-    "Start with" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Start with"
-          }
-        }
-      }
-    },
-    "System: the Mac’s own grey" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "System: the Mac’s own grey"
-          }
-        }
-      }
-    },
-    "The Mac keeps this shortcut for itself." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The Mac keeps this shortcut for itself."
-          }
-        }
-      }
-    },
-    "The Mac uses %@ for a shortcut of its own." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The Mac uses %@ for a shortcut of its own."
-          }
-        }
-      }
-    },
-    "The Mac uses %@ to %@." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The Mac uses %@ to %@."
-          }
-        }
-      }
-    },
-    "The others send when %@ can be reached." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The others send when %@ can be reached."
-          }
-        }
-      }
-    },
-    "The Mac’s" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The Mac’s"
-          }
-        }
-      }
-    },
-    "Theme" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Theme"
-          }
-        }
-      }
-    },
-    "They can’t be fetched again until your Marfa can be reached." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "They can’t be fetched again until your Marfa can be reached."
-          }
-        }
-      }
-    },
-    "They send when %@ can be reached." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "They send when %@ can be reached."
-          }
-        }
-      }
-    },
-    "This key doesn’t allow %@." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This key doesn’t allow %@."
-          }
-        }
-      }
-    },
-    "This Mac’s Copy" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "This Mac’s Copy"
@@ -1444,450 +894,76 @@
         }
       }
     },
-    "This shortcut can’t be used in other apps." : {
+    "copy.thisMacsCopyNote" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en-GB" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This shortcut can’t be used in other apps."
+            "value" : "An export is an archive that any Marfa can restore."
           }
         }
       }
     },
-    "This sign-in doesn’t allow %@." : {
+    "copy.whenReachable" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en-GB" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This sign-in doesn’t allow %@."
+            "value" : "Available when your Marfa can be reached."
           }
         }
       }
     },
-    "This sign-in doesn’t allow access to some of your items and settings." : {
+    "copy.whenSignInAccepted" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en-GB" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This sign-in doesn’t allow access to some of your items and settings."
+            "value" : "Available when your Marfa accepts the sign-in."
           }
         }
       }
     },
-    "Type icons" : {
+    "editor.checkSpelling" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en-GB" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Type icons"
+            "value" : "Check Spelling While Typing"
           }
         }
       }
     },
-    "Type Shortcut" : {
+    "editor.codeFont" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en-GB" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Type Shortcut"
+            "value" : "Code Font"
           }
         }
       }
     },
-    "Unsent changes" : {
+    "editor.continueLists" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en-GB" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Unsent changes"
+            "value" : "Continue Lists on Return"
           }
         }
       }
     },
-    "Update" : {
+    "editor.font" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Update"
-          }
-        }
-      }
-    },
-    "Marfa Browser looks for new versions each day, downloads them and installs them when you quit." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Marfa Browser looks for new versions each day, downloads them and installs them when you quit."
-          }
-        }
-      }
-    },
-    "Last exported %@." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Last exported %@."
-          }
-        }
-      }
-    },
-    "Update automatically" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Update automatically"
-          }
-        }
-      }
-    },
-    "Version %@ is ready to install." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Version %@ is ready to install."
-          }
-        }
-      }
-    },
-    "View" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "View"
-          }
-        }
-      }
-    },
-    "Where You Left Off" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Where You Left Off"
-          }
-        }
-      }
-    },
-    "While you edit an item’s text. You can hide it at any time." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "While you edit an item’s text. You can hide it at any time."
-          }
-        }
-      }
-    },
-    "Window" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Window"
-          }
-        }
-      }
-    },
-    "close a window" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "close a window"
-          }
-        }
-      }
-    },
-    "copy" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "copy"
-          }
-        }
-      }
-    },
-    "cut" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "cut"
-          }
-        }
-      }
-    },
-    "hide an app" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "hide an app"
-          }
-        }
-      }
-    },
-    "hide other apps" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "hide other apps"
-          }
-        }
-      }
-    },
-    "minimise a window" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "minimise a window"
-          }
-        }
-      }
-    },
-    "open an app’s settings" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "open an app’s settings"
-          }
-        }
-      }
-    },
-    "paste" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "paste"
-          }
-        }
-      }
-    },
-    "quit an app" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "quit an app"
-          }
-        }
-      }
-    },
-    "redo" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "redo"
-          }
-        }
-      }
-    },
-    "select all" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "select all"
-          }
-        }
-      }
-    },
-    "undo" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "undo"
-          }
-        }
-      }
-    },
-    "With Icons" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "With Icons"
-          }
-        }
-      }
-    },
-    "Your export starts when the automatic one ends." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your export starts when the automatic one ends."
-          }
-        }
-      }
-    },
-    "Your Marfa didn’t take %lld of them." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your Marfa didn’t take %lld of them."
-          }
-        }
-      }
-    },
-    "Your Marfa didn’t take them." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your Marfa didn’t take them."
-          }
-        }
-      }
-    },
-    "Your Marfa isn’t open." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your Marfa isn’t open."
-          }
-        }
-      }
-    },
-    "Your Marfa refused the sign-in." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your Marfa refused the sign-in."
-          }
-        }
-      }
-    },
-    "Yellow" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Yellow"
-          }
-        }
-      }
-    },
-    "Your own" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your own"
-          }
-        }
-      }
-    },
-    "%lld pt" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld pt"
-          }
-        }
-      }
-    },
-    "A heading" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A heading"
-          }
-        }
-      }
-    },
-    "Check spelling while typing" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Check spelling while typing"
-          }
-        }
-      }
-    },
-    "Code font" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Code font"
-          }
-        }
-      }
-    },
-    "Continue lists on Return" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Continue lists on Return"
-          }
-        }
-      }
-    },
-    "Font" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Font"
@@ -1895,21 +971,21 @@
         }
       }
     },
-    "For an item’s text, while you read it and while you edit it." : {
+    "editor.formatting" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en-GB" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "For an item’s text, while you read it and while you edit it."
+            "value" : "Formatting"
           }
         }
       }
     },
-    "Narrow" : {
+    "editor.narrow" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en-GB" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Narrow"
@@ -1917,32 +993,21 @@
         }
       }
     },
-    "Page width" : {
+    "editor.pageWidth" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en-GB" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Page width"
+            "value" : "Page Width"
           }
         }
       }
     },
-    "SF Mono" : {
+    "editor.sample" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "SF Mono"
-          }
-        }
-      }
-    },
-    "Sample" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sample"
@@ -1950,98 +1015,10 @@
         }
       }
     },
-    "Standard" : {
+    "editor.sampleCode" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Standard"
-          }
-        }
-      }
-    },
-    "System" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "System"
-          }
-        }
-      }
-    },
-    "Text" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Text"
-          }
-        }
-      }
-    },
-    "Text size" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Text size"
-          }
-        }
-      }
-    },
-    "This is how a sentence of your text reads, with the font, size and width you choose." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This is how a sentence of your text reads, with the font, size and width you choose."
-          }
-        }
-      }
-    },
-    "Typing" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Typing"
-          }
-        }
-      }
-    },
-    "Use smart quotes and dashes" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Use smart quotes and dashes"
-          }
-        }
-      }
-    },
-    "Wide" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wide"
-          }
-        }
-      }
-    },
-    "let code = \"in a code font\"" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "let code = \"in a code font\""
@@ -2049,175 +1026,824 @@
         }
       }
     },
-    "Toolbar" : {
+    "editor.sampleHeading" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en-GB" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Toolbar"
+            "value" : "A heading"
           }
         }
       }
     },
-    "Native" : {
+    "editor.sampleSentence" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en-GB" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Native"
+            "value" : "This is how a sentence of your text reads, with the font, size and width you choose."
           }
         }
       }
     },
-    "Quick Add" : {
+    "editor.sfMono" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en-GB" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Quick Add"
+            "value" : "SF Mono"
           }
         }
       }
     },
-    "Search" : {
+    "editor.showFormattingBar" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en-GB" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Search"
+            "value" : "Show the Formatting Bar"
           }
         }
       }
     },
-    "Results" : {
+    "editor.showFormattingBarNote" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en-GB" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Results"
+            "value" : "While you edit an item’s text. You can hide it at any time."
           }
         }
       }
     },
-    "Order results by" : {
+    "editor.smartQuotes" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en-GB" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Order results by"
+            "value" : "Use Smart Quotes and Dashes"
           }
         }
       }
     },
-    "Best Match" : {
+    "editor.standard" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en-GB" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Best Match"
+            "value" : "Standard"
           }
         }
       }
     },
-    "Newest First" : {
+    "editor.system" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en-GB" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Newest First"
+            "value" : "System"
           }
         }
       }
     },
-    "Oldest First" : {
+    "editor.text" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en-GB" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Oldest First"
+            "value" : "Text"
           }
         }
       }
     },
-    "Newest First and Oldest First aren’t available yet." : {
+    "editor.textNote" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en-GB" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Newest First and Oldest First aren’t available yet."
+            "value" : "For an item’s text, while you read it and while you edit it."
           }
         }
       }
     },
-    "Search in" : {
+    "editor.textSize" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en-GB" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Search in"
+            "value" : "Text Size"
           }
         }
       }
     },
-    "Library and Feed" : {
+    "editor.typing" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en-GB" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Library and Feed"
+            "value" : "Typing"
           }
         }
       }
     },
-    "Library" : {
+    "editor.wide" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en-GB" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Library"
+            "value" : "Wide"
           }
         }
       }
     },
-    "Show the matching text" : {
+    "files.attachments" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en-GB" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Show the matching text"
+            "value" : "Attachments"
           }
         }
       }
     },
-    "A line under each result, with the words you searched for." : {
+    "files.automatic" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en-GB" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A line under each result, with the words you searched for."
+            "value" : "Automatic"
           }
         }
       }
     },
-    "Before You Type" : {
+    "files.clear" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en-GB" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear"
+          }
+        }
+      }
+    },
+    "files.clearOfflineMessage" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "They can’t be fetched again until your Marfa can be reached."
+          }
+        }
+      }
+    },
+    "files.clearTitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear opened files?"
+          }
+        }
+      }
+    },
+    "files.downloadedFiles" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Downloaded Files"
+          }
+        }
+      }
+    },
+    "files.downloadedFilesNote" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Attachments are always kept, so they open offline. Opened files are fetched again when you open them, and the least used go first when there’s no room."
+          }
+        }
+      }
+    },
+    "files.exporting" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exporting"
+          }
+        }
+      }
+    },
+    "files.keepOpenedFiles" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep Opened Files"
+          }
+        }
+      }
+    },
+    "files.loading" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loading"
+          }
+        }
+      }
+    },
+    "files.measuring" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Measuring"
+          }
+        }
+      }
+    },
+    "files.noLimit" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Limit"
+          }
+        }
+      }
+    },
+    "files.openedFiles" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opened Files"
+          }
+        }
+      }
+    },
+    "highlight.accent" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accent Color"
+          }
+        }
+      }
+    },
+    "highlight.blue" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blue"
+          }
+        }
+      }
+    },
+    "highlight.colour" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Highlight Color"
+          }
+        }
+      }
+    },
+    "icon.adobe" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adobe"
+          }
+        }
+      }
+    },
+    "icon.cobalt" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cobalt"
+          }
+        }
+      }
+    },
+    "icon.leaf" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leaf"
+          }
+        }
+      }
+    },
+    "icon.marigold" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marigold"
+          }
+        }
+      }
+    },
+    "icon.sea" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sea"
+          }
+        }
+      }
+    },
+    "icon.sky" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sky"
+          }
+        }
+      }
+    },
+    "key.spaceKey" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Space"
+          }
+        }
+      }
+    },
+    "links.changeRefused" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t change it. Links still open in %@."
+          }
+        }
+      }
+    },
+    "links.couldNotChange" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t change it."
+          }
+        }
+      }
+    },
+    "links.noApp" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "None"
+          }
+        }
+      }
+    },
+    "links.noLinkApps" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No app on this Mac opens Marfa links yet."
+          }
+        }
+      }
+    },
+    "links.openAnItem" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open an Item"
+          }
+        }
+      }
+    },
+    "links.openLinksIn" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Marfa Links in"
+          }
+        }
+      }
+    },
+    "links.openLinksNote" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Links that start with marfa:// open in the app you choose here."
+          }
+        }
+      }
+    },
+    "links.opening" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opening"
+          }
+        }
+      }
+    },
+    "menu.edit" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit"
+          }
+        }
+      }
+    },
+    "menu.file" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "File"
+          }
+        }
+      }
+    },
+    "menu.go" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Go"
+          }
+        }
+      }
+    },
+    "menu.other" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Other"
+          }
+        }
+      }
+    },
+    "menu.view" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View"
+          }
+        }
+      }
+    },
+    "menu.window" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Window"
+          }
+        }
+      }
+    },
+    "opening.besideList" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beside the List"
+          }
+        }
+      }
+    },
+    "opening.fullPane" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Full Pane"
+          }
+        }
+      }
+    },
+    "opening.newWindow" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New Window"
+          }
+        }
+      }
+    },
+    "pane.appearance" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appearance"
+          }
+        }
+      }
+    },
+    "pane.editor" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editor"
+          }
+        }
+      }
+    },
+    "pane.general" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "General"
+          }
+        }
+      }
+    },
+    "pane.shortcuts" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shortcuts"
+          }
+        }
+      }
+    },
+    "privacy.always" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Always"
+          }
+        }
+      }
+    },
+    "privacy.ask" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ask"
+          }
+        }
+      }
+    },
+    "privacy.loadPictures" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Load Pictures from Websites"
+          }
+        }
+      }
+    },
+    "privacy.loadPicturesNote" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In saved web pages."
+          }
+        }
+      }
+    },
+    "privacy.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Privacy"
+          }
+        }
+      }
+    },
+    "purpose.closeWindow" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "close a window"
+          }
+        }
+      }
+    },
+    "purpose.copy" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "copy"
+          }
+        }
+      }
+    },
+    "purpose.cut" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cut"
+          }
+        }
+      }
+    },
+    "purpose.hide" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "hide an app"
+          }
+        }
+      }
+    },
+    "purpose.hideOthers" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "hide other apps"
+          }
+        }
+      }
+    },
+    "purpose.minimise" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "minimize a window"
+          }
+        }
+      }
+    },
+    "purpose.paste" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "paste"
+          }
+        }
+      }
+    },
+    "purpose.quit" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "quit an app"
+          }
+        }
+      }
+    },
+    "purpose.redo" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "redo"
+          }
+        }
+      }
+    },
+    "purpose.selectAll" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "select all"
+          }
+        }
+      }
+    },
+    "purpose.settings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "open an app’s settings"
+          }
+        }
+      }
+    },
+    "purpose.undo" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "undo"
+          }
+        }
+      }
+    },
+    "search.beforeYouType" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Before You Type"
@@ -2225,43 +1851,32 @@
         }
       }
     },
-    "Show recently opened" : {
+    "search.bestMatch" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en-GB" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Show recently opened"
+            "value" : "Best Match"
           }
         }
       }
     },
-    "Recently opened" : {
+    "search.in" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en-GB" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Recently opened"
+            "value" : "Search in"
           }
         }
       }
     },
-    "Kept on this Mac only" : {
+    "search.itemCount" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kept on this Mac only"
-          }
-        }
-      }
-    },
-    "%lld items" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
+        "en" : {
           "variations" : {
             "plural" : {
               "one" : {
@@ -2277,6 +1892,402 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "search.keptOnThisMac" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kept on this Mac only"
+          }
+        }
+      }
+    },
+    "search.library" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Library"
+          }
+        }
+      }
+    },
+    "search.libraryAndFeed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Library and Feed"
+          }
+        }
+      }
+    },
+    "search.newestFirst" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Newest First"
+          }
+        }
+      }
+    },
+    "search.noResults" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Results"
+          }
+        }
+      }
+    },
+    "search.oldestFirst" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oldest First"
+          }
+        }
+      }
+    },
+    "search.orderByDateLater" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Newest First and Oldest First aren’t available yet."
+          }
+        }
+      }
+    },
+    "search.orderResultsBy" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Order Results by"
+          }
+        }
+      }
+    },
+    "search.recentlyOpened" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recently Opened"
+          }
+        }
+      }
+    },
+    "search.results" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Results"
+          }
+        }
+      }
+    },
+    "search.showMatchingText" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show the Matching Text"
+          }
+        }
+      }
+    },
+    "search.showMatchingTextNote" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A line under each result, with the words you searched for."
+          }
+        }
+      }
+    },
+    "search.showRecentlyOpened" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show Recently Opened"
+          }
+        }
+      }
+    },
+    "search.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search"
+          }
+        }
+      }
+    },
+    "sentences.two" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$@"
+          }
+        }
+      }
+    },
+    "shortcuts.clearShortcut" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear Shortcut"
+          }
+        }
+      }
+    },
+    "shortcuts.heldByACommand" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A menu command uses this shortcut."
+          }
+        }
+      }
+    },
+    "shortcuts.heldByAnotherApp" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another app uses this shortcut."
+          }
+        }
+      }
+    },
+    "shortcuts.keptByTheMac" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Mac keeps this shortcut for itself."
+          }
+        }
+      }
+    },
+    "shortcuts.recordShortcut" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Record Shortcut"
+          }
+        }
+      }
+    },
+    "shortcuts.replaceMessage" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ already uses %@. If you replace it, %@ has no shortcut."
+          }
+        }
+      }
+    },
+    "shortcuts.replaceTitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Replace the shortcut?"
+          }
+        }
+      }
+    },
+    "shortcuts.reservedLine" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Mac uses %@ to %@."
+          }
+        }
+      }
+    },
+    "shortcuts.restoreDefaults" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restore Defaults"
+          }
+        }
+      }
+    },
+    "shortcuts.restoreMessage" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every command goes back to its own shortcut, and the shortcuts for use in any app are cleared."
+          }
+        }
+      }
+    },
+    "shortcuts.restoreTitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restore the default shortcuts?"
+          }
+        }
+      }
+    },
+    "shortcuts.systemKeptLine" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Mac uses %@ for a shortcut of its own."
+          }
+        }
+      }
+    },
+    "shortcuts.typeShortcut" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Type Shortcut"
+          }
+        }
+      }
+    },
+    "shortcuts.unavailable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This shortcut can’t be used in other apps."
+          }
+        }
+      }
+    },
+    "update.automatically" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update Automatically"
+          }
+        }
+      }
+    },
+    "update.automaticallyNote" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marfa Browser looks for new versions each day, downloads them and installs them when you quit."
+          }
+        }
+      }
+    },
+    "update.betaVersions" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beta Versions"
+          }
+        }
+      }
+    },
+    "update.betaVersionsNote" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offers test versions before they are released. They may have more faults."
+          }
+        }
+      }
+    },
+    "update.checkForUpdates" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check for Updates"
+          }
+        }
+      }
+    },
+    "update.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update"
+          }
+        }
+      }
+    },
+    "update.versionReady" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version %@ is ready to install."
           }
         }
       }
