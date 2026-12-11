@@ -843,7 +843,7 @@ final class EditorSession {
     /// Keeps a title typed for an item whose type has no title field in a file, tells the person, and goes back to the
     /// item's own title, since nothing can save that title to the item.
     ///
-    /// A title on its way to the item is left until it is answered: the Marfa refuses it, and this then files it.
+    /// A title on its way to the item is left until it is answered, and filed then if the Marfa did not take it.
     private func fileTitleWithoutField() {
         guard opened, !hasTitleField else { return }
         let state = states[.title, default: PartLedger()]

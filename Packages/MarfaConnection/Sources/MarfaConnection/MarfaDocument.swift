@@ -215,7 +215,7 @@ struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
         }
         do {
             let type = try await copy.catalog.itemType(item.type)
-            // The Marfa would refuse a field the type lacks, so the edit is refused here, whole, as it would be there.
+            // A title has no field to go to, so the edit is refused whole and none of its text is dropped.
             if edit.title != nil, type.titleField == nil {
                 return .answered(.refused(UnsentEdit(edit: edit, reason: SaveWords.noTitleField)))
             }
