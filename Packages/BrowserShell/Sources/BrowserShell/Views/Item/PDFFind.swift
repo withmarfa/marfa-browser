@@ -15,11 +15,13 @@ struct PDFMatch: Hashable, Sendable {
 /// A long PDF takes long enough to search that the window would stall, and PDFKit lets one document be used on one
 /// thread at a time, so the search reads its own copy.
 actor PDFTextSearch {
-    private let document: PDFDocument?
+    private let url: URL
+    /// Opened by the first search, on this actor, so the main actor opens the file only for the view.
+    private lazy var document = PDFDocument(url: url)
     private var holdsText: Bool?
 
     init(url: URL) {
-        document = PDFDocument(url: url)
+        self.url = url
     }
 
     /// Every match of `query`, ignoring case, in page order, or `nil` when the search was cancelled before it began.
@@ -52,15 +54,17 @@ final class PDFFind: PageFinding {
     /// Counts the times the field must take the keyboard.
     private(set) var focusRequests = 0
     private(set) var count = FindCount.waiting
-    /// The words in the find bar's field, which the PDF is searched for as they change.
+    /// The words in the find bar's field, which the PDF is searched for once they stop changing.
     var query = "" {
-        didSet { if query != oldValue, isShown { search() } }
+        didSet { if query != oldValue, isShown { searchAfterPause() } }
     }
 
     @ObservationIgnored private weak var view: PDFView?
     @ObservationIgnored private var url: URL?
+    /// Made by the first search of the file, since most PDFs shown are never searched.
     @ObservationIgnored private var searcher: PDFTextSearch?
     @ObservationIgnored private var searching: Task<Void, Never>?
+    @ObservationIgnored private let typing = FindTyping()
     /// The words the matches are for.
     @ObservationIgnored private var searched: String?
     @ObservationIgnored private var matches: [PDFSelection] = []
@@ -71,7 +75,7 @@ final class PDFFind: PageFinding {
         self.view = view
         guard url != self.url else { return }
         self.url = url
-        searcher = PDFTextSearch(url: url)
+        searcher = nil
         forget()
         if isShown, !query.isEmpty { search() }
     }
@@ -95,6 +99,7 @@ final class PDFFind: PageFinding {
     func close(returningKeyboard: Bool = true) {
         guard isShown else { return }
         isShown = false
+        typing.cancel()
         forget()
         if returningKeyboard, let view { view.window?.makeFirstResponder(view) }
     }
@@ -102,6 +107,7 @@ final class PDFFind: PageFinding {
     private func step(by offset: Int) {
         guard !query.isEmpty else { return showFind() }
         isShown = true
+        typing.cancel()
         guard searched == query else { return search(stepping: offset) }
         guard !matches.isEmpty else { return }
         let count = matches.count
@@ -113,11 +119,29 @@ final class PDFFind: PageFinding {
     private func search(stepping offset: Int = 0) {
         searching?.cancel()
         forget()
-        guard !query.isEmpty, let searcher else { return }
+        guard !query.isEmpty, let url else { return }
+        let searcher = self.searcher ?? PDFTextSearch(url: url)
+        self.searcher = searcher
         let query = query
         searching = Task { [weak self] in
             guard let found = await searcher.matches(of: query), !Task.isCancelled else { return }
             self?.show(found.matches, holdsText: found.holdsText, for: query, stepping: offset)
+        }
+    }
+
+    /// Searches for the words once they stop changing; the count waits meanwhile, and cleared words clear the
+    /// highlights at once.
+    private func searchAfterPause() {
+        searching?.cancel()
+        searched = nil
+        count = .waiting
+        guard !query.isEmpty else {
+            typing.cancel()
+            return forget()
+        }
+        typing.searchAfterPause { [weak self] in
+            guard let self, self.isShown else { return }
+            self.search()
         }
     }
 
