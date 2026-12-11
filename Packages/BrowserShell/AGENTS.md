@@ -201,8 +201,6 @@ adds how lists and the panel's properties behave, so a change to them keeps thes
 - **Each command is under the menu that lists it.** A command's `menu` is the menu whose `fileSections`, `editSections`,
   `viewSections` or `goSections` hold it, because the Shortcuts pane groups by it. A command no menu item or palette row
   can run is not in the catalog.
-- **Find, Find Next and Find Previous act on the page that shows** (`editSections`, in Edit > Find). A page that can
-  find registers with its window's `FindTarget` (`BrowserCore`) as it appears: the editor's note and the PDF viewer
-  (`PDFFind`, which opens its own copy of the file on the first search and searches it off the main actor). Elsewhere,
-  such as a text file or a saved web page, the commands are dimmed. The Edit menu holds only this Find submenu: on
-  macOS 27 SwiftUI adds no system Find submenu to the app's Edit menu.
+- **Find, Find Next and Find Previous act on the page that shows** (`editSections`): a page that can find, the note or
+  a PDF (`PDFFind`), registers with its window's `FindTarget` as it appears; elsewhere they are dimmed. SwiftUI adds no
+  system Find submenu to the Edit menu.

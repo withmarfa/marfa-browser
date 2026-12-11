@@ -158,12 +158,9 @@ The page is TypeScript over `@withmarfa/inkkit`, pinned exactly, in `Page/`. Its
 and fails when the committed file differs. `Page/bridge-messages.json` is the one list of what the page and the app
 say to each other, and both sides test against it.
 
-- **Find selects and highlights only, through InkKit's find session,** so it never changes the text or marks it
-  unsaved, and works in a read-only item. `EditorFind` searches new words only once they stop changing for
-  `FindTyping.pause`, and the page runs one find at a time, with new words replacing the finds waiting
-  (`EditorPageController.find`), so typing in the find bar over a long text never queues a search per key. InkKit
-  counts again after each change to the text, typed or from elsewhere, in full once the text rests, and the page
-  reports each new count. A count InkKit stopped at its cap (`capped`) is a floor (`totalIsAtLeast`).
+- **Find only selects and highlights, through InkKit's find session,** so it never changes the text or marks it
+  unsaved. It searches once typing in the bar stops, one find at a time (`EditorFind`, `EditorPageController.find`),
+  and a count InkKit `capped` is a floor (`totalIsAtLeast`).
 - **The panel's outline is the page's own** (`outline`, `PageOutline`): InkKit's headings, which count one in a quote,
   a callout or a list item, a setext heading and an empty one, with their words as InkKit reads them. The page sends
   them as the text loads, then after a pause in changes (`outlinePause`) only when they differ, never per keystroke.
