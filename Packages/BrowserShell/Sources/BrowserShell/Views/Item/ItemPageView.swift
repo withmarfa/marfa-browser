@@ -107,7 +107,8 @@ struct ItemPageView: View {
             TypeIcon(look.icon, family: look.family)
         } menu: {
             let wantsFile = holdsFile || ItemPageKind.of(type: row.type, in: context.types).isViewer
-            let entries = Self.menuEntries(for: row, actions: actions, holdsFile: wantsFile, prints: file?.prints == true)
+            let entries = Self.menuEntries(
+                for: row, actions: actions, holdsFile: wantsFile, prints: file?.prints == true)
             ForEach(Array(entries.enumerated()), id: \.offset) { _, entry in
                 switch entry {
                 case .copyLink: CommandItem(.copyLink, action: actions.copyLink)
