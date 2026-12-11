@@ -22,7 +22,7 @@ struct EditorBridgeTests {
 
     @Test func everyMessageOfThePageDecodes() throws {
         let host = try entries("host")
-        #expect(host.count == 11)
+        #expect(host.count == 12)
         for (type, fields) in host {
             let body = fields.merging(["type": type]) { _, new in new }
             #expect(EditorMessage(body: body) != nil, "The message \(type) did not decode.")
@@ -36,7 +36,10 @@ struct EditorBridgeTests {
             return try #require(EditorMessage(body: body))
         }
         #expect(try message("ready") == .ready)
-        #expect(try message("changed") == .changed("x", generation: 1))
+        #expect(try message("changed") == .changed("x", generation: 1, sequence: 1))
+        #expect(
+            try message("spliced")
+                == .spliced(PageSplice(generation: 1, sequence: 1, start: 0, removed: 0, inserted: "x", length: 1)))
         #expect(try message("hiddenText") == .hiddenText("x"))
         #expect(try message("openLink") == .openLink("https://example.com"))
         #expect(
@@ -82,9 +85,10 @@ struct EditorBridgeTests {
         let answered = page.filter { $0.value["answer"] != nil }.map(\.key)
         #expect(answered == ["flush"], "Each answer the list gives is read by the app.")
         let answer = page["flush"]?["answer"]
-        #expect(HandedOverText(page: answer) == HandedOverText(markdown: "x", generation: 1))
-        #expect(HandedOverText(page: ["markdown": "x"]) == nil)
-        #expect(HandedOverText(page: "x") == nil)
+        #expect(FlushAnswer(page: answer)?.text == HandedOverText(markdown: "x", generation: 1))
+        #expect(FlushAnswer(page: answer)?.sequence == 1)
+        #expect(FlushAnswer(page: ["markdown": "x", "generation": 1]) == nil)
+        #expect(FlushAnswer(page: "x") == nil)
     }
 
     @Test func aCallNamesItsFunctionAndItsArgumentsAndTakesTheValuesByName() throws {
@@ -96,7 +100,8 @@ struct EditorBridgeTests {
     }
 
     @Test func aMessageWithMissingFieldsOrAnUnknownTypeIsNotTaken() {
-        #expect(EditorMessage(body: ["type": "changed", "markdown": "x"]) == nil)
+        #expect(EditorMessage(body: ["type": "changed", "markdown": "x", "generation": 1]) == nil)
+        #expect(EditorMessage(body: ["type": "spliced", "generation": 1, "sequence": 1, "start": 0]) == nil)
         #expect(EditorMessage(body: ["type": "titleChanged"]) == nil)
         #expect(EditorMessage(body: ["type": "titleVisibility", "visible": "yes"]) == nil)
         #expect(EditorMessage(body: ["type": "somethingNew"]) == nil)

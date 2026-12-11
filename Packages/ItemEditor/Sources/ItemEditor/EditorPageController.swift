@@ -42,7 +42,7 @@ public final class EditorPageController: NSObject, EditorPageDriving {
     private let failureMemory: Duration
     private var itemID = ""
     private var isReady = false
-    private var generation = 0
+    private(set) var generation = 0
     private var hasText = false
     /// Whether the text has gone to the page as it loaded this time.
     private var loadedOnce = false
@@ -53,7 +53,8 @@ public final class EditorPageController: NSObject, EditorPageDriving {
     }
     /// Whether the page has taken in a text, in this load or one before it.
     private(set) var hasShownText = false
-    private var latest = ""
+    /// The body's text of each recent showing, as the page last told the app of it.
+    private(set) var pageText = PageText()
     private var settings: EditorTextSettings?
     private var heading: EditorHeading?
     /// The title the page shows, or will show once it is ready: as the session gave it, then as the person changed it.
@@ -171,8 +172,8 @@ public final class EditorPageController: NSObject, EditorPageDriving {
 
     @discardableResult
     public func show(_ markdown: String) -> Int {
-        latest = markdown
         generation += 1
+        pageText.show(markdown, generation: generation)
         hasText = true
         if isReady { pushText() }
         return generation
@@ -181,7 +182,10 @@ public final class EditorPageController: NSObject, EditorPageDriving {
     private func pushText() {
         let function = loadedOnce ? EditorPageFunction.reload : .load
         let pushed = generation
-        guard let arguments = prepare(function, [latest, pushed, true]) else { return }
+        // A page that loads again after its process ended starts the showing's reports again from this text.
+        let text = pageText.text(of: pushed) ?? ""
+        pageText.show(text, generation: pushed)
+        guard let arguments = prepare(function, [text, pushed, true]) else { return }
         loadedOnce = true
         textIsShown = false
         webView.callAsyncJavaScript(
@@ -412,10 +416,18 @@ public final class EditorPageController: NSObject, EditorPageDriving {
         // the person could have changed. Waiting for it would only fail when it is slow, as on a busy Mac, and report
         // typing that never was. One that loads again after it ended may have held typing, so it is still asked.
         guard hasText, hasShownText else { return .nothing }
-        let handed = await handOver(.flush, values: { [self.generation] }, reading: { HandedOverText(page: $0) })
-        // A page that loads again after its process ended shows this text, as it does after a report.
-        if case .text(let text) = handed, text.generation == generation { latest = text.markdown }
-        return handed
+        // While the app waits for the whole text, it holds no report, so the page hands its text over.
+        let handed = await handOver(
+            .flush, values: { [self.generation, self.pageText.sequence(of: self.generation) ?? -1] },
+            reading: { FlushAnswer(page: $0) })
+        switch handed {
+        case .nothing: return .nothing
+        case .failed(let reason): return .failed(reason)
+        case .text(let answer):
+            // A page that loads again after its process ended shows this text, as it does after a report.
+            _ = pageText.take(answer.text.markdown, generation: answer.text.generation, sequence: answer.sequence)
+            return .text(answer.text)
+        }
     }
 
     public func handOverTitle() async -> PageHandOver<String> {
@@ -549,9 +561,15 @@ public final class EditorPageController: NSObject, EditorPageDriving {
             sendHeading()
             pushTitle()
             if hasText { pushText() }
-        case .changed(let markdown, let messageGeneration):
-            if messageGeneration == generation { latest = markdown }
-            handlers.changed(markdown, messageGeneration)
+        case .changed(let markdown, let messageGeneration, let sequence):
+            guard pageText.take(markdown, generation: messageGeneration, sequence: sequence) else { return }
+            handlers.changed(pageText.text(of: messageGeneration) ?? markdown, messageGeneration)
+        case .spliced(let splice):
+            switch pageText.apply(splice) {
+            case .text(let text): handlers.changed(text, splice.generation)
+            case .ignored: break
+            case .askForWholeText: askForWholeText(of: splice.generation)
+            }
         case .titleChanged(let text):
             title = text
             handlers.titleChanged(text)
@@ -573,6 +591,20 @@ public final class EditorPageController: NSObject, EditorPageDriving {
         case .diagnostic:
             break
         }
+    }
+
+    /// Asks the page for the whole text of showing `generation`, after a change the app could not apply.
+    ///
+    /// A page that is not ready loads the showing's text again as it becomes ready.
+    private func askForWholeText(of generation: Int) {
+        guard isReady else { return }
+        call(.resendText, generation)
+    }
+
+    /// A change from the page did not decode, so the text held may be behind the page's.
+    fileprivate func unreadableSplice(of showing: Int?) {
+        let showing = showing ?? generation
+        if pageText.doubt(showing) { askForWholeText(of: showing) }
     }
 
     /// The page's process ended: the page loads again, and the person is told that typing may be lost.
@@ -616,6 +648,9 @@ public final class EditorPageController: NSObject, EditorPageDriving {
             guard let decoded = EditorMessage(body: message.body) else {
                 // A change that did not decode still holds the person's text, so it is kept, never dropped.
                 if let text = EditorMessage.unreadableChange(message.body) { controller.handlers.hiddenText(text) }
+                if EditorMessage.isUnreadableSplice(message.body) {
+                    controller.unreadableSplice(of: (message.body as? [String: Any])?["generation"] as? Int)
+                }
                 return
             }
             controller.receive(decoded)
