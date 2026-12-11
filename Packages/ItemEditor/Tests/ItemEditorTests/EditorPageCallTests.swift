@@ -1,4 +1,6 @@
+import BrowserDesign
 import Foundation
+import TestSupport
 import Testing
 
 @testable import ItemEditor
@@ -47,6 +49,21 @@ struct EditorPageCallTests {
         controller.pushAnswered(generation: generation, ran: false)
         #expect(!controller.textIsShown)
         #expect(!controller.hasShownText)
+    }
+
+    @Test func findSearchesOnlyTheWordsTypingStoppedAt() async throws {
+        let controller = try controller()
+        defer { controller.teardown() }
+        controller.show("The tram, and the next tram.\n")
+        #expect(await controller.loaded(timeout: .seconds(60)) == .nothing)
+        var finds = 0
+        controller.onPageCall = { if $0 == .find { finds += 1 } }
+        let find = EditorFind(controller: controller)
+        find.showFind()
+
+        for query in ["t", "tr", "tra", "tram"] { find.query = query }
+        #expect(await eventually { find.count == .found(current: 1, total: 2) })
+        #expect(finds == 1, "A search for \"t\" ran ahead of \"tram\".")
     }
 
     @Test func theAppNeverCallsAFunctionThePageKeepsOnlyForTests() async throws {

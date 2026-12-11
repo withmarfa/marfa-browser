@@ -119,7 +119,9 @@ enum EditorMessage: Equatable, Sendable {
             guard let query = dictionary["query"] as? String, let current = dictionary["current"] as? Int,
                 let total = dictionary["total"] as? Int
             else { return nil }
-            self = .findState(FoundText(query: query, current: current, total: total))
+            let totalIsAtLeast = dictionary["totalIsAtLeast"] as? Bool ?? false
+            self = .findState(
+                FoundText(query: query, current: current, total: total, totalIsAtLeast: totalIsAtLeast))
         default:
             return nil
         }
@@ -155,6 +157,8 @@ struct FoundText: Hashable, Sendable {
     var query: String
     var current: Int
     var total: Int
+    /// Whether find stopped counting at `total`, so the text holds at least that many.
+    var totalIsAtLeast = false
 }
 
 /// Which way find moves from the selected match.
