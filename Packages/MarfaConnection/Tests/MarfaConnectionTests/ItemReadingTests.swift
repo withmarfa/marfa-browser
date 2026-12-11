@@ -238,6 +238,13 @@ struct ItemDetailTests {
         #expect(group.items.count == MarfaShellBackend.mostLinked)
         #expect(group.more == 3)
         #expect(!group.moreIsCounted)
+
+        // A collection's contents take a count read; where it cannot be answered, the group stays uncounted.
+        let hub = edges.map { ReadFixtures.edge($0.id, $0.toId, "a", "in-collection") }
+        let collection = try Rig(items: [ShellFixtures.item("a", title: "Host")] + members, edges: hub)
+        let contents = try #require(try await collection.backend.detail(of: "a", properties: [])?.links.first)
+        #expect(contents.kind == .contents)
+        #expect(!contents.moreIsCounted)
     }
 
     @Test func itemsBeyondTheCapAreNeverReadSoTheyTakeNoPlace() async throws {
