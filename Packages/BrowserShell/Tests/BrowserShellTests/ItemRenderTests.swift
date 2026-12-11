@@ -299,7 +299,7 @@ import enum Marfa.ItemState
         let actions = ItemPageActions(
             close: {}, restore: {}, setTier: { _ in }, setArchived: { _ in }, setFavourite: { _ in true },
             openItem: openItem,
-            copyLink: {}, openInWindow: {}, moveToBin: {})
+            copyLink: {}, openInWindow: {}, moveToBin: {}, fileCommands: ItemFileCommands())
         let unsaved = UnsavedText()
         let view = ItemPageHarness(
             watcher: watcher,

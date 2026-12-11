@@ -94,7 +94,7 @@ struct ItemPageView: View {
         let toggleStar: @MainActor @Sendable () -> Void = { [self] in toggleFavourite() }
         let isFavourite = favourite.isOn(row.id, read: detail.detail(for: row.id)?.isFavourite)
         let files = actions.fileCommands
-        let file = files?.openFile
+        let file = files.openFile
         return ItemBar(
             name: Text(verbatim: holdsFile ? RowText.name(row) : look.name),
             // A file's bar names the file already.
@@ -123,14 +123,14 @@ struct ItemPageView: View {
                 case .openWith: OpenWithMenu(file: file, commands: files, symbol: .openWith)
                 case .saveCopy:
                     Button {
-                        if let file { files?.saveCopy(of: file) }
+                        if let file { files.saveCopy(of: file) }
                     } label: {
                         Label(ItemWords.saveCopy, systemImage: Symbol.saveCopy.systemName)
                     }
                     .disabled(file == nil)
                 case .print:
                     Button {
-                        if let file { files?.print(file) }
+                        if let file { files.print(file) }
                     } label: {
                         Label(ItemWords.print, systemImage: Symbol.print.systemName)
                     }
@@ -163,12 +163,12 @@ struct ItemPageView: View {
     /// offered Open With and Save a Copy, which are dimmed until its page shows the file, and Print once the file
     /// shown `prints`.
     static func menuEntries(
-        for row: ItemRow, actions: ItemPageActions, holdsFile: Bool = false, prints: Bool = false
+        for row: ItemRow, actions: ItemPageActions, holdsFile: Bool, prints: Bool
     ) -> [MenuEntry] {
         var entries: [MenuEntry] = [.copyLink]
         if actions.shareLink != nil { entries.append(.share) }
         if actions.openInWindow != nil { entries.append(.openInNewWindow) }
-        if holdsFile, actions.fileCommands != nil {
+        if holdsFile {
             entries += [.divider, .openWith, .saveCopy]
             if prints { entries.append(.print) }
         }
@@ -373,7 +373,7 @@ struct ItemFileHost<Editor: View>: View {
     let reader: any ItemReading
     let facts: ItemFileFactsModel
     /// Told the file the page shows, for the file commands.
-    let fileCommands: ItemFileCommands?
+    let fileCommands: ItemFileCommands
     let openItem: ((String) -> Void)?
     let webPictures: WebPictureLoading
     @ViewBuilder let editor: Editor
@@ -436,20 +436,19 @@ struct ItemFileHost<Editor: View>: View {
         }
         .onChange(of: content, initial: true) { _, content in
             if case .viewer(let url, let kind) = content {
-                fileCommands?.show(ShownFile(itemID: itemID, url: url, kind: kind))
+                fileCommands.show(ShownFile(itemID: itemID, url: url, kind: kind))
             } else {
-                fileCommands?.show(nil)
+                fileCommands.show(nil)
             }
         }
         .onDisappear {
             load.discard()
-            fileCommands?.stopShowing(itemID)
+            fileCommands.stopShowing(itemID)
         }
     }
 
     /// Asks which app to open the file with, for the information page's Open With… button.
-    private func openWith(_ url: URL, _ kind: ItemPageKind) -> (@MainActor () -> Void)? {
-        guard let fileCommands else { return nil }
+    private func openWith(_ url: URL, _ kind: ItemPageKind) -> @MainActor () -> Void {
         let file = ShownFile(itemID: itemID, url: url, kind: kind)
         return { fileCommands.chooseApp(for: file) }
     }

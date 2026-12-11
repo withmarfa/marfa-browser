@@ -1,6 +1,8 @@
 import AppKit
 import BrowserCore
 import Foundation
+import ImageIO
+import Marfa
 import Observation
 import PDFKit
 import UniformTypeIdentifiers
@@ -138,7 +140,8 @@ final class ItemFileCommands {
                 _ = try await NSWorkspace.shared.open(
                     [copy], withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration())
             } catch {
-                window.tellProblem(ItemWords.cantOpenFile)
+                ItemFileLoad.remove(copy)
+                window.tellProblem(ItemWords.cantOpenFile(in: Self.name(of: app)))
             }
         }
     }
@@ -195,7 +198,7 @@ final class ItemFileCommands {
         let host = NSApp.keyWindow
         Task {
             guard let copy = await copy(of: file) else { return }
-            guard let operation = Self.printOperation(for: copy, kind: file.kind) else {
+            guard let operation = await Self.printOperation(for: copy, kind: file.kind) else {
                 ItemFileLoad.remove(copy)
                 window.tellProblem(ItemWords.cantPrintFile)
                 return
@@ -220,14 +223,16 @@ final class ItemFileCommands {
 
     /// The system's print operation for a PDF, or for a picture as a page of its own, or `nil` when the file cannot be
     /// read as one.
-    private static func printOperation(for url: URL, kind: ItemPageKind) -> NSPrintOperation? {
+    private static func printOperation(for url: URL, kind: ItemPageKind) async -> NSPrintOperation? {
         let document: PDFDocument
         switch kind {
         case .pdf:
             guard let read = PDFDocument(url: url), read.allowsPrinting else { return nil }
             document = read
         case .picture:
-            guard let image = NSImage(contentsOf: url), let page = PDFPage(image: image) else { return nil }
+            guard let picture = await decodePicture(at: url),
+                let page = PDFPage(image: NSImage(cgImage: picture.image, size: picture.size))
+            else { return nil }
             document = PDFDocument()
             document.insert(page, at: 0)
         default:
@@ -237,12 +242,46 @@ final class ItemFileCommands {
         return document.printOperation(for: info, scalingMode: .pageScaleToFit, autoRotate: true)
     }
 
+    /// A picture decoded, upright, at the size it prints at on a page of its own.
+    private struct DecodedPicture: Sendable {
+        let image: CGImage
+        let size: CGSize
+    }
+
+    /// Decodes the picture at `url` off the main actor, as a large picture takes a good part of a second.
+    @concurrent private static func decodePicture(at url: URL) async -> DecodedPicture? {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+            let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+            let width = properties[kCGImagePropertyPixelWidth] as? Double,
+            let height = properties[kCGImagePropertyPixelHeight] as? Double
+        else { return nil }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceThumbnailMaxPixelSize: max(width, height),
+        ]
+        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+        // The picture's own resolution sets its size in points, as `NSImage` reads it.
+        let dpi = (properties[kCGImagePropertyDPIWidth] as? Double).flatMap { $0 > 0 ? $0 : nil } ?? 72
+        let scale = 72 / dpi
+        let size = CGSize(width: Double(image.width) * scale, height: Double(image.height) * scale)
+        return DecodedPicture(image: image, size: size)
+    }
+
     // MARK: Helpers
 
-    /// A copy of `file` of the commands' own, or `nil` after saying it could not be made.
+    /// A copy of `file` of the commands' own, or `nil` after saying why it could not be made.
     private func copy(of file: ShownFile) async -> URL? {
-        if let copy = try? await window.fileCopy(file.itemID) { return copy }
-        window.tellProblem(ItemWords.cantReadFile)
+        do {
+            if let copy = try await window.fileCopy(file.itemID) { return copy }
+        } catch MarfaError.bytesAbsent {
+            // Falls through to say the file is not here.
+        } catch {
+            window.tellProblem(ItemWords.cantReadFile)
+            return nil
+        }
+        window.tellProblem(ItemWords.fileNotOnThisMac)
         return nil
     }
 

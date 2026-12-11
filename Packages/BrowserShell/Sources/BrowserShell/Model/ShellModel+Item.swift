@@ -25,9 +25,8 @@ struct ItemPageActions {
     var moveToBin: (@MainActor @Sendable () -> Void)?
     /// Asks the question that deleting an item in the Bin for good asks.
     var deleteForGood: (@MainActor @Sendable () -> Void)?
-    /// What the page tells the file it shows, and what Open With, Save a Copy and Print act on; `nil` where the page
-    /// offers none.
-    var fileCommands: ItemFileCommands?
+    /// What the page tells the file it shows, and what Open With, Save a Copy and Print act on.
+    var fileCommands: ItemFileCommands
 }
 
 extension ItemPageActions {

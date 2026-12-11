@@ -27,6 +27,8 @@
 	</array>
 	<key>KeychainAccessGroup</key>
 	<string>$(KEYCHAIN_ACCESS_GROUP)</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Lets you connect to a Marfa on your local network and find printers when you print.</string>
 	<key>SUEnableAutomaticChecks</key>
 	<true/>
 	<key>SUFeedURL</key>

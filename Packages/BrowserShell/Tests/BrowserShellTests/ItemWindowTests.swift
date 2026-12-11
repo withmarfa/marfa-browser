@@ -430,7 +430,8 @@ struct ItemWindowTests {
     @Test func theMoreMenuOfAnItemInTheBinOffersRestoreAndDeleteAndNothingThatChangesIt() throws {
         let (rig, _) = try window([.make("a", state: .trashed)])
         let binned = ItemRow.make("a", state: .trashed)
-        let entries = ItemPageView.menuEntries(for: binned, actions: rig.model.itemActions(for: "a"))
+        let entries = ItemPageView.menuEntries(
+            for: binned, actions: rig.model.itemActions(for: "a"), holdsFile: false, prints: false)
         #expect(entries.contains(.restore))
         #expect(entries.contains(.deleteForGood))
         #expect(entries.contains(.copyLink))
@@ -438,7 +439,8 @@ struct ItemWindowTests {
             #expect(!entries.contains(entry))
         }
 
-        let kept = ItemPageView.menuEntries(for: .make("a"), actions: rig.model.itemActions(for: "a"))
+        let kept = ItemPageView.menuEntries(
+            for: .make("a"), actions: rig.model.itemActions(for: "a"), holdsFile: false, prints: false)
         #expect(kept.contains(.moveToBin))
         #expect(!kept.contains(.restore) && !kept.contains(.deleteForGood))
     }

@@ -1,6 +1,17 @@
 {
   "sourceLanguage" : "en-GB",
   "strings" : {
+    "%@ couldn’t open the file." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ couldn’t open the file."
+          }
+        }
+      }
+    },
     "%@ (default)" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1068,17 +1079,6 @@
         }
       }
     },
-    "The app couldn’t open the file." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The app couldn’t open the file."
-          }
-        }
-      }
-    },
     "The Bin is empty" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1141,6 +1141,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The file isn’t on this Mac right now."
+          }
+        }
+      }
+    },
+    "The file couldn’t be read." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The file couldn’t be read."
           }
         }
       }

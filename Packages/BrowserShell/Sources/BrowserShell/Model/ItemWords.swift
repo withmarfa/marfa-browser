@@ -26,8 +26,11 @@ enum ItemWords {
     static var otherApp: String { String(localized: "Other…", bundle: .module) }
     static var saveCopy: String { String(localized: "Save a Copy…", bundle: .module) }
     static var print: String { String(localized: "Print…", bundle: .module) }
-    static var cantReadFile: String { String(localized: "The file isn’t on this Mac right now.", bundle: .module) }
-    static var cantOpenFile: String { String(localized: "The app couldn’t open the file.", bundle: .module) }
+    static var fileNotOnThisMac: String { String(localized: "The file isn’t on this Mac right now.", bundle: .module) }
+    static var cantReadFile: String { String(localized: "The file couldn’t be read.", bundle: .module) }
+    static func cantOpenFile(in app: String) -> String {
+        String(localized: "\(app) couldn’t open the file.", bundle: .module)
+    }
     static var cantSaveCopy: String { String(localized: "The copy couldn’t be saved there.", bundle: .module) }
     static var cantPrintFile: String { String(localized: "This file can’t be printed.", bundle: .module) }
     static var fileText: String { String(localized: "File text", bundle: .module) }
