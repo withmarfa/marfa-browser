@@ -33,6 +33,7 @@ public final class EditorPageController: NSObject, EditorPageDriving, HeadingNav
     let webView: EditorWebKitView
     let caret = EditorCaret()
     let headingPlace = EditorHeadingPlace()
+    public let outline = PageOutline()
     var handlers = EditorPageHandlers()
 
     private let pageURL: URL
@@ -40,7 +41,7 @@ public final class EditorPageController: NSObject, EditorPageDriving, HeadingNav
     private let flushLimit: Duration
     /// How long a failed hand-over stands for the page's other field.
     private let failureMemory: Duration
-    public private(set) var itemID = ""
+    public let itemID: String
     private var isReady = false
     private var generation = 0
     private var hasText = false
@@ -137,6 +138,13 @@ public final class EditorPageController: NSObject, EditorPageDriving, HeadingNav
     /// The page still hands over what it holds.
     func lock() {
         webView.lock()
+        forgetOutline()
+    }
+
+    /// Stops the panel's outline offering headings to go to, as the page takes no input or has gone.
+    private func forgetOutline() {
+        outline.headings = nil
+        outline.current = nil
     }
 
     /// Whether the page is ready and the person may still change it.
@@ -563,6 +571,12 @@ public final class EditorPageController: NSObject, EditorPageDriving, HeadingNav
             handlers.titleChanged(text)
         case .titleVisibility(let visible):
             headingPlace.titleIsVisible = visible
+        case .outline(let headings):
+            guard !webView.locked else { return }
+            outline.headings = headings
+        case .headingInView(let index):
+            guard !webView.locked else { return }
+            outline.current = index
         case .state(let state):
             caret.state = state
         case .openLink(let href):
@@ -590,6 +604,7 @@ public final class EditorPageController: NSObject, EditorPageDriving, HeadingNav
         titleIsShown = false
         headingPlace.isDrawn = false
         headingPlace.titleIsVisible = true
+        forgetOutline()
         if hadText { handlers.pageLost() }
         loadPage()
     }
