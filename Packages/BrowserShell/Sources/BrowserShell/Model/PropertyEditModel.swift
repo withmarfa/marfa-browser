@@ -136,7 +136,7 @@ final class PropertyEditModel {
         guard let outcome = await unsaved.withinPatience(saving) else {
             if let left = draft {
                 let attempt = inFlight?.draft == left.id ? inFlight?.task : nil
-                setAside.add(left, problem: Words.didNotFinishInTime, saving: attempt)
+                setAside.add(left, problem: Words.didNotFinishInTime.string, saving: attempt)
             }
             finish()
             return

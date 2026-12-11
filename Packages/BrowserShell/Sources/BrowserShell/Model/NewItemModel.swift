@@ -411,7 +411,7 @@ final class NewItemModel: Identifiable {
             }
         }
         if made != nil { return .kept }
-        return holdsWords ? .failed(reason: Words.newItemNotAdded) : .nothingToSave
+        return holdsWords ? .failed(reason: Words.newItemNotAdded.string) : .nothingToSave
     }
 
     /// What was typed, for the person to copy: the title, each field and the tags, then the text as it is.
@@ -423,7 +423,7 @@ final class NewItemModel: Identifiable {
             guard let words = properties[name].flatMap(Self.words) else { continue }
             lines.append("\(labels[name] ?? name): \(words)")
         }
-        if !tags.isEmpty { lines.append("\(Words.tags): \(tags.joined(separator: ", "))") }
+        if !tags.isEmpty { lines.append("\(Words.tags.string): \(tags.joined(separator: ", "))") }
         let head = lines.joined(separator: "\n")
         if text.isEmpty { return head.isEmpty ? nil : head }
         return head.isEmpty ? text : head + "\n\n" + text
@@ -466,7 +466,7 @@ final class NewItemModel: Identifiable {
         case .text(let text): text.isEmpty ? nil : text
         case .date(let date): date.formatted(date: .abbreviated, time: .shortened)
         case .day(let date): date.formatted(date: .abbreviated, time: .omitted)
-        case .flag(let flag): flag ? Words.yes : Words.no
+        case .flag(let flag): flag ? Words.yes.string : Words.no.string
         }
     }
 }

@@ -77,7 +77,7 @@ struct NoticeBar: View {
             actions.append(.init(Text(verbatim: undo.title)) { Task { await model.undo(undo) } })
         }
         if let itemID = notice.opens {
-            actions.append(.init(Text(verbatim: Words.noticeOpen)) { model.openFromNotice(itemID) })
+            actions.append(.init(Text(verbatim: Words.noticeOpen.string)) { model.openFromNotice(itemID) })
         }
         return actions
     }

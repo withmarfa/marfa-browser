@@ -3,6 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "BrowserShell",
+    defaultLocalization: "en",
     platforms: [.macOS(.v27)],
     products: [
         .library(name: "BrowserShell", targets: ["BrowserShell"])

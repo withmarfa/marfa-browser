@@ -25,10 +25,10 @@ struct BinnedItemText: View {
             ItemHeading(Text(verbatim: RowText.name(row)), line: line.map { Text(verbatim: $0) })
             switch text.state {
             case .notHere:
-                Advice(Text(verbatim: ItemWords.textShowsWhenRestored), symbol: .sync)
+                Advice(Text(verbatim: Words.textShowsWhenRestored.string), symbol: .sync)
                     .padding(.top, Spacing.step24)
             case .unreadable:
-                Advice(Text(verbatim: ItemWords.cantReadText))
+                Advice(Text(verbatim: Words.cantReadText.string))
                     .padding(.top, Spacing.step24)
             case .reading, .text:
                 EmptyView()
@@ -36,7 +36,7 @@ struct BinnedItemText: View {
         } scrolling: {
             if case .text(let body?) = text.state {
                 PageColumn(.reading) {
-                    BinnedTextView(text: body, label: Words.newItemText)
+                    BinnedTextView(text: body, label: Words.newItemText.string)
                 }
                 .padding(.vertical, Spacing.step24)
             }

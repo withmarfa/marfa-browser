@@ -119,14 +119,14 @@ enum ItemFacts {
         _ row: ItemRow, now: Date = .now, calendar: Calendar = .current, locale: Locale = .current
     ) -> [ItemFact] {
         var facts = [
-            ItemFact(label: ItemWords.created, value: when(row.created, now, calendar, locale)),
-            ItemFact(label: ItemWords.edited, value: when(row.updated, now, calendar, locale)),
+            ItemFact(label: Words.created.string, value: when(row.created, now, calendar, locale)),
+            ItemFact(label: Words.edited.string, value: when(row.updated, now, calendar, locale)),
         ]
         if abs(row.occurred.timeIntervalSince(row.created)) > 60 {
-            facts.append(ItemFact(label: ItemWords.date, value: when(row.occurred, now, calendar, locale)))
+            facts.append(ItemFact(label: Words.date.string, value: when(row.occurred, now, calendar, locale)))
         }
         if let source = RowText.source(row) {
-            facts.append(ItemFact(label: ItemWords.source, value: source))
+            facts.append(ItemFact(label: Words.source.string, value: source))
         }
         return facts
     }

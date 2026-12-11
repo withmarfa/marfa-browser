@@ -27,9 +27,9 @@ struct ChangeTypeForm: View {
 
     var body: some View {
         SheetForm(
-            Text(Words.changeType), message: Text(Words.changeTypeMessage),
+            Text(Words.changeType.string), message: Text(Words.changeTypeMessage.string),
             content: {
-                PopUp(Text(Words.type), selection: $model.selected, width: .full) {
+                PopUp(Text(Words.type.string), selection: $model.selected, width: .full) {
                     ForEach(model.choices) { type in
                         Text(type.label).tag(type.id)
                     }
@@ -51,7 +51,7 @@ struct ChangeTypeForm: View {
                 CommandButton(.main) {
                     Task { await model.submit() }
                 } label: {
-                    Text(Words.changeType)
+                    Text(Words.changeType.string)
                 }
                 .keyboardShortcut(.defaultAction)
                 .disabled(!model.canSubmit)

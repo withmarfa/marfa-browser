@@ -66,7 +66,7 @@ struct PropertyInput: View {
         if kind == .dateTime, let entry, let hasTime = entry.hasTime {
             FlowLayout(spacing: Spacing.step8) {
                 control
-                Button(hasTime ? Words.removeTime : Words.addTime) { set(entry.withTime(!hasTime)) }
+                Button(hasTime ? Words.removeTime.string : Words.addTime.string) { set(entry.withTime(!hasTime)) }
                     .buttonStyle(.borderless)
                     .controlSize(.small)
                     .lineLimit(1)

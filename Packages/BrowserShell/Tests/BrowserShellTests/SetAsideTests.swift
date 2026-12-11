@@ -36,7 +36,7 @@ struct SetAsideTests {
         #expect(rig.marfa.setAside.items.count == 1)
         #expect(rig.model.services.unsavedText.count == 1)
         let row = try #require(StatusRows.setAside(rig.marfa.setAside, names: rig.marfa.catalog.typeNames).first)
-        #expect(row.name == Words.propertyOfItem("Place", "Trip"))
+        #expect(row.name == ShellWords.propertyOfItem("Place", "Trip"))
         #expect(row.reason.contains("No."))
         #expect(
             row.actions.map(\.id) == [
@@ -78,7 +78,7 @@ struct SetAsideTests {
         await setAsideInAWindowThatCloses(rig)
         let report = await rig.model.services.unsavedText.flushAll(reportShown: true)
         #expect(!report.canProceed)
-        #expect(report.failures.first?.name == Words.propertyOfItem("Place", "Trip"))
+        #expect(report.failures.first?.name == ShellWords.propertyOfItem("Place", "Trip"))
         #expect(rig.marfa.setAside.items.count == 1)
     }
 

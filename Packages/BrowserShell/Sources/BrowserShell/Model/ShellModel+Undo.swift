@@ -24,7 +24,7 @@ extension ShellModel {
         case .restore: (undoing, name) = (.moveToBin, .restore)
         default: return nil
         }
-        return UndoStep(title: Words.undo, name: name.string, action: undoing, redo: action, ids: ids)
+        return UndoStep(title: Words.undo.string, name: name.string, action: undoing, redo: action, ids: ids)
     }
 
     /// The step whose undo is `undoing`, for a notice an item's own window handed over.

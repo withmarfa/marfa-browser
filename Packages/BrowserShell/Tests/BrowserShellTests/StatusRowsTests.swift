@@ -29,7 +29,7 @@ struct StatusRowsTests {
 
     @Test func anItemWithNoTitleIsNamedUntitled() {
         let held = [change("1", standing: .waiting, title: " ")]
-        #expect(StatusRows.waiting(held, names: names).first?.name == Words.untitled)
+        #expect(StatusRows.waiting(held, names: names).first?.name == ShellWords.untitled.string)
     }
 
     @Test func aRefusedChangeOffersOnlyWhatItCanDo() {

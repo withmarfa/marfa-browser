@@ -48,7 +48,7 @@ extension RealWindowTests {
                 marfa: rig.marfa, host: SilentHost(), bringForward: {})
             await panel.showQuickAdd()
             let window = makeWindow(panel)
-            try await settle(window) { placeholderWithKeyboard(in: window) == Words.quickAddPlaceholder("Note") }
+            try await settle(window) { placeholderWithKeyboard(in: window) == ShellWords.quickAddPlaceholder("Note") }
             // The view appeared, so Quick Add reads its form and registers once words are typed.
             let quick = try #require(panel.quickAddHost.quickAdd)
             try await reach { quick.form != nil }

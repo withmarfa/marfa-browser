@@ -390,7 +390,7 @@ struct QuickAddAddingTests {
         let rig = try await QuickRig(type: "app.plant", forms: ["app.plant": plant])
         rig.type("Fern")
         #expect(rig.model.problem == .needs(label: "Species"))
-        #expect(Words.newItemProblem(.needs(label: "Species")) == "Species is required")
+        #expect(ShellWords.newItemProblem(.needs(label: "Species")) == "Species is required")
         rig.model.press(.returnKey)
         await rig.model.action?.value
         #expect(rig.backend.made.isEmpty)
@@ -572,7 +572,7 @@ struct QuickAddUnsavedTextTests {
         rig.type("Ask about the tile workshop")
         let report = await rig.unsaved.flushAll(reportShown: true)
         #expect(report.failures.map(\.name) == ["Quick Add"])
-        #expect(report.failures.map(\.reason) == [Words.quickAddNotAdded])
+        #expect(report.failures.map(\.reason) == [ShellWords.quickAddNotAdded.string])
         #expect(rig.backend.made.isEmpty)
         #expect(rig.unsaved.count == 1)
     }
@@ -586,7 +586,7 @@ struct QuickAddUnsavedTextTests {
         #expect(
             report.text
                 == "Ask about the tile workshop now\nParent: Lisbon in May\nTag: lisbon-2027\nLanguage: Portuguese")
-        #expect(report.failures.map(\.reason) == [Words.quickAddNotAdded])
+        #expect(report.failures.map(\.reason) == [ShellWords.quickAddNotAdded.string])
         #expect(rig.unsaved.count == 1)
         #expect(rig.backend.made.isEmpty)
         #expect(rig.outcome.added.isEmpty)
@@ -742,7 +742,8 @@ struct AddFilesModelTests {
         model.start()
         try await reach { model.check == .done }
         await model.add()
-        #expect(model.result.failures.map(\.reason) == [Words.fileIsFolder, Words.fileUnreadable])
+        #expect(
+            model.result.failures.map(\.reason) == [ShellWords.fileIsFolder.string, ShellWords.fileUnreadable.string])
     }
 
     @Test func filesDroppedOnTheDialogJoinItOnceAndAreChecked() async throws {
@@ -788,12 +789,12 @@ struct AddFilesModelTests {
     }
 
     @Test func theDialogsWordsFollowTheCount() {
-        #expect(Words.addFilesTitle(3, to: "Lisbon, May 2027") == "Add 3 Files to Lisbon, May 2027")
-        #expect(Words.addFilesTitle(1, to: nil) == "Add 1 File")
-        #expect(Words.filesHeld(1, of: 3) == "One is already in your Marfa.")
-        #expect(Words.filesHeld(2, of: 3) == "2 are already in your Marfa.")
-        #expect(Words.filesFailed(1) == "1 file couldn’t be added. Choose Add to try again.")
-        #expect(Words.filesFailed(3) == "3 files couldn’t be added. Choose Add to try again.")
+        #expect(ShellWords.addFilesTitle(3, to: "Lisbon, May 2027") == "Add 3 Files to Lisbon, May 2027")
+        #expect(ShellWords.addFilesTitle(1, to: nil) == "Add 1 File")
+        #expect(ShellWords.filesHeld(1, of: 3) == "One is already in your Marfa.")
+        #expect(ShellWords.filesHeld(2, of: 3) == "2 are already in your Marfa.")
+        #expect(ShellWords.filesFailed(1) == "1 file couldn’t be added. Choose Add to try again.")
+        #expect(ShellWords.filesFailed(3) == "3 files couldn’t be added. Choose Add to try again.")
     }
 }
 

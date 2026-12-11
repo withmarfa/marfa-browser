@@ -30,7 +30,7 @@ struct QuickLookTests {
         rig.model.page.select(only: 3)
         try await reach { quickLook.preview?.itemID == "d" }
         #expect(quickLook.preview?.url == nil, "An item with no file shows no file.")
-        #expect(rig.model.notice?.text == Words.noFile)
+        #expect(rig.model.notice?.text == ShellWords.noFile.string)
 
         #expect(quickLook.press(.clearSelection))
         #expect(!quickLook.isShown)

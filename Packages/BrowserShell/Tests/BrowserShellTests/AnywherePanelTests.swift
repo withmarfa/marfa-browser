@@ -337,7 +337,7 @@ struct AnywherePanelTests {
         #expect(rig.panel.quickAddHost.quickAdd == nil)
         try await reach { !told.reports.isEmpty }
         #expect(told.reports.map(\.text) == ["Half a thought"])
-        #expect(told.reports.first?.failures.map(\.reason) == [Words.quickAddNotAdded])
+        #expect(told.reports.first?.failures.map(\.reason) == [ShellWords.quickAddNotAdded.string])
         #expect(unsaved.count == 1)
         #expect(rig.rig.backend.made.isEmpty)
     }

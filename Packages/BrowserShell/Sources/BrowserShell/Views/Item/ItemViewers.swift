@@ -52,7 +52,7 @@ struct PictureViewer: View {
             } else if loading.failed {
                 ViewerProblem()
             } else {
-                LoadingSpinner(Text(verbatim: ItemWords.readingFile))
+                LoadingSpinner(Text(verbatim: Words.readingFile.string))
             }
         }
         .onGeometryChange(for: CGSize.self, of: \.size) { viewport = $0 }
@@ -104,8 +104,8 @@ struct ZoomBar: View {
 
 /// What a viewer says when it cannot show the file.
 struct ViewerProblem: View {
-    var title = ItemWords.cantShowFile
-    var hint: String? = ItemWords.cantShowFileHint
+    var title = Words.cantShowFile.string
+    var hint: String? = Words.cantShowFileHint.string
 
     var body: some View {
         EmptyState(Text(verbatim: title), detail: hint.map { Text(verbatim: $0) })
@@ -387,7 +387,7 @@ struct WebPageViewer: View {
                     .overlay(alignment: .top) { notice }
                     .animation(Motion.animation(reduceMotion: reduceMotion), value: showsNotice)
             } else {
-                LoadingSpinner(Text(verbatim: ItemWords.readingFile))
+                LoadingSpinner(Text(verbatim: Words.readingFile.string))
             }
         }
         .onChange(of: url) {
@@ -405,8 +405,8 @@ struct WebPageViewer: View {
     @ViewBuilder private var notice: some View {
         if showsNotice {
             FloatingNotice(
-                Text(verbatim: ItemWords.webPicturesNotLoaded),
-                actions: [.init(Text(verbatim: ItemWords.loadPictures)) { picturesChosen = true }], edge: .top,
+                Text(verbatim: Words.webPicturesNotLoaded.string),
+                actions: [.init(Text(verbatim: Words.loadPictures.string)) { picturesChosen = true }], edge: .top,
                 onDismiss: { noticeDismissed = true }
             )
             .padding(.horizontal, Spacing.step16)
@@ -556,15 +556,12 @@ final class Playback {
         if player.timeControlStatus != .paused { player.rate = value }
     }
 
-    /// `1.5×`.
-    static func speedLabel(_ speed: Float) -> String { speed.formatted() + "×" }
-
     /// `1:54` or `1:02:07`.
     nonisolated static func clock(_ seconds: Double) -> String {
         let total = seconds.isFinite ? Int(min(max(seconds, 0), 359_999)) : 0
-        let (hours, minutes, rest) = (total / 3600, total % 3600 / 60, total % 60)
-        return hours > 0
-            ? String(format: "%d:%02d:%02d", hours, minutes, rest) : String(format: "%d:%02d", minutes, rest)
+        let duration = Duration.seconds(total)
+        return total >= 3600
+            ? duration.formatted(.time(pattern: .hourMinuteSecond)) : duration.formatted(.time(pattern: .minuteSecond))
     }
 }
 
@@ -600,10 +597,10 @@ struct PlayBar: View {
             BarReading(Text(verbatim: Playback.clock(playback.duration)))
             Menu {
                 ForEach(Self.speeds, id: \.self) { value in
-                    Button(Playback.speedLabel(value)) { playback.setSpeed(value) }
+                    Button(Words.speed(value)) { playback.setSpeed(value) }
                 }
             } label: {
-                Text(verbatim: Playback.speedLabel(playback.speed))
+                Text(verbatim: Words.speed(playback.speed))
             }
             .menuStyle(.button)
             .buttonStyle(BarValueButtonStyle())
@@ -694,7 +691,7 @@ struct AudioViewer: View {
         Group {
             if let playback {
                 if playback.failed {
-                    ViewerProblem(title: ItemWords.playbackProblem, hint: nil)
+                    ViewerProblem(title: Words.playbackProblem.string, hint: nil)
                 } else {
                     PageContainer(.sound, top: .item, hasBottomBar: true) {
                         ItemHeading(Text(verbatim: title), line: recorded.map { Text(verbatim: $0) })
@@ -707,7 +704,7 @@ struct AudioViewer: View {
                     .bottomBar { PlayBar(playback: playback, levels: levels, isFolded: $isFolded) }
                 }
             } else {
-                LoadingSpinner(Text(verbatim: ItemWords.readingFile))
+                LoadingSpinner(Text(verbatim: Words.readingFile.string))
             }
         }
         .task(id: url) {
@@ -746,7 +743,7 @@ struct TranscriptList: View {
         let cues = transcript.cues
         if !cues.isEmpty {
             VStack(alignment: .leading, spacing: 0) {
-                Text(verbatim: ItemWords.transcript)
+                Text(verbatim: Words.transcript.string)
                     .textStyle(.headline)
                     .padding(.top, Spacing.step24)
                     .padding(.bottom, Spacing.step8)
@@ -799,7 +796,7 @@ struct VideoViewer: View {
         Group {
             if let playback {
                 if playback.failed {
-                    ViewerProblem(title: ItemWords.playbackProblem, hint: nil)
+                    ViewerProblem(title: Words.playbackProblem.string, hint: nil)
                 } else {
                     VideoPlayer(player: playback.player)
                         .aspectRatio(playback.aspect ?? PartSize.videoRatio, contentMode: .fit)
@@ -809,7 +806,7 @@ struct VideoViewer: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             } else {
-                LoadingSpinner(Text(verbatim: ItemWords.readingFile))
+                LoadingSpinner(Text(verbatim: Words.readingFile.string))
             }
         }
         .task(id: url) { playback = Playback(url: url) }

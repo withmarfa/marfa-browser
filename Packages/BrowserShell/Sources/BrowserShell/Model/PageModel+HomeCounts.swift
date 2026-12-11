@@ -17,6 +17,6 @@ extension PageModel {
 
     /// The line at the foot of Home that says how many items the Marfa holds, or that it is still filling.
     var homeSummary: String {
-        homeIsFilling ? Words.stillFilling : Words.itemCount(marfa.overview.count)
+        homeIsFilling ? Words.stillFilling.string : Words.itemCount(marfa.overview.count)
     }
 }

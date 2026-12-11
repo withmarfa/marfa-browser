@@ -38,7 +38,7 @@ struct TagSheetForm: View {
 
     var body: some View {
         SheetForm(
-            Text(verbatim: Words.addTag), message: Text(verbatim: Words.addTagTitle(count: count)),
+            Text(verbatim: Words.addTag.string), message: Text(verbatim: Words.addTagTitle(count: count)),
             content: {
                 VStack(alignment: .leading, spacing: Spacing.step8) {
                     if let model {

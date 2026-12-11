@@ -37,7 +37,7 @@ struct NameSheetTests {
         #expect(kind.accepts("timeout.com"))
         for text in ["timeout", "ftp://example.com", "https://", "not a link", "mailto:a@b.example"] {
             #expect(!kind.accepts(text), "\(text) was accepted")
-            #expect(kind.problem(with: text) == Words.notAWebAddress)
+            #expect(kind.problem(with: text) == ShellWords.notAWebAddress.string)
         }
         #expect(kind.problem(with: "") == nil)
         #expect(NameSheetKind.newCollection.problem(with: "anything") == nil)
@@ -45,7 +45,7 @@ struct NameSheetTests {
 
     @Test func theSheetShowsTheAddressItSavesWhereItDiffersFromWhatWasTyped() {
         let kind = NameSheetKind.addWebAddress
-        #expect(kind.note(for: " Example.com/Lisbon ") == Words.savesAs("https://example.com/Lisbon"))
+        #expect(kind.note(for: " Example.com/Lisbon ") == ShellWords.savesAs("https://example.com/Lisbon"))
         #expect(kind.note(for: "https://example.com/lisbon") == nil)
         #expect(kind.note(for: "timeout") == nil)
         #expect(NameSheetKind.newCollection.note(for: "example.com") == nil)
@@ -111,7 +111,7 @@ struct NameSheetTests {
         sheet.appear()
         sheet.text = "timeout"
         let report = await unsaved.flushAll(reportShown: true)
-        #expect(report.failures.map(\.reason) == [Words.notAWebAddress])
+        #expect(report.failures.map(\.reason) == [ShellWords.notAWebAddress.string])
         #expect(sheet.text == "timeout")
     }
 }

@@ -272,7 +272,7 @@ struct ItemWindowTests {
         }
         try await reach { rig.model.notice != nil }
         #expect(rig.model.notice?.kind == .problem)
-        #expect(rig.model.notice?.text == Words.failure("No.", count: 1, of: 1))
+        #expect(rig.model.notice?.text == ShellWords.failure("No.", count: 1, of: 1))
     }
 
     @Test func anActionThatWorkedIsSaid() async throws {
@@ -280,8 +280,8 @@ struct ItemWindowTests {
         rig.model.itemActions(for: "a").setTier(.feed)
         try await reach { rig.model.notice != nil }
         #expect(rig.model.notice?.kind == .info)
-        #expect(rig.model.notice?.text == Words.done(.setTier(.feed), count: 1))
-        #expect(Words.done(.setTier(.feed), count: 1) == "Moved to the Feed.")
+        #expect(rig.model.notice?.text == ShellWords.done(.setTier(.feed), count: 1))
+        #expect(ShellWords.done(.setTier(.feed), count: 1) == "Moved to the Feed.")
     }
 
     @Test func aFavouriteThatWasRefusedIsSaidAsWell() async throws {
@@ -289,7 +289,7 @@ struct ItemWindowTests {
         rig.backend.failing = ["a"]
         let changed = await rig.model.itemActions(for: "a").setFavourite(true)
         #expect(!changed)
-        #expect(rig.model.notice?.text == Words.failure("No.", count: 1, of: 1))
+        #expect(rig.model.notice?.text == ShellWords.failure("No.", count: 1, of: 1))
     }
 
     @Test func theWindowsPageCannotOpenItsOwnItemInAWindowButCanOpenAnother() throws {
@@ -382,7 +382,7 @@ struct ItemWindowTests {
         #expect(rig.model.notice == nil, "The window that closed shows nothing.")
         let browser = browser(of: rig)
         browser.takeHandedRequests()
-        #expect(browser.notice?.text == Words.done(.moveToBin, count: 1))
+        #expect(browser.notice?.text == ShellWords.done(.moveToBin, count: 1))
         #expect(browser.notice?.undo?.action == .restore)
         #expect(browser.notice?.undo?.ids == ["a"])
         #expect(rig.hub.noticeRequest == nil)
@@ -457,7 +457,7 @@ struct ItemWindowTests {
         let (rig, calls) = try window([.make("a", state: .trashed)])
         await rig.model.deletes.preparePurge(["a"])
         let question = try #require(rig.model.deletes.confirmation)
-        #expect(Words.confirmTitle(question) == "Delete “Item a” permanently?")
+        #expect(ShellWords.confirmTitle(question) == "Delete “Item a” permanently?")
         #expect(rig.backend.purgePlanned.last?.map(\.id) == ["a"])
 
         await rig.model.deletes.confirm(question)

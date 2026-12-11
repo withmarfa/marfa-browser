@@ -56,7 +56,7 @@ extension RealWindowTests {
             return (responder as? NSTextField) ?? ((responder as? NSTextView)?.delegate as? NSTextField)
         }
 
-        private var titlePlaceholder: String { Words.quickAddPlaceholder("Note") }
+        private var titlePlaceholder: String { ShellWords.quickAddPlaceholder("Note") }
 
         private func allFields(_ view: NSView) -> [NSTextField] {
             if let field = view as? NSTextField { return [field] }

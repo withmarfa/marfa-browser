@@ -14,7 +14,7 @@ struct NewMenuContent: View {
         }
         if !menu.recent.isEmpty {
             Divider()
-            Section(Words.newMenuRecent) {
+            Section(Words.newMenuRecent.string) {
                 ForEach(menu.recent) { entry in item(entry, words: entry.name) }
             }
         }
@@ -38,7 +38,7 @@ struct NewMenuContent: View {
             }
         }
         Divider()
-        Menu(Words.newMenuAllTypes) {
+        Menu(Words.newMenuAllTypes.string) {
             ForEach(menu.all) { entry in item(entry, words: entry.name) }
         }
     }

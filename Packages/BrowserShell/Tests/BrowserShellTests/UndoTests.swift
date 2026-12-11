@@ -34,8 +34,8 @@ struct UndoTests {
         let routing = UndoRouting(firstResponder: nil, items: nil)
         #expect(!routing.canUndo)
         #expect(!routing.canRedo)
-        #expect(routing.undoTitle == Words.undo)
-        #expect(routing.redoTitle == Words.redo)
+        #expect(routing.undoTitle == ShellWords.undo.string)
+        #expect(routing.redoTitle == ShellWords.redo.string)
     }
 
     private func rig() throws -> (Rig, UndoManager) {

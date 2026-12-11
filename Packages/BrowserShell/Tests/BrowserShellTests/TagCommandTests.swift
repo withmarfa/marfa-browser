@@ -81,7 +81,7 @@ struct TagCommandTests {
         let many = (0...ShellSheets.mostItemsReadForTags).map { "item-\($0)" }
         _ = await rig.model.sheets.tagPickerModel(for: TagSheetTarget(ids: many))
         #expect(rig.backend.tagsAsked.isEmpty)
-        #expect(TagSheet.note(count: many.count) == Words.tagsNotMarked(ShellSheets.mostItemsReadForTags))
+        #expect(TagSheet.note(count: many.count) == ShellWords.tagsNotMarked(ShellSheets.mostItemsReadForTags))
         #expect(TagSheet.note(count: ShellSheets.mostItemsReadForTags) == nil)
     }
 
@@ -98,7 +98,7 @@ struct TagCommandTests {
         picker.query = ""
         picker.update(use: [TagUse(name: "..", count: 1)])
         await picker.choose(try #require(picker.rows.first))
-        #expect(picker.problem == Words.notAccepted(Words.tagProblem(.dotSegment)))
+        #expect(picker.problem == ShellWords.notAccepted(ShellWords.tagProblem(.dotSegment)))
         #expect(rig.backend.applied.isEmpty)
     }
 }

@@ -30,17 +30,17 @@ enum ItemFileFacts {
     static func facts(properties: JSONObject, pages: Int?) -> [ItemFact] {
         var facts: [ItemFact] = []
         if let bytes = properties["size_bytes"]?.integer, bytes >= 0 {
-            facts.append(ItemFact(label: ItemWords.size, value: bytes.formatted(.byteCount(style: .file))))
+            facts.append(ItemFact(label: Words.size.string, value: bytes.formatted(.byteCount(style: .file))))
         }
         if let pages, pages > 0 {
-            facts.append(ItemFact(label: ItemWords.pages, value: pages.formatted()))
+            facts.append(ItemFact(label: Words.pages.string, value: pages.formatted()))
         }
         if let width = properties["width"]?.integer, let height = properties["height"]?.integer, width > 0, height > 0 {
-            let value = ItemWords.dimensions(width: Int(clamping: width), height: Int(clamping: height))
-            facts.append(ItemFact(label: ItemWords.dimensions, value: value))
+            let value = Words.pictureDimensions(width: Int(clamping: width), height: Int(clamping: height))
+            facts.append(ItemFact(label: Words.dimensions.string, value: value))
         }
         if let seconds = properties["duration"]?.number, seconds.isFinite, seconds > 0 {
-            facts.append(ItemFact(label: ItemWords.length, value: Playback.clock(seconds)))
+            facts.append(ItemFact(label: Words.length.string, value: Playback.clock(seconds)))
         }
         return facts
     }
