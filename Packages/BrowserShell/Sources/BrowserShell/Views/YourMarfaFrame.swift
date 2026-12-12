@@ -23,6 +23,8 @@ struct YourMarfaFrame: View {
                     get: { section },
                     set: { YourMarfaList.select($0, in: model) })
             )
+            // The list sits on the page's sheet, as the design draws it, not on a sidebar's material.
+            .scrollContentBackground(.hidden)
             .scaledFrame(width: PartSize.sectionList)
             Rectangle()
                 .fill(DesignColor.line)
