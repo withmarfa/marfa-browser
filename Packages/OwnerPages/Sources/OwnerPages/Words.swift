@@ -289,6 +289,126 @@ enum Words: String, CaseIterable, Sendable {
     case storageUnused = "storage.unused"
     case storageNoneUnused = "storage.noneUnused"
 
+    // MARK: action, for plugins and hosts
+    case actionAddHost = "action.addHost"
+    case actionApply = "action.apply"
+    case actionApplyToRecordsHere = "action.applyToRecordsHere"
+    case actionBrowsePlugins = "action.browsePlugins"
+    case actionCopy = "action.copy"
+    case actionInstall = "action.install"
+    case actionInstallFromFile = "action.installFromFile"
+    case actionMove = "action.move"
+    case actionNewLink = "action.newLink"
+    case actionPreview = "action.preview"
+    case actionReplace = "action.replace"
+    case actionResume = "action.resume"
+    case actionRunNow = "action.runNow"
+    case actionSave = "action.save"
+    case actionSet = "action.set"
+    case actionSignIn = "action.signIn"
+
+    // MARK: plugins
+    case filterAll = "filter.all"
+    case filterConnectors = "filter.connectors"
+    case filterTypeFamilies = "filter.typeFamilies"
+    case pluginsNoneTitle = "plugins.noneTitle"
+    case pluginsNoneDetail = "plugins.noneDetail"
+    case pluginsRemoveCaption = "plugins.removeCaption"
+    case connectorsAlphaCaption = "plugins.connectorsAlpha"
+    case catalogUnreachableTitle = "plugins.catalogUnreachable"
+    case searchPlugins = "plugins.search"
+    case pluginActive = "plugin.active"
+    case pluginPaused = "plugin.paused"
+    case pluginNeedsYou = "plugin.needsYou"
+    case pluginFailed = "plugin.failed"
+    case pluginUpdateAvailable = "plugin.updateAvailable"
+    case pluginInstalled = "plugin.installed"
+    case pluginInstalling = "plugin.installing"
+    case pluginTypeOne = "plugin.typeOne"
+    case edgeTypeOne = "plugin.edgeTypeOne"
+    case pluginRunsOnNoHost = "plugin.runsOnNoHost"
+    case pluginNoHostReason = "plugin.noHostReason"
+
+    // MARK: install
+    case installBundleAltered = "install.bundleAltered"
+    case installBundleUnreachable = "install.bundleUnreachable"
+    case installCanceled = "install.canceled"
+    case installCarriesGuidance = "install.carriesGuidance"
+    case installChildConflict = "install.childConflict"
+    case installFileRefused = "install.fileRefused"
+    case installFileUnreadable = "install.fileUnreadable"
+    case installNarrows = "install.narrows"
+    case installSourceHeld = "install.sourceHeld"
+    case installTypeExists = "install.typeExists"
+    case installVersionOlder = "install.versionOlder"
+
+    // MARK: remove
+    case removeKeepsItems = "remove.keepsItems"
+    case removeConnectorGoes = "remove.connectorGoes"
+    case removeSourceKeeps = "remove.sourceKeeps"
+    case removedKeptItems = "remove.keptItems"
+
+    // MARK: plugin page
+    case headingConnector = "plugin.heading.connector"
+    case headingSignIn = "plugin.heading.signIn"
+    case headingWhereRecordsLand = "plugin.heading.whereRecordsLand"
+    case headingPreviews = "plugin.heading.previews"
+    case headingTypes = "plugin.heading.types"
+    case notRunYet = "plugin.notRunYet"
+    case runsEvery = "plugin.runsEvery"
+    case runsOn = "plugin.runsOn"
+    case intervalHour = "interval.hour"
+    case intervalDay = "interval.day"
+    case settingRequired = "plugin.settingRequired"
+    case settingsMissingCaption = "plugin.settingsMissing"
+    case secretSet = "plugin.secretSet"
+    case secretNotSet = "plugin.secretNotSet"
+    case secretUnreadable = "plugin.secretUnreadable"
+    case secretPrompt = "plugin.secretPrompt"
+    case secretTypeAgain = "plugin.secretTypeAgain"
+    case signInSignedIn = "signIn.signedIn"
+    case signInWaiting = "signIn.waiting"
+    case signInRequired = "signIn.required"
+    case signInFailed = "signIn.failed"
+    case signInExpired = "signIn.expired"
+    case labelType = "plugin.labelType"
+    case labelTier = "plugin.labelTier"
+    case kindNotBroughtIn = "plugin.kindNotBroughtIn"
+    case rewriteDetail = "rewrite.detail"
+    case rewriteNothingTitle = "rewrite.nothingTitle"
+    case rewriteNothingDetail = "rewrite.nothingDetail"
+    case rewriteOneTitle = "rewrite.oneTitle"
+    case rewriteWaitingCaption = "rewrite.waiting"
+    case previewCaption = "preview.caption"
+    case previewRow = "preview.row"
+    case previewWaiting = "preview.waiting"
+    case previewFailed = "preview.failed"
+    case previewNoRecord = "preview.noRecord"
+    case typesStayCaption = "plugin.typesStay"
+
+    // MARK: hosts
+    case hostsLead = "hosts.lead"
+    case hostsNoneTitle = "hosts.noneTitle"
+    case hostsNoneDetail = "hosts.noneDetail"
+    case headingMachines = "hosts.machines"
+    case headingNoHost = "hosts.notOnHost"
+    case addHostMessage = "hosts.addMessage"
+    case hostNamePrompt = "hosts.namePrompt"
+    case linkCaption = "hosts.linkCaption"
+    case hostLinkedNotSeen = "hosts.linkedNotSeen"
+    case hostNotLinked = "hosts.notLinked"
+    case hostRevokedOne = "hosts.revokedOne"
+    case removeHostRevokes = "hosts.removeRevokes"
+    case moveConnectorTitle = "hosts.moveTitle"
+    case noHost = "hosts.noHost"
+    case columnConnector = "hosts.column.connector"
+    case columnVersion = "hosts.column.version"
+    case columnKey = "hosts.column.key"
+    case columnRunsOn = "hosts.column.runsOn"
+    case keyCreated = "hosts.keyCreated"
+    case keyNotYet = "hosts.keyNotYet"
+    case draftHostNotMade = "draft.hostNotMade"
+
     /// The words as a string.
     var string: String { String(localized: String.LocalizationValue(rawValue), bundle: .module) }
 }
@@ -327,6 +447,46 @@ extension Words {
         "storage.found",
         "time.todayAt",
         "time.dayAt",
+        "plugin.typeCount",
+        "plugin.edgeTypeCount",
+        "plugin.detailConnector",
+        "plugin.detailTypeFamily",
+        "plugin.runsOnHost",
+        "plugin.version",
+        "plugin.by",
+        "plugin.removed",
+        "remove.title",
+        "plugin.needsMarfa",
+        "plugin.noResultsFor",
+        "plugin.installedFromFile",
+        "plugin.updatedFromFile",
+        "plugin.unchangedFromFile",
+        "plugin.lastRunSucceeded",
+        "plugin.lastRunFailed",
+        "plugin.signInTo",
+        "install.needsNewerServer",
+        "remove.keeps",
+        "remove.kept",
+        "remove.registrations",
+        "remove.sourceKept",
+        "remove.sourceKeptNoState",
+        "interval.default",
+        "interval.minutes",
+        "interval.hours",
+        "rewrite.title",
+        "preview.lands",
+        "preview.landsUntitled",
+        "preview.asked",
+        "hosts.connectorsOn",
+        "hosts.linkedSeen",
+        "hosts.linkWaiting",
+        "hosts.linkFor",
+        "hosts.removed",
+        "hosts.revoked",
+        "hosts.left",
+        "hosts.removeLeaves",
+        "hosts.moveRevokes",
+        "hosts.runsOnFor",
     ]
 
     static func failureNotCuredBySignIn(_ scope: String) -> String {
@@ -518,6 +678,276 @@ extension Words {
     /// "3 Oct", a day the page names.
     static func day(_ date: Date) -> String {
         date.formatted(.dateTime.day().month(.abbreviated))
+    }
+
+    // MARK: Plugins
+
+    /// "3 types", for any count but one.
+    static func typeCount(_ count: Int) -> String {
+        String(localized: LocalizedStringResource("plugin.typeCount", defaultValue: "\(count) types", bundle: bundle))
+    }
+
+    /// "2 edge types", for any count but one.
+    static func edgeTypeCount(_ count: Int) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "plugin.edgeTypeCount", defaultValue: "\(count) edge types", bundle: bundle))
+    }
+
+    /// "Connector. Version 0.4.0.", what a connector plugin is.
+    static func detailConnector(_ version: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "plugin.detailConnector", defaultValue: "Connector. Version \(version).", bundle: bundle))
+    }
+
+    /// "Type family. Version 1.2.0.", what a plugin of types alone is.
+    static func detailTypeFamily(_ version: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "plugin.detailTypeFamily", defaultValue: "Type family. Version \(version).", bundle: bundle))
+    }
+
+    /// "It runs on Studio Mac.", the host a connector runs on.
+    static func runsOnHost(_ host: String) -> String {
+        String(
+            localized: LocalizedStringResource("plugin.runsOnHost", defaultValue: "It runs on \(host).", bundle: bundle)
+        )
+    }
+
+    /// "Version 0.4.0", a plugin's version under its title.
+    static func version(_ version: String) -> String {
+        String(localized: LocalizedStringResource("plugin.version", defaultValue: "Version \(version)", bundle: bundle))
+    }
+
+    /// "By WithMarfa", who made a plugin.
+    static func by(_ maker: String) -> String {
+        String(localized: LocalizedStringResource("plugin.by", defaultValue: "By \(maker)", bundle: bundle))
+    }
+
+    /// "Removed Tickets", the note after a plugin is removed.
+    static func pluginRemoved(_ name: String) -> String {
+        String(localized: LocalizedStringResource("plugin.removed", defaultValue: "Removed \(name)", bundle: bundle))
+    }
+
+    /// "Remove Tickets?", the title of the alert before a plugin or a host is removed.
+    static func removeTitle(_ name: String) -> String {
+        String(localized: LocalizedStringResource("remove.title", defaultValue: "Remove \(name)?", bundle: bundle))
+    }
+
+    /// "Needs Marfa 0.0.140 or later", why a published plugin cannot be installed.
+    static func needsMarfa(_ release: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "plugin.needsMarfa", defaultValue: "Needs Marfa \(release) or later", bundle: bundle))
+    }
+
+    /// "No plugin matches “cal”."
+    static func noResultsFor(_ search: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "plugin.noResultsFor", defaultValue: "No plugin matches “\(search)”.", bundle: bundle))
+    }
+
+    /// "Installed Tickets 1.2.0.", the note after a file installs a new plugin.
+    static func installedFromFile(_ title: String, _ version: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "plugin.installedFromFile", defaultValue: "Installed \(title) \(version).", bundle: bundle))
+    }
+
+    /// "Updated Tickets to 1.2.0.", the note after a file updates a plugin.
+    static func updatedFromFile(_ title: String, _ version: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "plugin.updatedFromFile", defaultValue: "Updated \(title) to \(version).", bundle: bundle))
+    }
+
+    /// "Tickets 1.2.0 is already installed.", the note after a file changes nothing.
+    static func unchangedFromFile(_ title: String, _ version: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "plugin.unchangedFromFile", defaultValue: "\(title) \(version) is already installed.", bundle: bundle))
+    }
+
+    /// "Last run today at 09:16.", where `when` is a phrase from ``when(_:now:calendar:)``.
+    static func lastRunSucceeded(_ when: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "plugin.lastRunSucceeded", defaultValue: "Last run \(when).", bundle: bundle))
+    }
+
+    /// "Last run failed today at 09:16.", where `when` is a phrase from ``when(_:now:calendar:)``.
+    static func lastRunFailed(_ when: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "plugin.lastRunFailed", defaultValue: "Last run failed \(when).", bundle: bundle))
+    }
+
+    /// "Sign in to Raindrop.io", the button that starts a connector's sign-in.
+    static func signInTo(_ source: String) -> String {
+        String(
+            localized: LocalizedStringResource("plugin.signInTo", defaultValue: "Sign in to \(source)", bundle: bundle))
+    }
+
+    /// Why a plugin was not installed: it needs a later Marfa than the one running.
+    static func installNeedsNewerServer(_ marfa: String, _ server: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "install.needsNewerServer",
+                defaultValue: "This plugin needs Marfa \(marfa) or later. Your Marfa runs \(server).", bundle: bundle))
+    }
+
+    /// "Your Marfa keeps its 3 types and 1 edge type, and every item of them.", before a removal.
+    static func removeKeeps(_ types: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "remove.keeps", defaultValue: "Your Marfa keeps its \(types), and every item of them.", bundle: bundle))
+    }
+
+    /// "Kept its 3 types and every item of them.", after a removal.
+    static func removedKept(_ types: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "remove.kept", defaultValue: "Kept its \(types), and every item of them.", bundle: bundle))
+    }
+
+    /// The registrations of the connector that a removal took away.
+    static func removedRegistrations(_ count: Int) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "remove.registrations", defaultValue: "Connector registrations removed: \(count).", bundle: bundle))
+    }
+
+    /// What the source keeps after a removal, when it had state.
+    static func removedSourceKept(_ agreements: Int) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "remove.sourceKept",
+                defaultValue:
+                    "The source keeps what it had read, and its agreements (\(agreements)), for a later install.",
+                bundle: bundle))
+    }
+
+    /// What the source keeps after a removal, when it had read nothing yet.
+    static func removedSourceKeptNoState(_ agreements: Int) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "remove.sourceKeptNoState",
+                defaultValue: "The source keeps its agreements (\(agreements)) for a later install.", bundle: bundle))
+    }
+
+    /// "Default (Every 15 minutes)", the interval a connector runs at unless set.
+    static func intervalDefault(_ interval: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "interval.default", defaultValue: "Default (\(interval))", bundle: bundle))
+    }
+
+    /// "Every 15 minutes", an interval in minutes.
+    static func intervalMinutes(_ minutes: Int) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "interval.minutes", defaultValue: "Every \(minutes) minutes", bundle: bundle))
+    }
+
+    /// "Every 6 hours", an interval in hours.
+    static func intervalHours(_ hours: Int) -> String {
+        String(
+            localized: LocalizedStringResource("interval.hours", defaultValue: "Every \(hours) hours", bundle: bundle))
+    }
+
+    /// "Move 12 Records?", for any count but zero and one.
+    static func rewriteTitle(_ count: Int) -> String {
+        String(
+            localized: LocalizedStringResource("rewrite.title", defaultValue: "Move \(count) Records?", bundle: bundle))
+    }
+
+    /// "Lands as Bookmark: “Reading list”.", or "Lands as Bookmark." for a record with no title.
+    static func previewLands(_ type: String, _ title: String) -> String {
+        if title.isEmpty {
+            return String(
+                localized: LocalizedStringResource(
+                    "preview.landsUntitled", defaultValue: "Lands as \(type).", bundle: bundle))
+        }
+        return String(
+            localized: LocalizedStringResource(
+                "preview.lands", defaultValue: "Lands as \(type): “\(title)”.", bundle: bundle))
+    }
+
+    /// "Asked today at 09:16.", where `when` is a phrase from ``when(_:now:calendar:)``.
+    static func previewAsked(_ when: String) -> String {
+        String(localized: LocalizedStringResource("preview.asked", defaultValue: "Asked \(when).", bundle: bundle))
+    }
+
+    // MARK: Hosts
+
+    /// "Connectors on Studio Mac", the heading of a host's connectors.
+    static func connectorsOn(_ host: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "hosts.connectorsOn", defaultValue: "Connectors on \(host)", bundle: bundle))
+    }
+
+    /// "Linked. Last seen today at 09:16.", where `when` is a phrase from ``when(_:now:calendar:)``.
+    static func hostLinkedSeen(_ when: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "hosts.linkedSeen", defaultValue: "Linked. Last seen \(when).", bundle: bundle))
+    }
+
+    /// "Waiting to link. Its link works until today at 09:31.", a host not yet linked.
+    static func hostLinkWaiting(_ when: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "hosts.linkWaiting", defaultValue: "Waiting to link. Its link works until \(when).", bundle: bundle))
+    }
+
+    /// "Link for Studio Mac", the title of the sheet that shows a host's link.
+    static func linkFor(_ host: String) -> String {
+        String(localized: LocalizedStringResource("hosts.linkFor", defaultValue: "Link for \(host)", bundle: bundle))
+    }
+
+    /// "Removed Studio Mac", the note after a host is removed.
+    static func hostRemoved(_ host: String) -> String {
+        String(localized: LocalizedStringResource("hosts.removed", defaultValue: "Removed \(host)", bundle: bundle))
+    }
+
+    /// "3 keys revoked.", for any count but one.
+    static func hostRevoked(_ count: Int) -> String {
+        String(
+            localized: LocalizedStringResource("hosts.revoked", defaultValue: "\(count) keys revoked.", bundle: bundle))
+    }
+
+    /// "No host runs Raindrop.io and Readwise now.", after a host is removed.
+    static func hostLeft(_ connectors: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "hosts.left", defaultValue: "No host runs \(connectors) now.", bundle: bundle))
+    }
+
+    /// "Then no host runs Raindrop.io.", in the alert before a host is removed.
+    static func removeHostLeaves(_ connectors: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "hosts.removeLeaves", defaultValue: "Then no host runs \(connectors).", bundle: bundle))
+    }
+
+    /// What moving a connector away from `host` revokes.
+    static func moveRevokes(_ host: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "hosts.moveRevokes",
+                defaultValue:
+                    "This revokes the key \(host) made for this connector. The host it moves to makes a new one.",
+                bundle: bundle))
+    }
+
+    /// "Runs On for Raindrop.io", the name a screen reader gives a connector's host pop-up.
+    static func runsOnFor(_ connector: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "hosts.runsOnFor", defaultValue: "Runs On for \(connector)", bundle: bundle))
     }
 
     /// What a permission lets the app do, to finish "You haven’t allowed ...".

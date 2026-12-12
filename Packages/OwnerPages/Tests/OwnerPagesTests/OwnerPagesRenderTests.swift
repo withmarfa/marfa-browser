@@ -229,7 +229,7 @@ private let renderOrphans =
 
 /// A copy's sync as the render shows it, fixed in the state the picture needs.
 @MainActor @Observable
-private final class RenderSync: OwnerSync {
+final class RenderSync: OwnerSync {
     var state: OwnerConnection
     var lastCaughtUp: Date? = Date(timeIntervalSince1970: 1_765_530_000)
     var unsentCount = 0
