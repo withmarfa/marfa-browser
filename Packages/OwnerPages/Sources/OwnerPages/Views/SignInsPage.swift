@@ -7,6 +7,7 @@ import SwiftUI
 /// The browsers, apps and keys that can reach the Marfa, by kind, with Rename and End on each and End All on each kind.
 struct SignInsPage: View {
     let surface: OwnerSurface
+    // periphery:ignore - The table writes the keyboard's selection here through its binding; the page never reads it.
     @State private var selection: String?
     @State private var ending: SignIn?
     @State private var endingAll: SignInGroup?

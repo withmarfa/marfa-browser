@@ -8,6 +8,7 @@ import SwiftUI
 /// on each key to give it less access, change its expiry or revoke it.
 struct KeysPage: View {
     let surface: OwnerSurface
+    // periphery:ignore - The table writes the keyboard's selection here through its binding; the page never reads it.
     @State private var selection: String?
     @State private var creating = false
     @State private var sheet: KeySheet?

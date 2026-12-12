@@ -8,6 +8,7 @@ import SwiftUI
 /// data, give it less access or disconnect it.
 struct AppsPage: View {
     let surface: OwnerSurface
+    // periphery:ignore - The table writes the keyboard's selection here through its binding; the page never reads it.
     @State private var selection: String?
     @State private var sheet: AppSheet?
     @State private var deleting: AppGrant?

@@ -107,9 +107,6 @@ final class AccountModel: OwnerDraftHolding {
     /// Whether `signIn` is the one this app reaches the Marfa with.
     func isOwn(_ signIn: SignIn) -> Bool { signIn.id == ownSignInID }
 
-    /// The sign-ins of a kind, oldest first as the Marfa lists them.
-    func signIns(of kind: SignInKind) -> [SignIn] { signIns.filter { $0.kind == kind } }
-
     /// The keys an app or a key made, which stay when it ends unless the owner revokes them too.
     func keysMade(by signIn: SignIn) -> Int { keysMade(bySignIn: signIn.id) }
 
