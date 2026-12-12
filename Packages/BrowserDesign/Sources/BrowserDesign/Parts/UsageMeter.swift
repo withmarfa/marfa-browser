@@ -202,7 +202,7 @@ struct UsageMeterGallery: View {
             ]
         )
         .padding(.vertical, Spacing.step24)
-        .frame(width: PageWidth.settings.rawValue)
+        .frame(width: PageWidth.yourMarfa.rawValue)
         .background(DesignColor.sheet)
     }
 }

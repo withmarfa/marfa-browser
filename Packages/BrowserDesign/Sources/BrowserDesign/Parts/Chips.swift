@@ -84,7 +84,7 @@ struct ChipsGallery: View {
                 ], selection: $activity)
         }
         .padding(.vertical, Spacing.step24)
-        .frame(width: PageWidth.settings.rawValue, alignment: .leading)
+        .frame(width: PageWidth.yourMarfa.rawValue, alignment: .leading)
         .background(DesignColor.sheet)
     }
 }

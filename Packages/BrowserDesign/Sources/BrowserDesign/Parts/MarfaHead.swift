@@ -137,7 +137,7 @@ struct MarfaHeadGallery: View {
                     CommandButton(.done, .main, isSmall: true, action: nothing)
                 })
         }
-        .frame(width: PageWidth.settings.rawValue)
+        .frame(width: PageWidth.yourMarfa.rawValue)
         .padding(.bottom, Spacing.step24)
         .background(DesignColor.sheet)
     }

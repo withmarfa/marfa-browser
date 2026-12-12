@@ -78,7 +78,7 @@ struct NavRowGallery: View {
                 action: nothing)
         }
         .padding(.vertical, Spacing.step8)
-        .frame(width: PageWidth.settings.rawValue)
+        .frame(width: PageWidth.yourMarfa.rawValue)
         .background(DesignColor.sheet)
     }
 }
