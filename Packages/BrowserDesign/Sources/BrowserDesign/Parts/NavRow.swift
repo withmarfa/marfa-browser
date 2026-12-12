@@ -4,7 +4,7 @@ import SwiftUI
 ///
 /// The row fills as a list row does, when the pointer is over it. A note stands under the name and the row grows to
 /// hold it. The row's buttons are on the page it opens, so it carries no button of its own.
-public struct NavRow: View {
+struct NavRow: View {
     @State private var isHovered = false
     private let title: Text
     private let note: Text?
@@ -16,7 +16,7 @@ public struct NavRow: View {
     ///   - note: One quiet line under the name, such as a plugin's version.
     ///   - count: How many the row holds, in monospaced digits at its end.
     ///   - action: Opens the page.
-    public init(
+    init(
         _ title: Text, note: Text? = nil, count: Int? = nil, action: @escaping @MainActor () -> Void
     ) {
         self.title = title
@@ -25,7 +25,7 @@ public struct NavRow: View {
         self.action = action
     }
 
-    public var body: some View {
+    var body: some View {
         Button(action: action) {
             HStack(spacing: Spacing.related) {
                 VStack(alignment: .leading, spacing: Spacing.tight) {

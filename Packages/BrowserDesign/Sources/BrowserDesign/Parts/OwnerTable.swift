@@ -1,22 +1,21 @@
 import SwiftUI
 
 /// How a column's words are set: plain words, or figures and times, which take monospaced digits.
-public enum OwnerColumnKind: Sendable {
+enum OwnerColumnKind: Sendable {
     case text
     case numeric
-    case time
 }
 
 /// One column after the name in an ``OwnerTable``.
 ///
 /// Its width is fixed. In a narrow table it is dropped before the name column gets narrower than 320: the column with
 /// the lowest `priority` goes first, and of equals the one further right.
-public struct OwnerColumn {
-    public let title: Text
-    public let width: CGFloat
-    public let priority: Int
-    public let kind: OwnerColumnKind
-    public let alignsTrailing: Bool
+struct OwnerColumn {
+    let title: Text
+    let width: CGFloat
+    let priority: Int
+    let kind: OwnerColumnKind
+    let alignsTrailing: Bool
 
     /// - Parameters:
     ///   - title: The column's label, in the subheadline style.
@@ -24,7 +23,7 @@ public struct OwnerColumn {
     ///   - priority: How long the column is kept as the table narrows: a higher number is kept longer.
     ///   - kind: Whether its cells are words, figures or times.
     ///   - alignsTrailing: Whether its cells are set to the column's trailing edge.
-    public init(
+    init(
         _ title: Text, width: CGFloat, priority: Int, kind: OwnerColumnKind = .text, alignsTrailing: Bool = false
     ) {
         self.title = title
@@ -66,7 +65,7 @@ enum OwnerTableLayout {
 /// keyboard, takes the row fill and shows its own buttons at its end, which `Table` does not draw on macOS. The
 /// arrow keys move the selection. Columns drop as the table narrows (see ``OwnerColumn``), and the name column keeps
 /// at least 320.
-public struct OwnerTable<Row: Identifiable, Actions: View>: View where Row.ID: Hashable {
+struct OwnerTable<Row: Identifiable, Actions: View>: View where Row.ID: Hashable {
     @Binding private var selection: Row.ID?
     @State private var hovered: Row.ID?
     @State private var width: CGFloat?
@@ -88,7 +87,7 @@ public struct OwnerTable<Row: Identifiable, Actions: View>: View where Row.ID: H
     ///   - title: The row's name.
     ///   - cell: The words of a row's cell, by the column's index in `columns`.
     ///   - actions: The row's buttons, shown while the pointer is over the row or the keyboard has selected it.
-    public init(
+    init(
         nameTitle: Text, columns: [OwnerColumn], rows: [Row], selection: Binding<Row.ID?>,
         actionsWidth: CGFloat = 0, title: @escaping (Row) -> Text, cell: @escaping (Row, Int) -> Text,
         @ViewBuilder actions: @escaping (Row) -> Actions
@@ -114,7 +113,7 @@ public struct OwnerTable<Row: Identifiable, Actions: View>: View where Row.ID: H
             nameMinimum: PartSize.nameMinimum)
     }
 
-    public var body: some View {
+    var body: some View {
         let shown = shownColumns
         VStack(alignment: .leading, spacing: 0) {
             header(shown: shown)
@@ -220,7 +219,6 @@ private struct OwnerTableGalleryRow: Identifiable {
 }
 
 struct OwnerTableGallery: View {
-    @State private var selection: String?
     private let rows = [
         OwnerTableGalleryRow(id: "a", name: "Raindrop.io", version: "0.4.2", key: "Created", host: "Mac mini"),
         OwnerTableGalleryRow(id: "b", name: "Readwise", version: "0.3.1", key: "Created", host: "Mac mini"),
@@ -236,7 +234,7 @@ struct OwnerTableGallery: View {
                 OwnerColumn(Text(verbatim: "Key"), width: 120, priority: 1),
                 OwnerColumn(Text(verbatim: "Runs On"), width: 160, priority: 3, alignsTrailing: true),
             ],
-            rows: rows, selection: $selection, actionsWidth: PartSize.tableActions,
+            rows: rows, selection: .constant(nil), actionsWidth: PartSize.tableActions,
             title: { Text(verbatim: $0.name) },
             cell: { row, index in
                 switch index {

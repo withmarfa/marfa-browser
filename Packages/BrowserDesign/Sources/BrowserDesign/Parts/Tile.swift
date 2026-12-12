@@ -4,19 +4,19 @@ import SwiftUI
 ///
 /// It is 28 square, or 32 with `large` beside a page's title. The symbol is 14, or 16 in the large tile. It is
 /// decorative, because the words beside it say what it is.
-public struct Tile: View {
+struct Tile: View {
     private let symbol: Symbol
     private let isLarge: Bool
 
     /// - Parameters:
     ///   - symbol: The symbol the tile holds.
     ///   - large: Whether the tile sits beside a page's title, at 32 square.
-    public init(_ symbol: Symbol, large: Bool = false) {
+    init(_ symbol: Symbol, large: Bool = false) {
         self.symbol = symbol
         self.isLarge = large
     }
 
-    public var body: some View {
+    var body: some View {
         SymbolIcon(symbol, size: isLarge ? PartSize.icon : PartSize.smallIcon)
             .foregroundStyle(DesignColor.textSecondary)
             .scaledFrame(
