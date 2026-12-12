@@ -252,8 +252,7 @@ final class AppRoot {
                     return owner?.pane(for: section) ?? OwnerPages.placeholder(for: section)
                 },
                 yourMarfaPlaces: OwnerPages.places,
-                yourMarfaCounts: { owner?.sectionCounts ?? [:] },
-                readYourMarfaCounts: { await owner?.readSectionCounts() }),
+                yourMarfaCounts: { owner?.sectionCounts ?? [:] }),
             changes: data.changes, instanceHost: instance.address.host(),
             shortcut: { shortcuts.shortcut(for: $0) })
         let marfa = MarfaModel(services: services, backend: backend, defaults: defaults)

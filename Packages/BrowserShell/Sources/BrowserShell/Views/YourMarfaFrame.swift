@@ -29,7 +29,6 @@ struct YourMarfaFrame: View {
             panes.yourMarfa(section)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .task { await panes.readYourMarfaCounts() }
     }
 }
 

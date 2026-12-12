@@ -212,12 +212,25 @@ public final class OwnerSurface {
 
     /// Reads what the section list counts, so the counts show before a page opens: the types and tags once the copy is
     /// connected, and the installed plugins and the hosts, which the Marfa answers for itself.
-    public func readSectionCounts() async {
-        if models.plugins.load == .notLoaded { await models.plugins.refreshInstalled() }
-        if models.connectors.canManage, models.connectors.load == .notLoaded { await models.connectors.reloadHosts() }
-        guard sync.state == .connected else { return }
-        await models.types.reload()
-        await models.tags.reload()
+    ///
+    /// The plugins and hosts are read again after a read that failed, so counts missed while offline show once the copy
+    /// connects.
+    func readSectionCounts() async {
+        if sync.state == .connected {
+            await models.types.reload()
+            await models.tags.reload()
+        }
+        if Self.needsCountRead(models.plugins.load) { await models.plugins.refreshInstalled() }
+        if models.connectors.canManage, Self.needsCountRead(models.connectors.load) {
+            await models.connectors.reloadHosts()
+        }
+    }
+
+    private static func needsCountRead(_ load: OwnerLoad) -> Bool {
+        switch load {
+        case .notLoaded, .failed: true
+        case .loading, .loaded: false
+        }
     }
 
     /// Reads the section counts when the copy goes from not connected to connected.
