@@ -421,7 +421,6 @@ enum Words: String, CaseIterable, Sendable {
     case actionCancel = "action.cancel"
     case actionDone = "action.done"
     case actionChange = "action.change"
-    case actionCopy = "action.copy"
     case actionCopied = "action.copied"
     case actionRevoke = "action.revoke"
     case actionRevokeMenu = "action.revokeMenu"
