@@ -11,6 +11,8 @@ final class AppsModel {
     private(set) var vendors: [AppVendor] = []
     /// Why the last change was not made.
     private(set) var problem: OwnerFailure?
+    /// The app the last refusal was about, so the page says why under its row.
+    private(set) var problemRow: String?
     /// What the app the owner is looking at keeps, a page at a time: the counts by type, then the items read so far.
     private(set) var dataVendor: String?
     private(set) var dataTypes: [AppVendorDataType] = []
@@ -47,6 +49,28 @@ final class AppsModel {
         {
             vendors = read
         }
+        var counts: [String: Int] = [:]
+        for vendor in vendors where vendor.clientID != nil {
+            let name = vendor.vendor
+            // One item is the smallest page; its counts by type cover every item the app keeps.
+            if case .success(let page) = await context.call({ server throws(MarfaError) in
+                try await server.appData(vendor: name, limit: 1)
+            }) {
+                counts[name] = page.types.reduce(0) { $0 + $1.active + $1.archived + $1.trashed }
+            }
+        }
+        itemCounts = counts
+    }
+
+    /// How many items each app keeps for itself, by its `app.<vendor>` namespace, where it could be read.
+    private(set) var itemCounts: [String: Int] = [:]
+
+    /// How many items `grant`'s app keeps for itself, or `nil` where it could not be read.
+    func itemCount(of grant: AppGrant) -> Int? {
+        let names = vendors(of: grant).map(\.vendor)
+        guard !names.isEmpty else { return 0 }
+        let read = names.compactMap { itemCounts[$0] }
+        return read.count == names.count ? read.reduce(0, +) : nil
     }
 
     /// Lowers what an app reaches.
@@ -56,6 +80,7 @@ final class AppsModel {
     func narrow(_ grant: AppGrant, to scopes: [String]) async {
         guard canManage else { return }
         problem = nil
+        problemRow = nil
         let seen = grant.scopes
         switch await context.call({ server throws(MarfaError) in
             try await server.narrow(grant: grant.id, to: scopes, expecting: seen)
@@ -63,8 +88,110 @@ final class AppsModel {
         case .success: await reload()
         case .failure(let failure):
             problem = failure
+            problemRow = grant.id
             if failure.isConflict || failure == .refused(.changedDuringCall) || failure.isGone { await reload() }
         }
+    }
+
+    // MARK: Disconnecting
+
+    /// The `app.<vendor>` namespaces `grant` holds, as the Marfa reports them.
+    func vendors(of grant: AppGrant) -> [AppVendor] {
+        vendors.filter { $0.clientID == grant.clientID }
+    }
+
+    /// Whether the owner may delete an app's own data: it purges items and types, so it needs all three.
+    var removeDataAllowance: OwnerAllowance {
+        for permission in Self.removeDataNeeds where !context.allowance(of: permission).isAllowed {
+            return context.allowance(of: permission)
+        }
+        return .allowed
+    }
+
+    static let removeDataNeeds: [InstancePermission] = [.grantsManage, .itemsPurge, .schemaWrite]
+
+    /// Disconnects an app: its sign-in and consent end at once.
+    ///
+    /// The keys it made stay unless `revokingKeys`, and its own data stays unless `removingData`. Anything it added
+    /// outside its own data always stays.
+    @discardableResult
+    func disconnect(_ grant: AppGrant, revokingKeys: Bool, removingData: Bool) async -> Bool {
+        guard canManage, !removingData || removeDataAllowance.isAllowed else { return false }
+        problem = nil
+        problemRow = nil
+        let data: AppDataOnDisconnect = removingData ? .remove(.ownerConfirmed) : .keep
+        switch await context.call({ server throws(MarfaError) in
+            try await server.disconnect(grant: grant.id, revokingKeys: revokingKeys, data: data)
+        }) {
+        case .success(let ending):
+            grants.removeAll { $0.id == grant.id }
+            vendorsStillInUse = ending.vendorsStillInUse
+            if removingData { vendors.removeAll { $0.clientID == grant.clientID } }
+            return true
+        case .failure(let failure):
+            if failure.isGone { grants.removeAll { $0.id == grant.id } }
+            await refuse(failure, about: grant.id)
+            return false
+        }
+    }
+
+    /// Deletes for good every item and type the app keeps for itself under `vendor`.
+    ///
+    /// Items it added outside its own data stay. A deletion that stopped part way is kept in ``removal`` so the page says
+    /// what is left.
+    func removeData(of grant: AppGrant, vendor: String) async {
+        guard removeDataAllowance.isAllowed else { return }
+        problem = nil
+        problemRow = nil
+        removal = nil
+        let instance = context.instanceID
+        switch await context.call({ server throws(MarfaError) in
+            try await server.removeAppData(vendor: vendor, .ownerConfirmed, expecting: instance)
+        }) {
+        case .success(let removed):
+            removal = removed
+            if dataVendor == vendor { await showData(of: vendor) }
+            if let stopped = removed.stoppedBy {
+                problem = OwnerFailure(stopped)
+                problemRow = grant.id
+            }
+        case .failure(let failure):
+            await refuse(failure, about: grant.id)
+        }
+    }
+
+    /// The other apps that could take `grant`'s data: each approved app but this one, once.
+    func otherApps(than grant: AppGrant) -> [AppGrant] {
+        var seen: Set<String> = [grant.clientID]
+        return grants.filter { seen.insert($0.clientID).inserted }
+    }
+
+    /// Gives the data `vendor` to another app, such as the same app under a new identity.
+    ///
+    /// The Marfa may refuse it for the app; the page then says why under the app's row.
+    func give(vendor: String, of grant: AppGrant, to clientID: String) async {
+        guard canManage else { return }
+        problem = nil
+        problemRow = nil
+        let instance = context.instanceID
+        switch await context.call({ server throws(MarfaError) in
+            try await server.give(vendor: vendor, to: clientID, expecting: instance)
+        }) {
+        case .success(let given):
+            if let index = vendors.firstIndex(where: { $0.vendor == given.vendor }) {
+                vendors[index] = given
+            } else {
+                vendors.append(given)
+            }
+        case .failure(let failure):
+            await refuse(failure, about: grant.id)
+        }
+    }
+
+    private func refuse(_ failure: OwnerFailure, about row: String) async {
+        problem = failure
+        problemRow = row
+        await context.askForMore(failure)
     }
 
     // MARK: What an app keeps
@@ -105,4 +232,25 @@ final class AppsModel {
         case .failure(let failure): problem = failure
         }
     }
+}
+
+extension AppGrant {
+    /// The most the app may do to the owner's items, from its scopes.
+    ///
+    /// An item scope is `<type>:read` or `<type>:write` for a type, a pattern of types, `content` or `*`; links,
+    /// metadata and the profile have scopes of their own.
+    var itemAccess: AccessLevel {
+        let levels = scopes.compactMap { scope -> Substring? in
+            guard let colon = scope.lastIndex(of: ":") else { return nil }
+            let target = scope[..<colon]
+            let ownFamilies = ["edge.", "metadata", "profile"]
+            guard !ownFamilies.contains(where: { target.hasPrefix($0) }) else { return nil }
+            return scope[scope.index(after: colon)...]
+        }
+        if levels.contains("write") { return .write }
+        return levels.contains("read") ? .read : .none
+    }
+
+    /// Whether the app may change the Marfa's settings.
+    var changesSettings: Bool { scopes.contains(InstancePermission.configManage.rawValue) }
 }

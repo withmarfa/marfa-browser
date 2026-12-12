@@ -95,6 +95,8 @@ final class KeysModel: OwnerDraftHolding {
     private(set) var keys: [APIKey] = []
     /// Why the last change was not made.
     private(set) var problem: OwnerFailure?
+    /// The key the last refusal was about, so the page says why under its row; `nil` for the New Key sheet.
+    private(set) var problemRow: String?
     var draft = NewKeyDraft()
 
     private let context: OwnerContext
@@ -142,7 +144,47 @@ final class KeysModel: OwnerDraftHolding {
     // MARK: Making a key
 
     /// Whether the owner has chosen anything for a key that is not made yet.
-    var hasUnsavedDraft: Bool { !draft.isEmpty }
+    var hasUnsavedDraft: Bool { !draft.isEmpty || !choices.isEmpty }
+
+    /// What the owner chose in the New Key sheet.
+    var choices = NewKeyChoices()
+
+    /// Whether the sheet's choices make a key: a label, and something for the key to reach or do.
+    var canCreate: Bool {
+        guard canMake, !choices.trimmedLabel.isEmpty, !choices.source.isEmpty else { return false }
+        let draft = choices.draft(now: .now, grantable: grantablePermissions)
+        return !(draft.permissions.isEmpty && draft.reach.reachesNothing)
+    }
+
+    /// Creates the key the sheet's choices describe, and answers its value for the sheet to show once.
+    ///
+    /// The value is not kept here. A refusal keeps the choices as they were and says why.
+    func create(now: Date = .now) async -> ShownKeyValue? {
+        guard canCreate else { return nil }
+        let sent = choices
+        draft = sent.draft(now: now, grantable: grantablePermissions)
+        let shown = await make()
+        draft = NewKeyDraft()
+        // What the owner changed while the key was being made stays.
+        if shown != nil, choices == sent { choices = NewKeyChoices() }
+        return shown
+    }
+
+    /// Lets the sheet's choices go.
+    func discardChoices() {
+        choices = NewKeyChoices()
+        problem = nil
+    }
+
+    /// Who made the key: the owner, or the app named by `clientName`.
+    func maker(of key: APIKey, clientName: (String) -> String?) -> String? {
+        key.oauthClientID.map { clientName($0) ?? $0 }
+    }
+
+    /// Gives a key a new expiry, or none. Changing it needs `keys.manage` where it lengthens the key's life.
+    func setExpiry(of key: APIKey, to date: Date?) async {
+        await change(key, APIKeyChanges(expiresAt: date.map { .set($0) } ?? .clear))
+    }
 
     func registerDrafts() { slot.register("New key", holder: self, in: context) }
 
@@ -171,6 +213,7 @@ final class KeysModel: OwnerDraftHolding {
     func make() async -> ShownKeyValue? {
         guard canSubmitDraft else { return nil }
         problem = nil
+        problemRow = nil
         let draft = draft
         let instance = context.instanceID
         // Every family is named, so the key holds what the owner chose and nothing the maker holds besides.
@@ -219,6 +262,7 @@ final class KeysModel: OwnerDraftHolding {
     private func change(_ key: APIKey, _ changes: APIKeyChanges, narrowing: Bool = false) async {
         guard canRevoke else { return }
         problem = nil
+        problemRow = key.id
         let instance = context.instanceID
         switch await context.call({ server throws(MarfaError) in
             try await server.update(key: key.id, changes, expecting: instance)
@@ -250,6 +294,7 @@ final class KeysModel: OwnerDraftHolding {
     func revoke(_ key: APIKey) async {
         guard canRevoke else { return }
         problem = nil
+        problemRow = key.id
         let instance = context.instanceID
         switch await context.call({ server throws(MarfaError) in
             try await server.revoke(key: key.id, expecting: instance)
