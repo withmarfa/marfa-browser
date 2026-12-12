@@ -59,6 +59,7 @@ struct MarfaIconImage: View {
 ///
 /// A plugin's mark is the case this serves: it is a `simple-icons:` or `lucide:` ID, and the symbol is the icon the
 /// page shows when the plugin gives none.
+// periphery:ignore - used by the Plugins page in the next pull request
 public struct MarfaIconView: View {
     private let id: String?
     private let fallback: Symbol
@@ -70,12 +71,14 @@ public struct MarfaIconView: View {
     ///   - id: The icon's ID as Marfa gives it, such as `simple-icons:github`, or `nil` for none.
     ///   - fallback: The symbol drawn when `id` is `nil` or names no icon.
     ///   - size: The side of the icon, as ``SymbolIcon`` takes it.
+    // periphery:ignore - used by the Plugins page in the next pull request
     public init(_ id: String?, fallback: Symbol, size: CGFloat = PartSize.icon) {
         self.id = id
         self.fallback = fallback
         self.size = size
     }
 
+    // periphery:ignore - used by the Plugins page in the next pull request
     public var body: some View {
         if let id, MarfaIcon.image(for: id) != nil {
             MarfaIconImage(id, size: size)
