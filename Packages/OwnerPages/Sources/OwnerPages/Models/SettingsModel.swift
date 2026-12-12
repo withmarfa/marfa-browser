@@ -62,6 +62,8 @@ final class SettingsModel: OwnerDraftHolding {
 
     private let context: OwnerContext
     private var slot = DraftSlot()
+    /// The settings whose text is being sent, so a second send for one is refused until the first answers.
+    private var inFlight: Set<String> = []
 
     init(context: OwnerContext) {
         self.context = context
@@ -203,7 +205,10 @@ final class SettingsModel: OwnerDraftHolding {
     // MARK: Text the owner types
 
     /// Keeps what the owner typed for the setting `name`, or drops it when it is what the Marfa already holds.
+    ///
+    /// New text clears the refusal that said why the last send failed.
     func typeDraft(_ text: String, for name: String) {
+        refusals[name] = nil
         if text == heldText(name) {
             drafts[name] = nil
         } else {
@@ -215,9 +220,14 @@ final class SettingsModel: OwnerDraftHolding {
     ///
     /// A refusal keeps the text in ``drafts`` and says why in ``refusals``, and the field shows the Marfa's value as its
     /// placeholder. A secret is never kept: its text is removed when it is sent, whatever the answer.
+    ///
+    /// A send for a setting already being sent returns `false` at once and sends nothing. A success clears the draft only
+    /// where it still holds the text sent, so text typed while the send was in flight stays for the next send.
     @discardableResult
     func sendDraft(_ name: String, asking: Bool = true) async -> Bool {
         guard let text = drafts[name] else { return true }
+        guard inFlight.insert(name).inserted else { return false }
+        defer { inFlight.remove(name) }
         let sent: Bool
         switch SettingKeys.control(for: name) {
         case .int(let key):
@@ -235,7 +245,7 @@ final class SettingsModel: OwnerDraftHolding {
             return true
         }
         if sent {
-            drafts[name] = nil
+            if drafts[name] == text { drafts[name] = nil }
             refusals[name] = nil
         } else {
             refusals[name] = problem
