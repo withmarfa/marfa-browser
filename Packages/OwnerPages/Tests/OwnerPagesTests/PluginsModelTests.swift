@@ -133,6 +133,29 @@ struct PluginsModelTests {
         #expect(plugins.available.map(\.id) == order)
         #expect(plugins.available.first { $0.id == "tickets" }?.standing == .available)
         #expect(plugins.installed.isEmpty)
+
+        plugins.clearRefusals(ofPlugin: "tickets")
+        #expect(plugins.progress["tickets"] == nil)
+    }
+
+    @Test func aRemovalOfAPluginAlreadyGoneTakesItOffTheListAndSaysNothingUnderIt() async throws {
+        let scripted = try await ScriptedMarfa.start { request in
+            switch (request.method, request.path) {
+            case ("GET", "/plugins"): .ok(F.list([F.plugin("raindrop", title: "Raindrop.io")]))
+            case ("DELETE", "/plugins/raindrop"): .refusal(404, "plugin_not_found")
+            default: .refusal(404, "not_found")
+            }
+        }
+        defer { scripted.stop() }
+        let plugins = try model(scripted)
+        await plugins.refreshInstalled()
+        let plugin = try #require(plugins.installed.first)
+
+        #expect(await plugins.remove(plugin) == nil)
+
+        #expect(plugins.installed.isEmpty)
+        #expect(plugins.rowProblems["raindrop"] == nil)
+        #expect(plugins.load == .loaded)
     }
 
     @Test func aBundleThatDoesNotMatchTheIndexIsNeverSent() async throws {

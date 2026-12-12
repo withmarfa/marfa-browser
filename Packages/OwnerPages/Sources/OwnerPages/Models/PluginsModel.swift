@@ -358,6 +358,12 @@ final class PluginsModel {
 
     /// Forgets the note of the last removal.
     func clearRemoved() { removed = nil }
+
+    /// Forgets why the last install, update or removal of `name` was refused.
+    func clearRefusals(ofPlugin name: String) {
+        rowProblems[name] = nil
+        if case .failed? = progress[name] { progress[name] = nil }
+    }
 }
 
 /// The words of a plugin's removal: what goes and what stays, before and after.

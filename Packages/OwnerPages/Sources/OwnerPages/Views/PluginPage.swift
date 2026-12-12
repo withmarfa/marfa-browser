@@ -45,7 +45,11 @@ struct PluginPage: View {
         .task(id: name) {
             if plugin?.connector != nil { _ = surface.models.connectors.model(forPlugin: name) }
         }
-        .onDisappear { surface.models.connectors.closeModel(forPlugin: name) }
+        .onChange(of: plugin == nil, initial: true) { leaveIfGone() }
+        .onDisappear {
+            clearRefusals()
+            surface.models.connectors.closeModel(forPlugin: name)
+        }
         .alert(
             Text(verbatim: Words.removeTitle(plugin?.title ?? name)), isPresented: $removing,
             presenting: plugin
@@ -360,7 +364,7 @@ struct PluginPage: View {
         case .boolean:
             Toggle(
                 isOn: Binding(
-                    get: { connector.draft.values[setting.name].map { $0 == "true" } ?? (value?.bool ?? false) },
+                    get: { connector.choosing[setting.name].map { $0 == "true" } ?? (value?.bool ?? false) },
                     set: { on in
                         Task { await connector.changeSetting(setting.name, to: on ? "true" : "false") }
                     })
@@ -372,7 +376,7 @@ struct PluginPage: View {
             PopUp(
                 Text(verbatim: setting.label),
                 selection: Binding(
-                    get: { connector.draft.values[setting.name] ?? Self.text(value) },
+                    get: { connector.choosing[setting.name] ?? Self.text(value) },
                     set: { choice in
                         Task { await connector.changeSetting(setting.name, to: choice) }
                     })
@@ -663,8 +667,7 @@ struct PluginPage: View {
     }
 
     private func saveSecret(_ setting: ConnectorSetting, _ connector: ConnectorModel) async {
-        let saved = await connector.saveSettings()
-        if saved { replacing.remove(setting.name) }
+        if await connector.saveSecret(setting.name) { replacing.remove(setting.name) }
     }
 
     /// Whether Apply to Records Already Here may start: the connector can be managed, and the page may write with
@@ -696,14 +699,33 @@ struct PluginPage: View {
         if await surface.models.plugins.remove(plugin) != nil {
             surface.models.connectors.closeModel(forPlugin: plugin.name)
             surface.pluginsPlace = .list
+        } else {
+            leaveIfGone()
         }
+    }
+
+    /// Goes back to Plugins once a read shows the plugin is no longer installed, rather than show an empty page.
+    private func leaveIfGone() {
+        guard plugin == nil, surface.models.plugins.load == .loaded, surface.pluginsPlace == .plugin(name) else {
+            return
+        }
+        surface.models.connectors.closeModel(forPlugin: name)
+        surface.pluginsPlace = .list
+    }
+
+    /// Forgets the refusals the owner's last changes to this plugin met, so a page opened or read again shows none.
+    private func clearRefusals() {
+        surface.models.plugins.clearRefusals(ofPlugin: name)
+        surface.models.connectors.clearRowProblem(name)
+        surface.models.connectors.openModel(forPlugin: name)?.clearRefusals()
     }
 
     private func reload() async {
         let plugins = surface.models.plugins
+        clearRefusals()
         await plugins.reload()
         guard plugin != nil else {
-            if plugins.load == .loaded { surface.pluginsPlace = .list }
+            leaveIfGone()
             return
         }
         await surface.models.types.reload()
