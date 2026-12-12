@@ -232,6 +232,35 @@ struct AccessPagesTests {
         #expect(KeyNarrowing.levels(upTo: .read) == [.read, .none])
     }
 
+    /// The Marfa takes "none" only for an item type; every other family leaves out what the key does not reach.
+    @Test func noAccessIsNamedOnlyForItemTypes() async throws {
+        let key = try await APIKeyFixture.key(types: ["*": .read], metadata: ["*": .read], edges: ["*": .read])
+        let scripted = try await ScriptedMarfa.start { request in
+            request.method == "POST"
+                ? .ok(String(keyJSON(id: "k-1").dropLast()) + ",\"key\":\"mk_value\"}")
+                : .ok(keyJSON(id: "k-1"))
+        }
+        defer { scripted.stop() }
+        let keys = KeysModel(context: OwnerContext(server: try scripted.server(), grants: FixedGrants.everything))
+        keys.choices.label = "Reader"
+        keys.choices.items = .none
+        _ = try #require(await keys.create())
+        let made = try #require(scripted.writes.first?.json)
+        #expect(made["type_permissions"] as? [String: String] == ["*": "none"])
+        #expect(made["metadata_permissions"] as? [String: String] == [:])
+        #expect(made["edge_permissions"] as? [String: String] == ["*": "read"])
+        #expect(made["profile_permissions"] as? [String: String] == [:])
+
+        var narrowing = KeyNarrowing(key: key)
+        narrowing.items = .none
+        narrowing.links = .none
+        await keys.narrow(key, permissions: narrowing.permissions, reach: narrowing.reach)
+        let narrowed = try #require(scripted.writes.last?.json)
+        #expect(narrowed["type_permissions"] as? [String: String] == ["*": "none"])
+        #expect(narrowed["metadata_permissions"] as? [String: String] == [:])
+        #expect(narrowed["edge_permissions"] as? [String: String] == [:])
+    }
+
     @Test func aKeysAccessIsSaidInAFewWords() async throws {
         let all = try await APIKeyFixture.key(types: ["*": .write], permissions: [])
         #expect(KeysPage.access(of: all) { $0 } == Words.accessAll(Words.level(.write)))

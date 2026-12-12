@@ -39,6 +39,17 @@ struct KeyReach: Hashable, Sendable {
         [types, extensions, edges, metadata, profile].allSatisfy { family in family.values.allSatisfy { $0 == .none } }
     }
 
+    /// The reach as the Marfa takes it: only an item type is named with no access, and every other family leaves out
+    /// what it does not reach.
+    var asSent: KeyReach {
+        var sent = self
+        sent.extensions = extensions.filter { $0.value != .none }
+        sent.edges = edges.filter { $0.value != .none }
+        sent.metadata = metadata.filter { $0.value != .none }
+        sent.profile = profile.filter { $0.value != .none }
+        return sent
+    }
+
     /// Takes `current` for each family left as `base`, and keeps each family changed since.
     func rebased(from base: KeyReach, onto current: KeyReach) -> KeyReach {
         var rebased = self
@@ -222,14 +233,14 @@ final class KeysModel: OwnerDraftHolding {
         problemRow = nil
         let draft = draft
         let instance = context.instanceID
+        let reach = draft.reach.asSent
         // Every family is named, so the key holds what the owner chose and nothing the maker holds besides.
         let new = NewAPIKey(
             label: draft.label.trimmingCharacters(in: .whitespaces),
             source: draft.source.trimmingCharacters(in: .whitespaces),
             permissions: draft.permissions.sorted { $0.rawValue < $1.rawValue }, defaultTier: draft.tier,
-            typePermissions: draft.reach.types, extensionPermissions: draft.reach.extensions,
-            edgePermissions: draft.reach.edges, metadataPermissions: draft.reach.metadata,
-            profilePermissions: draft.reach.profile, expiresAt: draft.expiresAt)
+            typePermissions: reach.types, extensionPermissions: reach.extensions, edgePermissions: reach.edges,
+            metadataPermissions: reach.metadata, profilePermissions: reach.profile, expiresAt: draft.expiresAt)
         switch await context.call({ server throws(MarfaError) in try await server.createKey(new, expecting: instance) })
         {
         case .success(let created):
@@ -252,6 +263,7 @@ final class KeysModel: OwnerDraftHolding {
     /// ``KeyReach/init(_:)`` so each entry the key denies is carried forward, which the Marfa needs to count the change as
     /// a narrowing. A change that would widen the key is refused and leaves it as it was.
     func narrow(_ key: APIKey, permissions: [KeyPermission]? = nil, reach: KeyReach? = nil) async {
+        let reach = reach?.asSent
         await change(
             key,
             APIKeyChanges(
