@@ -221,6 +221,7 @@ final class AppRoot {
         let shortcuts = shortcuts
         let (preferences, navigation, editorReports) = (preferences, navigation, editorReports)
         let editorLinks = WorkingCopyLinks(copy: copy)
+        let backend = MarfaShellBackend(instanceID: instance.id, address: instance.address, data: data)
         let owner = connection.server.map { server in
             OwnerSurface(
                 server: server, held: connection.permissions.held, scopes: connection.permissions.scopes,
@@ -228,6 +229,10 @@ final class AppRoot {
                 instanceHost: instance.address.host() ?? instance.address.absoluteString,
                 unsaved: unsavedText, navigation: navigation, sync: data.sync,
                 types: { try await copy.catalog.itemTypes() },
+                typeCounts: {
+                    try await backend.typeCounts(for: ItemQuery(filters: ListFilters(allStates: true)))
+                },
+                tags: { try await backend.tags() },
                 signOut: { [weak self] in await self?.signOut() },
                 signInAgain: { [weak self] session in await self?.allowMore(using: session) })
         }
@@ -246,10 +251,10 @@ final class AppRoot {
                     }
                     return owner?.pane(for: section) ?? OwnerPages.placeholder(for: section)
                 },
-                yourMarfaPlaces: OwnerPages.places),
+                yourMarfaPlaces: OwnerPages.places,
+                yourMarfaCounts: { owner?.sectionCounts ?? [:] }),
             changes: data.changes, instanceHost: instance.address.host(),
             shortcut: { shortcuts.shortcut(for: $0) })
-        let backend = MarfaShellBackend(instanceID: instance.id, address: instance.address, data: data)
         let marfa = MarfaModel(services: services, backend: backend, defaults: defaults)
         marfa.start()
         let shell = Shell(marfa: marfa, sync: data.sync)
