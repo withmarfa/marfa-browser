@@ -307,24 +307,15 @@ public struct CommandButton<Label: View>: View {
     ///
     /// - Parameters:
     ///   - kind: What the command is for.
+    ///   - role: The system's role, such as `.destructive` for a command that ends or removes something.
     ///   - isSmall: Whether the command is the small size, for a popover, a row or a foot.
     ///   - minimumWidth: The least width of the command's words.
     ///   - action: What the command does.
     ///   - label: The command's words, and its icon when it has one.
     public init(
-        _ kind: CommandKind = .standard, isSmall: Bool = false, minimumWidth: CGFloat = PartSize.textButtonMinimum,
-        action: @escaping @MainActor () -> Void, @ViewBuilder label: () -> Label
-    ) {
-        self.init(
-            kind, role: nil, isSmall: isSmall, minimumWidth: minimumWidth, action: action, label: label)
-    }
-
-    /// Creates a command with the system's button role, such as ``ButtonRole/destructive`` for a command that removes
-    /// something, which draws in the destructive red while it is enabled.
-    public init(
-        _ kind: CommandKind = .standard, role: ButtonRole?, isSmall: Bool = false,
-        minimumWidth: CGFloat = PartSize.textButtonMinimum,
-        action: @escaping @MainActor () -> Void, @ViewBuilder label: () -> Label
+        _ kind: CommandKind = .standard, role: ButtonRole? = nil, isSmall: Bool = false,
+        minimumWidth: CGFloat = PartSize.textButtonMinimum, action: @escaping @MainActor () -> Void,
+        @ViewBuilder label: () -> Label
     ) {
         self.kind = kind
         self.role = role
