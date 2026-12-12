@@ -14,6 +14,12 @@ protocol CopyReads {
     func originalItem(id: String) async throws -> Item?
     /// The first item `filters` select, which names a limit of one.
     func firstItem(_ filters: ListFilters) async throws -> Item?
+    /// The first `limit` edges from `id` of one `type`, with how many the copy holds.
+    func edges(from id: String, type: String, limit: Int) async throws -> EdgePage
+    /// The first `limit` edges to `id` of one `type`, with how many the copy holds.
+    func edges(to id: String, type: String, limit: Int) async throws -> EdgePage
+    /// How many active items `counted` finds for `id`.
+    func count(of id: String, _ counted: Counted) async throws -> Int?
 }
 
 /// The reads of a working copy.
@@ -36,6 +42,18 @@ struct CopyReadCalls: CopyReads {
         try await copy.items.list(filters).rows.first
     }
 
+    func edges(from id: String, type: String, limit: Int) async throws -> EdgePage {
+        try await copy.edges.from(id, types: [type], limit: limit)
+    }
+
+    func edges(to id: String, type: String, limit: Int) async throws -> EdgePage {
+        try await copy.edges.to(id, types: [type], limit: limit)
+    }
+
+    func count(of id: String, _ counted: Counted) async throws -> Int? {
+        try await copy.counts(of: [id], counted).first?.total
+    }
+
     func messageRows(of id: String, after cursor: String?, limit: Int) async throws -> TableRowPage {
         try await copy.tables.rows(of: id, in: MarfaShellBackend.messagesTable, RowsQuery(limit: limit, cursor: cursor))
             .value
@@ -49,8 +67,11 @@ extension MarfaShellBackend {
     static let linkChunk = 10
     /// The most chunks of linked items read for one kind of link.
     ///
-    /// The item's edges are all read first, however many there are.
+    /// The edges of one kind are read only as far as those chunks reach (`mostEdgesRead`), so a hub item with
+    /// thousands of links costs a bounded number of reads.
     static let mostLinkChunks = 5
+    /// The most edges read for one kind of link: the IDs the chunks can reach.
+    static let mostEdgesRead = linkChunk * mostLinkChunks
     /// The table of a conversation's messages.
     static let messagesTable = "messages"
 
@@ -69,24 +90,28 @@ extension MarfaShellBackend {
                 if let value = item.properties[name] { properties[name] = value }
             }
         }
-        let outgoing = try await copy.edges.from(itemID)
-        let incoming = try await copy.edges.to(itemID)
         var targets: [LinkKind: [String]] = [:]
-        for edge in outgoing {
-            if let kind = Self.outgoingKinds[edge.edgeType] { targets[kind, default: []].append(edge.toId) }
+        var clipped: Set<LinkKind> = []
+        for (type, kind) in Self.outgoingKinds {
+            let page = try await reads.edges(from: itemID, type: type, limit: Self.mostEdgesRead)
+            targets[kind] = page.edges.map(\.toId)
+            if page.nextCursor != nil { clipped.insert(kind) }
         }
-        for edge in incoming {
-            if let kind = Self.incomingKinds[edge.edgeType] { targets[kind, default: []].append(edge.fromId) }
+        for (type, kind) in Self.incomingKinds {
+            let page = try await reads.edges(to: itemID, type: type, limit: Self.mostEdgesRead)
+            targets[kind] = page.edges.map(\.fromId)
+            if page.nextCursor != nil { clipped.insert(kind) }
         }
         // A link that cannot be read, or that names an item the copy does not hold, is simply not shown.
         let bodyLinks = (try? await reads.bodyLinks(of: itemID)) ?? BodyLinks()
         for link in bodyLinks.links {
             if case .item(let id) = link.target { targets[.references, default: []].append(id) }
         }
-        let groups = try await linkGroups(of: itemID, targets.mapValues { Self.unique($0, without: itemID) })
+        let groups = try await linkGroups(
+            of: itemID, targets.mapValues { Self.unique($0, without: itemID) }, clipped: clipped)
         let headings = await Self.headings(of: item.body)
         // A mark that cannot be read is lost alone, as the links in the text are.
-        let mark = try? await conflictedOriginal(of: item, outgoing: outgoing)
+        let mark = try? await conflictedOriginal(of: item)
         return ItemDetail(
             tags: item.tags, properties: properties, links: groups, headings: headings, version: item.version,
             conflictedCopyOf: mark)
@@ -96,9 +121,10 @@ extension MarfaShellBackend {
     ///
     /// The copy's tag and its one `derived-from` edge say so in every state of the copy, the Bin included. The
     /// original is read from the Bin too, for its own standing.
-    private func conflictedOriginal(of item: Item, outgoing: [Edge]) async throws -> ConflictedCopyOriginal? {
+    private func conflictedOriginal(of item: Item) async throws -> ConflictedCopyOriginal? {
         guard item.tags.contains(Self.conflictedCopyTag) else { return nil }
-        guard let originalID = outgoing.first(where: { $0.edgeType == Edge.derivedFrom })?.toId,
+        let derived = try await reads.edges(from: item.id, type: Edge.derivedFrom, limit: 1)
+        guard let originalID = derived.edges.first?.toId,
             let original = try await reads.originalItem(id: originalID)
         else { return .notOnThisMac }
         if original.state == .trashed { return .inBin }
@@ -112,7 +138,7 @@ extension MarfaShellBackend {
     }
 
     public func transcriptItem(of recordingID: String) async throws -> String? {
-        let candidates = try await copy.edges.to(recordingID).filter { $0.edgeType == Edge.derivedFrom }.map(\.fromId)
+        let candidates = try await copy.edges.to(recordingID, types: [Edge.derivedFrom]).edges.map(\.fromId)
         guard !candidates.isEmpty else { return nil }
         let items = try await copy.items.get(candidates).rows
         return items.first { item in
@@ -150,6 +176,13 @@ extension MarfaShellBackend {
         Edge.references: .referencedBy, Edge.about: .subjectOf, Edge.excerptOf: .excerpts,
     ]
 
+    private static let counted: [LinkKind: Counted] = {
+        var counted: [LinkKind: Counted] = [:]
+        for (type, kind) in outgoingKinds { counted[kind] = .backref(edgeType: type) }
+        for (type, kind) in incomingKinds { counted[kind] = .edge(edgeType: type) }
+        return counted
+    }()
+
     /// The IDs in their first order, each once, and not `own`.
     private static func unique(_ ids: [String], without own: String?) -> [String] {
         var seen: Set<String> = own.map { [$0] } ?? []
@@ -159,9 +192,12 @@ extension MarfaShellBackend {
     /// The groups to show: for each kind, the first items the copy holds, reading the IDs in chunks until the panel's
     /// five are found, the IDs run out or the chunk cap is reached, so an ID the copy does not hold never takes a place.
     ///
-    /// `more` counts only items found to resolve. Where IDs were left unread, a collection's contents take the count
-    /// read, and any other group says its count is not exact.
-    private func linkGroups(of itemID: String, _ targets: [LinkKind: [String]]) async throws -> [LinkGroup] {
+    /// `more` counts only items found to resolve. Where IDs were left unread, or `clipped` says the kind has edges
+    /// beyond those read, the group takes the count read, as `RowDetails.read` counts; where that cannot be answered,
+    /// the group says its count is not exact.
+    private func linkGroups(
+        of itemID: String, _ targets: [LinkKind: [String]], clipped: Set<LinkKind>
+    ) async throws -> [LinkGroup] {
         var groups: [LinkGroup] = []
         for kind in LinkKind.allCases {
             let ids = targets[kind] ?? []
@@ -179,8 +215,8 @@ extension MarfaShellBackend {
             // The chunk that found the fifth may hold more than the fifth: those belong to "more" too.
             let shown = Array(items.prefix(Self.mostLinked))
             var more = items.count - shown.count
-            var moreIsCounted = next >= ids.count
-            if kind == .contents, !moreIsCounted, let total = await memberCount(of: itemID) {
+            var moreIsCounted = next >= ids.count && !clipped.contains(kind)
+            if !moreIsCounted, let total = await count(of: itemID, kind) {
                 (more, moreIsCounted) = (max(0, total - shown.count), true)
             }
             groups.append(LinkGroup(kind: kind, items: shown, more: more, moreIsCounted: moreIsCounted))
@@ -188,10 +224,13 @@ extension MarfaShellBackend {
         return groups
     }
 
-    /// How many active items a collection holds, or `nil` where the count cannot be read.
-    private func memberCount(of collectionID: String) async -> Int? {
-        let counts = try? await copy.counts(of: [collectionID], .edge(edgeType: Edge.inCollection))
-        return counts?.first?.total
+    /// How many active items an item has of one kind of link, or `nil` where the count cannot be read.
+    ///
+    /// An outgoing edge counts as `backref` and an incoming one as `edge`, as `RowDetails.read` counts children and a
+    /// collection's members.
+    private func count(of itemID: String, _ kind: LinkKind) async -> Int? {
+        guard let counted = Self.counted[kind] else { return nil }
+        return try? await reads.count(of: itemID, counted)
     }
 
     private func linkedItems(_ ids: [String]) async throws -> [String: RelatedItem] {

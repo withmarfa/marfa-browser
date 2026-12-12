@@ -20,6 +20,21 @@ final class ScriptedReads: CopyReads {
     /// What the first-item read answers, and the filters each read asked with.
     var firstItems: [Item] = []
     private(set) var listed: [ListFilters] = []
+    /// Each edge read made, and how many edges it returned.
+    private(set) var edgeReads: [EdgeRead] = []
+    /// What each count read answers, by item and what is counted; a read with no answer cannot be answered.
+    var totals: [CountKey: Int] = [:]
+
+    struct CountKey: Hashable {
+        var id: String
+        var counted: Counted
+    }
+
+    struct EdgeRead: Equatable {
+        var type: String
+        var limit: Int
+        var returned: Int
+    }
 
     func bodyLinks(of id: String) async throws -> BodyLinks {
         if linksFail { throw MarfaError.noConnection(message: "The copy cannot answer.") }
@@ -38,6 +53,25 @@ final class ScriptedReads: CopyReads {
         return firstItems.first
     }
 
+    func edges(from id: String, type: String, limit: Int) async throws -> EdgePage {
+        let page = try await #require(copy).edges.from(id, types: [type], limit: limit)
+        edgeReads.append(EdgeRead(type: type, limit: limit, returned: page.edges.count))
+        return page
+    }
+
+    func edges(to id: String, type: String, limit: Int) async throws -> EdgePage {
+        let page = try await #require(copy).edges.to(id, types: [type], limit: limit)
+        edgeReads.append(EdgeRead(type: type, limit: limit, returned: page.edges.count))
+        return page
+    }
+
+    func count(of id: String, _ counted: Counted) async throws -> Int? {
+        guard let total = totals[CountKey(id: id, counted: counted)] else {
+            throw MarfaError.noConnection(message: "The copy cannot answer.")
+        }
+        return total
+    }
+
     func messageRows(of id: String, after cursor: String?, limit: Int) async throws -> TableRowPage {
         rowsAsked.append(cursor)
         let pages = rows[id] ?? []
@@ -47,6 +81,9 @@ final class ScriptedReads: CopyReads {
 }
 
 enum ReadFixtures {
+    /// An edge ID that sorts in the order of `position`, which is the order the copy reads edges made together.
+    static func ordered(_ position: Int) -> String { "e" + String(format: "%04d", position) }
+
     static func edge(_ id: String, _ from: String, _ to: String, _ type: String) -> Edge {
         Edge(
             id: id, fromId: from, toId: to, edgeType: type, properties: [:], version: 1,
@@ -212,7 +249,9 @@ struct ItemDetailTests {
     @Test func linksToItemsTheCopyDoesNotHoldNeverTakeAPlaceOrHideTheRest() async throws {
         let ghosts = (0..<7).map { "ghost\($0)" }
         let members = (0..<8).map { ShellFixtures.item("m\($0)", title: "Member \($0)") }
-        let edges = (ghosts + members.map(\.id)).enumerated().map { ReadFixtures.edge("e\($0)", "a", $1, "references") }
+        let edges = (ghosts + members.map(\.id)).enumerated().map {
+            ReadFixtures.edge(ReadFixtures.ordered($0), "a", $1, "references")
+        }
         let rig = try Rig(items: [ShellFixtures.item("a", title: "Host")] + members, edges: edges)
         let group = try #require(try await rig.backend.detail(of: "a", properties: [])?.links.first)
         #expect(group.items.map(\.title) == (0..<5).map { "Member \($0)" })
@@ -232,7 +271,9 @@ struct ItemDetailTests {
         let reach = MarfaShellBackend.mostLinkChunks * MarfaShellBackend.linkChunk
         let members = (0..<8).map { ShellFixtures.item("m\($0)", title: "Member \($0)") }
         let ghosts = (0..<(reach + 20)).map { "ghost\($0)" }
-        let edges = (members.map(\.id) + ghosts).enumerated().map { ReadFixtures.edge("e\($0)", "a", $1, "references") }
+        let edges = (members.map(\.id) + ghosts).enumerated().map {
+            ReadFixtures.edge(ReadFixtures.ordered($0), "a", $1, "references")
+        }
         let rig = try Rig(items: [ShellFixtures.item("a", title: "Host")] + members, edges: edges)
         let group = try #require(try await rig.backend.detail(of: "a", properties: [])?.links.first)
         #expect(group.items.count == MarfaShellBackend.mostLinked)
@@ -247,11 +288,61 @@ struct ItemDetailTests {
         #expect(!contents.moreIsCounted)
     }
 
+    @Test func anItemsHubOfEdgesThePanelDoesNotShowIsNeverRead() async throws {
+        // The panel shows no `derived-from` edges and no outgoing `excerpt-of` edges.
+        let hub = (0..<200).flatMap {
+            [
+                ReadFixtures.edge("x\($0)", "a", "n\($0)", "excerpt-of"),
+                ReadFixtures.edge("y\($0)", "n\($0)", "a", "derived-from"),
+                ReadFixtures.edge("z\($0)", "a", "n\($0)", "derived-from"),
+            ]
+        }
+        let rig = try Rig(items: [ShellFixtures.item("a", title: "Host")], edges: hub)
+        let detail = try #require(await rig.backend.detail(of: "a", properties: []))
+        #expect(detail.links.isEmpty)
+        #expect(!rig.reads.edgeReads.isEmpty)
+        #expect(rig.reads.edgeReads.allSatisfy { $0.returned == 0 })
+        #expect(!rig.reads.edgeReads.contains { $0.type == "derived-from" })
+    }
+
+    @Test func manyEdgesOfAShownTypeAreReadOnlyAsFarAsTheCapAndTheRestIsCounted() async throws {
+        let reach = MarfaShellBackend.mostLinkChunks * MarfaShellBackend.linkChunk
+        let members = (0..<(reach + 30)).map { ShellFixtures.item("m\($0)", title: "Member \($0)") }
+        let edges = members.indices.map { ReadFixtures.edge("e\($0)", "m\($0)", "a", "excerpt-of") }
+        let rig = try Rig(items: [ShellFixtures.item("a", title: "Book")] + members, edges: edges)
+        // The count comes from a count read, not from the edges.
+        rig.reads.totals[.init(id: "a", counted: .edge(edgeType: "excerpt-of"))] = members.count
+        let group = try #require(try await rig.backend.detail(of: "a", properties: [])?.links.first)
+        #expect(group.kind == .excerpts)
+        #expect(group.items.count == MarfaShellBackend.mostLinked)
+        #expect(group.more == members.count - MarfaShellBackend.mostLinked)
+        #expect(group.moreIsCounted)
+        let reads = rig.reads.edgeReads.filter { $0.type == "excerpt-of" }
+        #expect(reads == [.init(type: "excerpt-of", limit: reach, returned: reach)])
+        #expect(rig.reads.edgeReads.allSatisfy { $0.returned <= reach })
+    }
+
+    @Test func anOutgoingKindTakesItsRestFromTheCountOfOutgoingEdges() async throws {
+        let members = (0..<8).map { ShellFixtures.item("m\($0)", title: "Member \($0)") }
+        let ghosts = (0..<(MarfaShellBackend.mostEdgesRead + 20)).map { "ghost\($0)" }
+        let edges = (members.map(\.id) + ghosts).enumerated().map {
+            ReadFixtures.edge(ReadFixtures.ordered($0), "a", $1, "references")
+        }
+        let rig = try Rig(items: [ShellFixtures.item("a", title: "Host")] + members, edges: edges)
+        rig.reads.totals[.init(id: "a", counted: .backref(edgeType: "references"))] = 400
+        let group = try #require(try await rig.backend.detail(of: "a", properties: [])?.links.first)
+        #expect(group.kind == .references)
+        #expect(group.more == 400 - MarfaShellBackend.mostLinked)
+        #expect(group.moreIsCounted)
+    }
+
     @Test func itemsBeyondTheCapAreNeverReadSoTheyTakeNoPlace() async throws {
         let reach = MarfaShellBackend.mostLinkChunks * MarfaShellBackend.linkChunk
         let members = (0..<3).map { ShellFixtures.item("m\($0)", title: "Member \($0)") }
         let ghosts = (0..<reach).map { "ghost\($0)" }
-        let edges = (ghosts + members.map(\.id)).enumerated().map { ReadFixtures.edge("e\($0)", "a", $1, "references") }
+        let edges = (ghosts + members.map(\.id)).enumerated().map {
+            ReadFixtures.edge(ReadFixtures.ordered($0), "a", $1, "references")
+        }
         let rig = try Rig(items: [ShellFixtures.item("a", title: "Host")] + members, edges: edges)
         #expect(try await rig.backend.detail(of: "a", properties: [])?.links.isEmpty == true)
     }
