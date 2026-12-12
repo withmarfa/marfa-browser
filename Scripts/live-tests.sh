@@ -120,4 +120,7 @@ run_package MarfaConnection "MarfaConnection" --filter 'MarfaConnectionTests\.Li
 make_family 0
 run_package MarfaConnection "MarfaConnection-parent" --skip-build --filter "${parent_test}" || verdict=1
 
+# A plugin is installed and removed for good only where MARFA_LIVE_DELETES repeats MARFA_API_URL, set above.
+run_package OwnerPages "OwnerPages" --filter 'OwnerPagesTests\.Live' || verdict=1
+
 exit "${verdict}"
