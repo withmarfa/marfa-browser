@@ -4,20 +4,27 @@ import Foundation
 /// come from, and where dismissals are kept.
 struct OwnerSources: Sendable {
     let types: any OwnerTypeSource
+    /// Reads how many items each type holds. `nil` leaves the counts off the type list.
+    let counts: (any OwnerCountSource)?
     /// Reads a type's whole definition. `nil` while the package has no call for it, and changes to a definition are then not
     /// offered.
     let definitions: (any TypeDefinitionSource)?
+    /// Reads the tags in use. `nil` leaves the Tags page empty.
+    let tags: (any OwnerTagSource)?
     let plugins: any PluginCatalog
     let folders: any OwnerFolders
     /// The `app.<vendor>` namespace this app keeps for itself, which the type list leaves off.
     let ownVendor: String?
 
     init(
-        types: any OwnerTypeSource, definitions: (any TypeDefinitionSource)? = nil, plugins: any PluginCatalog,
-        folders: any OwnerFolders, ownVendor: String? = nil
+        types: any OwnerTypeSource, counts: (any OwnerCountSource)? = nil,
+        definitions: (any TypeDefinitionSource)? = nil, tags: (any OwnerTagSource)? = nil,
+        plugins: any PluginCatalog, folders: any OwnerFolders, ownVendor: String? = nil
     ) {
         self.types = types
+        self.counts = counts
         self.definitions = definitions
+        self.tags = tags
         self.plugins = plugins
         self.folders = folders
         self.ownVendor = ownVendor
@@ -34,6 +41,7 @@ final class OwnerModels {
     let sources: SourcesModel
     let webhooks: WebhooksModel
     let types: TypesModel
+    let tags: TagsModel
     let plugins: PluginsModel
     let connectors: ConnectorsModel
     let settings: SettingsModel
@@ -55,7 +63,9 @@ final class OwnerModels {
         sources = SourcesModel(context: context)
         webhooks = WebhooksModel(context: context)
         types = TypesModel(
-            context: context, source: lent.types, definitions: lent.definitions, ownVendor: lent.ownVendor)
+            context: context, source: lent.types, itemCounts: lent.counts, definitions: lent.definitions,
+            ownVendor: lent.ownVendor)
+        tags = TagsModel(context: context, source: lent.tags)
         plugins = PluginsModel(context: context, catalog: lent.plugins)
         connectors = ConnectorsModel(context: context)
         settings = SettingsModel(context: context)

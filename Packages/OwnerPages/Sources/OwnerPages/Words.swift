@@ -123,6 +123,74 @@ enum Words: String, CaseIterable, Sendable {
     case typeChangeFailed = "type.changeFailed"
     case typeNameRule = "type.nameRule"
 
+    // MARK: types page
+    case typeGroupYours = "type.group.yours"
+    case typeGroupMarfa = "type.group.marfa"
+    case typeGroupPlugins = "type.group.plugins"
+    case typeGroupApps = "type.group.apps"
+    case typeNewButton = "type.newButton"
+    case typeAddField = "type.addField"
+    case typeDelete = "type.delete"
+    case typeFields = "type.fields"
+    case typeName = "type.name"
+    case typePlural = "type.plural"
+    case typeDescription = "type.description"
+    case typeIdentifier = "type.identifier"
+    case typeIdentifierFixed = "type.identifierFixed"
+    case typeItems = "type.items"
+    case typeFeed = "type.feed"
+    case typeFeedBin = "type.feedBin"
+    case typeFeedNever = "type.feedNever"
+    case typeFeed7 = "type.feed7"
+    case typeFeed30 = "type.feed30"
+    case typeFeed90 = "type.feed90"
+    case typeFeedKept = "type.feedKept"
+    case typeDeleteTitle = "type.deleteTitle"
+    case typeDeleteMessage = "type.deleteMessage"
+    case typeConflict = "type.conflict"
+    case typeUseCurrent = "type.useCurrent"
+    case typeKeepMine = "type.keepMine"
+    case typeNewTitle = "type.newTitle"
+    case typeNewMessage = "type.newMessage"
+    case typeNewName = "type.newName"
+    case typeNewLabel = "type.newLabel"
+    case typeNewPlural = "type.newPlural"
+    case typeNewCreate = "type.newCreate"
+    case typeCancel = "type.cancel"
+    case typeAdd = "type.add"
+    case typeBack = "type.back"
+    case typeExpand = "type.expand"
+    case typeCollapse = "type.collapse"
+    case typeKind = "type.kind"
+    case typeRequired = "type.required"
+    case typeDetails = "type.details"
+    case typeNoFields = "type.noFields"
+    case typeNoFieldsDetail = "type.noFieldsDetail"
+    case typeFieldName = "type.fieldName"
+    case typeFieldLabel = "type.fieldLabel"
+    case kindText = "type.kind.string"
+    case kindNumber = "type.kind.number"
+    case kindInteger = "type.kind.integer"
+    case kindBoolean = "type.kind.boolean"
+    case kindURL = "type.kind.url"
+    case kindEmail = "type.kind.email"
+    case kindDatetime = "type.kind.datetime"
+    case kindDate = "type.kind.date"
+    case kindEnum = "type.kind.enum"
+    case kindStatus = "type.kind.status"
+    case kindArray = "type.kind.array"
+    case kindObject = "type.kind.object"
+    case kindThumbnail = "type.kind.thumbnail"
+    case tagsLead = "tags.lead"
+    case tagsSearch = "tags.search"
+    case tagsMarfaOwn = "tags.marfaOwn"
+    case tagsYours = "tags.yours"
+    case tagsFavoriteNote = "tags.favoriteNote"
+    case tagsConflictedNote = "tags.conflictedNote"
+    case tagsEmpty = "tags.empty"
+    case tagsEmptyDetail = "tags.emptyDetail"
+    case tagsNoMatch = "tags.noMatch"
+
     // MARK: webhook
     case webhookEnterAddress = "webhook.enterAddress"
     case webhookChooseEvent = "webhook.chooseEvent"
@@ -460,6 +528,30 @@ extension Words {
         case .schemaWrite: Words.allowedToSchemaWrite.string
         case .signInsManage: Words.allowedToSignInsManage.string
         case .webhooksManage: Words.allowedToWebhooksManage.string
+        }
+    }
+}
+
+extension Words {
+    /// The owner's name for a field's kind.
+    ///
+    /// A kind the owner's list does not name is shown as the Marfa names it.
+    static func kind(_ name: String) -> String {
+        switch name {
+        case "string": Words.kindText.string
+        case "number": Words.kindNumber.string
+        case "integer": Words.kindInteger.string
+        case "boolean": Words.kindBoolean.string
+        case "url": Words.kindURL.string
+        case "email": Words.kindEmail.string
+        case "datetime": Words.kindDatetime.string
+        case "date": Words.kindDate.string
+        case "enum": Words.kindEnum.string
+        case "status": Words.kindStatus.string
+        case "array": Words.kindArray.string
+        case "object": Words.kindObject.string
+        case "thumbnail": Words.kindThumbnail.string
+        default: name
         }
     }
 }

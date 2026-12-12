@@ -97,12 +97,16 @@ public final class OwnerSurface {
     ///   - navigation: Where a page's button goes, such as Show Storage.
     ///   - sync: How the copy's sync stands.
     ///   - types: Reads the copy's item types.
+    ///   - typeCounts: Reads how many items of each type the copy holds.
+    ///   - tags: Reads the tags in use and how many items carry each.
     ///   - signOut: Signs out as the app's Sign Out does, asking first about changes waiting to send.
     ///   - signInAgain: Signs in again through the session, so the owner can allow more.
     public init(
         server: Server, held: Set<InstancePermission>?, scopes: Set<String>?, instanceID: String?, clientID: String?,
         instanceHost: String, unsaved: UnsavedText?, navigation: NavigationHub, sync: any OwnerSync,
         types: @escaping @Sendable () async throws -> [ItemType],
+        typeCounts: @escaping @Sendable () async throws -> [String: Int],
+        tags: @escaping @Sendable () async throws -> [TagUse],
         signOut: @escaping @MainActor () async -> Void,
         signInAgain: @escaping @MainActor (WebAuthenticationSession) async -> Void
     ) {
@@ -122,7 +126,9 @@ public final class OwnerSurface {
                 lease: lease, instanceID: instanceID,
                 allowMore: { permissions in asks.ask(permissions) }, unsaved: unsaved),
             sources: OwnerSources(
-                types: CopyTypes(read: types), plugins: PublishedPlugins(), folders: NoSyncedFolders()))
+                types: CopyTypes(read: types), counts: CopyCounts(read: typeCounts),
+                definitions: MarfaTypeDefinitions(), tags: CopyTags(read: tags),
+                plugins: PublishedPlugins(), folders: NoSyncedFolders()))
         models.registerDrafts()
     }
 
@@ -139,8 +145,18 @@ public final class OwnerSurface {
         switch section {
         case .overview: AnyView(OverviewPage(surface: self))
         case .storage: AnyView(StoragePage(surface: self))
+        case .types: AnyView(TypesPage(surface: self))
+        case .tags: AnyView(TagsPage(surface: self))
         default: OwnerPages.placeholder(for: section)
         }
+    }
+
+    /// The counts the list of Your Marfa shows at the end of its rows: how many types and tags there are, once read.
+    public var sectionCounts: [YourMarfaSection: Int] {
+        var counts: [YourMarfaSection: Int] = [:]
+        if models.types.load == .loaded { counts[.types] = models.types.rows.count }
+        if models.tags.load == .loaded { counts[.tags] = models.tags.tags.count }
+        return counts
     }
 
     /// Whether a page's access lets it show its content, and its write controls act now.

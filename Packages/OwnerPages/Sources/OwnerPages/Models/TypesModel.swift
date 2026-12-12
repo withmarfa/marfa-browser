@@ -15,11 +15,16 @@ protocol OwnerTypeSource: Sendable {
 
 /// Where a type's whole definition is read before one change is made to it.
 ///
-/// A replacement sends the whole definition, so a change must start from everything the Marfa holds for the type. The
-/// package has no typed call that reads it yet, so the app lends none and the page offers no change to a definition until it
-/// does (withmarfa/marfa-swift#691).
+/// A replacement sends the whole definition, so a change starts from everything the Marfa holds for the type, read from
+/// the Marfa the page is shown for (``MarfaTypeDefinitions``).
 protocol TypeDefinitionSource: Sendable {
-    func definition(of id: String) async throws -> Components.Schemas.TypeDefinitionUpdate
+    func definition(of id: String, on server: Server) async throws -> Components.Schemas.TypeDefinitionUpdate
+}
+
+/// Where the owner's item counts by type are read from.
+protocol OwnerCountSource: Sendable {
+    /// How many items of each type the Marfa holds, by the type's ID, in every state.
+    func typeCounts() async throws -> [String: Int]
 }
 
 /// Where a type sits on the page.
@@ -199,11 +204,16 @@ final class TypesModel: OwnerDraftHolding {
     /// Why the last change to one type was not made, by the type.
     private(set) var problems: [String: OwnerFailure] = [:]
     private(set) var conflicts: [String: TypeConflict] = [:]
+    /// How many items each type holds, by the type's ID, or `nil` where the Marfa did not say.
+    private(set) var counts: [String: Int]?
     var drafts: [String: TypeTextDraft] = [:]
+    /// What the owner has typed in the New Type sheet, kept until the type is made or the owner leaves it empty.
+    var newType = NewTypeDraft()
     private(set) var isWorking = false
 
     private let context: OwnerContext
     private let source: any OwnerTypeSource
+    private let itemCounts: (any OwnerCountSource)?
     private let definitions: (any TypeDefinitionSource)?
     private var slot = DraftSlot()
 
@@ -212,11 +222,12 @@ final class TypesModel: OwnerDraftHolding {
     private let ownVendor: String?
 
     init(
-        context: OwnerContext, source: any OwnerTypeSource, definitions: (any TypeDefinitionSource)? = nil,
-        ownVendor: String? = nil
+        context: OwnerContext, source: any OwnerTypeSource, itemCounts: (any OwnerCountSource)? = nil,
+        definitions: (any TypeDefinitionSource)? = nil, ownVendor: String? = nil
     ) {
         self.context = context
         self.source = source
+        self.itemCounts = itemCounts
         self.definitions = definitions
         self.ownVendor = ownVendor
     }
@@ -224,9 +235,10 @@ final class TypesModel: OwnerDraftHolding {
     var allowance: OwnerAllowance { context.allowance(of: .schemaWrite) }
     var canChange: Bool { allowance.isAllowed }
     /// Whether a definition can be changed from here.
-    ///
-    /// The package has no call yet that reads the whole definition.
     var canChangeDefinitions: Bool { canChange && definitions != nil }
+
+    /// How many items the type holds, or `nil` where the count is not known.
+    func count(of id: String) -> Int? { counts?[id] }
 
     func rows(in group: TypeGroup) -> [TypeRow] { rows.filter { $0.group == group } }
     func row(_ id: String) -> TypeRow? { rows.first { $0.id == id } }
@@ -257,6 +269,9 @@ final class TypesModel: OwnerDraftHolding {
         guard case .success(let types) = result else {
             if case .failure(let failure) = result { load = .failed(failure) }
             return nil
+        }
+        if let itemCounts {
+            counts = try? await itemCounts.typeCounts()
         }
         let shown = types.filter { !Self.isHidden($0.id, ownVendor: ownVendor) }
         rows = shown.map { TypeRow(type: $0, group: Self.group(of: $0)) }.sorted {
@@ -292,7 +307,7 @@ final class TypesModel: OwnerDraftHolding {
         return draft
     }
 
-    var hasUnsavedDraft: Bool { drafts.values.contains { $0.hasChanges } }
+    var hasUnsavedDraft: Bool { drafts.values.contains { $0.hasChanges } || newType.isStarted }
 
     func registerDrafts() { slot.register("Type words", holder: self, in: context) }
 
@@ -308,7 +323,21 @@ final class TypesModel: OwnerDraftHolding {
         for id in drafts.keys.sorted() where drafts[id]?.hasChanges == true {
             if let failure = await saveWords(of: id, asking: false), first == nil { first = failure }
         }
+        if newType.isStarted, let failure = await makeNewType(), first == nil { first = failure }
         return first
+    }
+
+    /// Makes the type the New Type sheet holds, when it is valid.
+    ///
+    /// An invalid one is not made and says why, so a quit asks about it rather than dropping it.
+    @discardableResult
+    func makeNewType() async -> OwnerFailure? {
+        let draft = newType
+        guard draft.isStarted else { return nil }
+        guard draft.isValid else { return .rejected(Words.typeNameRule.string) }
+        let failure = await make(draft.type)
+        if failure == nil { newType = NewTypeDraft() }
+        return failure
     }
 
     /// Saves the words the owner changed in the draft for `id`, with the revision the draft started with.
@@ -367,8 +396,7 @@ final class TypesModel: OwnerDraftHolding {
         guard let held = row(id) else { return .notFound }
         guard canChange else { return fail(id, .notPermitted(InstancePermission.schemaWrite.rawValue)) }
         guard let definitions else {
-            return fail(
-                id, .failed(Words.typeDefinitionUnsupported.string))
+            return fail(id, .failed(Words.typeDefinitionUnsupported.string))
         }
         guard held.group == .yours || held.group == .fromApps else {
             return fail(id, .failed(fixedLine(of: held) ?? ""))
@@ -377,14 +405,17 @@ final class TypesModel: OwnerDraftHolding {
         defer { isWorking = false }
         problems[id] = nil
         let sentRevision = revision ?? held.type.revision
+        let read = await context.callAny { server in try await definitions.definition(of: id, on: server) }
+        let definition: Components.Schemas.TypeDefinitionUpdate
+        switch read {
+        case .success(let value): definition = value
+        case .failure(let failure): return fail(id, failure)
+        }
         let sent: Components.Schemas.TypeDefinitionUpdate
         let input: Components.Schemas.TypeDefinitionInput
         do {
-            let definition = try await definitions.definition(of: id)
             sent = try Self.apply(edits, to: definition, revision: sentRevision)
             input = try Self.input(from: sent)
-        } catch let error as MarfaError {
-            return fail(id, OwnerFailure(error))
         } catch {
             return fail(id, .rejected(Words.typeChangeFailed.string))
         }
