@@ -20,7 +20,6 @@ struct AppsModelTests {
         let scripted = try await ScriptedMarfa.start { request in
             switch (request.method, request.path) {
             case ("GET", "/grants"): return .ok(grantsJSON(scopes: held.withLock { $0 }))
-            case ("GET", "/app-vendors"): return .ok("{\"data\":[]}")
             case ("PATCH", "/grants/g-1"):
                 held.withLock { $0 = ["user.note:read", "user.task:write"] }
                 return .refusal(409, "conflict", "the grant changed")
