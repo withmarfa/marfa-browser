@@ -9,8 +9,10 @@
 # anything is published, so a break no rule here predicts stops that run and ships nothing. The paths are what the
 # release signs or links (the release workflow and CI, `Scripts/release/`, `Scripts/configure`, `Config/`,
 # `App/Info.plist`, `App/Entitlements/`, the Xcode project and workspace, `Packages/Updates/`, any `Package.swift` and
-# any `Package.resolved`), and any Swift file that holds code only one configuration compiles: `#if !DEBUG`, or
-# `#if DEBUG` with an `#else`. A path outside these, such as a package source, builds as it does in Debug.
+# any `Package.resolved`), the three package files that `App/AppRoot.swift` calls only in its Release branches
+# (`LocalPrograms.swift`, `SignInMethod.swift` and `DefaultLinkOffer.swift`), and any Swift file that holds code only
+# one configuration compiles: `#if !DEBUG`, or `#if DEBUG` with an `#else`. Any other path, such as another package
+# source, builds as it does in Debug.
 #
 # A push to main is classified only when the commit before it had a green `ci.yml` run, so a commit
 # that touches nothing the job reads never shows green on top of one that was red or unchecked.
@@ -30,12 +32,17 @@ affects() {
 # Release or only Debug compiles. CHANGES_ORIGIN and HEAD name the two commits; with neither (the stdin mode) the file
 # on disk under CI_CHANGES_ROOT is read.
 release_only_code() {
-  local rev text=""
+  local rev blob text="" read=false
   [[ "$1" == *.swift ]] || return 1
   if [[ -n "${CHANGES_ORIGIN:-}" ]]; then
     for rev in "${CHANGES_ORIGIN}" "${HEAD}"; do
-      text+="$(git show "${rev}:$1" 2>/dev/null || true)"$'\n'
+      if blob="$(git show "${rev}:$1" 2>/dev/null)"; then
+        read=true
+        text+="${blob}"$'\n'
+      fi
     done
+    # A path in the diff that neither revision yields cannot be told from Release-only code.
+    [[ "${read}" == true ]] || return 0
   else
     text="$(cat "${CI_CHANGES_ROOT:-.}/$1" 2>/dev/null || true)"
   fi
@@ -48,6 +55,9 @@ releases() {
     .github/workflows/release.yml | .github/workflows/ci.yml | Scripts/ci-changes.sh | Scripts/configure | Scripts/release/* | Config/* | App/Info.plist) return 0 ;;
     App/Entitlements/* | MarfaBrowser.xcodeproj/* | MarfaBrowser.xcworkspace/* | Packages/Updates/*) return 0 ;;
     Package.swift | */Package.swift | Package.resolved | */Package.resolved) return 0 ;;
+    Packages/Setup/Sources/Setup/LocalPrograms.swift) return 0 ;;
+    Packages/MarfaConnection/Sources/MarfaConnection/SignInMethod.swift) return 0 ;;
+    Packages/ItemLinks/Sources/ItemLinks/DefaultLinkOffer.swift) return 0 ;;
     *) release_only_code "$1" ;;
   esac
 }

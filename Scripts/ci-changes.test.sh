@@ -78,6 +78,9 @@ releases "the project's Package.resolved starts it" true MarfaBrowser.xcodeproj/
 releases "the workspace's Package.resolved starts it" true MarfaBrowser.xcworkspace/xcshareddata/swiftpm/Package.resolved
 releases "the workspace starts it" true MarfaBrowser.xcworkspace/contents.xcworkspacedata
 releases "a Package.resolved at the root starts it" true Package.resolved
+releases "LocalPrograms, which only the Release app calls, starts it" true Packages/Setup/Sources/Setup/LocalPrograms.swift
+releases "SignInMethod, which only the Release app calls, starts it" true Packages/MarfaConnection/Sources/MarfaConnection/SignInMethod.swift
+releases "DefaultLinkOffer, which only the Release app calls, starts it" true Packages/ItemLinks/Sources/ItemLinks/DefaultLinkOffer.swift
 releases "another package's source leaves it out" false Packages/BrowserCore/Sources/BrowserCore/Words.swift
 releases "a file that only ends like a Package.resolved leaves it out" false Packages/BrowserCore/NotPackage.resolved
 releases "documentation leaves it out" false README.md
@@ -143,6 +146,15 @@ git -C "${scratch}" reset -q --hard "${base}"
 rm "${scratch}/App/R.swift"
 check "a pull request that deletes a file with Release-only code does both" "$(pull_request)" "validate=true release=true"
 git -C "${scratch}" reset -q --hard "${base}"
+
+# A Swift path in the diff that neither commit yields cannot be read, so it starts the check.
+unreadable() {
+  (
+    cd "${scratch}"
+    printf 'App/Missing.swift\0' | CHANGES_ORIGIN="${base}" HEAD="${base}" "${classifier}" - release
+  )
+}
+check "a Swift path that neither commit can be read from starts the release check" "$(unreadable)" true
 
 # A push to main is classified as a pull request is when the commit before it had a green run, and runs everything when not.
 bin="$(mktemp -d)"
