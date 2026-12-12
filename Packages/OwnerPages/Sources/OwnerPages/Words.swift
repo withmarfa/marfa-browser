@@ -171,7 +171,6 @@ enum Words: String, CaseIterable, Sendable {
     case actionShowBackups = "action.showBackups"
 
     // MARK: overview
-    case overviewLead = "overview.lead"
     case overviewNeedsYou = "overview.needsYou"
     case overviewMarfa = "overview.marfa"
     case overviewNotChecked = "overview.notChecked"
@@ -199,8 +198,11 @@ enum Words: String, CaseIterable, Sendable {
     case usageOther = "usage.other"
 
     // MARK: storage
-    case storageLead = "storage.lead"
     case storageWhereKept = "storage.whereKept"
+    case storageCopyCaption = "storage.copyCaption"
+    case storageRemoveUnused = "storage.removeUnused"
+    case storageKeepUnusedFor = "storage.keepUnusedFor"
+    case storageDayOne = "storage.dayOne"
     case storageKindDisk = "storage.kind.disk"
     case storageKindFolder = "storage.kind.folder"
     case storageKindBucket = "storage.kind.bucket"
@@ -229,8 +231,9 @@ extension Words {
         "state.lastAnswered",
         "state.lastAnsweredToday",
         "state.signedOut",
-        "overview.version",
-        "overview.updateReady",
+        "overview.release",
+        "overview.updateAvailable",
+        "overview.lastUpdated",
         "overview.checked",
         "overview.waiting",
         "overview.updated",
@@ -240,6 +243,7 @@ extension Words {
         "storage.inUseSince",
         "storage.removed",
         "storage.copies",
+        "storage.days",
         "storage.unusedSummary",
         "storage.unusedOne",
         "storage.found",
@@ -307,18 +311,35 @@ extension Words {
                 bundle: bundle))
     }
 
-    /// "Version 0.0.133", the release the Marfa runs.
-    static func version(_ release: String) -> String {
+    /// "Marfa 0.0.133", the release the Marfa runs.
+    static func release(_ release: String) -> String {
         String(
             localized: LocalizedStringResource(
-                "overview.version", defaultValue: "Version \(release)", bundle: bundle))
+                "overview.release", defaultValue: "Marfa \(release)", bundle: bundle))
     }
 
-    /// "Version 0.0.134 is ready to install.", for the newest release the Marfa found.
-    static func updateReady(_ release: String) -> String {
+    /// "Version 0.0.134 is available.", for a newer release than the one the Marfa runs.
+    static func updateAvailable(_ release: String) -> String {
         String(
             localized: LocalizedStringResource(
-                "overview.updateReady", defaultValue: "Version \(release) is ready to install.", bundle: bundle))
+                "overview.updateAvailable", defaultValue: "Version \(release) is available.", bundle: bundle))
+    }
+
+    /// "Last updated on 28 November.", where `day` is a date from ``longDay(_:)``.
+    static func lastUpdated(_ day: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "overview.lastUpdated", defaultValue: "Last updated on \(day).", bundle: bundle))
+    }
+
+    /// "28 November", a day with the month spelt out.
+    static func longDay(_ date: Date) -> String {
+        date.formatted(.dateTime.day().month(.wide))
+    }
+
+    /// "3 days", for any count but one.
+    static func days(_ count: Int) -> String {
+        String(localized: LocalizedStringResource("storage.days", defaultValue: "\(count) days", bundle: bundle))
     }
 
     /// "Checked today at 09:16.", where `when` is a phrase from ``when(_:now:calendar:)``.

@@ -23,9 +23,7 @@ struct StoragePage: View {
     }
 
     private var head: some View {
-        MarfaHead(
-            Text(Words.sectionStorage.string), lead: Text(Words.storageLead.string),
-            leading: { MarfaMark() }, controls: { EmptyView() })
+        MarfaHead(Text(Words.sectionStorage.string)) { EmptyView() }
     }
 
     // MARK: Usage
@@ -33,7 +31,7 @@ struct StoragePage: View {
     private var usage: some View {
         let files = surface.models.fileStores
         let memory = surface.models.health.metrics?.process.memoryBytes
-        return SurfaceSection(Text(Words.usageTitle.string)) {
+        return SurfaceSection(Text(Words.usageTitle.string), grouped: false) {
             UsageMeter(
                 figures: Self.figures(usage: files.usage, memory: memory),
                 parts: OverviewPage.parts(usage: files.usage))
@@ -71,10 +69,12 @@ struct StoragePage: View {
 
     private var whereKept: some View {
         let files = surface.models.fileStores
-        return SurfaceSection(Text(Words.storageWhereKept.string)) {
+        return SurfaceSection(Text(Words.storageWhereKept.string), caption: Text(Words.storageCopyCaption.string)) {
             if let stores = files.stores {
                 ForEach(stores.stores, id: \.id) { store in
                     SurfaceRow(Text(verbatim: Self.kindName(store.kind)), detail: Text(verbatim: store.locator)) {
+                        RowTile(.server)
+                    } trailing: {
                         storeStatus(store)
                     }
                 }
@@ -114,12 +114,35 @@ struct StoragePage: View {
 
     private var unused: some View {
         let files = surface.models.fileStores
+        let settings = surface.models.settings
         let orphans = files.orphans
         let bytes = orphans.reduce(Int64(0)) { $0 + $1.size }
         return SurfaceSection(
             Text(Words.storageUnused.string),
             caption: files.problem.map { Text(verbatim: $0.message(keepingDraft: false)) }
         ) {
+            if let enabled = settings.value(.blobCleanupEnabled) {
+                SurfaceRow(Text(Words.storageRemoveUnused.string)) {
+                    Toggle(isOn: removesUnused(settings, enabled)) { EmptyView() }
+                        .labelsHidden()
+                        .accessibilityLabel(Text(Words.storageRemoveUnused.string))
+                        .disabled(!settings.changeAllowance.isAllowed)
+                }
+            }
+            if let grace = settings.value(.blobCleanupGraceSeconds) {
+                SurfaceRow(Text(Words.storageKeepUnusedFor.string)) {
+                    HStack(spacing: Spacing.step8) {
+                        let days = max(1, grace / Self.secondsPerDay)
+                        Text(verbatim: days == 1 ? Words.storageDayOne.string : Words.days(days))
+                            .textStyle(.callout)
+                            .foregroundStyle(DesignColor.textSecondary)
+                        Stepper(value: keptDays(settings, days), in: 1...3650) { EmptyView() }
+                            .labelsHidden()
+                            .accessibilityLabel(Text(Words.storageKeepUnusedFor.string))
+                            .disabled(!settings.changeAllowance.isAllowed)
+                    }
+                }
+            }
             if let newest = orphans.map(\.reportedAt).max() {
                 SurfaceRow(
                     Text(
@@ -133,11 +156,28 @@ struct StoragePage: View {
         }
     }
 
+    private static let secondsPerDay = 86_400
+
+    private func removesUnused(_ settings: SettingsModel, _ enabled: Bool) -> Binding<Bool> {
+        Binding(
+            get: { enabled },
+            set: { value in Task { await settings.set(.blobCleanupEnabled, to: value) } })
+    }
+
+    private func keptDays(_ settings: SettingsModel, _ days: Int) -> Binding<Int> {
+        Binding(
+            get: { days },
+            set: { value in
+                Task { await settings.change { $0.set(.blobCleanupGraceSeconds, to: value * Self.secondsPerDay) } }
+            })
+    }
+
     // MARK: Reading
 
-    /// Reads where files are kept and the usage, and the memory the Health read gives.
+    /// Reads where files are kept, the usage, the memory the Health read gives and the settings for unused files.
     private func reload() async {
         await surface.models.fileStores.reload()
         await surface.models.health.reload()
+        await surface.models.settings.reload()
     }
 }

@@ -29,11 +29,11 @@ struct OverviewPage: View {
         let overview = surface.models.overview
         var facts = [Text(verbatim: surface.instanceHost)]
         if let version = overview.overview?.version {
-            facts.append(Text(verbatim: Words.version(version)))
+            facts.append(Text(verbatim: Words.release(version)))
         }
         return MarfaHead(
             Text(verbatim: overview.name ?? Words.sectionOverview.string), facts: facts,
-            lead: Text(Words.overviewLead.string), leading: { MarfaMark() },
+            leading: { MarfaMark() },
             controls: {
                 Button(Words.actionSignOut.string) { Task { await surface.signOut() } }
             })
@@ -43,23 +43,25 @@ struct OverviewPage: View {
 
     private var needsYou: some View {
         let overview = surface.models.overview
+        let count = overview.needsAttention.count
+        let countText = Text(verbatim: String(count)).foregroundStyle(DesignColor.textSecondary)
+        let title =
+            count > 0
+            ? Text("\(Words.overviewNeedsYou.string) \(countText)") : Text(Words.overviewNeedsYou.string)
         return SurfaceSection(
-            Text(Words.overviewNeedsYou.string),
-            caption: overview.failures[.attention].map { Text(verbatim: $0.message(keepingDraft: false)) }
+            title, caption: overview.failures[.attention].map { Text(verbatim: $0.message(keepingDraft: false)) }
         ) {
             if overview.onHome.isEmpty {
                 SurfaceRow(Text(Words.overviewNothingNeeds.string))
             }
             ForEach(overview.onHome, id: \.id) { item in
                 SurfaceRow(Text(verbatim: item.title), detail: Text(verbatim: item.description)) {
-                    RowTile(.warning)
-                } trailing: {
-                    HStack(spacing: Spacing.step8) {
-                        if let section = Self.section(for: item.kind) {
-                            Button(Words.actionShow.string) { surface.navigation.go(to: .yourMarfa(section)) }
-                        }
-                        Button(Words.actionDismiss.string) { overview.dismiss(item) }
+                    if let section = Self.section(for: item.kind) {
+                        Button(Words.actionShow.string) { surface.navigation.go(to: .yourMarfa(section)) }
                     }
+                }
+                .contextMenu {
+                    Button(Words.actionDismiss.string) { overview.dismiss(item) }
                 }
             }
         }
@@ -68,13 +70,14 @@ struct OverviewPage: View {
     /// The section of Your Marfa where an item of this kind is looked at, or `nil` where none is.
     static func section(for kind: AttentionKind) -> YourMarfaSection? {
         switch kind {
-        case .job: .jobs
-        case .folder: .folders
+        case .connector: .plugins
         case .key: .keys
-        case .webhook: .webhooks
         case .backup: .backups
-        case .setting, .clock, .connector: .settings
-        case .health, .fault, .unavailable, .other: .activity
+        case .job, .clock: .jobs
+        case .folder: .folders
+        case .webhook: .webhooks
+        case .setting: .settings
+        case .health, .fault, .unavailable, .other: nil
         }
     }
 
@@ -86,7 +89,7 @@ struct OverviewPage: View {
         let release = update?.release ?? overview.overview?.version
         return SurfaceSection(Text(Words.overviewMarfa.string)) {
             SurfaceRow(
-                Text(verbatim: release.map(Words.version) ?? Words.overviewMarfa.string),
+                Text(verbatim: release.map(Words.release) ?? Words.overviewMarfa.string),
                 detail: Text(verbatim: updateLine(update))
             ) {
                 HStack(spacing: Spacing.step8) {
@@ -109,12 +112,24 @@ struct OverviewPage: View {
     }
 
     /// The line under the release: what the last check found, or that it has not run.
+    ///
+    /// It also says when the last update that succeeded finished.
     private func updateLine(_ update: UpdateStatus?) -> String {
         guard let update else { return Words.overviewNotChecked.string }
-        if update.checkError != nil { return Words.overviewCheckFailed.string }
-        if update.isAvailable, let latest = update.latest { return Words.updateReady(latest.release) }
-        if let checked = update.checkedAt { return Words.checked(Words.when(checked)) }
-        return Words.overviewNotChecked.string
+        var line: String
+        if update.checkError != nil {
+            line = Words.overviewCheckFailed.string
+        } else if update.isAvailable, let latest = update.latest {
+            line = Words.updateAvailable(latest.release)
+        } else if let checked = update.checkedAt {
+            line = Words.checked(Words.when(checked))
+        } else {
+            line = Words.overviewNotChecked.string
+        }
+        if let last = update.last, last.outcome == .succeeded {
+            line += " " + Words.lastUpdated(Words.longDay(last.finishedAt))
+        }
+        return line
     }
 
     // MARK: Sync
@@ -123,11 +138,7 @@ struct OverviewPage: View {
         let status = surface.sync
         let caught = status.lastCaughtUp.map { Words.updated(Words.when($0)) } ?? Words.overviewNeverSynced.string
         return SurfaceSection(Text(Words.overviewSync.string)) {
-            SurfaceRow(
-                Text(verbatim: caught), detail: Text(verbatim: unsentLine(status.unsentCount))
-            ) {
-                RowTile(.sync)
-            } trailing: {
+            SurfaceRow(Text(verbatim: caught), detail: Text(verbatim: unsentLine(status.unsentCount))) {
                 Button(Words.actionSyncNow.string) { Task { await status.catchUpNow() } }
             }
         }
@@ -150,6 +161,7 @@ struct OverviewPage: View {
             Text(Words.usageTitle.string),
             action: Text(Words.actionShowStorage.string),
             onAction: { surface.navigation.go(to: .yourMarfa(.storage)) },
+            grouped: false,
             content: {
                 UsageMeter(
                     figures: Self.figures(usage: overview.usage, items: health.metrics?.itemCount),
