@@ -85,6 +85,8 @@ public final class OwnerSurface {
     let instanceHost: String
     @ObservationIgnored private let signOutAction: @MainActor () async -> Void
     @ObservationIgnored private let signInAgainAction: @MainActor (WebAuthenticationSession) async -> Void
+    /// Whether the copy was connected when its connection was last noted, so a connect is told from a change that keeps it.
+    @ObservationIgnored private var wasConnected = false
 
     /// - Parameters:
     ///   - server: The Marfa the pages call.
@@ -97,12 +99,16 @@ public final class OwnerSurface {
     ///   - navigation: Where a page's button goes, such as Show Storage.
     ///   - sync: How the copy's sync stands.
     ///   - types: Reads the copy's item types.
+    ///   - typeCounts: Reads how many items of each type the copy holds.
+    ///   - tags: Reads the tags in use and how many items carry each.
     ///   - signOut: Signs out as the app's Sign Out does, asking first about changes waiting to send.
     ///   - signInAgain: Signs in again through the session, so the owner can allow more.
     public init(
         server: Server, held: Set<InstancePermission>?, scopes: Set<String>?, instanceID: String?, clientID: String?,
         instanceHost: String, unsaved: UnsavedText?, navigation: NavigationHub, sync: any OwnerSync,
         types: @escaping @Sendable () async throws -> [ItemType],
+        typeCounts: @escaping @Sendable () async throws -> [String: Int],
+        tags: @escaping @Sendable () async throws -> TagReading,
         signOut: @escaping @MainActor () async -> Void,
         signInAgain: @escaping @MainActor (WebAuthenticationSession) async -> Void
     ) {
@@ -122,8 +128,13 @@ public final class OwnerSurface {
                 lease: lease, instanceID: instanceID,
                 allowMore: { permissions in asks.ask(permissions) }, unsaved: unsaved),
             sources: OwnerSources(
-                types: CopyTypes(read: types), plugins: PublishedPlugins(), folders: NoSyncedFolders()))
+                types: CopyTypes(read: types), counts: CopyCounts(read: typeCounts),
+                definitions: MarfaTypeDefinitions(), tags: CopyTags(read: tags),
+                plugins: PublishedPlugins(), folders: NoSyncedFolders()))
         models.registerDrafts()
+        wasConnected = sync.state == .connected
+        followConnection()
+        Task { await readSectionCounts() }
     }
 
     /// Takes the pages' drafts off the app's list as the copy goes.
@@ -139,8 +150,53 @@ public final class OwnerSurface {
         switch section {
         case .overview: AnyView(OverviewPage(surface: self))
         case .storage: AnyView(StoragePage(surface: self))
+        case .types: AnyView(TypesPage(surface: self))
+        case .tags: AnyView(TagsPage(surface: self))
         default: OwnerPages.placeholder(for: section)
         }
+    }
+
+    /// The counts the list of Your Marfa shows at the end of its rows: how many types and tags there are, once read.
+    ///
+    /// A count stays while the rows it counts are held, so a refresh that is under way does not blank it. A count of tags
+    /// is left off while the copy is still filling, because the Marfa may hold more of them yet.
+    public var sectionCounts: [YourMarfaSection: Int] {
+        var counts: [YourMarfaSection: Int] = [:]
+        if models.types.load == .loaded || !models.types.rows.isEmpty { counts[.types] = models.types.rows.count }
+        if models.tags.load == .loaded || !models.tags.tags.isEmpty, !models.tags.isPartial {
+            counts[.tags] = models.tags.tags.count
+        }
+        return counts
+    }
+
+    /// Reads the types and tags the section list counts, once the copy is connected, so the counts show before a page opens.
+    func readSectionCounts() async {
+        guard sync.state == .connected else { return }
+        await models.types.reload()
+        await models.tags.reload()
+    }
+
+    /// Reads the section counts when the copy goes from not connected to connected.
+    ///
+    /// A copy that connects after it opens is counted. A change that keeps the copy connected, or takes it away, reads nothing.
+    private func followConnection() {
+        withObservationTracking {
+            _ = sync.state
+        } onChange: { [weak self] in
+            Task { @MainActor in
+                guard let self else { return }
+                self.followConnection()
+                await self.connectionChanged()
+            }
+        }
+    }
+
+    /// Notes the copy's connection and reads the counts when it has just connected.
+    private func connectionChanged() async {
+        let connected = sync.state == .connected
+        let justConnected = connected && !wasConnected
+        wasConnected = connected
+        if justConnected { await readSectionCounts() }
     }
 
     /// Whether a page's access lets it show its content, and its write controls act now.
@@ -162,6 +218,7 @@ public final class OwnerSurface {
         lease.grants = grants
         lease.clientID = clientID
         self.grants = grants
+        Task { await readSectionCounts() }
     }
 
     /// Signs in again through `session`, so the owner can allow what the pages asked for, then clears the asks.

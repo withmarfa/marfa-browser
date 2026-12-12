@@ -161,6 +161,8 @@ public enum PartSize {
     public static let propertyLabel: CGFloat = 80
     /// The tag picker's width.
     public static let tagPicker: CGFloat = 260
+    /// A search field in a page's head, such as the Tags page's.
+    public static let searchField: CGFloat = 160
     /// The most the tag picker's rows are tall before they scroll.
     public static let tagPickerRows: CGFloat = 240
     /// The least width an item's name has in a list row before any column but the time is shown.

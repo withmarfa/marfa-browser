@@ -9,6 +9,7 @@ import SwiftUI
 /// the main one last.
 public struct MarfaHead<Leading: View, Controls: View>: View {
     private let crumb: [Text]
+    private let crumbAction: (@MainActor () -> Void)?
     private let title: Text
     private let count: Text?
     private let note: Text?
@@ -30,11 +31,13 @@ public struct MarfaHead<Leading: View, Controls: View>: View {
     ///   - leading: What comes before the title: a ``Tile`` of the large size, or the Marfa mark.
     ///   - controls: The page's buttons, at the right of the title.
     public init(
-        _ title: Text, crumb: [Text] = [], count: Text? = nil, note: Text? = nil, facts: [Text] = [],
+        _ title: Text, crumb: [Text] = [], crumbAction: (@MainActor () -> Void)? = nil, count: Text? = nil,
+        note: Text? = nil, facts: [Text] = [],
         lead: Text? = nil, @ViewBuilder leading: () -> Leading, @ViewBuilder controls: () -> Controls
     ) {
         self.title = title
         self.crumb = crumb
+        self.crumbAction = crumbAction
         self.count = count
         self.note = note
         self.facts = facts
@@ -46,7 +49,7 @@ public struct MarfaHead<Leading: View, Controls: View>: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if !crumb.isEmpty {
-                MarfaCrumbTrail(names: crumb)
+                MarfaCrumbTrail(names: crumb, action: crumbAction)
             }
             PageTitle(
                 title, count: count, note: note, detail: factsLine,
@@ -87,6 +90,8 @@ extension MarfaHead where Leading == EmptyView {
 /// The names a head sits under: each with a small chevron before it, the last in the primary color.
 private struct MarfaCrumbTrail: View {
     let names: [Text]
+    /// What the first name does, such as going back to the list it names; the first name is drawn plain when there is none.
+    let action: (@MainActor () -> Void)?
 
     var body: some View {
         HStack(spacing: Spacing.step6) {
@@ -95,8 +100,15 @@ private struct MarfaCrumbTrail: View {
                     SymbolIcon(.forward, size: IconSize.crumbChevron)
                         .foregroundStyle(DesignColor.textTertiary)
                 }
-                name
-                    .foregroundStyle(index == names.count - 1 ? DesignColor.text : DesignColor.textSecondary)
+                if index == 0, let action {
+                    Button(action: action) {
+                        name.foregroundStyle(DesignColor.textSecondary)
+                    }
+                    .buttonStyle(.plain)
+                } else {
+                    name
+                        .foregroundStyle(index == names.count - 1 ? DesignColor.text : DesignColor.textSecondary)
+                }
             }
         }
         .textStyle(.body)

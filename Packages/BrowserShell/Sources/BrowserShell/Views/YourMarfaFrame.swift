@@ -10,10 +10,8 @@ import SwiftUI
 struct YourMarfaFrame: View {
     let model: ShellModel
     let section: YourMarfaSection
-    /// Counts shown at the end of a section's row.
-    ///
-    /// None are passed yet: a section that has a count passes it here.
-    var counts: [YourMarfaSection: Int] = [:]
+    /// Counts shown at the end of a section's row, from ``PaneProviders/yourMarfaCounts``.
+    let counts: [YourMarfaSection: Int]
 
     var body: some View {
         HStack(spacing: 0) {

@@ -38,7 +38,8 @@ struct OwnerPageRenewTests {
         let surface = OwnerSurface(
             server: try scripted.server(), held: [], scopes: nil, instanceID: nil, clientID: nil,
             instanceHost: "marfa.test", unsaved: nil, navigation: NavigationHub(), sync: FollowingSync(),
-            types: { [] }, signOut: {}, signInAgain: { _ in })
+            types: { [] }, typeCounts: { [:] }, tags: { TagReading(tags: [], completeness: .complete) }, signOut: {},
+            signInAgain: { _ in })
         let files = surface.models.fileStores
 
         #expect(surface.access(.fileStorage) == .needsPermission(.instanceRead))

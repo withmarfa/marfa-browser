@@ -80,6 +80,19 @@ public struct TagUse: Hashable, Sendable, Identifiable {
     }
 }
 
+/// The tags in use, and how far the copy's counts of them can be trusted.
+public struct TagReading: Hashable, Sendable {
+    public var tags: [TagUse]
+    /// `.complete` when the copy holds every item and the counts are final; `.partial` while a first sync is still filling
+    /// it; `.stale` when the copy's event log no longer reaches the Marfa, so the counts may be out of date.
+    public var completeness: Completeness
+
+    public init(tags: [TagUse], completeness: Completeness) {
+        self.tags = tags
+        self.completeness = completeness
+    }
+}
+
 /// One result of a search.
 public struct FoundItem: Hashable, Sendable, Identifiable {
     public var row: ItemRow

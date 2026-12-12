@@ -18,7 +18,7 @@ private final class Types: OwnerTypeSource, TypeDefinitionSource {
 
     func itemTypes() async throws -> [ItemType] { held.withLock { $0 } }
 
-    func definition(of id: String) async throws -> Components.Schemas.TypeDefinitionUpdate {
+    func definition(of id: String, on server: Server) async throws -> Components.Schemas.TypeDefinitionUpdate {
         let type = try #require(held.withLock { $0.first { $0.id == id } })
         let object: [String: Any] = [
             "id": id, "label": type.label ?? "", "plural": type.plural, "description": type.description ?? "",

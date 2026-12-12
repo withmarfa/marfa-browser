@@ -219,7 +219,7 @@ public final class MarfaShellBackend: ShellBackend {
     }
 
     public func tags() async throws -> [TagUse] {
-        try await copy.tags.counts().rows.map { TagUse(name: $0.tag, count: $0.count) }
+        try await tagReading().tags
     }
 
     public func catalogChanges() -> AsyncStream<CatalogChange> {
