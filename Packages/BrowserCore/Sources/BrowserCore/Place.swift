@@ -88,4 +88,15 @@ public enum YourMarfaGroup: CaseIterable, Hashable, Sendable {
     case whoGetsIn
     /// How the Marfa runs: backups, storage, settings, activity, jobs and this Mac.
     case howItRuns
+
+    /// The group's heading in the list of sections.
+    public var title: String {
+        switch self {
+        case .overview: ""
+        case .whatItHolds: Words.yourMarfaGroupWhatItHolds.string
+        case .whatConnects: Words.yourMarfaGroupWhatConnects.string
+        case .whoGetsIn: Words.yourMarfaGroupWhoGetsIn.string
+        case .howItRuns: Words.yourMarfaGroupHowItRuns.string
+        }
+    }
 }

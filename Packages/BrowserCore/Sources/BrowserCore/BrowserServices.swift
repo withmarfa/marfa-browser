@@ -258,14 +258,15 @@ public struct PaneProviders {
 
 /// A section of Your Marfa, the name the palette finds it by, and where its list shows it.
 ///
-/// The symbol is an SF Symbols name. It is a string because BrowserCore does no drawing; the shell draws it.
+/// The symbol is an SF Symbols name, or `nil` for the Marfa mark. It is a string because BrowserCore does no drawing; the
+/// shell draws it.
 public struct YourMarfaPlace: Hashable, Sendable {
     public let section: YourMarfaSection
     public let title: String
     public let group: YourMarfaGroup
-    public let symbol: String
+    public let symbol: String?
 
-    public init(_ section: YourMarfaSection, title: String, group: YourMarfaGroup, symbol: String) {
+    public init(_ section: YourMarfaSection, title: String, group: YourMarfaGroup, symbol: String?) {
         self.section = section
         self.title = title
         self.group = group

@@ -110,6 +110,50 @@
           }
         }
       }
+    },
+    "yourMarfa.group.howItRuns" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How it runs"
+          }
+        }
+      }
+    },
+    "yourMarfa.group.whatConnects" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What connects"
+          }
+        }
+      }
+    },
+    "yourMarfa.group.whatItHolds" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What it holds"
+          }
+        }
+      }
+    },
+    "yourMarfa.group.whoGetsIn" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Who gets in"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
