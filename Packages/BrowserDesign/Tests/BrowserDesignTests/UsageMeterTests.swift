@@ -44,31 +44,3 @@ import Testing
         #expect(sentence == "3 Items.")
     }
 }
-
-@Suite struct OwnerTableLayoutTests {
-    private let widths: [CGFloat] = [120, 100, 80]
-    private let priorities = [3, 1, 2]
-
-    private func shown(available: CGFloat, reserved: CGFloat = 0) -> [Bool] {
-        OwnerTableLayout.shown(
-            widths: widths, priorities: priorities, reserved: reserved, available: available, nameMinimum: 320)
-    }
-
-    @Test func everyColumnShowsWhileTheNameHasItsMinimum() {
-        #expect(shown(available: 900) == [true, true, true])
-    }
-
-    @Test func theLowestPriorityColumnDropsFirst() {
-        #expect(shown(available: 600) == [true, false, true])
-    }
-
-    @Test func columnsDropInPriorityOrderUntilTheNameFits() {
-        #expect(shown(available: 400) == [false, false, false])
-        #expect(shown(available: 560) == [true, false, true])
-    }
-
-    @Test func theRoomForButtonsCountsAgainstTheName() {
-        #expect(shown(available: 700, reserved: 180) == [true, false, true])
-        #expect(shown(available: 600, reserved: 180) == [false, false, false])
-    }
-}

@@ -184,6 +184,8 @@ public enum PartSize {
     /// The least width of a table's name column where the name is short and the table has many columns, as a table of
     /// apps or keys has.
     public static let shortNameMinimum: CGFloat = 200
+    /// The base width of an owner table's name column: the room a name keeps before a column after it is dropped.
+    public static let ownerNameBase: CGFloat = 120
     /// The list, folded to a column beside an open item.
     public static let foldedList: CGFloat = 320
     /// The list of Your Marfa's sections, at the left of a page of Your Marfa, at the base text size.
