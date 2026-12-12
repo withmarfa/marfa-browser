@@ -70,7 +70,7 @@ final class ConnectorModel: OwnerDraftHolding {
             control = read
             load = .loaded
         case .failure(let failure):
-            load = .failed(failure)
+            load = load.after(failure)
             return
         }
         if case .success(let read) = await context.call({ server throws(MarfaError) in
@@ -106,6 +106,38 @@ final class ConnectorModel: OwnerDraftHolding {
     func runNow() async {
         await control { server, name, instance throws(MarfaError) in
             try await server.runConnectorNow(ofPlugin: name, expecting: instance)
+        }
+    }
+
+    /// Stops the connector from running until it is resumed.
+    ///
+    /// What it brought in stays.
+    func pause() async {
+        await control { server, name, instance throws(MarfaError) in
+            try await server.pauseConnector(ofPlugin: name, expecting: instance)
+        }
+    }
+
+    /// Lets a paused connector run again.
+    func resume() async {
+        await control { server, name, instance throws(MarfaError) in
+            try await server.resumeConnector(ofPlugin: name, expecting: instance)
+        }
+    }
+
+    /// The choices of how often the connector runs, in minutes, within the 5 to 1,440 the Marfa takes.
+    static let intervals = [5, 15, 30, 60, 360, 1440]
+
+    /// Sets how often the connector runs, or with `nil` goes back to the connector's own default.
+    func setInterval(minutes: Int?) async {
+        if let minutes {
+            await control { server, name, instance throws(MarfaError) in
+                try await server.setConnectorInterval(minutes, ofPlugin: name, expecting: instance)
+            }
+        } else {
+            await control { server, name, instance throws(MarfaError) in
+                try await server.clearConnectorInterval(ofPlugin: name, expecting: instance)
+            }
         }
     }
 
@@ -289,18 +321,141 @@ final class ConnectorModel: OwnerDraftHolding {
         self.mappingConflict = nil
         problem = nil
     }
+
+    /// Why the last change to a kind did not happen, by kind, said under its row.
+    private(set) var kindProblems: [String: String] = [:]
+
+    /// Changes one kind of the mapping and saves it at once, as a switch or a pop-up does.
+    ///
+    /// A change the Marfa refuses puts the kind back to what the Marfa holds, and ``kindProblems`` says why. A mapping
+    /// changed elsewhere meanwhile is taken as the Marfa holds it now.
+    func change(kind name: String, _ edit: (inout ConnectorMappingKind) -> Void) async {
+        guard canManage, var draft = mappingDraft, var entry = draft.kinds[name] else { return }
+        edit(&entry)
+        draft.kinds[name] = entry
+        mappingDraft = draft
+        kindProblems[name] = nil
+        guard !(await saveMapping(asking: true)) else { return }
+        let reason = problem?.message(keepingDraft: false)
+        if let current = mappingConflict {
+            mapping = current
+            mappingBase = current
+            mappingDraft = current
+            mappingConflict = nil
+        } else {
+            mappingDraft?.kinds[name] = mapping?.kinds[name]
+        }
+        kindProblems[name] = reason
+    }
+
+    /// Whether a kind of the mapping comes in: a kind the mapping leaves unsaid comes in.
+    static func isOn(_ kind: ConnectorMappingKind) -> Bool { kind.enabled ?? true }
+
+    /// Whether a kind's row dims its type and tier pop-ups: it is switched off.
+    static func dimsChoices(_ kind: ConnectorMappingKind) -> Bool { !isOn(kind) }
+
+    // MARK: Records already here
+
+    /// How many of the connector's records a rewrite would move onto each kind's type, sending nothing to change.
+    private(set) var rewriteCount: ConnectorRewrite?
+
+    /// Counts the records already here that the mapping in force would move, and asks nothing to change.
+    @discardableResult
+    func countRewrite() async -> ConnectorRewrite? {
+        let answer = await rewrite(dryRun: true)
+        rewriteCount = answer
+        return answer
+    }
+
+    /// Asks the connector to move the records already here onto the types the mapping now gives them.
+    @discardableResult
+    func applyRewrite() async -> ConnectorRewrite? {
+        let answer = await rewrite(dryRun: false)
+        if answer != nil {
+            rewriteCount = nil
+            await reloadControl()
+        }
+        return answer
+    }
+
+    /// The records a rewrite would move, in all.
+    static func movedCount(_ rewrite: ConnectorRewrite) -> Int { rewrite.kinds.values.reduce(0) { $0 + $1.count } }
+
+    private func rewrite(dryRun: Bool) async -> ConnectorRewrite? {
+        guard canManage else { return nil }
+        problem = nil
+        let name = plugin
+        let instance = context.instanceID
+        switch await context.call({ server throws(MarfaError) in
+            try await server.rewriteConnectorItems(ofPlugin: name, dryRun: dryRun, expecting: instance)
+        }) {
+        case .success(let answer): return answer
+        case .failure(let failure):
+            problem = failure
+            await context.askForMore(failure)
+            return nil
+        }
+    }
+
+    private func reloadControl() async {
+        let name = plugin
+        if case .success(let read) = await context.call({ server throws(MarfaError) in
+            try await server.connectorControl(ofPlugin: name)
+        }) {
+            control = read
+        }
+    }
+
+    // MARK: Previews
+
+    /// Asks the connector to show how one kind lands under the mapping as it stands on the page.
+    ///
+    /// The connector answers when it next runs; ``refreshPreviews()`` reads its answer.
+    func preview(kind name: String) async {
+        guard canManage else { return }
+        problem = nil
+        let entry = mappingDraft?.kinds[name]
+        let plugin = plugin
+        let instance = context.instanceID
+        switch await context.call({ server throws(MarfaError) in
+            try await server.createMappingPreview(ofPlugin: plugin, kind: name, mapping: entry, expecting: instance)
+        }) {
+        case .success(let preview):
+            previews.removeAll { $0.id == preview.id }
+            previews.append(preview)
+        case .failure(let failure):
+            problem = failure
+            await context.askForMore(failure)
+        }
+    }
+
+    /// Reads the previews again, for the answers the connector has given since.
+    func refreshPreviews() async {
+        guard canManage else { return }
+        let name = plugin
+        if case .success(let read) = await context.call({ server throws(MarfaError) in
+            try await server.mappingPreviews(ofPlugin: name)
+        }) {
+            previews = read
+        }
+    }
 }
 
 /// The connectors of the Marfa and the machines they run on.
 @MainActor @Observable
-final class ConnectorsModel {
+final class ConnectorsModel: OwnerDraftHolding {
     private(set) var load: OwnerLoad = .notLoaded
     private(set) var connectors: [Connector] = []
     private(set) var hosts: [ConnectorHost] = []
+    /// Each connector's controls, by plugin name, as ``reloadControls(for:)`` last read them.
+    private(set) var controls: [String: ConnectorControl] = [:]
     private(set) var problem: OwnerFailure?
+    /// The name the owner typed for a new host.
+    var hostName = ""
 
     private let context: OwnerContext
     private var pages: [String: ConnectorModel] = [:]
+    private var slot = DraftSlot()
 
     init(context: OwnerContext) {
         self.context = context
@@ -319,6 +474,9 @@ final class ConnectorsModel {
         return page
     }
 
+    /// The page of one connector where one is open, without making one.
+    func openModel(forPlugin name: String) -> ConnectorModel? { pages[name] }
+
     /// Lets a connector's page go once the owner has left it with nothing unsaved.
     func closeModel(forPlugin name: String) {
         guard let page = pages[name], !page.hasUnsavedDraft else { return }
@@ -335,18 +493,181 @@ final class ConnectorsModel {
 
     func reload() async {
         guard canManage else { return }
-        if connectors.isEmpty { load = .loading }
+        if load != .loaded { load = .loading }
         switch await context.call({ server throws(MarfaError) in try await server.connectors() }) {
         case .success(let read):
             connectors = read.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
             load = .loaded
         case .failure(let failure):
-            load = .failed(failure)
+            load = load.after(failure)
             return
         }
-        let hostsRead = await readHosts()
-        if case .success(let read) = hostsRead {
-            hosts = read
+        await reloadHosts()
+    }
+
+    /// Reads the controls of the connectors of `plugins`, so a list can say which are paused.
+    func reloadControls(for plugins: [String]) async {
+        guard canManage else { return }
+        for name in plugins {
+            if case .success(let read) = await context.call({ server throws(MarfaError) in
+                try await server.connectorControl(ofPlugin: name)
+            }) {
+                controls[name] = read
+            }
+        }
+    }
+
+    /// The registration of the connector that reads `source`, or `nil` while it has not registered.
+    func registration(ofSource source: String) -> Connector? {
+        connectors.first { $0.source == source }
+    }
+
+    /// Reads the hosts again, which is all the Hosts page needs besides the plugins.
+    func reloadHosts() async {
+        guard canManage else { return }
+        if hosts.isEmpty, load == .notLoaded { load = .loading }
+        switch await readHosts() {
+        case .success(let read):
+            hosts = read.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+            if load != .loaded { load = .loaded }
+        case .failure(let failure):
+            if hosts.isEmpty { load = load.after(failure) }
+        }
+    }
+
+    // MARK: Hosts
+
+    /// The one-time link the owner gives a machine's host program, shown once and never kept past the page.
+    ///
+    /// It works once, for 15 minutes.
+    private(set) var link: ConnectorHostLink?
+    /// What the last removal of a host revoked and left on no host.
+    private(set) var hostRemoval: ConnectorHostRemoval?
+    /// Why a change to a host or a connector's host did not happen, by host ID or plugin name, said under its row.
+    private(set) var rowProblems: [String: String] = [:]
+
+    var hasUnsavedDraft: Bool { !hostName.trimmingCharacters(in: .whitespaces).isEmpty }
+
+    func registerDrafts() { slot.register("New host", holder: self, in: context) }
+
+    @discardableResult func unregisterDrafts() -> Task<Void, Never>? { slot.unregister(from: context) }
+
+    /// A host is added only when the owner asks, so a name typed and not added is reported, never sent unasked.
+    func saveDraft() async -> OwnerFailure? {
+        guard hasUnsavedDraft else { return nil }
+        return .rejected(Words.draftHostNotMade.string)
+    }
+
+    /// Adds a host for a machine with the name the owner typed, and shows its one-time link.
+    ///
+    /// The name stays as typed when the Marfa refuses.
+    @discardableResult
+    func addHost() async -> Bool {
+        let name = hostName.trimmingCharacters(in: .whitespaces)
+        guard !name.isEmpty else { return false }
+        let made = await makeLink { server, instance throws(MarfaError) in
+            try await server.createConnectorHost(named: name, expecting: instance)
+        }
+        if made { hostName = "" }
+        return made
+    }
+
+    /// Makes a host a new one-time link, which ends any link not yet used.
+    ///
+    /// Using it revokes the host's key.
+    @discardableResult
+    func newLink(for host: ConnectorHost) async -> Bool {
+        rowProblems[host.id] = nil
+        let id = host.id
+        let made = await makeLink { server, instance throws(MarfaError) in
+            try await server.createConnectorHostLink(id: id, expecting: instance)
+        }
+        if !made, let problem { rowProblems[id] = problem.message }
+        return made
+    }
+
+    private func makeLink(
+        _ work: (Server, String?) async throws(MarfaError) -> ConnectorHostLink
+    ) async -> Bool {
+        guard canManage else { return false }
+        problem = nil
+        let instance = context.instanceID
+        switch await context.call({ server throws(MarfaError) in try await work(server, instance) }) {
+        case .success(let made):
+            link = made
+            await reloadHosts()
+            return true
+        case .failure(let failure):
+            problem = failure
+            await context.askForMore(failure)
+            return false
+        }
+    }
+
+    /// Forgets the note of the last host removed.
+    func clearHostRemoval() { hostRemoval = nil }
+
+    /// Forgets the link once the owner has copied it or closed it.
+    func forgetLink() { link = nil }
+
+    /// Removes a host: its key and every connector key it made are revoked, and its connectors run on no host.
+    @discardableResult
+    func remove(_ host: ConnectorHost) async -> ConnectorHostRemoval? {
+        guard canManage else { return nil }
+        rowProblems[host.id] = nil
+        let id = host.id
+        let instance = context.instanceID
+        switch await context.call({ server throws(MarfaError) in
+            try await server.deleteConnectorHost(id: id, expecting: instance)
+        }) {
+        case .success(let removal):
+            hostRemoval = removal
+            hosts.removeAll { $0.id == id }
+            await reloadHosts()
+            return removal
+        case .failure(let failure):
+            if failure.isGone {
+                hosts.removeAll { $0.id == id }
+            } else {
+                rowProblems[id] = failure.message
+            }
+            await context.askForMore(failure)
+            return nil
+        }
+    }
+
+    /// The host a plugin's connector runs on, or `nil` for none.
+    func host(ofPlugin name: String) -> ConnectorHost? {
+        hosts.first { $0.connectors.contains { $0.plugin == name } }
+    }
+
+    /// Whether moving a plugin's connector to `destination` (`nil` for none) revokes a key: the host it runs on now
+    /// made one, and the move takes it elsewhere.
+    func moveRevokesKey(ofPlugin name: String, to destination: String?) -> Bool {
+        guard let current = host(ofPlugin: name), current.id != destination else { return false }
+        return current.connectors.contains { $0.plugin == name && $0.keyMinted }
+    }
+
+    /// Runs a plugin's connector on another host, or on none with `nil`.
+    ///
+    /// A key the former host made is revoked, and the new host makes its own. A refusal leaves the connector where the
+    /// Marfa has it, and ``rowProblems`` says why.
+    @discardableResult
+    func assign(plugin name: String, toHost destination: String?) async -> ConnectorAssignment? {
+        guard canManage else { return nil }
+        rowProblems[name] = nil
+        let instance = context.instanceID
+        switch await context.call({ server throws(MarfaError) in
+            try await server.assignConnector(ofPlugin: name, toHost: destination, expecting: instance)
+        }) {
+        case .success(let assignment):
+            await reloadHosts()
+            return assignment
+        case .failure(let failure):
+            rowProblems[name] = failure.message
+            await context.askForMore(failure)
+            await reloadHosts()
+            return nil
         }
     }
 }

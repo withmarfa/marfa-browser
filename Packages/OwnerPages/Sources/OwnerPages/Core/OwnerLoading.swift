@@ -16,6 +16,13 @@ enum OwnerLoad: Hashable, Sendable {
     var failure: OwnerFailure? {
         if case .failed(let failure) = self { failure } else { nil }
     }
+
+    /// What a read that failed leaves the page showing: the failure, or, for a read canceled because its page went
+    /// away, what it showed before the read, so the page reads again when it comes back.
+    func after(_ failure: OwnerFailure) -> OwnerLoad {
+        guard Task.isCancelled else { return .failed(failure) }
+        return self == .loading ? .notLoaded : self
+    }
 }
 
 /// What a page that holds text the owner typed keeps when a save does not work.

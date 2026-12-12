@@ -15,6 +15,9 @@ private struct NoTypes: OwnerTypeSource {
 
 private struct NoCatalog: PluginCatalog {
     func index() async throws(PluginReleaseError) -> [PluginIndexEntry] { [] }
+    func bundle(for entry: PluginIndexEntry) async throws(PluginReleaseError) -> ReleasedPlugin {
+        throw .unreachable(address: entry.bundle, reason: "none")
+    }
 }
 
 private struct NoFolders: OwnerFolders {
@@ -82,7 +85,7 @@ struct OwnerModelsTests {
         let registered = unsaved.count
         models.registerDrafts()
 
-        #expect(registered == 7)
+        #expect(registered == 8)
         #expect(unsaved.count == registered)
         await models.unregisterDrafts().value
         #expect(unsaved.count == 0, "Nothing was typed, so nothing stays.")
@@ -96,11 +99,11 @@ struct OwnerModelsTests {
         models.registerDrafts()
         let connector = models.connectors.model(forPlugin: "github")
         connector.draft.values["owner"] = "withmarfa"
-        #expect(unsaved.count == 8)
+        #expect(unsaved.count == 9)
 
         models.unregisterDrafts()
         models.registerDrafts()
 
-        #expect(unsaved.count == 8)
+        #expect(unsaved.count == 9)
     }
 }
