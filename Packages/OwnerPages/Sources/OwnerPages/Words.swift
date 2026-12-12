@@ -154,6 +154,7 @@ enum Words: String, CaseIterable, Sendable {
     case settingsNoMatch = "settings.noMatch"
     case settingsClearSearch = "settings.clearSearch"
     case settingsNotNumber = "settings.notNumber"
+    case settingsStillSaving = "settings.stillSaving"
     case settingsReadOnly = "settings.readOnly"
 
     // MARK: folders

@@ -270,6 +270,11 @@ final class SettingsModel: OwnerDraftHolding {
     func saveDraft() async -> OwnerFailure? {
         var first: OwnerFailure?
         for name in drafts.keys.sorted() where drafts[name] != nil {
+            // A setting already being sent may hold text typed since; the quit waits for the owner rather than lose it.
+            if inFlight.contains(name) {
+                if first == nil { first = .rejected(Words.settingsStillSaving.string) }
+                continue
+            }
             if await sendDraft(name, asking: false) == false, first == nil { first = refusals[name] }
         }
         guard let draft = enforcementDraft, draft.hasChanges else { return first }
