@@ -61,8 +61,9 @@ struct AccessPagesTests {
         #expect(!keys.canCreate)
         keys.choices.label = "Reader"
         #expect(keys.canCreate)
-        #expect(await KeysModel(context: OwnerContext(server: try scripted.server(), grants: FixedGrants.everything))
-            .create() == nil)
+        #expect(
+            await KeysModel(context: OwnerContext(server: try scripted.server(), grants: FixedGrants.everything))
+                .create() == nil)
         #expect(scripted.writes.isEmpty)
     }
 
@@ -264,7 +265,8 @@ struct AccessPagesTests {
     @Test func aKeysAccessIsSaidInAFewWords() async throws {
         let all = try await APIKeyFixture.key(types: ["*": .write], permissions: [])
         #expect(KeysPage.access(of: all) { $0 } == Words.accessAll(Words.level(.write)))
-        let one = try await APIKeyFixture.key(types: ["user.note": .read, "user.task": .none], permissions: [.auditRead])
+        let one = try await APIKeyFixture.key(
+            types: ["user.note": .read, "user.task": .none], permissions: [.auditRead])
         #expect(
             KeysPage.access(of: one) { _ in "Notes" }
                 == Words.accessWithTasks(Words.accessType("Notes", Words.level(.read)), Words.keysTaskOne.string))

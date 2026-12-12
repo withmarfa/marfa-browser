@@ -139,7 +139,7 @@ struct SignInsPage: View {
 
     @ViewBuilder private func endButtons(for signIn: SignIn) -> some View {
         let account = surface.models.account
-        Button(role: .cancel) {} label: { Text(Words.actionCancel.string) }
+        Button(Words.actionCancel.string, role: .cancel) {}
             .keyboardShortcut(.defaultAction)
         Button(role: .destructive) {
             Task { await account.end(signIn: signIn.id, revokingKeys: false) }
@@ -173,7 +173,7 @@ struct SignInsPage: View {
 
     @ViewBuilder private func endAllButtons(for group: SignInGroup) -> some View {
         let account = surface.models.account
-        Button(role: .cancel) {} label: { Text(Words.actionCancel.string) }
+        Button(Words.actionCancel.string, role: .cancel) {}
             .keyboardShortcut(.defaultAction)
         Button(role: .destructive) {
             Task { await endAll(group, revokingKeys: false) }

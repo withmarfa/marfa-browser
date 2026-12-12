@@ -26,7 +26,9 @@ extension Words {
         if now.timeIntervalSince(date) < 60, date <= now { return timeNow.string }
         let time = date.formatted(.dateTime.hour().minute())
         if calendar.isDate(date, inSameDayAs: now) { return todayTime(time) }
-        if let yesterday = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(date, inSameDayAs: yesterday) {
+        if let yesterday = calendar.date(byAdding: .day, value: -1, to: now),
+            calendar.isDate(date, inSameDayAs: yesterday)
+        {
             return yesterdayTime(time)
         }
         return shortDay(date, now: now, calendar: calendar)
@@ -41,7 +43,9 @@ extension Words {
     /// "today", "yesterday" or "3 Oct", inside a sentence.
     static func dayInSentence(_ date: Date, now: Date = .now, calendar: Calendar = .current) -> String {
         if calendar.isDate(date, inSameDayAs: now) { return timeTodayInSentence.string }
-        if let yesterday = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(date, inSameDayAs: yesterday) {
+        if let yesterday = calendar.date(byAdding: .day, value: -1, to: now),
+            calendar.isDate(date, inSameDayAs: yesterday)
+        {
             return timeYesterdayInSentence.string
         }
         return shortDay(date, now: now, calendar: calendar)
@@ -51,9 +55,11 @@ extension Words {
     static let expirySoonDays = 7
 
     /// When something expires, and whether that is soon enough to need the owner: "In 5 days", or "5 Dec 2027".
-    static func expiry(_ date: Date?, now: Date = .now, calendar: Calendar = .current) -> (words: String, isSoon: Bool) {
+    static func expiry(_ date: Date?, now: Date = .now, calendar: Calendar = .current) -> (words: String, isSoon: Bool)
+    {
         guard let date else { return (timeNever.string, false) }
-        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: date))
+        let days =
+            calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: date))
             .day ?? 0
         guard days <= expirySoonDays else { return (shortDay(date, now: now, calendar: calendar), false) }
         switch days {

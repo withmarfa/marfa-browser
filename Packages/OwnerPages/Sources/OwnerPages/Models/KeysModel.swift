@@ -198,7 +198,9 @@ final class KeysModel: OwnerDraftHolding {
         key.oauthClientID.map { clientName($0) ?? $0 }
     }
 
-    /// Gives a key a new expiry, or none. Changing it needs `keys.manage` where it lengthens the key's life.
+    /// Gives a key a new expiry, or none.
+    ///
+    /// Changing it needs `keys.manage` where it lengthens the key's life.
     func setExpiry(of key: APIKey, to date: Date?) async {
         await change(key, APIKeyChanges(expiresAt: date.map { .set($0) } ?? .clear))
     }

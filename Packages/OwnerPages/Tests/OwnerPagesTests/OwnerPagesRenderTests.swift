@@ -99,7 +99,8 @@ private let renderKeys =
         renderKey(
             "k-2", "Backup script", client: "client-9", types: "{\"user.note\":\"read\"}",
             held: "\"backups.manage\""),
-        renderKey("k-3", "Reading list", client: nil, types: "{\"user.bookmark\":\"read\",\"user.note\":\"read\"}", held: ""),
+        renderKey(
+            "k-3", "Reading list", client: nil, types: "{\"user.bookmark\":\"read\",\"user.note\":\"read\"}", held: ""),
     ].joined(separator: ",") + "]}"
 
 private let renderGrants =

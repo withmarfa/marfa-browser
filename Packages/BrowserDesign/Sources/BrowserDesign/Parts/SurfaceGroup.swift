@@ -128,7 +128,7 @@ extension SurfaceSection where Accessory == SurfaceSectionAction {
     }
 }
 
-/// The plain button at the end of a ``SurfaceSection``'s heading, or nothing.
+/// The plain button at the end of the heading of a ``SurfaceSection``, or nothing.
 public struct SurfaceSectionAction: View {
     let action: Text?
     let onAction: (@MainActor () -> Void)?

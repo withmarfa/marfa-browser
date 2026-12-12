@@ -38,7 +38,7 @@ struct YouPage: View {
             isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
             presenting: removing
         ) { passkey in
-            Button(role: .cancel) {} label: { Text(Words.actionCancel.string) }
+            Button(Words.actionCancel.string, role: .cancel) {}
                 .keyboardShortcut(.defaultAction)
             Button(role: .destructive) {
                 Task { await account.remove(passkey: passkey.id) }
@@ -58,7 +58,9 @@ struct YouPage: View {
         let problem = account.problemRow == nil ? account.problem : nil
         return SurfaceSection(
             Text(Words.youProfile.string),
-            caption: problem.map { Text(verbatim: $0.message(keepingDraft: true)).foregroundStyle(DesignColor.needsYou) }
+            caption: problem.map {
+                Text(verbatim: $0.message(keepingDraft: true)).foregroundStyle(DesignColor.needsYou)
+            }
         ) {
             profileRow(Text(Words.youName.string), detail: nil, text: $bindable.nameDraft, field: .name)
             profileRow(

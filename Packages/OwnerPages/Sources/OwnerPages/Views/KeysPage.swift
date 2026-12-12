@@ -58,7 +58,7 @@ struct KeysPage: View {
             isPresented: Binding(get: { revoking != nil }, set: { if !$0 { revoking = nil } }),
             presenting: revoking
         ) { key in
-            Button(role: .cancel) {} label: { Text(Words.actionCancel.string) }
+            Button(Words.actionCancel.string, role: .cancel) {}
                 .keyboardShortcut(.defaultAction)
             Button(role: .destructive) {
                 Task { await keys.revoke(key) }

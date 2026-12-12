@@ -22,7 +22,9 @@ struct RenameSheet: View {
                         Text(Words.columnName.string),
                         text: Binding(
                             get: { account.renaming?.name ?? "" },
-                            set: { account.renaming?.name = $0 }))
+                            set: { account.renaming?.name = $0 }
+                        )
+                    )
                     .focused($focused)
                     .onSubmit(save)
                     if account.problemRow == renaming.target.id, let problem = account.problem {

@@ -65,7 +65,7 @@ final class AppsModel {
     /// How many items each app keeps for itself, by its `app.<vendor>` namespace, where it could be read.
     private(set) var itemCounts: [String: Int] = [:]
 
-    /// How many items `grant`'s app keeps for itself, or `nil` where it could not be read.
+    /// How many items the app of `grant` keeps for itself, or `nil` where it could not be read.
     func itemCount(of grant: AppGrant) -> Int? {
         let names = grant.vendors
         guard !names.isEmpty else { return 0 }
@@ -168,7 +168,7 @@ final class AppsModel {
         await readItemCounts()
     }
 
-    /// The other apps that could take `grant`'s data: each approved app but this one, once.
+    /// The other apps that could take the data of `grant`: each approved app but this one, once.
     func otherApps(than grant: AppGrant) -> [AppGrant] {
         var seen: Set<String> = [grant.clientID]
         return grants.filter { seen.insert($0.clientID).inserted }

@@ -236,7 +236,8 @@ struct DisconnectSheet: View {
     private func dataDetail(_ items: Int?, _ hasData: Bool, _ overCap: Bool) -> Text {
         if !hasData { return Text(Words.appsDataNone.string) }
         if overCap { return Text(Words.appsDeleteOwnDataOverCap.string) }
-        return Text(verbatim: Words.deleteOwnDataDetail(items.map(Words.itemCount) ?? grant.vendors.joined(separator: ", ")))
+        let what = items.map(Words.itemCount) ?? grant.vendors.joined(separator: ", ")
+        return Text(verbatim: Words.deleteOwnDataDetail(what))
     }
 
     private func disconnect() {

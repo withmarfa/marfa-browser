@@ -44,7 +44,7 @@ struct AppsPage: View {
             isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
             presenting: deleting
         ) { grant in
-            Button(role: .cancel) {} label: { Text(Words.actionCancel.string) }
+            Button(Words.actionCancel.string, role: .cancel) {}
                 .keyboardShortcut(.defaultAction)
             Button(role: .destructive) {
                 Task { await apps.removeData(of: grant) }
