@@ -44,7 +44,7 @@ struct PageView: View {
             if !model.placeIsHidden { HomeView(model: model, attention: homeAttention) }
         case .yourMarfa(let section):
             if !model.placeIsHidden {
-                YourMarfaFrame(model: model, section: section, counts: model.services.panes.yourMarfaCounts())
+                YourMarfaFrame(model: model, section: section)
             }
         case .views:
             if !model.placeIsHidden { NoViewsPage(model: model) }

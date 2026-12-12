@@ -246,6 +246,8 @@ public struct PaneProviders {
     ///
     /// A section with no count is left out.
     public var yourMarfaCounts: @MainActor () -> [YourMarfaSection: Int]
+    /// Reads what the counts need, for the sections not yet opened.
+    public var readYourMarfaCounts: @MainActor () async -> Void
 
     public init(
         editor: @escaping @MainActor (_ itemID: String, _ heading: ItemHeadingLines) -> AnyView = { _, _ in
@@ -253,12 +255,14 @@ public struct PaneProviders {
         },
         yourMarfa: @escaping @MainActor (_ section: YourMarfaSection) -> AnyView = { _ in AnyView(EmptyView()) },
         yourMarfaPlaces: [YourMarfaPlace] = [],
-        yourMarfaCounts: @escaping @MainActor () -> [YourMarfaSection: Int] = { [:] }
+        yourMarfaCounts: @escaping @MainActor () -> [YourMarfaSection: Int] = { [:] },
+        readYourMarfaCounts: @escaping @MainActor () async -> Void = {}
     ) {
         self.editor = editor
         self.yourMarfa = yourMarfa
         self.yourMarfaPlaces = yourMarfaPlaces
         self.yourMarfaCounts = yourMarfaCounts
+        self.readYourMarfaCounts = readYourMarfaCounts
     }
 }
 

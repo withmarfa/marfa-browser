@@ -10,13 +10,12 @@ import SwiftUI
 struct YourMarfaFrame: View {
     let model: ShellModel
     let section: YourMarfaSection
-    /// Counts shown at the end of a section's row, from ``PaneProviders/yourMarfaCounts``.
-    let counts: [YourMarfaSection: Int]
 
     var body: some View {
+        let panes = model.services.panes
         HStack(spacing: 0) {
             SectionList(
-                groups: YourMarfaList.sectionGroups(model.services.panes.yourMarfaPlaces, counts: counts),
+                groups: YourMarfaList.sectionGroups(panes.yourMarfaPlaces, counts: panes.yourMarfaCounts()),
                 selection: Binding(
                     get: { section },
                     set: { YourMarfaList.select($0, in: model) })
@@ -27,9 +26,10 @@ struct YourMarfaFrame: View {
             Rectangle()
                 .fill(DesignColor.line)
                 .frame(width: Spacing.hairline)
-            model.services.panes.yourMarfa(section)
+            panes.yourMarfa(section)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .task { await panes.readYourMarfaCounts() }
     }
 }
 

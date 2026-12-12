@@ -211,7 +211,7 @@ public final class OwnerSurface {
 
     /// Reads what the section list counts, so the counts show before a page opens: the types and tags once the copy is
     /// connected, and the installed plugins and the hosts, which the Marfa answers for itself.
-    func readSectionCounts() async {
+    public func readSectionCounts() async {
         if models.plugins.load == .notLoaded { await models.plugins.refreshInstalled() }
         if models.connectors.canManage, models.connectors.load == .notLoaded { await models.connectors.reloadHosts() }
         guard sync.state == .connected else { return }
