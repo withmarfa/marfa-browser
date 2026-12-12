@@ -23,7 +23,7 @@ struct ShortcutsPane: View {
         let actions = store.actions(matching: query)
         let sections = store.sections(matching: query)
         SettingsPage {
-            SettingsSearchField(text: $query, prompt: DesignWords.search.string)
+            PageSearchField(text: $query, prompt: DesignWords.search.string)
                 .scaledFrame(width: ControlWidth.choice)
         } foot: {
             SettingsButton(Words.restoreDefaults.string) { confirmsRestore = true }

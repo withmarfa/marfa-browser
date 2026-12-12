@@ -65,7 +65,7 @@ enum OwnerTableLayout {
 /// keyboard, takes the row fill and shows its own buttons at its end, which `Table` does not draw on macOS. The
 /// arrow keys move the selection. Columns drop as the table narrows (see ``OwnerColumn``), and the name column keeps
 /// at least 320.
-public struct OwnerTable<Row: Identifiable, Actions: View>: View where Row.ID: Hashable {
+public struct OwnerTable<Row: Identifiable, Title: View, Cell: View, Actions: View>: View where Row.ID: Hashable {
     @Binding private var selection: Row.ID?
     @State private var hovered: Row.ID?
     @State private var width: CGFloat?
@@ -73,8 +73,8 @@ public struct OwnerTable<Row: Identifiable, Actions: View>: View where Row.ID: H
     private let columns: [OwnerColumn]
     private let rows: [Row]
     private let actionsWidth: CGFloat
-    private let title: (Row) -> Text
-    private let cell: (Row, Int) -> Text
+    private let title: (Row) -> Title
+    private let cell: (Row, Int) -> Cell
     private let actions: (Row) -> Actions
 
     /// - Parameters:
@@ -84,12 +84,13 @@ public struct OwnerTable<Row: Identifiable, Actions: View>: View where Row.ID: H
     ///   - selection: The row the keyboard has selected.
     ///   - actionsWidth: The room kept at the row's end for its buttons: ``PartSize/tableActions`` when the rows have
     ///     any, 0 when they have none.
-    ///   - title: The row's name.
-    ///   - cell: The words of a row's cell, by the column's index in `columns`.
+    ///   - title: The row's name, and any line under it.
+    ///   - cell: A row's cell, by the column's index in `columns`: its words, or a control such as a pop-up.
     ///   - actions: The row's buttons, shown while the pointer is over the row or the keyboard has selected it.
     public init(
         nameTitle: Text, columns: [OwnerColumn], rows: [Row], selection: Binding<Row.ID?>,
-        actionsWidth: CGFloat = 0, title: @escaping (Row) -> Text, cell: @escaping (Row, Int) -> Text,
+        actionsWidth: CGFloat = 0, @ViewBuilder title: @escaping (Row) -> Title,
+        @ViewBuilder cell: @escaping (Row, Int) -> Cell,
         @ViewBuilder actions: @escaping (Row) -> Actions
     ) {
         self.nameTitle = nameTitle
@@ -170,8 +171,8 @@ public struct OwnerTable<Row: Identifiable, Actions: View>: View where Row.ID: H
                 .frame(maxWidth: .infinity, alignment: .leading)
             ForEach(Array(columns.enumerated()), id: \.offset) { index, column in
                 if shown[index] {
-                    let words = cell(row, index)
-                    (column.kind == .text ? words : words.monospacedDigit())
+                    cell(row, index)
+                        .figures(column.kind == .numeric)
                         .lineLimit(1)
                         .truncationMode(.tail)
                         .scaledFrame(width: column.width, alignment: column.alignsTrailing ? .trailing : .leading)
@@ -206,6 +207,13 @@ public struct OwnerTable<Row: Identifiable, Actions: View>: View where Row.ID: H
         let current = rows.firstIndex { $0.id == selection }
         let next = current.map { min(max($0 + step, 0), rows.count - 1) } ?? (step > 0 ? 0 : rows.count - 1)
         selection = rows[next].id
+    }
+}
+
+extension View {
+    /// Monospaced digits for a column of figures and times.
+    @ViewBuilder fileprivate func figures(_ isNumeric: Bool) -> some View {
+        if isNumeric { monospacedDigit() } else { self }
     }
 }
 

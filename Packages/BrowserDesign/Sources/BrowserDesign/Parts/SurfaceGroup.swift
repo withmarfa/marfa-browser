@@ -111,6 +111,7 @@ public struct SurfaceRow<Lead: View, Detail: View, Trailing: View>: View {
     private let lead: Lead
     private let detail: Detail
     private let trailing: Trailing
+    private var fillsTrailing = false
 
     /// Creates the row.
     ///
@@ -138,14 +139,32 @@ public struct SurfaceRow<Lead: View, Detail: View, Trailing: View>: View {
             }
             .multilineTextAlignment(.leading)
             .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            trailing
-                .fixedSize()
-                .padding(.leading, Spacing.step16)
+            .frame(maxWidth: fillsTrailing ? nil : .infinity, alignment: .leading)
+            // The name takes the room it needs first, and wraps only past the trailing controls' least widths.
+            .layoutPriority(fillsTrailing ? 1 : 0)
+            if fillsTrailing {
+                HStack(spacing: Spacing.step8) { trailing }
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .padding(.leading, Spacing.step16)
+            } else {
+                trailing
+                    .fixedSize()
+                    .padding(.leading, Spacing.step16)
+            }
         }
         .padding(.vertical, Spacing.step8)
         .padding(.horizontal, Spacing.textEdge)
         .scaledFrame(minHeight: RowHeight.settings)
+    }
+}
+
+extension SurfaceRow {
+    /// The row with its name at its own width and its trailing controls taking the room left, as a row of pop-ups whose
+    /// first grows with the row.
+    public func fillingTrailing() -> Self {
+        var row = self
+        row.fillsTrailing = true
+        return row
     }
 }
 
@@ -218,14 +237,21 @@ public struct RowDetail: View {
 
 /// The square before the name of a ``SurfaceRow`` that holds its icon: a ``Tile`` of the regular size.
 public struct RowTile: View {
+    private let mark: String?
     private let symbol: Symbol
 
     public init(_ symbol: Symbol) {
-        self.symbol = symbol
+        self.init(mark: nil, fallback: symbol)
+    }
+
+    /// A tile holding `mark`, a Marfa icon ID such as a plugin's mark, or `fallback` when it names no icon.
+    public init(mark: String?, fallback: Symbol) {
+        self.mark = mark
+        self.symbol = fallback
     }
 
     public var body: some View {
-        Tile(symbol)
+        Tile(mark: mark, fallback: symbol)
     }
 }
 
