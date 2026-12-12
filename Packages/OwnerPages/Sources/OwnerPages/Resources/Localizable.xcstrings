@@ -1366,6 +1366,17 @@
         }
       }
     },
+    "tags.stale" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The counts may be out of date until your Marfa finishes syncing."
+          }
+        }
+      }
+    },
     "tags.stillArriving" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1461,6 +1472,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This type changed elsewhere. Use the current type, or keep what you typed."
+          }
+        }
+      }
+    },
+    "type.checking" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checking whether items use this type."
+          }
+        }
+      }
+    },
+    "type.createFirst" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create or cancel the new type first."
           }
         }
       }
@@ -2121,6 +2154,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Use Current"
+          }
+        }
+      }
+    },
+    "type.useCurrent.help" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Replaces what you typed with the type as your Marfa has it now."
           }
         }
       }

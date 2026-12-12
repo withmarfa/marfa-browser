@@ -80,15 +80,16 @@ public struct TagUse: Hashable, Sendable, Identifiable {
     }
 }
 
-/// The tags in use, and whether the copy has counted every item yet.
+/// The tags in use, and how far the copy's counts of them can be trusted.
 public struct TagReading: Hashable, Sendable {
     public var tags: [TagUse]
-    /// Whether the copy holds every item, so the counts are final; `false` while a first sync is still filling it.
-    public var isWhole: Bool
+    /// `.complete` when the copy holds every item and the counts are final; `.partial` while a first sync is still filling
+    /// it; `.stale` when the copy's event log no longer reaches the Marfa, so the counts may be out of date.
+    public var completeness: Completeness
 
-    public init(tags: [TagUse], isWhole: Bool) {
+    public init(tags: [TagUse], completeness: Completeness) {
         self.tags = tags
-        self.isWhole = isWhole
+        self.completeness = completeness
     }
 }
 

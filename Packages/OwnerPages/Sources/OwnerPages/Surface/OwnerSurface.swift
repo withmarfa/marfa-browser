@@ -85,6 +85,8 @@ public final class OwnerSurface {
     let instanceHost: String
     @ObservationIgnored private let signOutAction: @MainActor () async -> Void
     @ObservationIgnored private let signInAgainAction: @MainActor (WebAuthenticationSession) async -> Void
+    /// Whether the copy was connected when its connection was last noted, so a connect is told from a change that keeps it.
+    @ObservationIgnored private var wasConnected = false
 
     /// - Parameters:
     ///   - server: The Marfa the pages call.
@@ -130,6 +132,7 @@ public final class OwnerSurface {
                 definitions: MarfaTypeDefinitions(), tags: CopyTags(read: tags),
                 plugins: PublishedPlugins(), folders: NoSyncedFolders()))
         models.registerDrafts()
+        wasConnected = sync.state == .connected
         followConnection()
         Task { await readSectionCounts() }
     }
@@ -155,11 +158,14 @@ public final class OwnerSurface {
 
     /// The counts the list of Your Marfa shows at the end of its rows: how many types and tags there are, once read.
     ///
-    /// A count of tags is left off while the copy is still filling, because the Marfa may hold more of them yet.
+    /// A count stays while the rows it counts are held, so a refresh that is under way does not blank it. A count of tags
+    /// is left off while the copy is still filling, because the Marfa may hold more of them yet.
     public var sectionCounts: [YourMarfaSection: Int] {
         var counts: [YourMarfaSection: Int] = [:]
-        if models.types.load == .loaded { counts[.types] = models.types.rows.count }
-        if models.tags.load == .loaded, !models.tags.isPartial { counts[.tags] = models.tags.tags.count }
+        if models.types.load == .loaded || !models.types.rows.isEmpty { counts[.types] = models.types.rows.count }
+        if models.tags.load == .loaded || !models.tags.tags.isEmpty, !models.tags.isPartial {
+            counts[.tags] = models.tags.tags.count
+        }
         return counts
     }
 
@@ -170,17 +176,27 @@ public final class OwnerSurface {
         await models.tags.reload()
     }
 
-    /// Reads the section counts again each time the copy's connection changes, so a copy that connects after it opens is counted.
+    /// Reads the section counts when the copy goes from not connected to connected.
+    ///
+    /// A copy that connects after it opens is counted. A change that keeps the copy connected, or takes it away, reads nothing.
     private func followConnection() {
         withObservationTracking {
             _ = sync.state
         } onChange: { [weak self] in
             Task { @MainActor in
                 guard let self else { return }
-                await self.readSectionCounts()
                 self.followConnection()
+                await self.connectionChanged()
             }
         }
+    }
+
+    /// Notes the copy's connection and reads the counts when it has just connected.
+    private func connectionChanged() async {
+        let connected = sync.state == .connected
+        let justConnected = connected && !wasConnected
+        wasConnected = connected
+        if justConnected { await readSectionCounts() }
     }
 
     /// Whether a page's access lets it show its content, and its write controls act now.

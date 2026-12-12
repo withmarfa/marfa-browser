@@ -25,6 +25,9 @@ struct TypePage: View {
         ) {
             head
         } content: {
+            if let problem = problemText(types, .delete) {
+                problem.textStyle(.callout).foregroundStyle(DesignColor.textSecondary)
+            }
             if let row = types.row(id) {
                 words(row, in: types)
                 fields(row, in: types)
@@ -84,8 +87,11 @@ struct TypePage: View {
     }
 
     /// Why the type cannot be deleted now, or `nil` when it can.
+    ///
+    /// Until the items are counted, the type cannot be deleted.
     static func deleteBlock(of row: TypeRow, in types: TypesModel) -> String? {
-        if (types.count(of: row.id) ?? 0) > 0 { return Words.refusalTypeInUse.string }
+        guard let count = types.count(of: row.id) else { return Words.typeChecking.string }
+        if count > 0 { return Words.refusalTypeInUse.string }
         if TypesModel.hasSubtypes(row.id, in: types.rows) { return Words.refusalTypeHasSubtypes.string }
         return nil
     }
@@ -135,7 +141,7 @@ struct TypePage: View {
     private func wordRow(
         _ name: String, _ field: WritableKeyPath<TypeTextDraft, String>, row: TypeRow, types: TypesModel
     ) -> some View {
-        SurfaceRow(Text(verbatim: name), detail: problemText(types)) {
+        SurfaceRow(Text(verbatim: name), detail: problemText(types, .words)) {
             BoxedTextField(
                 Text(verbatim: name),
                 text: Binding(
@@ -161,6 +167,7 @@ struct TypePage: View {
                     Text(Words.typeUseCurrent.string)
                 }
                 .ownerWriteControl(needs: .schemaWrite)
+                .help(Text(verbatim: Words.typeUseCurrentHelp.string))
                 CommandButton(.main, action: { types.keepMine(id) }) {
                     Text(Words.typeKeepMine.string)
                 }
@@ -175,7 +182,7 @@ struct TypePage: View {
         let selection = Binding<String>(
             get: { current },
             set: { value in Task { await types.setIcon(value.isEmpty ? nil : value, of: id) } })
-        return SurfaceRow(Text(Words.typeIcon.string), detail: problemText(types)) {
+        return SurfaceRow(Text(Words.typeIcon.string), detail: problemText(types, .icon)) {
             PopUp(Text(Words.typeIcon.string), selection: selection) {
                 Text(Words.typeIconDefault.string).tag("")
                 ForEach(TypeIconChoice.options(current: current), id: \.self) { icon in
@@ -186,16 +193,14 @@ struct TypePage: View {
         }
     }
 
-    /// The reason a change to the type was not made, under its row.
+    /// The reason a change to one part of the type was not made, under that part's row, and nowhere else.
     ///
     /// The words stay as the owner typed them.
-    private func problemText(_ types: TypesModel) -> Text? {
-        // A conflict has its own row with the choices, so its reason is not repeated under each row.
-        if types.conflicts[id] != nil { return nil }
-        if let failure = types.problems[id] {
-            return Text(verbatim: failure.message)
-        }
-        return nil
+    private func problemText(_ types: TypesModel, _ change: TypeChange) -> Text? {
+        // A conflict has its own row with the choices, so its reason is not repeated under the words.
+        if change == .words, types.conflicts[id] != nil { return nil }
+        guard let problem = types.problems[id], problem.change == change else { return nil }
+        return Text(verbatim: problem.failure.message)
     }
 
     // MARK: Fields
@@ -285,7 +290,7 @@ struct TypePage: View {
                 BoxedTextField(Text(Words.typeChoicesPlaceholder.string), text: $newField.choices)
                     .ownerWriteControl(needs: .schemaWrite)
             }
-            if let problem = problemText(types) {
+            if let problem = problemText(types, .field) {
                 problem.textStyle(.callout).foregroundStyle(DesignColor.textSecondary)
             }
         }
@@ -324,7 +329,7 @@ struct TypePage: View {
         SurfaceSection(
             Text(Words.typeFeed.string), caption: Text(Words.typeFeedKept.string), grouped: true
         ) {
-            SurfaceRow(Text(Words.typeFeedBin.string), detail: problemText(types)) {
+            SurfaceRow(Text(Words.typeFeedBin.string), detail: problemText(types, .feed)) {
                 PopUp(Text(Words.typeFeedBin.string), selection: days) {
                     Text(Words.typeFeedNever.string).tag(Int?.none)
                     Text(Words.typeFeed7.string).tag(Int?.some(7))

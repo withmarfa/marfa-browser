@@ -9,9 +9,8 @@ extension MarfaShellBackend {
 }
 
 extension TagReading {
-    /// The tags a copy counted, with `isWhole` taken from the copy's completeness.
+    /// The tags a copy counted, with the copy's completeness.
     init(rows read: Rows<TagCount>) {
-        self.init(
-            tags: read.rows.map { TagUse(name: $0.tag, count: $0.count) }, isWhole: read.completeness == .complete)
+        self.init(tags: read.rows.map { TagUse(name: $0.tag, count: $0.count) }, completeness: read.completeness)
     }
 }

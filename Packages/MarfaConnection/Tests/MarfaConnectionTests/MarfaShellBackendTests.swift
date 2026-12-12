@@ -239,12 +239,14 @@ struct CatalogTests {
         #expect(try await rig.backend.tags() == [TagUse(name: "later", count: 2), TagUse(name: "plan", count: 1)])
     }
 
-    /// The counts are final only once the copy holds every item, so a copy still filling says so with its counts.
-    @Test func aTagReadingIsWholeOnlyWhenTheCopyIsWhole() {
+    /// The counts carry the copy's completeness, so a copy still filling or gone stale says so with its counts.
+    @Test func aTagReadingCarriesTheCopysCompleteness() {
         let whole = TagReading(rows: Rows([TagCount(tag: "plan", count: 1)]))
         let filling = TagReading(rows: Rows([TagCount(tag: "plan", count: 1)], completeness: .partial))
-        #expect(whole == TagReading(tags: [TagUse(name: "plan", count: 1)], isWhole: true))
-        #expect(filling.isWhole == false)
+        let stale = TagReading(rows: Rows([TagCount(tag: "plan", count: 1)], completeness: .stale))
+        #expect(whole == TagReading(tags: [TagUse(name: "plan", count: 1)], completeness: .complete))
+        #expect(filling.completeness == .partial)
+        #expect(stale.completeness == .stale)
         #expect(filling.tags == whole.tags)
     }
 }

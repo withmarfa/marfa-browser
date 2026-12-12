@@ -1,5 +1,6 @@
 import BrowserCore
 import BrowserDesign
+import Marfa
 import SwiftUI
 
 /// The tags in use.
@@ -19,8 +20,8 @@ struct TagsPage: View {
             head
         } content: {
             listing(tags.tags)
-            if tags.isPartial {
-                Text(Words.tagsStillArriving.string)
+            if let notice = countNotice(tags) {
+                Text(notice.string)
                     .textStyle(.callout)
                     .foregroundStyle(DesignColor.textSecondary)
             }
@@ -36,7 +37,7 @@ struct TagsPage: View {
     private var head: some View {
         let tags = surface.models.tags
         return MarfaHead(
-            Text(Words.sectionTags.string), count: Text(verbatim: "\(tags.tags.count)"),
+            Text(Words.sectionTags.string), count: tags.isFinal ? Text(verbatim: "\(tags.tags.count)") : nil,
             lead: Text(Words.tagsLead.string)
         ) {
             BoxedTextField(Text(Words.tagsSearch.string), text: $query)
@@ -47,6 +48,15 @@ struct TagsPage: View {
                     return .handled
                 }
                 .frame(width: PartSize.searchField)
+        }
+    }
+
+    /// What the page says about the counts while they are not final, or `nil` when they are.
+    private func countNotice(_ tags: TagsModel) -> Words? {
+        switch tags.completeness {
+        case .partial: .tagsStillArriving
+        case .stale: .tagsStale
+        case .complete, nil: nil
         }
     }
 

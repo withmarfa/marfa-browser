@@ -190,6 +190,36 @@ struct TypeConflict: Hashable, Sendable {
     let revision: String?
 }
 
+/// The part of a type a change is for, so a refusal shows under the row that asked for it.
+enum TypeChange: Hashable, Sendable {
+    /// The label, plural, description or guidance.
+    case words
+    case icon
+    /// The fields of the type.
+    case field
+    /// How long feed items stay.
+    case feed
+    case delete
+    /// The type the New Type sheet makes.
+    case create
+
+    /// The part of the type the edits are for.
+    static func of(_ edits: [TypeEdit]) -> TypeChange {
+        guard let first = edits.first else { return .words }
+        switch first {
+        case .label, .plural, .description, .guidance: return .words
+        case .feedDays: return .feed
+        case .addField, .removeField, .statusWords, .changeField: return .field
+        }
+    }
+}
+
+/// Why a change to one type was not made, and the part of the type it was for.
+struct TypeProblem: Sendable {
+    let change: TypeChange
+    let failure: OwnerFailure
+}
+
 /// The types of the Marfa: the list with counts and where each came from, one type's words, fields, icon and feed window,
 /// and making and deleting a type.
 ///
@@ -203,9 +233,9 @@ final class TypesModel: OwnerDraftHolding {
     private(set) var rows: [TypeRow] = []
     private(set) var problem: OwnerFailure?
     /// Why the last change to one type was not made, by the type.
-    private(set) var problems: [String: OwnerFailure] = [:]
+    private(set) var problems: [String: TypeProblem] = [:]
     private(set) var conflicts: [String: TypeConflict] = [:]
-    /// How many items each type holds, by the type's ID, or `nil` where the Marfa did not say.
+    /// How many items each type holds, by the type's ID, or `nil` where no read has answered yet.
     private(set) var counts: [String: Int]?
     var drafts: [String: TypeTextDraft] = [:]
     /// What the owner has typed in the New Type sheet.
@@ -274,8 +304,9 @@ final class TypesModel: OwnerDraftHolding {
             if case .failure(let failure) = result { load = .failed(failure) }
             return nil
         }
-        if let itemCounts {
-            counts = try? await itemCounts.typeCounts()
+        // A count read that fails keeps the counts last read, so a type that holds items is not taken for an empty one.
+        if let itemCounts, let fresh = try? await itemCounts.typeCounts() {
+            counts = fresh
         }
         let shown = types.filter { !Self.isHidden($0.id, ownVendor: ownVendor) }
         rows = shown.map { TypeRow(type: $0, group: Self.group(of: $0)) }.sorted {
@@ -311,7 +342,8 @@ final class TypesModel: OwnerDraftHolding {
         return draft
     }
 
-    var hasUnsavedDraft: Bool { drafts.values.contains { $0.hasChanges } }
+    /// Whether a quit or a sign-out has something to keep: a word the owner changed, or a New Type the owner has started.
+    var hasUnsavedDraft: Bool { newType.isStarted || drafts.values.contains { $0.hasChanges } }
 
     func registerDrafts() { slot.register("Type words", holder: self, in: context) }
 
@@ -320,11 +352,13 @@ final class TypesModel: OwnerDraftHolding {
     /// Saves every changed word of every type.
     ///
     /// A draft the owner did not change is never saved, and no sign-in is offered while the app quits. A type is never made
-    /// here: making one needs the owner's Create in the New Type sheet.
+    /// here: making one needs the owner's Create in the New Type sheet. A started New Type is not made either, and is
+    /// returned as a failure so the quit lists it and the owner keeps the text.
     ///
     /// The drafts of a refused save stay as typed.
     func saveDraft() async -> OwnerFailure? {
         var first: OwnerFailure?
+        if newType.isStarted { first = .rejected(Words.typeCreateFirst.string) }
         for id in drafts.keys.sorted() where drafts[id]?.hasChanges == true {
             if let failure = await saveWords(of: id, asking: false), first == nil { first = failure }
         }
@@ -403,12 +437,13 @@ final class TypesModel: OwnerDraftHolding {
 
     private func change(_ id: String, _ edits: [TypeEdit], revision: String?, asking: Bool) async -> OwnerFailure? {
         guard let held = row(id) else { return .notFound }
-        guard canChange else { return fail(id, .notPermitted(InstancePermission.schemaWrite.rawValue)) }
+        let kind = TypeChange.of(edits)
+        guard canChange else { return fail(id, kind, .notPermitted(InstancePermission.schemaWrite.rawValue)) }
         guard let definitions else {
-            return fail(id, .failed(Words.typeDefinitionUnsupported.string))
+            return fail(id, kind, .failed(Words.typeDefinitionUnsupported.string))
         }
         guard held.group == .yours || held.group == .fromApps else {
-            return fail(id, .failed(fixedLine(of: held) ?? ""))
+            return fail(id, kind, .failed(fixedLine(of: held) ?? ""))
         }
         isWorking = true
         defer { isWorking = false }
@@ -418,7 +453,7 @@ final class TypesModel: OwnerDraftHolding {
         let definition: Components.Schemas.TypeDefinitionUpdate
         switch read {
         case .success(let value): definition = value
-        case .failure(let failure): return fail(id, failure)
+        case .failure(let failure): return fail(id, kind, failure)
         }
         let sent: Components.Schemas.TypeDefinitionUpdate
         let input: Components.Schemas.TypeDefinitionInput
@@ -426,11 +461,11 @@ final class TypesModel: OwnerDraftHolding {
             sent = try Self.apply(edits, to: definition, revision: sentRevision)
             input = try Self.input(from: sent)
         } catch {
-            return fail(id, .rejected(Words.typeChangeFailed.string))
+            return fail(id, kind, .rejected(Words.typeChangeFailed.string))
         }
         let client = Client(context.server)
         let checked = await context.callAny { _ in _ = try await client.check(itemType: input) }
-        if case .failure(let failure) = checked { return fail(id, failure) }
+        if case .failure(let failure) = checked { return fail(id, kind, failure) }
         let result = await context.callAny { _ in _ = try await client.replace(itemType: id, with: sent) }
         switch result {
         case .success:
@@ -448,12 +483,12 @@ final class TypesModel: OwnerDraftHolding {
         case .failure(let failure):
             if failure.isConflict { await readConflict(id) }
             if asking { await context.askForMore(failure) }
-            return fail(id, failure)
+            return fail(id, kind, failure)
         }
     }
 
-    private func fail(_ id: String, _ failure: OwnerFailure) -> OwnerFailure {
-        problems[id] = failure
+    private func fail(_ id: String, _ change: TypeChange, _ failure: OwnerFailure) -> OwnerFailure {
+        problems[id] = TypeProblem(change: change, failure: failure)
         problem = failure
         return failure
     }
@@ -472,9 +507,9 @@ final class TypesModel: OwnerDraftHolding {
     @discardableResult
     func setIcon(_ icon: String?, of id: String) async -> OwnerFailure? {
         guard let held = row(id) else { return .notFound }
-        guard canChange else { return fail(id, .notPermitted(InstancePermission.schemaWrite.rawValue)) }
+        guard canChange else { return fail(id, .icon, .notPermitted(InstancePermission.schemaWrite.rawValue)) }
         guard held.group == .yours || held.group == .fromApps else {
-            return fail(id, .failed(fixedLine(of: held) ?? ""))
+            return fail(id, .icon, .failed(fixedLine(of: held) ?? ""))
         }
         problems[id] = nil
         let result = await context.call { server throws(MarfaError) in
@@ -486,7 +521,7 @@ final class TypesModel: OwnerDraftHolding {
             return nil
         case .failure(let failure):
             await context.askForMore(failure)
-            return fail(id, failure)
+            return fail(id, .icon, failure)
         }
     }
 
@@ -497,7 +532,7 @@ final class TypesModel: OwnerDraftHolding {
     /// The Marfa checks it first, and a refusal keeps what the owner typed.
     @discardableResult
     func make(_ new: NewType) async -> OwnerFailure? {
-        guard canChange else { return fail(new.id, .notPermitted(InstancePermission.schemaWrite.rawValue)) }
+        guard canChange else { return fail(new.id, .create, .notPermitted(InstancePermission.schemaWrite.rawValue)) }
         isWorking = true
         defer { isWorking = false }
         problem = nil
@@ -505,14 +540,11 @@ final class TypesModel: OwnerDraftHolding {
         do {
             definition = try Self.definition(of: new)
         } catch {
-            return fail(
-                new.id,
-                .rejected(
-                    Words.typeNameRule.string))
+            return fail(new.id, .create, .rejected(Words.typeNameRule.string))
         }
         let client = Client(context.server)
         let checked = await context.callAny { _ in _ = try await client.check(itemType: definition) }
-        if case .failure(let failure) = checked { return fail(new.id, failure) }
+        if case .failure(let failure) = checked { return fail(new.id, .create, failure) }
         let result = await context.callAny { _ in _ = try await client.register(itemType: definition) }
         switch result {
         case .success:
@@ -520,7 +552,7 @@ final class TypesModel: OwnerDraftHolding {
             return nil
         case .failure(let failure):
             await context.askForMore(failure)
-            return fail(new.id, failure)
+            return fail(new.id, .create, failure)
         }
     }
 
@@ -529,8 +561,10 @@ final class TypesModel: OwnerDraftHolding {
     @discardableResult
     func delete(_ id: String, force: Bool = false) async -> OwnerFailure? {
         guard let row = row(id) else { return .notFound }
-        guard canChange else { return fail(id, .notPermitted(InstancePermission.schemaWrite.rawValue)) }
-        guard row.group == .yours || row.group == .fromApps else { return fail(id, .failed(fixedLine(of: row) ?? "")) }
+        guard canChange else { return fail(id, .delete, .notPermitted(InstancePermission.schemaWrite.rawValue)) }
+        guard row.group == .yours || row.group == .fromApps else {
+            return fail(id, .delete, .failed(fixedLine(of: row) ?? ""))
+        }
         isWorking = true
         defer { isWorking = false }
         let client = Client(context.server)
@@ -546,7 +580,7 @@ final class TypesModel: OwnerDraftHolding {
         case .failure(let failure):
             if failure.isConflict { await readConflict(id) }
             await context.askForMore(failure)
-            return fail(id, failure)
+            return fail(id, .delete, failure)
         }
     }
 }

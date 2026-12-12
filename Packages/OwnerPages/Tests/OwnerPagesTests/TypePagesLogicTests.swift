@@ -70,7 +70,7 @@ struct TypePagesLogicTests {
                 ItemType(id: "user.note", label: "Note", revision: "r1", origin: .registered),
                 ItemType(id: "user.plant", label: "Plant", revision: "r2", origin: .registered),
                 ItemType(id: "user.plant.fern", parent: "user.plant", origin: .registered),
-            ], counts: ["user.note": 3])
+            ], counts: ["user.note": 3, "user.plant": 0, "user.plant.fern": 0])
         let model = TypesModel(
             context: OwnerContext(server: try server.server(), grants: FixedGrants.everything, instanceID: instance),
             source: list, itemCounts: list)

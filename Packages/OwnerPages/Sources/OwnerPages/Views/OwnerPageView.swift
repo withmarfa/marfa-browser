@@ -75,11 +75,12 @@ enum OwnerPageShows: Hashable, Sendable {
             return .message
         case .notAnswering:
             return hasContent ? .content : .message
-        case .needsPermission, .open:
+        case .needsPermission:
+            // A page the sign-in lacks the access for shows what it can with its notice, and starts no read.
+            return .content
+        case .open:
             if hasContent { return .content }
             if let failure = load.failure { return .failure(failure) }
-            // A page the sign-in lacks the access for shows what it can with its notice, and starts no read.
-            guard case .open = access else { return .content }
             switch load {
             case .notLoaded, .loading: return .reading
             case .loaded, .failed: return .content

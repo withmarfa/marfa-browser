@@ -21,8 +21,6 @@ struct OwnerPageShowsTests {
 
     @Test func aFailedFirstReadShowsItsFailureInPlaceOfEmptyContent() {
         #expect(OwnerPageShows.of(access: .open, load: .failed(.offline), hasContent: false) == .failure(.offline))
-        let lacking = OwnerPageAccess.needsPermission(.backupsManage)
-        #expect(OwnerPageShows.of(access: lacking, load: .failed(.offline), hasContent: false) == .failure(.offline))
     }
 
     @Test func aFailedRefreshKeepsWhatIsHeldAndShowsItsFailureUnderIt() {
@@ -38,6 +36,7 @@ struct OwnerPageShowsTests {
     @Test func aSignInWithLessAccessShowsWhatItCanWithItsNotice() {
         let access = OwnerPageAccess.needsPermission(.backupsManage)
         #expect(OwnerPageShows.of(access: access, load: .notLoaded, hasContent: false) == .content)
+        #expect(OwnerPageShows.of(access: access, load: .failed(.offline), hasContent: false) == .content)
     }
 
     @Test func aPageThatCannotOpenShowsItsMessageAlone() {

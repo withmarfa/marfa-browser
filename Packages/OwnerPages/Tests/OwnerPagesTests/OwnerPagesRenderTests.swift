@@ -213,7 +213,7 @@ private let renderOrphans =
             server: try scripted.server(), held: held, scopes: nil, instanceID: renderInstanceID, clientID: nil,
             instanceHost: "mine.test.marfa.so", unsaved: nil, navigation: NavigationHub(),
             sync: RenderSync(state: state), types: { types }, typeCounts: { counts },
-            tags: { TagReading(tags: tags, isWhole: true) }, signOut: {},
+            tags: { TagReading(tags: tags, completeness: .complete) }, signOut: {},
             signInAgain: { _ in })
     }
 

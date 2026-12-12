@@ -1,5 +1,6 @@
 import BrowserCore
 import Foundation
+import Marfa
 import Observation
 
 /// The tags in use on the owner's items, and the two Marfa keeps for itself.
@@ -12,9 +13,14 @@ final class TagsModel {
 
     private(set) var load: OwnerLoad = .notLoaded
     private(set) var tags: [TagUse] = []
-    /// Whether the copy is still filling, so the counts are not final yet.
-    private(set) var isPartial = false
+    /// How far the copy's counts can be trusted, or `nil` before a read has answered.
+    private(set) var completeness: Completeness?
     private(set) var problem: OwnerFailure?
+
+    /// Whether the copy is still filling, so the counts are not final yet.
+    var isPartial: Bool { completeness == .partial }
+    /// Whether the counts are final: the copy holds every item and has not gone stale.
+    var isFinal: Bool { completeness == .complete }
 
     private let context: OwnerContext
     private let source: (any OwnerTagSource)?
@@ -34,7 +40,7 @@ final class TagsModel {
         switch result {
         case .success(let read):
             tags = read.tags
-            isPartial = !read.isWhole
+            completeness = read.completeness
             problem = nil
             load = .loaded
         case .failure(let failure):

@@ -122,6 +122,8 @@ enum Words: String, CaseIterable, Sendable {
     case typeFromMarfa = "type.fromMarfa"
     case typeDefinitionUnsupported = "type.definitionUnsupported"
     case typeChangeFailed = "type.changeFailed"
+    case typeCreateFirst = "type.createFirst"
+    case typeChecking = "type.checking"
     case typeNameRule = "type.nameRule"
 
     // MARK: types page
@@ -150,6 +152,7 @@ enum Words: String, CaseIterable, Sendable {
     case typeDeleteMessage = "type.deleteMessage"
     case typeConflict = "type.conflict"
     case typeUseCurrent = "type.useCurrent"
+    case typeUseCurrentHelp = "type.useCurrent.help"
     case typeKeepMine = "type.keepMine"
     case typeNewTitle = "type.newTitle"
     case typeNewMessage = "type.newMessage"
@@ -195,6 +198,7 @@ enum Words: String, CaseIterable, Sendable {
     case tagsEmptyDetail = "tags.emptyDetail"
     case tagsNoMatch = "tags.noMatch"
     case tagsStillArriving = "tags.stillArriving"
+    case tagsStale = "tags.stale"
 
     // MARK: webhook
     case webhookEnterAddress = "webhook.enterAddress"
