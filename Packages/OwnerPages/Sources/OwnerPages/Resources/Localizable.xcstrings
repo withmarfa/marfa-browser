@@ -1399,17 +1399,6 @@
         }
       }
     },
-    "type.back" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Back"
-          }
-        }
-      }
-    },
     "type.cancel" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1582,6 +1571,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Move feed items to the bin"
+          }
+        }
+      }
+    },
+    "type.choicesPlaceholder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choices, separated by commas"
+          }
+        }
+      }
+    },
+    "type.icon" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Icon"
+          }
+        }
+      }
+    },
+    "type.iconDefault" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Default icon"
+          }
+        }
+      }
+    },
+    "type.showItems" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show Items"
           }
         }
       }

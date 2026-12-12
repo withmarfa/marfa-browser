@@ -52,7 +52,7 @@ struct TypesPage: View {
             } label: {
                 Text(Words.typeNewButton.string)
             }
-            .ownerWriteControl(tip: Text(verbatim: Words.permissionNotAllowedTo(Words.allowedTo(.schemaWrite))))
+            .ownerWriteControl(needs: .schemaWrite)
         }
     }
 

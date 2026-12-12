@@ -457,6 +457,30 @@ final class TypesModel: OwnerDraftHolding {
 
     // MARK: Icon
 
+    /// Sets the icon the owner's type shows, or with `nil` removes the owner's and shows the author's again.
+    ///
+    /// The Marfa answers the icon the type has now, which the page then draws. A refusal is kept as the type's problem.
+    @discardableResult
+    func setIcon(_ icon: String?, of id: String) async -> OwnerFailure? {
+        guard let held = row(id) else { return .notFound }
+        guard canChange else { return fail(id, .notPermitted(InstancePermission.schemaWrite.rawValue)) }
+        guard held.group == .yours || held.group == .fromApps else {
+            return fail(id, .failed(fixedLine(of: held) ?? ""))
+        }
+        problems[id] = nil
+        let result = await context.call { server throws(MarfaError) in
+            try await server.setTypeIcon(icon, ofType: id)
+        }
+        switch result {
+        case .success:
+            await refresh()
+            return nil
+        case .failure(let failure):
+            await context.askForMore(failure)
+            return fail(id, failure)
+        }
+    }
+
     // MARK: Making and deleting
 
     /// Makes a type of the owner's.
