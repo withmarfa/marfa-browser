@@ -2691,7 +2691,7 @@
     "webhooks.replaceSecret" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Replace Secret…" } } } },
     "webhooks.showDeliveries" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Show Deliveries" } } } },
     "webhooks.delete" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Delete…" } } } },
-    "webhooks.notOwn" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Only the app or key that registered this webhook can change it." } } } },
+    "webhooks.notOwn" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Only the app or key that registered this webhook can change it. You can still delete it." } } } },
     "webhooks.deleteMessage" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Marfa stops sending events to this address and cancels the deliveries still waiting. Your items stay as they are." } } } },
     "webhooks.deleteConfirm" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Delete" } } } },
     "webhooks.replaceTitle" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Replace this webhook’s secret?" } } } },

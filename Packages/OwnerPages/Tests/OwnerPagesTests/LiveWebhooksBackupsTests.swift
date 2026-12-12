@@ -8,7 +8,8 @@ import Testing
 /// The Webhooks and Backups pages' models against a test Marfa.
 ///
 /// They run only when `MARFA_API_URL` and `MARFA_API_KEY` name a test instance and `MARFA_LIVE_DELETES` equals
-/// `MARFA_API_URL`. The webhook test makes a webhook to an address that cannot answer and deletes it whatever happens.
+/// `MARFA_API_URL`. The webhook test makes a webhook to an address that cannot answer, and the model deletes it; the
+/// test deletes it too if anything fails first.
 /// The backups test only reads: nothing is backed up or restored.
 @MainActor
 @Suite(.enabled(if: LiveMarfa.allowsWrites), .serialized, .timeLimit(.minutes(2)))
@@ -36,9 +37,10 @@ struct LiveWebhooksBackupsTests {
         let made = try #require(webhooks.webhooks.first { $0.id == secret.webhookID })
         #expect(made.isActive)
         #expect(made.url.absoluteString == "https://example.invalid/329")
-        // A key made it, so the app treats it as another maker's and leaves it read-only.
+        // A key made it, so the app treats it as another maker's: read-only, but the owner may delete it.
         #expect(made.maker?.kind == .key)
         #expect(!webhooks.canChange(made))
+        #expect(webhooks.canRemove(made))
 
         _ = try await server.updateWebhook(id: made.id, version: made.version, isActive: false)
         await webhooks.reload()
@@ -50,7 +52,8 @@ struct LiveWebhooksBackupsTests {
         #expect(webhooks.deliveriesWebhook == paused.id)
         #expect(webhooks.deliveries.allSatisfy { $0.webhookID == paused.id })
 
-        try await server.deleteWebhook(id: made.id)
+        await webhooks.remove(paused)
+        #expect(webhooks.problem == nil)
         await webhooks.reload()
         #expect(!webhooks.webhooks.contains { $0.id == made.id })
     }

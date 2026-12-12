@@ -47,7 +47,7 @@ struct WebhookDraft: Hashable, Sendable {
 
 /// The webhooks that send Marfa's events out.
 ///
-/// The app changes and re-sends only the ones it made itself. A change sends the version the owner's draft was read at,
+/// The app changes and re-sends only the ones it made itself, and deletes any. A change sends the version the owner's draft was read at,
 /// never one read later, so a change another app made meanwhile is refused and never reverted. A secret the Marfa answers
 /// is handed to the caller to show and is never kept here.
 @MainActor @Observable
@@ -98,8 +98,19 @@ final class WebhooksModel: OwnerDraftHolding {
         return maker.kind == .app && maker.id == clientID
     }
 
-    /// Whether the owner may change, remove or re-send this webhook's deliveries from here.
+    /// Whether the owner may change this webhook, replace its secret or re-send its deliveries from here: only one the
+    /// app made, since the Marfa refuses those for another maker's.
     func canChange(_ webhook: Webhook) -> Bool { canManage && isOwn(webhook) }
+
+    /// The permissions deleting this webhook needs: another maker's also needs `keys.manage`.
+    func removeNeeds(_ webhook: Webhook) -> [InstancePermission] {
+        isOwn(webhook) ? [.webhooksManage] : [.webhooksManage, .keysManage]
+    }
+
+    /// Whether the owner may delete this webhook from here, whichever app or key made it.
+    func canRemove(_ webhook: Webhook) -> Bool {
+        removeNeeds(webhook).allSatisfy { context.allowance(of: $0).isAllowed }
+    }
 
     /// Reads the webhooks again.
     ///
@@ -326,7 +337,7 @@ final class WebhooksModel: OwnerDraftHolding {
     }
 
     func remove(_ webhook: Webhook) async {
-        guard canChange(webhook) else { return }
+        guard canRemove(webhook) else { return }
         problem = nil
         let instance = context.instanceID
         switch await context.call({ server throws(MarfaError) in

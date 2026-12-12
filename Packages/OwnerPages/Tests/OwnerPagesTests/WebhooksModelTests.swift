@@ -329,7 +329,8 @@ struct WebhooksModelTests {
 
         webhooks.beginEditing(try #require(byID["theirs"]))
         #expect(webhooks.editing == nil)
-        await webhooks.remove(try #require(byID["theirs"]))
+        #expect(!webhooks.canChange(try #require(byID["theirs"])))
+        #expect(await webhooks.replaceSecret(of: try #require(byID["theirs"])) == nil)
         #expect(scripted.writes.isEmpty)
 
         let signedWithAKey = try model(scripted, clientID: nil)
@@ -534,19 +535,67 @@ struct WebhookActsTests {
         #expect(webhooks.problem == nil)
     }
 
-    @Test func anotherAppsWebhookIsNotDeleted() async throws {
-        let scripted = try await ScriptedMarfa.start { _ in
-            .ok("{\"data\":[\(webhookJSON(makerID: "client-2"))]}")
+    @Test func theOwnerDeletesAnotherMakersWebhookButChangesNothingElseOfIt() async throws {
+        let scripted = try await ScriptedMarfa.start { request in
+            switch (request.method, request.path) {
+            case ("GET", "/webhooks"):
+                .ok("{\"data\":[\(webhookJSON(makerID: "client-2")),\(webhookJSON(id: "wh-2", makerKind: "key"))]}")
+            case ("DELETE", _): .status(204, "")
+            default: .refusal(403, "forbidden")
+            }
         }
         defer { scripted.stop() }
         let webhooks = try model(scripted)
         await webhooks.reload()
-        let webhook = try #require(webhooks.webhooks.first)
+        let theirs = try #require(webhooks.webhooks.first)
+        let aKeys = try #require(webhooks.webhooks.last)
 
-        await webhooks.remove(webhook)
+        await webhooks.setActive(theirs, to: false)
+        #expect(await webhooks.replaceSecret(of: theirs) == nil)
+        webhooks.beginEditing(theirs)
+        #expect(webhooks.editing == nil)
+        #expect(scripted.writes.isEmpty, "Only the maker changes a webhook, so nothing is sent.")
 
-        #expect(scripted.writes.isEmpty)
-        #expect(webhooks.webhooks.count == 1)
+        #expect(webhooks.canRemove(theirs))
+        #expect(webhooks.removeNeeds(theirs) == [.webhooksManage, .keysManage])
+        await webhooks.remove(theirs)
+        await webhooks.remove(aKeys)
+
+        #expect(
+            scripted.writes.map { "\($0.method) \($0.path)" } == ["DELETE /webhooks/wh-1", "DELETE /webhooks/wh-2"])
+        #expect(webhooks.webhooks.isEmpty)
+        #expect(webhooks.problem == nil)
+    }
+
+    @Test func anotherMakersWebhookIsNotDeletedWithoutKeysManage() async throws {
+        let scripted = try await ScriptedMarfa.start { request in
+            switch (request.method, request.path) {
+            case ("GET", "/webhooks"):
+                .ok("{\"data\":[\(webhookJSON(makerID: "client-2")),\(webhookJSON(id: "wh-2"))]}")
+            case ("DELETE", _): .status(204, "")
+            default: .refusal(404, "not_found")
+            }
+        }
+        defer { scripted.stop() }
+        let lacking = FixedGrants([.webhooksManage])
+        let webhooks = try model(scripted, grants: lacking)
+        await webhooks.reload()
+        let theirs = try #require(webhooks.webhooks.first)
+        let mine = try #require(webhooks.webhooks.last)
+
+        #expect(!webhooks.canRemove(theirs))
+        #expect(webhooks.canRemove(mine))
+        await webhooks.remove(theirs)
+        await webhooks.remove(mine)
+
+        #expect(scripted.writes.map(\.path) == ["/webhooks/wh-2"])
+        let tip = Words.permissionNotAllowedTo(Words.allowedTo(.keysManage))
+        #expect(OwnerWriteGate.blockedTip(for: .open, needs: webhooks.removeNeeds(theirs), grants: lacking) == tip)
+        #expect(OwnerWriteGate.blockedTip(for: .open, needs: webhooks.removeNeeds(mine), grants: lacking) == nil)
+    }
+
+    @Test func theReasonAnotherMakersWebhookCannotChangeSaysItCanStillBeDeleted() {
+        #expect(Words.webhooksNotOwn.string.hasSuffix("You can still delete it."))
     }
 
     @Test func redeliverSendsThatDeliveryAgainAndShowsItsNewState() async throws {

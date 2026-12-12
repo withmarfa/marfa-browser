@@ -6,8 +6,8 @@ import SwiftUI
 
 /// The webhooks that send the Marfa's events out, and the deliveries of the one the owner chose.
 ///
-/// The app changes, pauses, re-keys, re-sends and deletes only the webhooks it registered itself. Another app's or a
-/// key's webhook shows what it is, and its controls say why they are off.
+/// The app changes, pauses, re-keys and re-sends only the webhooks it registered itself, and deletes any. Another app's
+/// or a key's webhook shows what it is, and the controls it cannot use say why they are off.
 struct WebhooksPage: View {
     let surface: OwnerSurface
     @State private var isMaking = false
@@ -148,14 +148,14 @@ struct WebhooksPage: View {
                 Button(Words.webhooksReplaceSecret.string) { replacing = webhook }
             }
             .disabled(!own)
+            .help(own ? Text(verbatim: "") : Text(Words.webhooksNotOwn.string))
             .ownerWriteControl(needs: .webhooksManage)
             Button(Words.webhooksShowDeliveries.string) {
                 Task { await webhooks.showDeliveries(of: webhook) }
             }
             Divider()
             Button(Words.webhooksDelete.string, role: .destructive) { deleting = webhook }
-                .disabled(!own)
-                .ownerWriteControl(needs: .webhooksManage)
+                .ownerWriteControl(needing: webhooks.removeNeeds(webhook))
         }
     }
 
