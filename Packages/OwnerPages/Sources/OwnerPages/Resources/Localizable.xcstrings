@@ -1047,50 +1047,6 @@
         }
       }
     },
-    "section.group.howItRuns" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "How It Runs"
-          }
-        }
-      }
-    },
-    "section.group.whatConnects" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "What Connects"
-          }
-        }
-      }
-    },
-    "section.group.whatItHolds" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "What It Holds"
-          }
-        }
-      }
-    },
-    "section.group.whoGetsIn" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Who Gets In"
-          }
-        }
-      }
-    },
     "section.hosts" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1229,7 +1185,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This page isn’t built yet. For now, use your Marfa’s own web pages or the marfa command line."
+            "value" : "This page isn’t ready yet. Until it is, use your Marfa’s web pages or the marfa command line."
           }
         }
       }

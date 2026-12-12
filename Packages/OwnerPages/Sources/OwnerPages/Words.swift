@@ -148,10 +148,6 @@ enum Words: String, CaseIterable, Sendable {
     case sectionActivity = "section.activity"
     case sectionJobs = "section.jobs"
     case sectionThisMac = "section.thisMac"
-    case sectionGroupWhatItHolds = "section.group.whatItHolds"
-    case sectionGroupWhatConnects = "section.group.whatConnects"
-    case sectionGroupWhoGetsIn = "section.group.whoGetsIn"
-    case sectionGroupHowItRuns = "section.group.howItRuns"
     case sectionOther = "section.other"
     case sectionUnbuilt = "section.unbuilt"
 

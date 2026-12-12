@@ -11,7 +11,7 @@ public enum OwnerPages {
 
     /// Every section of Your Marfa, in the order its list shows them, with its group and its symbol.
     public static let places: [YourMarfaPlace] = [
-        YourMarfaPlace(.overview, title: Words.sectionOverview.string, group: .overview, symbol: "house"),
+        YourMarfaPlace(.overview, title: Words.sectionOverview.string, group: .overview, symbol: nil),
         YourMarfaPlace(.types, title: Words.sectionTypes.string, group: .whatItHolds, symbol: "cube"),
         YourMarfaPlace(.tags, title: Words.sectionTags.string, group: .whatItHolds, symbol: "tag"),
         YourMarfaPlace(
@@ -47,11 +47,12 @@ public enum OwnerPages {
         Words.sectionUnbuilt.string
     }
 
-    /// The content of one section: until its page is built, a note that names it and says where the job is done.
+    /// The content of one section: until its page is built, a note that names it and says where to find the same
+    /// thing for now.
     @MainActor
     public static func pane(for section: YourMarfaSection) -> AnyView {
         AnyView(
-            PageContainer {
+            PageContainer(.yourMarfa) {
                 EmptyView()
             } message: {
                 EmptyState(Text(verbatim: title(of: section)), detail: Text(verbatim: unbuiltDetail()))
