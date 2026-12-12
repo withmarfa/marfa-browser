@@ -24,6 +24,8 @@ final class BackupsModel {
     private(set) var backups: [BackupSummary] = []
     /// Why the last act was not done.
     private(set) var problem: OwnerFailure?
+    /// The act ``problem`` belongs to, so the page says why under the row or section acted on.
+    private(set) var problemAct: BackupsWork?
     /// What the last Back Up Now did.
     private(set) var lastRun: BackupRun?
     /// What the last restore added, until the owner closes it.
@@ -40,6 +42,26 @@ final class BackupsModel {
 
     var allowance: OwnerAllowance { context.allowance(of: .backupsManage) }
     var canManage: Bool { allowance.isAllowed }
+
+    /// Why `act` was not done, if it was the last act.
+    func problem(of act: BackupsWork) -> OwnerFailure? { problemAct == act ? problem : nil }
+
+    /// Whether another Marfa took `backup`, such as the one this Marfa replaced; `false` while this Marfa's ID is not known.
+    func isFromAnotherMarfa(_ backup: BackupSummary) -> Bool {
+        guard let instance = context.instanceID else { return false }
+        return backup.instanceID.lowercased() != instance.lowercased()
+    }
+
+    private func begin(_ act: BackupsWork) {
+        problem = nil
+        problemAct = nil
+        work = act
+    }
+
+    private func fail(_ failure: OwnerFailure, in act: BackupsWork) {
+        problem = failure
+        problemAct = act
+    }
 
     func reload() async {
         guard canManage else { return }
@@ -60,8 +82,7 @@ final class BackupsModel {
     /// Takes a backup now, and reads the list again so the new one shows.
     func backUpNow() async {
         guard canManage, work == nil else { return }
-        problem = nil
-        work = .backingUp
+        begin(.backingUp)
         defer { work = nil }
         let instance = context.instanceID
         switch await context.call({ server throws(MarfaError) in try await server.runBackup(expecting: instance) }) {
@@ -69,7 +90,7 @@ final class BackupsModel {
             lastRun = run
             await reload()
         case .failure(let failure):
-            problem = failure
+            fail(failure, in: .backingUp)
             await context.askForMore(failure)
         }
     }
@@ -80,11 +101,11 @@ final class BackupsModel {
     /// what the page shows as it was and says why.
     func restore(_ backup: BackupSummary, confirmingWith session: WebAuthenticationSession?) async {
         guard canManage, work == nil else { return }
-        problem = nil
-        work = .restoring(backup.name)
+        let act = BackupsWork.restoring(backup.name)
+        begin(act)
         defer { work = nil }
         if let failure = await context.confirmItsYou(using: session) {
-            problem = failure
+            fail(failure, in: act)
             return
         }
         let instance = context.instanceID
@@ -94,53 +115,74 @@ final class BackupsModel {
         case .success(let report):
             restored = report
         case .failure(let failure):
-            problem = failure
+            fail(failure, in: act)
             await context.askForMore(failure)
         }
     }
 
     /// Writes the whole Marfa, in every state and with its files, as one archive in `file`.
     ///
-    /// The file is replaced only once all of the archive arrived.
+    /// The file is replaced only once all of the archive arrived. A large Marfa takes a while, so the wait between bytes
+    /// is as long as a restore's.
     func exportArchive(to file: URL) async {
         guard work == nil else { return }
-        problem = nil
+        begin(.exporting)
         exported = nil
-        work = .exporting
         defer { work = nil }
         switch await context.call({ server throws(MarfaError) in
-            try await server.exportArchive(to: file, filter: ArchiveFilter(state: .any))
+            try await server.exportArchive(to: file, filter: ArchiveFilter(state: .any), timeout: Self.archiveTimeout)
         }) {
         case .success(let bytes): exported = (file, bytes)
-        case .failure(let failure): problem = failure
+        case .failure(let failure): fail(failure, in: .exporting)
         }
     }
 
     /// Restores the archive in `file`, which the owner chose and agreed to, once they confirmed it is them.
     func restoreArchive(from file: URL, confirmingWith session: WebAuthenticationSession?) async {
         guard canManage, work == nil else { return }
-        problem = nil
-        work = .restoringArchive
+        begin(.restoringArchive)
         defer { work = nil }
         if let failure = await context.confirmItsYou(using: session) {
-            problem = failure
+            fail(failure, in: .restoringArchive)
             return
         }
         let instance = context.instanceID
         switch await context.call({ server throws(MarfaError) in
-            try await server.restoreArchive(from: file, expecting: instance)
+            try await server.restoreArchive(from: file, expecting: instance, timeout: Self.archiveTimeout)
         }) {
         case .success(let report):
             restored = report
         case .failure(let failure):
-            problem = failure
+            fail(failure, in: .restoringArchive)
             await context.askForMore(failure)
         }
     }
 
+    /// How long an export or an archive's restore waits between bytes, as long as a backup's restore waits.
+    static let archiveTimeout: Duration = .seconds(1800)
+
     /// The owner read the restore's report.
     func closeReport() { restored = nil }
 
+}
+
+/// Where backups go, as far as the page knows: set, nowhere, or not known because the settings are not read.
+enum BackupPlace: Hashable, Sendable {
+    case set(BackupDestination)
+    case nowhere
+    /// Why the settings are not read, or `nil` while they are being read.
+    case notKnown(OwnerFailure?)
+
+    @MainActor static func of(_ settings: SettingsModel) -> BackupPlace {
+        guard settings.listing != nil else {
+            if let missing = settings.readAllowance.missing { return .notKnown(.notPermitted(missing.rawValue)) }
+            return .notKnown(settings.load.failure)
+        }
+        return BackupDestination.of(settings).map(BackupPlace.set) ?? .nowhere
+    }
+
+    /// Whether Back Up Now may be tried: only settings that say nowhere hold it, since the Marfa refuses it then.
+    var allowsBackUpNow: Bool { self != .nowhere }
 }
 
 /// Where the Marfa puts its backups, as its settings say: a folder on its own computer, or an object store's bucket.

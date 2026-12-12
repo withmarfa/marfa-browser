@@ -9,7 +9,8 @@ import UniformTypeIdentifiers
 /// Where the Marfa's backups go, the backups it keeps, and the archive the owner keeps or restores by hand.
 ///
 /// A restore, of a backup or an archive, runs only after the owner agreed to it here and confirmed it is them; it adds
-/// what the Marfa lacks and changes nothing it holds, and its report shows when it ends.
+/// what the Marfa lacks and changes nothing it holds, and its report shows when it ends. Why an act was not done shows
+/// under the row or section it was done on.
 struct BackupsPage: View {
     let surface: OwnerSurface
     @State private var restoring: BackupSummary?
@@ -40,8 +41,8 @@ struct BackupsPage: View {
             Button(Words.backupsRestore.string, role: .destructive) {
                 Task { await backups.restore(backup, confirmingWith: session) }
             }
-        } message: { _ in
-            Text(Words.backupsRestoreMessage.string)
+        } message: { backup in
+            Text(Self.restoreMessage(for: backup, in: backups))
         }
         .alert(
             restoringArchive.map { Words.archiveRestoreTitle($0.lastPathComponent) } ?? "",
@@ -53,7 +54,7 @@ struct BackupsPage: View {
                 Task { await backups.restoreArchive(from: file, confirmingWith: session) }
             }
         } message: { _ in
-            Text(Words.backupsRestoreMessage.string)
+            Text(Words.backupsRestoreArchiveMessage.string)
         }
         .sheet(isPresented: Binding(get: { backups.restored != nil }, set: { if !$0 { backups.closeReport() } })) {
             if let report = backups.restored {
@@ -62,13 +63,19 @@ struct BackupsPage: View {
         }
     }
 
+    /// What the restore alert says for `backup`: that another Marfa took it, when one did.
+    static func restoreMessage(for backup: BackupSummary, in backups: BackupsModel) -> String {
+        backups.isFromAnotherMarfa(backup)
+            ? Words.backupsRestoreFromAnotherMessage.string : Words.backupsRestoreMessage.string
+    }
+
     private var head: some View {
         let backups = surface.models.backups
         return MarfaHead(Text(Words.sectionBackups.string)) {
             CommandButton(.standard, action: { Task { await backups.backUpNow() } }) {
                 Text(backups.work == .backingUp ? Words.backupsBackingUp.string : Words.backupsBackUpNow.string)
             }
-            .disabled(backups.work != nil || BackupDestination.of(surface.models.settings) == nil)
+            .disabled(backups.work != nil || !BackupPlace.of(surface.models.settings).allowsBackUpNow)
             .ownerWriteControl(needs: .backupsManage)
         }
     }
@@ -78,33 +85,41 @@ struct BackupsPage: View {
     private var whereTheyGo: some View {
         let backups = surface.models.backups
         let settings = surface.models.settings
-        let destination = BackupDestination.of(settings)
+        let place = BackupPlace.of(settings)
         return SurfaceSection(Text(Words.backupsWhereTheyGo.string), caption: outcome(backups)) {
-            switch destination {
-            case .folder(let path):
+            switch place {
+            case .set(.folder(let path)):
                 SurfaceRow(Text(Words.backupsFolder.string)) {
                     RowDetail(Text(verbatim: path), cutsInMiddle: true)
                 } trailing: {
                     EmptyView()
                 }
-            case .bucket(let bucket):
+            case .set(.bucket(let bucket)):
                 SurfaceRow(Text(Words.backupsBucket.string)) {
                     RowDetail(Text(verbatim: bucket), cutsInMiddle: true)
                 } trailing: {
                     EmptyView()
                 }
-            case nil:
+            case .nowhere:
                 SurfaceRow(Text(Words.backupsNowhere.string), detail: Text(Words.backupsNowhereDetail.string))
+            case .notKnown(let failure):
+                SurfaceRow(Text(Words.backupsWhereUnknown.string)) {
+                    if let failure {
+                        RowDetail(Text(verbatim: failure.message), tone: .needsYou)
+                    }
+                } trailing: {
+                    EmptyView()
+                }
             }
-            if destination != nil, let interval = BackupDestination.interval(settings) {
+            if case .set = place, let interval = BackupDestination.interval(settings) {
                 BackUpEveryRow(settings: settings, interval: interval)
             }
         }
     }
 
-    /// What the last act on the page did or why it was not done, under the place backups go.
+    /// What the last Back Up Now did or why it was not done, under the place backups go.
     private func outcome(_ backups: BackupsModel) -> Text? {
-        if let problem = backups.problem {
+        if let problem = backups.problem(of: .backingUp) {
             return Text(verbatim: problem.message).foregroundStyle(DesignColor.needsYou)
         }
         if let run = backups.lastRun {
@@ -112,11 +127,6 @@ struct BackupsPage: View {
             return run.blobsLost.isEmpty
                 ? Text(verbatim: took)
                 : Text(verbatim: "\(took) \(Words.backupsFilesLost.string)").foregroundStyle(DesignColor.needsYou)
-        }
-        if let exported = backups.exported {
-            return Text(
-                verbatim: Words.archiveExported(
-                    exported.bytes.formatted(.byteCount(style: .file)), exported.file.lastPathComponent))
         }
         return nil
     }
@@ -126,7 +136,7 @@ struct BackupsPage: View {
     @ViewBuilder private var list: some View {
         let backups = surface.models.backups
         if backups.backups.isEmpty {
-            if BackupDestination.of(surface.models.settings) != nil {
+            if BackupPlace.of(surface.models.settings) != .nowhere {
                 EmptyState(
                     Text(Words.backupsEmpty.string), detail: Text(Words.backupsEmptyDetail.string),
                     actionTitle: Text(Words.backupsBackUpNow.string), actionSymbol: nil,
@@ -145,7 +155,14 @@ struct BackupsPage: View {
                     ],
                     rows: backups.backups.map(BackupLine.init), selection: $selection,
                     actionsWidth: PartSize.tableActions,
-                    title: { Text(verbatim: Words.moment($0.backup.createdAt)) },
+                    title: { line in
+                        VStack(alignment: .leading, spacing: Spacing.tight) {
+                            Text(verbatim: Words.moment(line.backup.createdAt))
+                            if backups.isFromAnotherMarfa(line.backup) {
+                                RowDetail(Text(Words.backupsFromAnother.string))
+                            }
+                        }
+                    },
                     cell: { line, _ in Text(verbatim: line.backup.size.formatted(.byteCount(style: .file))) },
                     actions: { line in
                         CommandButton(.plain, role: .destructive, isSmall: true) {
@@ -158,8 +175,18 @@ struct BackupsPage: View {
                         .disabled(backups.work != nil)
                         .ownerWriteControl(needs: .backupsManage)
                     })
+                if let refused = refusedRestore(backups) {
+                    RowDetail(Text(verbatim: refused), tone: .needsYou)
+                        .padding(.horizontal, Spacing.textEdge)
+                }
             }
         }
+    }
+
+    /// Why the last restore of a backup was not done.
+    private func refusedRestore(_ backups: BackupsModel) -> String? {
+        guard case .restoring? = backups.problemAct else { return nil }
+        return backups.problem?.message
     }
 
     // MARK: Archives
@@ -167,18 +194,29 @@ struct BackupsPage: View {
     private var archives: some View {
         let backups = surface.models.backups
         return SurfaceSection(Text(Words.backupsArchives.string)) {
-            SurfaceRow(
-                Text(Words.backupsExportTitle.string), detail: Text(Words.backupsExportDetail.string)
-            ) {
+            SurfaceRow(Text(Words.backupsExportTitle.string)) {
+                RowDetail(Text(Words.backupsExportDetail.string))
+                if let problem = backups.problem(of: .exporting) {
+                    RowDetail(Text(verbatim: problem.message), tone: .needsYou)
+                } else if let exported = backups.exported {
+                    RowDetail(
+                        Text(
+                            verbatim: Words.archiveExported(
+                                exported.bytes.formatted(.byteCount(style: .file)), exported.file.lastPathComponent)))
+                }
+            } trailing: {
                 CommandButton(.standard, isSmall: true, action: { Task { await chooseAndExport() } }) {
                     Text(backups.work == .exporting ? Words.backupsExporting.string : Words.backupsExport.string)
                 }
                 .disabled(backups.work != nil)
                 .ownerWriteControl()
             }
-            SurfaceRow(
-                Text(Words.backupsRestoreArchiveTitle.string), detail: Text(Words.backupsRestoreArchiveDetail.string)
-            ) {
+            SurfaceRow(Text(Words.backupsRestoreArchiveTitle.string)) {
+                RowDetail(Text(Words.backupsRestoreArchiveDetail.string))
+                if let problem = backups.problem(of: .restoringArchive) {
+                    RowDetail(Text(verbatim: problem.message), tone: .needsYou)
+                }
+            } trailing: {
                 CommandButton(.standard, isSmall: true, action: { Task { await chooseArchive() } }) {
                     Text(
                         backups.work == .restoringArchive
@@ -303,15 +341,8 @@ struct RestoreReportSheet: View {
                     }
                 }
             }
-            if !report.blobsMissing.isEmpty {
-                note(Words.backupsReportFilesMissing.string)
-            }
-            let secrets = report.secretsToSet + report.connectorSecretsToSet.map { "\($0.plugin) \($0.name)" }
-            if !secrets.isEmpty {
-                note(Words.backupsReportSecrets.string, list: secrets)
-            }
-            if !report.notRestored.isEmpty {
-                note(Words.backupsReportNotRestored.string, list: report.notRestored.map(\.message))
+            ForEach(Self.notes(of: report), id: \.words) { note in
+                self.note(note.words, list: note.lines)
             }
         } foot: {
             CommandButton(.main, action: { done() }) {
@@ -333,6 +364,24 @@ struct RestoreReportSheet: View {
             }
         }
         .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// What the owner reads or does after the restore, each with the lines it names, in the order the sheet shows them.
+    static func notes(of report: RestoreReport) -> [(words: String, lines: [String])] {
+        let secrets = report.secretsToSet + report.connectorSecretsToSet.map { "\($0.plugin) \($0.name)" }
+        return [
+            (Words.backupsReportFilesMissing.string, [], !report.blobsMissing.isEmpty),
+            (Words.backupsReportSecrets.string, secrets, !secrets.isEmpty),
+            (
+                Words.backupsReportTypesWithoutWriter.string, report.typesWithoutWriter,
+                !report.typesWithoutWriter.isEmpty
+            ),
+            (Words.backupsReportNotRestored.string, report.notRestored.map(\.message), !report.notRestored.isEmpty),
+            (
+                Words.backupsReportPrevious.string, report.previousInstance.map { [$0.message] } ?? [],
+                report.previousInstance.map { !$0.message.isEmpty } ?? false
+            ),
+        ].filter(\.2).map { (words: $0.0, lines: $0.1) }
     }
 
     /// The counts above zero, each with its words.

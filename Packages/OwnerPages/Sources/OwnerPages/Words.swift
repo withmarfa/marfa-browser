@@ -765,6 +765,12 @@ enum Words: String, CaseIterable, Sendable {
     case backupsReportPlugins = "backups.reportPlugins"
     case backupsReportLinks = "backups.reportLinks"
     case backupsFilesLost = "backups.filesLost"
+    case backupsFromAnother = "backups.fromAnother"
+    case backupsRestoreFromAnotherMessage = "backups.restoreFromAnotherMessage"
+    case backupsRestoreArchiveMessage = "backups.restoreArchiveMessage"
+    case backupsWhereUnknown = "backups.whereUnknown"
+    case backupsReportPrevious = "backups.reportPrevious"
+    case backupsReportTypesWithoutWriter = "backups.reportTypesWithoutWriter"
 
     /// The words as a string.
     var string: String { String(localized: String.LocalizationValue(rawValue), bundle: .module) }

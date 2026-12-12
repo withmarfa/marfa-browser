@@ -177,3 +177,120 @@ struct BackupsModelTests {
         #expect(OwnerWriteGate.blockedTip(for: .open, needs: [.configManage], grants: lacking) == config)
     }
 }
+
+private let otherInstance = "01a1011b-0000-7000-8000-000000000002"
+
+@Suite(.timeLimit(.minutes(1)))
+@MainActor
+struct BackupsPageLogicTests {
+    @Test func anotherMarfasBackupIsMarkedAndItsRestoreAlertSaysSo() async throws {
+        let list =
+            "{\"data\":[{\"name\":\"mine\",\"instance_id\":\"\(instance.uppercased())\","
+            + "\"created_at\":\"2026-12-12T03:00:00Z\",\"size_bytes\":1},"
+            + "{\"name\":\"theirs\",\"instance_id\":\"\(otherInstance)\","
+            + "\"created_at\":\"2026-12-11T03:00:00Z\",\"size_bytes\":1}]}"
+        let scripted = try await ScriptedMarfa.start { _ in .ok(list) }
+        defer { scripted.stop() }
+        let backups = try model(scripted)
+        await backups.reload()
+        let mine = try #require(backups.backups.first { $0.name == "mine" })
+        let theirs = try #require(backups.backups.first { $0.name == "theirs" })
+
+        #expect(!backups.isFromAnotherMarfa(mine))
+        #expect(backups.isFromAnotherMarfa(theirs))
+        #expect(BackupsPage.restoreMessage(for: mine, in: backups) == Words.backupsRestoreMessage.string)
+        #expect(
+            BackupsPage.restoreMessage(for: theirs, in: backups) == Words.backupsRestoreFromAnotherMessage.string)
+        #expect(Words.backupsFromAnother.string == "From another Marfa")
+
+        let unknown = BackupsModel(
+            context: OwnerContext(server: try scripted.server(), grants: FixedGrants.everything))
+        #expect(!unknown.isFromAnotherMarfa(theirs), "With this Marfa's ID unknown, no backup is marked.")
+    }
+
+    @Test func theRestoreAlertsSayWhatTheDocsSay() {
+        let backup = Words.backupsRestoreMessage.string
+        let archive = Words.backupsRestoreArchiveMessage.string
+        #expect(backup.hasPrefix("The restore adds what this Marfa lacks, such as items removed for good"))
+        #expect(archive.hasPrefix("The restore adds what this Marfa lacks from the archive, such as"))
+        for message in [backup, archive, Words.backupsRestoreFromAnotherMessage.string] {
+            #expect(message.contains("It changes and removes nothing this Marfa holds now."))
+            #expect(message.contains("Other changes wait until it finishes."))
+            #expect(message.hasSuffix("You’ll confirm it’s you first."))
+        }
+        #expect(
+            Words.backupsExportDetail.string
+                == "Your items, the bin and your files, as one file you keep. It holds no key, webhook or secret.")
+        #expect(
+            Words.backupsEmptyDetail.string
+                == "Marfa backs up on its schedule when anything changed, or now if you ask.")
+    }
+
+    @Test func theReportSaysWhatToReadAfterTheRestore() async throws {
+        let report =
+            "{\"imported\":1,\"types_without_writer\":[\"user.note\"],\"previous_instance\":{\"instance_id\":"
+            + "\"\(otherInstance)\",\"destination\":\"folder\",\"kept_by_previous_instance\":[\"backups/x\"],"
+            + "\"message\":\"Delete backups/x only once the old Marfa no longer runs.\"}}"
+        let scripted = try await ScriptedMarfa.start { request in
+            request.method == "GET" ? .ok(backupsJSON) : .ok(report)
+        }
+        defer { scripted.stop() }
+        let backups = try model(scripted) { _ throws(MarfaError) in }
+        await backups.reload()
+        await backups.restore(try #require(backups.backups.first), confirmingWith: nil)
+
+        let notes = RestoreReportSheet.notes(of: try #require(backups.restored))
+        #expect(
+            notes.map(\.words) == [Words.backupsReportTypesWithoutWriter.string, Words.backupsReportPrevious.string])
+        #expect(notes.first?.lines == ["user.note"])
+        #expect(notes.last?.lines == ["Delete backups/x only once the old Marfa no longer runs."])
+    }
+
+    @Test func aRefusalIsHeldForTheActItBelongsTo() async throws {
+        let scripted = try await ScriptedMarfa.start { request in
+            switch (request.method, request.path) {
+            case ("GET", "/backups"): .ok(backupsJSON)
+            case ("GET", "/export"): .refusal(507, "insufficient_storage", "the disk is full")
+            default: .refusal(409, "backup_files_missing", "files are missing")
+            }
+        }
+        defer { scripted.stop() }
+        let backups = try model(scripted) { _ throws(MarfaError) in }
+        await backups.reload()
+        let folder = FileManager.default.temporaryDirectory.appending(path: "backups-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+
+        await backups.exportArchive(to: folder.appending(path: "a.tar"))
+        #expect(backups.problem(of: .exporting) != nil)
+        #expect(backups.problem(of: .backingUp) == nil)
+        #expect(backups.problem(of: .restoringArchive) == nil)
+
+        let backup = try #require(backups.backups.first)
+        await backups.restore(backup, confirmingWith: nil)
+        #expect(backups.problem(of: .exporting) == nil, "A new act clears the last one's refusal.")
+        #expect(backups.problem(of: .restoring(backup.name))?.message.isEmpty == false)
+    }
+
+    @Test func settingsThatDoNotReadShowTheFailureAndLeaveBackUpNowOn() async throws {
+        let scripted = try await ScriptedMarfa.start { _ in .refusal(500, "internal", "broken") }
+        defer { scripted.stop() }
+        let settings = SettingsModel(
+            context: OwnerContext(server: try scripted.server(), grants: FixedGrants.everything, instanceID: instance))
+        await settings.reload()
+
+        let place = BackupPlace.of(settings)
+        guard case .notKnown(let failure) = place else {
+            Issue.record("Settings that did not read must not read as nowhere: \(place)")
+            return
+        }
+        #expect(failure != nil)
+        #expect(place.allowsBackUpNow)
+        #expect(!BackupPlace.nowhere.allowsBackUpNow)
+        #expect(BackupPlace.set(.folder("/x")).allowsBackUpNow)
+
+        let lacking = SettingsModel(
+            context: OwnerContext(server: try scripted.server(), grants: FixedGrants([.backupsManage])))
+        #expect(BackupPlace.of(lacking) == .notKnown(.notPermitted(InstancePermission.configManage.rawValue)))
+    }
+}

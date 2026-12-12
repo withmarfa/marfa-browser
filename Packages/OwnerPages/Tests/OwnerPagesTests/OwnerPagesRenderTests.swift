@@ -181,7 +181,9 @@ private let renderBackupList =
     .map { name, size in
         "{\"name\":\"backup-\(name)\",\"instance_id\":\"\(renderInstanceID)\",\"created_at\":\"\(name):00:00Z\","
             + "\"size_bytes\":\(size)}"
-    }.joined(separator: ",") + "]}"
+    }.joined(separator: ",")
+    + ",{\"name\":\"backup-2026-11-30T03\",\"instance_id\":\"01a1011b-0000-7000-8000-000000000002\","
+    + "\"created_at\":\"2026-11-30T03:00:00Z\",\"size_bytes\":218103808}]}"
 
 private let renderBackupSettings =
     "{\"data\":[{\"key\":\"backup_path\",\"description\":\"d\",\"value\":\"/Volumes/Backups/marfa\","
@@ -192,7 +194,10 @@ private let renderBackupSettings =
 
 private let renderRestoreReport =
     "{\"imported\":38,\"duplicates\":4120,\"blobs_imported\":12,\"edges_imported\":40,\"types_registered\":1,"
-    + "\"secrets_to_set\":[\"object_store_secret_access_key\"]}"
+    + "\"secrets_to_set\":[\"object_store_secret_access_key\"],\"types_without_writer\":[\"user.reading\"],"
+    + "\"previous_instance\":{\"instance_id\":\"01a1011b-0000-7000-8000-000000000002\",\"destination\":\"folder\","
+    + "\"kept_by_previous_instance\":[\"backups/01a1011b-0000-7000-8000-000000000002\"],\"message\":"
+    + "\"The previous instance's backups stay in the backup folder. Delete them only once it no longer runs.\"}}"
 
 /// Draws the Your Marfa pages with a made-up Marfa to pictures, with no window on the screen, so a page can be put beside
 /// its design from the command line.
