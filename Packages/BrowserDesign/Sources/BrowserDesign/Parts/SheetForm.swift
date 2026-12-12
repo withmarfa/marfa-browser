@@ -12,19 +12,23 @@ public struct SheetForm<Content: View, Foot: View>: View {
     private let content: Content
     private let hasContent: Bool
     private let foot: Foot
+    private let width: CGFloat
 
     /// Creates a small sheet's layout.
     ///
     /// - Parameters:
     ///   - title: What will happen, in a few words.
     ///   - message: What follows from it, in one line.
+    ///   - width: ``PartSize/dialog``, or ``PartSize/wideDialog`` for a sheet of settings.
     ///   - content: What the sheet asks for: a text field, a pop-up.
     ///   - foot: The buttons, Cancel first and the main one last.
     public init(
-        _ title: Text, message: Text? = nil, @ViewBuilder content: () -> Content, @ViewBuilder foot: () -> Foot
+        _ title: Text, message: Text? = nil, width: CGFloat = PartSize.dialog, @ViewBuilder content: () -> Content,
+        @ViewBuilder foot: () -> Foot
     ) {
         self.title = title
         self.message = message
+        self.width = width
         self.content = content()
         self.hasContent = true
         self.foot = foot()
@@ -51,7 +55,7 @@ public struct SheetForm<Content: View, Foot: View>: View {
             }
         }
         .padding(Spacing.dialogInset)
-        .scaledFrame(width: PartSize.dialog)
+        .scaledFrame(width: width)
         .background(DesignColor.raised)
     }
 }
@@ -61,6 +65,7 @@ extension SheetForm where Content == EmptyView {
     public init(_ title: Text, message: Text? = nil, @ViewBuilder foot: () -> Foot) {
         self.title = title
         self.message = message
+        self.width = PartSize.dialog
         self.content = EmptyView()
         self.hasContent = false
         self.foot = foot()

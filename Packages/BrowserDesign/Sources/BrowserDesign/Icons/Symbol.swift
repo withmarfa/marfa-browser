@@ -102,6 +102,8 @@ public enum Symbol: String, CaseIterable, Sendable {
     case bolt = "bolt"
     case paintbrush = "paintbrush.pointed"
     case keyboard = "keyboard"
+    /// A passkey or a key.
+    case key = "key.horizontal"
 
     /// The symbol's name, for controls that take one.
     public var systemName: String { rawValue }
