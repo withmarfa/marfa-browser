@@ -15,6 +15,8 @@ struct PluginPage: View {
     @State private var pendingRewrite: ConnectorRewrite?
     /// The secret settings the owner chose to type again.
     @State private var replacing: Set<String> = []
+    /// Whether the last sign-in address the server gave was refused, so the Sign In row says why it did not open.
+    @State private var signInRefused = false
     @Environment(\.openURL) private var openURL
 
     private var plugin: Plugin? { surface.models.plugins.installed.first { $0.name == name } }
@@ -390,6 +392,9 @@ struct PluginPage: View {
                     RowStatus(
                         Text(verbatim: Self.signInWords(status.state)), tone: Self.signInTone(status.state),
                         says: Self.signInTone(status.state) == .needsYou)
+                    if signInRefused {
+                        RowDetail(Text(Words.signInAddressRefused.string), tone: .needsYou)
+                    }
                 } trailing: {
                     CommandButton(isSmall: true, action: { Task { await signIn(connector) } }) {
                         Text(Words.actionSignIn.string)
@@ -635,8 +640,16 @@ struct PluginPage: View {
         Task { pendingRewrite = await connector.countRewrite() }
     }
 
+    /// Opens the sign-in address the server gives, and only one that is a secure web address; any other is refused and
+    /// the row says so.
     private func signIn(_ connector: ConnectorModel) async {
-        if let url = await connector.startSignIn() { openURL(url) }
+        signInRefused = false
+        guard let url = await connector.startSignIn() else { return }
+        guard ConnectorSignInLink.opens(url) else {
+            signInRefused = true
+            return
+        }
+        openURL(url)
     }
 
     private func remove(_ plugin: Plugin) async {

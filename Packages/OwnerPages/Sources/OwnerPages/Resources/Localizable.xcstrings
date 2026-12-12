@@ -2323,6 +2323,7 @@
     "plugin.settingsMissing" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The connector runs once every setting marked Required is filled in." } } } },
     "plugin.secretSet" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Set" } } } },
     "plugin.secretNotSet" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Not set" } } } },
+    "plugin.signInAddressRefused" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The sign-in address isn’t a secure web address, so it wasn’t opened." } } } },
     "plugin.secretUnreadable" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Can’t be read. Set it again." } } } },
     "plugin.secretPrompt" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "New value" } } } },
     "plugin.secretTypeAgain" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Not saved. Type it again: a secret isn’t kept once it’s sent." } } } },

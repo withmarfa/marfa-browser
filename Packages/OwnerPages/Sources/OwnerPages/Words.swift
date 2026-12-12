@@ -363,6 +363,7 @@ enum Words: String, CaseIterable, Sendable {
     case settingsMissingCaption = "plugin.settingsMissing"
     case secretSet = "plugin.secretSet"
     case secretNotSet = "plugin.secretNotSet"
+    case signInAddressRefused = "plugin.signInAddressRefused"
     case secretUnreadable = "plugin.secretUnreadable"
     case secretPrompt = "plugin.secretPrompt"
     case secretTypeAgain = "plugin.secretTypeAgain"
