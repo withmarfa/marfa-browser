@@ -53,6 +53,12 @@ public enum Spacing {
     public static let focusHalo: CGFloat = 4
     /// Between a refused change's name and its reason, and the width of a vertical rule.
     public static let hairline: CGFloat = 1
+    /// Between two segments of a usage bar, and between two chips.
+    public static let segment: CGFloat = 2
+    /// Between the figures a usage meter shows side by side.
+    public static let figures: CGFloat = 40
+    /// Between the entries of a usage meter's legend.
+    public static let legend: CGFloat = 20
 }
 
 /// The sizes the design draws an icon at, as the height of the box a symbol sits in.
@@ -338,6 +344,16 @@ public enum PartSize {
     public static let stepDot: CGFloat = 5
     /// The square before a row's name that holds its icon.
     public static let rowTile: CGFloat = 28
+    /// The square a page's title holds its icon in, beside the title.
+    public static let tileLarge: CGFloat = 32
+    /// The files bar of a usage meter.
+    public static let usageBar: CGFloat = 10
+    /// The least width a segment of the usage bar is drawn at, so that a small kind still shows.
+    public static let usageSliver: CGFloat = 2
+    /// The square of a usage legend's entry.
+    public static let swatch: CGFloat = 8
+    /// The room a table keeps at its end for a row's own buttons, when it has any.
+    public static let tableActions: CGFloat = 180
     /// The dot of a row's status.
     public static let statusDot: CGFloat = 7
 }
