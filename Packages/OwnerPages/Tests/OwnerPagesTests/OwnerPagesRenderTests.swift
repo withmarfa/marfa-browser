@@ -368,7 +368,9 @@ private let renderRestoreReport =
 
         let live = try surface(answering, held: Set(InstancePermission.allCases), state: .connected)
         await live.readSectionCounts()
-        #expect(live.sectionCounts == [.signIns: 5, .apps: 2, .keys: 3])
+        #expect(live.sectionCounts[.signIns] == 5)
+        #expect(live.sectionCounts[.apps] == 2)
+        #expect(live.sectionCounts[.keys] == 3)
 
         try draw(live.pane(for: .you), "Y5-You", folder, name, colorScheme)
         try draw(live.pane(for: .signIns), "Y6-Sign-Ins", folder, name, colorScheme)

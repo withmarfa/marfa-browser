@@ -186,6 +186,26 @@ struct SettingsModelTests {
         #expect(settings.value(ConfigKey<String>.objectStoreSecretAccessKey) == nil)
     }
 
+    @Test func aSettingLeftAtItsDefaultShowsTheValueTheMarfaRunsOn() async throws {
+        let scripted = try await ScriptedMarfa.start { request in
+            switch (request.method, request.path) {
+            case ("GET", "/config/settings"):
+                .ok(
+                    "{\"data\":[{\"key\":\"rate_limit_requests\",\"description\":\"d\",\"value\":300,\"default\":300,\"stored\":null,\"rule\":\"none\",\"together\":[],\"secret\":false},{\"key\":\"rate_limit_enabled\",\"description\":\"d\",\"value\":true,\"default\":true,\"stored\":null,\"rule\":\"none\",\"together\":[],\"secret\":false}],\"rules\":[],\"start_only\":[]}"
+                )
+            case ("GET", "/config"): .ok(configJSON(revision: "r1"))
+            default: .refusal(404, "not_found")
+            }
+        }
+        defer { scripted.stop() }
+        let settings = try model(scripted)
+        await settings.reload()
+
+        #expect(settings.value(ConfigKey<Int>.rateLimitRequests) == 300)
+        #expect(settings.value(ConfigKey<Bool>.rateLimitEnabled) == true)
+        #expect(settings.shownText("rate_limit_requests") == "300")
+    }
+
     @Test func aMissingPermissionHidesTheChangeWithoutACall() async throws {
         let scripted = try await ScriptedMarfa.start { _ in .refusal(403, "forbidden") }
         defer { scripted.stop() }

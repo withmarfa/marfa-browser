@@ -107,6 +107,8 @@ public enum ControlWidth {
     public static let text: CGFloat = 208
     /// A sentence.
     public static let sentence: CGFloat = 320
+    /// The unit after a number's field, such as days or seconds, kept even when there is none so the fields line up.
+    public static let unit: CGFloat = 56
 }
 
 /// The widths of a list row's columns, which keep their width while the name takes the room left.

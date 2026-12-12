@@ -217,6 +217,7 @@ where Row.ID: Hashable {
             ForEach(Array(columns.enumerated()), id: \.offset) { index, column in
                 if shown[index] {
                     column.title
+                        .padding(column.alignsTrailing ? .leading : .trailing, Spacing.step12)
                         .scaledFrame(width: column.width, alignment: column.alignsTrailing ? .trailing : .leading)
                 }
             }
@@ -242,6 +243,7 @@ where Row.ID: Hashable {
                         .figures(column.kind == .numeric)
                         .lineLimit(1)
                         .truncationMode(.tail)
+                        .padding(column.alignsTrailing ? .leading : .trailing, Spacing.step12)
                         .scaledFrame(width: column.width, alignment: column.alignsTrailing ? .trailing : .leading)
                 }
             }

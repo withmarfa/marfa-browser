@@ -79,7 +79,7 @@ struct KeysPage: View {
                 OwnerColumn(Text(Words.columnAccess.string), width: ColumnWidth.reach, priority: 2),
                 OwnerColumn(Text(Words.columnCreatedBy.string), width: ColumnWidth.shortValue, priority: 1),
                 OwnerColumn(Text(Words.columnExpires.string), width: ColumnWidth.narrowValue, priority: 4),
-                OwnerColumn(Text(Words.columnLastUsed.string), width: ColumnWidth.narrowValue, priority: 3),
+                OwnerColumn(Text(Words.columnLastUsed.string), width: ColumnWidth.lastUsed, priority: 3),
             ],
             rows: keys.keys, selection: $selection, actionsWidth: PartSize.tableMore, showsActionsAlways: true,
             nameMinimum: PartSize.shortNameMinimum,

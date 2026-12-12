@@ -117,10 +117,9 @@ final class SettingsModel: OwnerDraftHolding {
 
     /// The value of `key` the instance runs on, or `nil` where it is unset.
     ///
-    /// The config is read only by a sign-in that may change settings, so any other sign-in reads the value from the listing.
+    /// The config holds only the settings the owner has set, and only a sign-in that may change settings reads it, so the listing gives every other value.
     func value<Value: SettingValue>(_ key: ConfigKey<Value>) -> Value? {
-        if let config { return config[key] }
-        return entry(key.name).flatMap { Value(setting: $0.value) }
+        config?[key] ?? entry(key.name).flatMap { Value(setting: $0.value) }
     }
 
     /// What the Marfa holds for the setting `name`, as its field shows it.

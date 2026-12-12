@@ -67,7 +67,7 @@ struct AppsPage: View {
                     OwnerColumn(Text(Words.columnItems.string), width: ColumnWidth.access, priority: 4),
                     OwnerColumn(Text(Words.columnSettings.string), width: ColumnWidth.access, priority: 3),
                     OwnerColumn(Text(Words.columnOwnData.string), width: ColumnWidth.ownData, priority: 1),
-                    OwnerColumn(Text(Words.columnLastUsed.string), width: ColumnWidth.narrowValue, priority: 5),
+                    OwnerColumn(Text(Words.columnLastUsed.string), width: ColumnWidth.lastUsed, priority: 5),
                 ],
                 rows: apps.grants, selection: $selection, actionsWidth: PartSize.tableMore, showsActionsAlways: true,
                 nameMinimum: PartSize.shortNameMinimum,
