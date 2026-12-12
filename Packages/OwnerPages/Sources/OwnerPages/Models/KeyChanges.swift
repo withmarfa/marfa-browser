@@ -34,7 +34,7 @@ final class KeyCopy {
     }
 
     /// Puts `value` on the general pasteboard as plain text, in place of what was there, marked concealed and transient
-    /// (nspasteboard.org) so clipboard managers do not keep it.
+    /// (nspasteboard.org) so clipboard managers do not keep it, and kept off Universal Clipboard so it stays on this Mac.
     static func pasteboard(_ value: String) {
         write(value, to: NSPasteboard.general)
     }
@@ -45,8 +45,7 @@ final class KeyCopy {
     ]
 
     static func write(_ value: String, to pasteboard: NSPasteboard) {
-        pasteboard.clearContents()
-        pasteboard.declareTypes([.string] + concealedTypes, owner: nil)
+        pasteboard.prepareForNewContents(with: .currentHostOnly)
         pasteboard.setString(value, forType: .string)
         for type in concealedTypes { pasteboard.setData(Data(), forType: type) }
     }
