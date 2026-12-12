@@ -44,29 +44,28 @@ import Testing
     /// The Jobs table's widths: the name's column, then runs, last run, outcome and next run.
     private let jobsWidths: [CGFloat] = [190, 150, 90, 130, 150]
     private let jobsPriorities = [2, 1, 3, 4, 3]
-    /// Jobs keeps the room of its one action, Run Now, at the row's end.
-    private let jobsActions: CGFloat = 180
-
+    /// Jobs keeps the room of its one action, Run Now, at the row's end: ``PartSize/tableAction``, as `JobsPage` passes.
     private func jobsShown(available: CGFloat) -> [Bool] {
         OwnerTableLayout.shown(
-            widths: jobsWidths, priorities: jobsPriorities, inset: 24, reserved: jobsActions, available: available,
-            nameBase: PartSize.ownerNameBase)
+            widths: jobsWidths, priorities: jobsPriorities, inset: 24, reserved: PartSize.tableAction,
+            available: available, nameBase: PartSize.ownerNameBase)
     }
 
-    @Test func jobsAt960DropsOnlyTheLowestPriorityColumn() {
-        // 960 less 24, 180, and the 710 of the columns leaves 46, which is 74 short of the name's base, so Runs goes.
-        #expect(jobsShown(available: 960) == [true, false, true, true, true])
+    @Test func jobsAt960ShowsEveryColumn() {
+        // 960 less the 24 inset, the 100 for Run Now and the 710 of the columns leaves 126, which is 6 more than the
+        // name's base of 120, so nothing drops.
+        #expect(jobsShown(available: 960) == [true, true, true, true, true])
+    }
+
+    @Test func jobsDropsRunsOnceTheNameIsShortOfItsBase() {
+        // At 954 the room is exactly 0, so every column stays. At 953 it is 1 short, so Runs (the lowest priority) goes
+        // and leaves 149 of room.
+        #expect(jobsShown(available: 954) == [true, true, true, true, true])
+        #expect(jobsShown(available: 953) == [true, false, true, true, true])
     }
 
     @Test func jobsAt720DropsTheColumnsOfLowestPriorityFirst() {
+        // Dropping Runs leaves the name 84 short of its base, so Job goes too, which leaves 106 of room.
         #expect(jobsShown(available: 720) == [false, false, true, true, true])
-    }
-
-    @Test func jobsAt960ShowsEveryColumnWhenItsRowHasRoomForOneButton() {
-        // With 106 for the action, the name keeps its base and every column stays.
-        let every = OwnerTableLayout.shown(
-            widths: jobsWidths, priorities: jobsPriorities, inset: 24, reserved: 106, available: 960,
-            nameBase: PartSize.ownerNameBase)
-        #expect(every == [true, true, true, true, true])
     }
 }
