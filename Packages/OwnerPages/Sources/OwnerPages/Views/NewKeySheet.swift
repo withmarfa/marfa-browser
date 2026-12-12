@@ -88,8 +88,10 @@ struct NewKeySheet: View {
                 RowDetail(Text(verbatim: problem.message(keepingDraft: true)), tone: .needsYou)
             }
         } foot: {
+            // While the key is being made, neither Cancel nor Esc closes the sheet, so its value always reaches it.
             CommandButton(.standard, action: cancel) { Text(Words.actionCancel.string) }
                 .keyboardShortcut(.cancelAction)
+                .disabled(creating)
             CommandButton(.main, action: create) { Text(Words.keysCreateKey.string) }
                 .keyboardShortcut(keys.canCreate ? .defaultAction : nil)
                 .disabled(!keys.canCreate || creating)
@@ -107,6 +109,7 @@ struct NewKeySheet: View {
     }
 
     private func cancel() {
+        guard !creating else { return }
         keys.discardChoices()
         dismiss()
     }
