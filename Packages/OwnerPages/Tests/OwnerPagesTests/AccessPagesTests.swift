@@ -274,6 +274,17 @@ struct AccessPagesTests {
         #expect(narrowed["edge_permissions"] as? [String: String] == [:])
     }
 
+    /// Metadata is the right to register item and edge types: writing every item type does not give it.
+    @Test func writingEveryItemTypeRegistersNoTypes() {
+        var choices = NewKeyChoices()
+        choices.label = "Writer"
+        choices.items = .write
+        let draft = choices.draft(now: Date(timeIntervalSince1970: 0), grantable: [])
+        #expect(draft.reach.types == ["*": .write])
+        #expect(draft.reach.metadata.isEmpty)
+        #expect(draft.reach.asSent.metadata.isEmpty)
+    }
+
     @Test func aKeysAccessIsSaidInAFewWords() async throws {
         let all = try await APIKeyFixture.key(types: ["*": .write], permissions: [])
         #expect(KeysPage.access(of: all) { $0 } == Words.accessAll(Words.level(.write)))
