@@ -105,6 +105,10 @@ struct OverviewPage: View {
                         Button(Words.actionUpdate.string) { Task { await overview.startUpdate() } }
                             .buttonStyle(.borderedProminent)
                             .disabled(!overview.updateAllowance.isAllowed)
+                            .help(
+                                overview.updateAllowance.isAllowed
+                                    ? "" : Words.permissionNotAllowedTo(Words.allowedTo(.instanceMaintain))
+                            )
                             .ownerWriteControl(
                                 lessAccess: Words.permissionNotAllowedTo(Words.allowedTo(.instanceMaintain)))
                     }
