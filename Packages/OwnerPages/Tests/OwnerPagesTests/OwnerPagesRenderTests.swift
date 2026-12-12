@@ -376,16 +376,17 @@ private let renderRestoreReport =
         try draw(live.pane(for: .keys), "K20-Keys", folder, name, colorScheme)
 
         let keys = live.models.keys
-        try draw(AnyView(NewKeySheet(keys: keys, types: [])), "K20-New-Key", folder, name, colorScheme, Self.sheet)
+        try draw(
+            AnyView(NewKeySheet(keys: keys, types: [])), "K20-New-Key", folder, name, colorScheme, size: Self.sheet)
         let shown = ShownKeyValue(keyID: "k-9", value: "mk_example_0000000000000000000000000000000000000000")
         try draw(
             AnyView(ShownKeySheet(shown: shown, done: {})), "K20-New-Key-Created", folder, name, colorScheme,
-            Self.sheet)
+            size: Self.sheet)
         let apps = live.models.apps
         let claude = try #require(apps.grants.first { $0.clientName == "Claude" })
         try draw(
             AnyView(DisconnectSheet(apps: apps, account: live.models.account, grant: claude)), "Y7-Disconnect", folder,
-            name, colorScheme, Self.sheet)
+            name, colorScheme, size: Self.sheet)
     }
 
     private static let sheet = NSSize(width: 700, height: 900)
