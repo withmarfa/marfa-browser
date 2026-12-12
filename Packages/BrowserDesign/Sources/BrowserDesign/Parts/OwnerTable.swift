@@ -83,21 +83,22 @@ public struct OwnerCell: View {
 enum OwnerTableLayout {
     /// Whether each column is shown, in the order of `widths`, in `available` width.
     ///
-    /// Every column is shown while the name column keeps `nameMinimum` or more. Otherwise the column with the lowest
-    /// priority is dropped (of equals, the one further right), until the name column has its minimum or no column is
-    /// left to drop. `reserved` is the room kept at the row's end for its buttons.
+    /// The name column is not in `widths`, so it is never dropped. Its room is what is left of `available` after the row's
+    /// `inset` on both sides, the `reserved` room for its buttons and the columns shown, beyond its `nameBase`. While that
+    /// room is negative the column with the lowest priority is dropped (of equals, the one further right), until the name
+    /// has its base or no column is left to drop.
     static func shown(
-        widths: [CGFloat], priorities: [Int], reserved: CGFloat, available: CGFloat, nameMinimum: CGFloat
+        widths: [CGFloat], priorities: [Int], inset: CGFloat, reserved: CGFloat, available: CGFloat, nameBase: CGFloat
     ) -> [Bool] {
         var shown = Array(repeating: true, count: widths.count)
-        func nameWidth() -> CGFloat {
+        func nameRoom() -> CGFloat {
             let columns = zip(widths, shown).reduce(CGFloat(0)) { $0 + ($1.1 ? $1.0 : 0) }
-            return available - reserved - columns
+            return available - inset - reserved - columns - nameBase
         }
         let dropOrder = widths.indices.sorted { lhs, rhs in
             priorities[lhs] != priorities[rhs] ? priorities[lhs] < priorities[rhs] : lhs > rhs
         }
-        for index in dropOrder where nameWidth() < nameMinimum {
+        for index in dropOrder where nameRoom() < 0 {
             shown[index] = false
         }
         return shown
@@ -146,7 +147,7 @@ where Row.ID: Hashable {
     ///   - menu: The row's context menu.
     public init(
         nameTitle: Text, columns: [OwnerColumn], rows: [Row], selection: Binding<Row.ID?>,
-        actionsWidth: CGFloat = 0, showsActionsAlways: Bool = false, nameMinimum: CGFloat = PartSize.nameMinimum,
+        actionsWidth: CGFloat = 0, showsActionsAlways: Bool = false, nameMinimum: CGFloat = PartSize.ownerNameBase,
         @ViewBuilder title: @escaping (Row) -> Title, note: @escaping (Row) -> Text? = { _ in nil },
         detail: @escaping (Row) -> Text? = { _ in nil }, @ViewBuilder cell: @escaping (Row, Int) -> Cell,
         @ViewBuilder actions: @escaping (Row) -> Actions, @ViewBuilder menu: @escaping (Row) -> RowMenu
@@ -172,9 +173,10 @@ where Row.ID: Hashable {
         return OwnerTableLayout.shown(
             widths: columns.map(\.width),
             priorities: columns.map(\.priority),
+            inset: Spacing.textEdge * 2,
             reserved: actionsWidth,
             available: width,
-            nameMinimum: nameMinimum)
+            nameBase: nameMinimum)
     }
 
     public var body: some View {
@@ -304,7 +306,7 @@ extension OwnerTable where RowMenu == EmptyView {
     /// Creates a table whose rows have no context menu.
     public init(
         nameTitle: Text, columns: [OwnerColumn], rows: [Row], selection: Binding<Row.ID?>,
-        actionsWidth: CGFloat = 0, showsActionsAlways: Bool = false, nameMinimum: CGFloat = PartSize.nameMinimum,
+        actionsWidth: CGFloat = 0, showsActionsAlways: Bool = false, nameMinimum: CGFloat = PartSize.ownerNameBase,
         @ViewBuilder title: @escaping (Row) -> Title, note: @escaping (Row) -> Text? = { _ in nil },
         detail: @escaping (Row) -> Text? = { _ in nil }, @ViewBuilder cell: @escaping (Row, Int) -> Cell,
         @ViewBuilder actions: @escaping (Row) -> Actions

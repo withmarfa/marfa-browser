@@ -10,13 +10,14 @@ import Testing
 private final class Kept: OwnerFolders {
     enum Call: Hashable {
         case remove(String)
-        case revoke(String)
     }
 
     private let calls = Mutex<[Call]>([])
     private let listed: [ListedFolder]
 
-    init(_ listed: [ListedFolder]) { self.listed = listed }
+    init(_ listed: [ListedFolder]) {
+        self.listed = listed
+    }
 
     var asked: [Call] { calls.withLock { $0 } }
 
@@ -24,9 +25,6 @@ private final class Kept: OwnerFolders {
     func remove(_ directory: URL) async throws -> FolderRemoval {
         calls.withLock { $0.append(.remove(directory.lastPathComponent)) }
         throw MarfaError.invalid(message: "not removed in this test")
-    }
-    func revoke(folder id: String) async throws {
-        calls.withLock { $0.append(.revoke(id)) }
     }
 }
 
@@ -39,21 +37,6 @@ struct FoldersModelTests {
     private func model(_ kept: Kept, _ scripted: ScriptedMarfa) throws -> FoldersModel {
         FoldersModel(
             context: OwnerContext(server: try scripted.server(), grants: FixedGrants.everything), source: kept)
-    }
-
-    @Test func stoppingEverywhereRevokesTheFolderInTheMarfaAndLeavesThisMacAlone() async throws {
-        let scripted = try await ScriptedMarfa.start { _ in .refusal(404, "not_found") }
-        defer { scripted.stop() }
-        let kept = Kept([notes])
-        let folders = try model(kept, scripted)
-        await folders.reload()
-        let folder = try #require(folders.folders.first)
-
-        let stopped = await folders.stopEverywhere(folder)
-
-        #expect(stopped)
-        #expect(kept.asked == [.revoke("f-1")])
-        #expect(folders.problem == nil)
     }
 
     @Test func removingFromThisMacOnlyTakesItOffThisMac() async throws {

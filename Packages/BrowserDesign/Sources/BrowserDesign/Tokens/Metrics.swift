@@ -184,6 +184,8 @@ public enum PartSize {
     /// The least width of a table's name column where the name is short and the table has many columns, as a table of
     /// apps or keys has.
     public static let shortNameMinimum: CGFloat = 200
+    /// The base width of an owner table's name column: the room a name keeps before a column after it is dropped.
+    public static let ownerNameBase: CGFloat = 120
     /// The list, folded to a column beside an open item.
     public static let foldedList: CGFloat = 320
     /// The list of Your Marfa's sections, at the left of a page of Your Marfa, at the base text size.
@@ -383,6 +385,8 @@ public enum PartSize {
     public static let wideDialog: CGFloat = 520
     /// The tallest a list in a dialog grows before it scrolls, such as an app's items or its scopes.
     public static let dialogList: CGFloat = 320
+    /// The room a table keeps for a row's one button, such as a job's Run Now.
+    public static let tableAction: CGFloat = 100
     /// The dot of a row's status.
     public static let statusDot: CGFloat = 7
 }

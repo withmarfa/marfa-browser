@@ -1,0 +1,180 @@
+import Foundation
+import Marfa
+import MarfaAPI
+import Synchronization
+import Testing
+
+@testable import OwnerPages
+
+private let instance = "01a1011b-b5e5-7be6-8f3b-77492475b5a4"
+
+/// One housekeeping job as the Marfa answers it.
+private func job(_ name: String, running: Bool = false, outcome: String? = nil) -> String {
+    let since = running ? "\"2026-12-12T09:00:00Z\"" : "null"
+    let last = outcome.map { "\"\($0)\"" } ?? "null"
+    return
+        "{\"name\":\"\(name)\",\"interval_seconds\":3600,\"next_run_at\":\"2026-12-12T10:00:00Z\",\"running_since\":\(since),\"last_started_at\":null,\"last_finished_at\":null,\"last_outcome\":\(last),\"last_error\":null,\"last_result\":null}"
+}
+
+/// Hands out the page number of each read, so a scripted server can answer each page in turn.
+private final class PageCounter: Sendable {
+    private let count = Mutex(0)
+    func next() -> Int {
+        count.withLock {
+            $0 += 1
+            return $0
+        }
+    }
+}
+
+private func configJSON() -> String {
+    "{\"instance_id\":\"\(instance)\",\"enforcement\":{},\"enforcement_revision\":\"r1\",\"types_without_writer\":[],\"secrets_set\":[\"object_store_secret_access_key\"]}"
+}
+
+private let settingsListing =
+    "{\"data\":["
+    + "{\"key\":\"trash_retention_days\",\"description\":\"Keep deleted items for\",\"value\":60,\"default\":60,\"stored\":null,\"rule\":\"\",\"together\":[],\"secret\":false},"
+    + "{\"key\":\"name\",\"description\":\"Name\",\"value\":\"Mira\",\"default\":\"\",\"stored\":\"Mira\",\"rule\":\"\",\"together\":[],\"secret\":false},"
+    + "{\"key\":\"sign_in_address\",\"description\":\"Sign-in address\",\"value\":\"https://mira.marfa.so\",\"default\":\"\",\"stored\":null,\"rule\":\"\",\"together\":[],\"secret\":false}"
+    + "],\"rules\":[],\"start_only\":[]}"
+
+@MainActor
+@Suite(.timeLimit(.minutes(1)))
+struct OwnerRowsTests {
+    @Test func aRunningJobAndOneThatFailedOrIsHeldAreMarkedAndTheRestAreNot() async throws {
+        let scripted = try await ScriptedMarfa.start { request in
+            switch request.path {
+            case "/housekeeping":
+                .ok(
+                    "{\"data\":["
+                        + [
+                            job("trash-purge", running: true),
+                            job("backup", outcome: "failed"),
+                            job("heartbeat", outcome: "held"),
+                            job("feed-expiry", outcome: "succeeded"),
+                            job("version-thinning"),
+                        ].joined(separator: ",")
+                        + "]}")
+            default: .refusal(404, "not_found")
+            }
+        }
+        defer { scripted.stop() }
+
+        let jobs = try await scripted.server().housekeepingJobs()
+        let statuses = Dictionary(uniqueKeysWithValues: jobs.map { ($0.name, JobStatus($0)) })
+
+        #expect(statuses["trash-purge"] == .running)
+        #expect(statuses["backup"] == .failed)
+        #expect(statuses["heartbeat"] == .held)
+        #expect(statuses["feed-expiry"] == .succeeded)
+        #expect(statuses["version-thinning"] == .notRun)
+        #expect(statuses.filter { $0.value.isMarked }.count == 3)
+        #expect(!JobStatus.succeeded.isMarked)
+    }
+
+    @Test func jobIntervalsAndTitlesAreWordedForTheOwner() {
+        #expect(JobWords.every(seconds: 60) == "Every Minute")
+        #expect(JobWords.every(seconds: 3_600) == "Every Hour")
+        #expect(JobWords.every(seconds: 86_400) == "Every Day")
+        #expect(JobWords.every(seconds: 7_200) == "Every 2 hours")
+        #expect(JobWords.every(seconds: 300) == "Every 5 minutes")
+        #expect(JobWords.every(seconds: 90) == "Every 90 seconds")
+        #expect(JobWords.title("trash-purge") == "Empty the Bin")
+        #expect(JobWords.title("a-job-we-do-not-know") == "a-job-we-do-not-know")
+    }
+
+    @Test func settingsAreTypedByName() {
+        let typed = SettingKeys.control(for: "trash_retention_days")
+        let flag = SettingKeys.control(for: "allow_private_addresses")
+        let list = SettingKeys.control(for: "addresses")
+        let unknown = SettingKeys.control(for: "a_name_we_do_not_type")
+        if case .int = typed {} else { Issue.record("not an Int control") }
+        if case .bool = flag {} else { Issue.record("not a Bool control") }
+        if case .readOnly = list {} else { Issue.record("a list should be read only") }
+        if case .readOnly = unknown {} else { Issue.record("an unknown name should be read only") }
+        #expect(SettingKeys.unit(for: "trash_retention_days") == .days)
+        #expect(SettingKeys.unit(for: "max_request_bytes") == .bytes)
+        #expect(SettingKeys.group(for: "trash_retention_days") == .retention)
+        #expect(SettingKeys.group(for: "sign_in_address") == .access)
+        #expect(SettingKeys.group(for: "heartbeat_url") == .other)
+    }
+
+    @Test func searchKeepsTheSectionsThatHoldEveryWordTyped() async throws {
+        let scripted = try await ScriptedMarfa.start { request in
+            switch request.path {
+            case "/config/settings": .ok(settingsListing)
+            default: .refusal(404, "not_found")
+            }
+        }
+        defer { scripted.stop() }
+        let entries = try await scripted.server().settings().settings
+
+        let all = SettingsPage.groups(entries, matching: "")
+        #expect(all.map(\.group) == [.general, .retention, .access])
+
+        let deleted = SettingsPage.groups(entries, matching: "keep deleted")
+        #expect(deleted.map(\.group) == [.retention])
+        #expect(deleted.first?.entries.map(\.key) == ["trash_retention_days"])
+
+        #expect(SettingsPage.groups(entries, matching: "keep marfa").isEmpty)
+    }
+
+    @Test func aRefusedChangeReturnsAndTheSecretIsNeverReadBack() async throws {
+        let scripted = try await ScriptedMarfa.start { request in
+            switch (request.method, request.path) {
+            case ("GET", "/config/settings"): .ok(settingsListing)
+            case ("GET", "/config"): .ok(configJSON())
+            case ("PATCH", "/config"): .refusal(400, "invalid_value", "The value is out of range.")
+            default: .refusal(404, "not_found")
+            }
+        }
+        defer { scripted.stop() }
+        let settings = SettingsModel(
+            context: OwnerContext(server: try scripted.server(), grants: FixedGrants.everything, instanceID: instance))
+        await settings.reload()
+
+        let saved = await settings.change { $0.set(.trashRetentionDays, to: 100_000_000) }
+
+        #expect(!saved)
+        #expect(settings.problem != nil)
+        #expect(settings.isSet(.objectStoreSecretAccessKey))
+        #expect(settings.value(.objectStoreSecretAccessKey) == nil)
+    }
+
+    @Test func activityReadsAPageAndThenTheNextOnlyWhenAsked() async throws {
+        let counter = PageCounter()
+        let scripted = try await ScriptedMarfa.start { request in
+            switch request.path {
+            case "/audit":
+                if counter.next() == 1 {
+                    .ok(
+                        "{\"data\":[\(entry("a1")),\(entry("a2"))],\"next_cursor\":\"c1\"}")
+                } else {
+                    .ok("{\"data\":[\(entry("a3"))]}")
+                }
+            default: .refusal(404, "not_found")
+            }
+        }
+        defer { scripted.stop() }
+        let log = AuditLogModel(
+            context: OwnerContext(server: try scripted.server(), grants: FixedGrants.everything, instanceID: instance))
+
+        await log.reload()
+        #expect(log.entries.map(\.id) == ["a1", "a2"])
+        #expect(log.next == "c1")
+
+        await log.loadMore()
+        #expect(log.entries.map(\.id) == ["a1", "a2", "a3"])
+        #expect(log.next == nil)
+    }
+
+    @Test func theWordsWithANumberOrATimeAreFilled() {
+        #expect(Words.activityKept(90) == "Kept for 90 days.")
+        #expect(Words.jobDayTime("12 Dec", "04:00") == "12 Dec, 04:00")
+        #expect(Words.unsentChanges(3) == "Stopped. 3 changes did not reach your Marfa.")
+    }
+}
+
+private func entry(_ id: String) -> String {
+    "{\"id\":\"\(id)\",\"created_at\":\"2026-12-12T09:14:00Z\",\"actor\":null,\"key_id\":null,\"action\":\"item.update\",\"resource_type\":\"item\",\"resource_id\":null,\"client_ip\":null,\"details\":{}}"
+}

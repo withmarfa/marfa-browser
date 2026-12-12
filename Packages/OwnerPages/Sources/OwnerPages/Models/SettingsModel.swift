@@ -52,9 +52,18 @@ final class SettingsModel: OwnerDraftHolding {
     ///
     /// A refused save keeps it.
     var enforcementDraft: EnforcementDraft?
+    /// The text the owner typed for a setting and the Marfa has not taken, by the setting's name.
+    ///
+    /// A setting with no entry shows what the Marfa holds. A refused save keeps its entry, and a secret's entry is
+    /// removed when it is sent, whatever the answer.
+    private(set) var drafts: [String: String] = [:]
+    /// Why the Marfa refused the last change to a setting, by the setting's name.
+    private(set) var refusals: [String: OwnerFailure] = [:]
 
     private let context: OwnerContext
     private var slot = DraftSlot()
+    /// The settings whose text is being sent, so a second send for one is refused until the first answers.
+    private var inFlight: Set<String> = []
 
     init(context: OwnerContext) {
         self.context = context
@@ -81,7 +90,7 @@ final class SettingsModel: OwnerDraftHolding {
             switch await context.call({ server throws(MarfaError) in try await server.config() }) {
             case .success(let read):
                 config = read
-                if !hasUnsavedDraft { enforcementDraft = Self.draft(of: read) }
+                if enforcementDraft?.hasChanges != true { enforcementDraft = Self.draft(of: read) }
             case .failure(let failure):
                 load = .failed(failure)
                 return
@@ -106,10 +115,35 @@ final class SettingsModel: OwnerDraftHolding {
         config?.secretsSet.contains(key.name) ?? entry(key.name)?.isSet ?? false
     }
 
-    /// The value of `key`, or `nil` where it is unset.
-    func value<Value: SettingValue>(_ key: ConfigKey<Value>) -> Value? { config?[key] }
+    /// The value of `key` the instance runs on, or `nil` where it is unset.
+    ///
+    /// The config is read only by a sign-in that may change settings, so any other sign-in reads the value from the listing.
+    func value<Value: SettingValue>(_ key: ConfigKey<Value>) -> Value? {
+        if let config { return config[key] }
+        return entry(key.name).flatMap { Value(setting: $0.value) }
+    }
+
+    /// What the Marfa holds for the setting `name`, as its field shows it.
+    func heldText(_ name: String) -> String {
+        switch SettingKeys.control(for: name) {
+        case .int(let key): value(key).map(String.init) ?? ""
+        case .string(let key) where !key.isSecret: value(key) ?? ""
+        default: ""
+        }
+    }
+
+    /// The text a field shows for the setting `name`: what the owner typed, else what the Marfa holds.
+    func shownText(_ name: String) -> String { drafts[name] ?? heldText(name) }
 
     // MARK: Changing
+
+    /// Makes a switch's change, and keeps why the Marfa refused it under the setting's name.
+    @discardableResult
+    func setSwitch(_ key: ConfigKey<Bool>, to value: Bool) async -> Bool {
+        let sent = await set(key, to: value)
+        refusals[key.name] = sent ? nil : problem
+        return sent
+    }
 
     /// Makes one change.
     ///
@@ -168,21 +202,84 @@ final class SettingsModel: OwnerDraftHolding {
         }
     }
 
-    // MARK: The write rules
+    // MARK: Text the owner types
 
-    var hasUnsavedDraft: Bool { enforcementDraft?.hasChanges ?? false }
+    /// Keeps what the owner typed for the setting `name`, or drops it when it is what the Marfa already holds.
+    ///
+    /// New text clears the refusal that said why the last send failed.
+    func typeDraft(_ text: String, for name: String) {
+        refusals[name] = nil
+        if text == heldText(name) {
+            drafts[name] = nil
+        } else {
+            drafts[name] = text
+        }
+    }
 
-    func registerDrafts() { slot.register("Write rules", holder: self, in: context) }
+    /// Sends what the owner typed for the setting `name`, and answers whether the Marfa took it.
+    ///
+    /// A refusal keeps the text in ``drafts`` and says why in ``refusals``, and the field shows the Marfa's value as its
+    /// placeholder. A secret is never kept: its text is removed when it is sent, whatever the answer.
+    ///
+    /// A send for a setting already being sent returns `false` at once and sends nothing. A success clears the draft only
+    /// where it still holds the text sent, so text typed while the send was in flight stays for the next send.
+    @discardableResult
+    func sendDraft(_ name: String, asking: Bool = true) async -> Bool {
+        guard let text = drafts[name] else { return true }
+        guard inFlight.insert(name).inserted else { return false }
+        defer { inFlight.remove(name) }
+        let sent: Bool
+        switch SettingKeys.control(for: name) {
+        case .int(let key):
+            guard let number = Int(text.trimmingCharacters(in: .whitespaces)) else {
+                refusals[name] = .failed(Words.settingsNotNumber.string)
+                return false
+            }
+            sent = await change(asking: asking) { $0.set(key, to: number) }
+        case .string(let key) where key.isSecret:
+            drafts[name] = nil
+            sent = await change(asking: asking) { $0.set(key, to: text) }
+        case .string(let key):
+            sent = await change(asking: asking) { $0.set(key, to: text) }
+        case .bool, .readOnly:
+            return true
+        }
+        if sent {
+            if drafts[name] == text { drafts[name] = nil }
+            refusals[name] = nil
+        } else {
+            refusals[name] = problem
+        }
+        return sent
+    }
+
+    /// Whether the owner changed a setting or the write rules and the Marfa has not taken it.
+    var hasUnsavedDraft: Bool {
+        hasEnforcementChanges || drafts.contains { $0.value != heldText($0.key) }
+    }
+
+    var hasEnforcementChanges: Bool { enforcementDraft?.hasChanges ?? false }
+
+    func registerDrafts() { slot.register("Settings", holder: self, in: context) }
 
     @discardableResult func unregisterDrafts() -> Task<Void, Never>? { slot.unregister(from: context) }
 
-    /// Saves the write rules the owner edited, sent with the revision they were read at.
+    /// Saves what the owner typed for each setting and the write rules they edited, for a quit or a page going.
     ///
-    /// If another sign-in changed them meanwhile the Marfa refuses: the draft stays as edited and ``conflict`` holds what
-    /// the Marfa now holds.
+    /// A refused save keeps its text. It answers the first reason, or `nil` when everything is saved.
     func saveDraft() async -> OwnerFailure? {
-        guard let draft = enforcementDraft, draft.hasChanges else { return nil }
-        return await change(asking: false) { $0.enforcement = (draft.levers, draft.revision) } ? nil : problem
+        var first: OwnerFailure?
+        for name in drafts.keys.sorted() where drafts[name] != nil {
+            // A setting already being sent may hold text typed since; the quit waits for the owner rather than lose it.
+            if inFlight.contains(name) {
+                if first == nil { first = .rejected(Words.settingsStillSaving.string) }
+                continue
+            }
+            if await sendDraft(name, asking: false) == false, first == nil { first = refusals[name] }
+        }
+        guard let draft = enforcementDraft, draft.hasChanges else { return first }
+        if await change(asking: false, { $0.enforcement = (draft.levers, draft.revision) }) { return first }
+        return first ?? problem
     }
 
     @discardableResult

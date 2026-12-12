@@ -5,7 +5,7 @@ import Marfa
 /// A page of Your Marfa that is gated by what the credential may do.
 enum OwnerPage: String, CaseIterable, Hashable, Sendable {
     case account, passkeys, browsers, apps, keys, sources, types, tags, links, plugins, connectors, webhooks
-    case backups, housekeeping, limits, fileStorage, network, monitoring, activity, folders, trash
+    case backups, housekeeping, limits, fileStorage, network, monitoring, activity, folders, trash, settings
 
     /// The permissions of which any one opens the page.
     ///
@@ -14,6 +14,7 @@ enum OwnerPage: String, CaseIterable, Hashable, Sendable {
         switch self {
         case .housekeeping: [.instanceRead]
         case .limits: [.instanceRead, .configManage]
+        case .settings: [.instanceRead, .configManage]
         case .fileStorage: [.instanceRead]
         case .passkeys, .browsers: [.signInsManage]
         case .backups: [.backupsManage]
@@ -53,6 +54,7 @@ enum OwnerPage: String, CaseIterable, Hashable, Sendable {
         case .monitoring:
             Words.lockedMonitoring.string
         case .limits: Words.lockedLimits.string
+        case .settings: Words.lockedSettings.string
         case .activity: Words.lockedActivity.string
         case .account, .keys, .folders, .trash, .tags: ""
         }

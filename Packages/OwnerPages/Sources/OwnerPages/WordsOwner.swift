@@ -1,0 +1,44 @@
+import Foundation
+
+/// The owner pages' words that take a number or a name.
+///
+/// Each is a key in the String Catalog listed in ``Words/formattedKeys``.
+extension Words {
+    static func activityKept(_ days: Int) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "activity.kept", defaultValue: "Kept for \(days) days.", bundle: bundle))
+    }
+
+    static func unsentChanges(_ count: Int) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "folders.unsent", defaultValue: "Stopped. \(count) changes did not reach your Marfa.", bundle: bundle))
+    }
+
+    static func jobEverySeconds(_ seconds: Int) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "job.every.seconds", defaultValue: "Every \(seconds) seconds", bundle: bundle))
+    }
+
+    static func jobEveryHours(_ hours: Int) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "job.every.hours", defaultValue: "Every \(hours) hours", bundle: bundle))
+    }
+
+    static func jobEveryMinutes(_ minutes: Int) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "job.every.minutes", defaultValue: "Every \(minutes) minutes", bundle: bundle))
+    }
+
+    static func jobTomorrowAt(_ time: String) -> String {
+        String(localized: LocalizedStringResource("job.tomorrowAt", defaultValue: "Tomorrow, \(time)", bundle: bundle))
+    }
+
+    static func jobDayTime(_ day: String, _ time: String) -> String {
+        String(localized: LocalizedStringResource("job.dayTime", defaultValue: "\(day), \(time)", bundle: bundle))
+    }
+}

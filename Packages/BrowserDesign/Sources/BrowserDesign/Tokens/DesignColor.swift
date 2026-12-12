@@ -158,6 +158,22 @@ extension ShapeStyle where Self == AccentTextStyle {
     public static var accentText: AccentTextStyle { AccentTextStyle() }
 }
 
+/// The accent itself, as the app draws it: the app's own accent, or the Mac's when the app has none.
+///
+/// It follows the `appAccent` environment value, as ``AccentTintStyle`` does, without the tint's opacity.
+public struct AccentStyle: ShapeStyle {
+    public init() {}
+
+    public func resolve(in environment: EnvironmentValues) -> some ShapeStyle {
+        environment.resolvedAccent
+    }
+}
+
+extension ShapeStyle where Self == AccentStyle {
+    /// The app's accent, for a word or a mark that takes the accent.
+    public static var accent: AccentStyle { AccentStyle() }
+}
+
 extension EnvironmentValues {
     /// The app's own accent color, or `nil` to follow the Mac's.
     ///
