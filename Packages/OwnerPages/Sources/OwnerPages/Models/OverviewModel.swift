@@ -106,4 +106,34 @@ final class OverviewModel {
         dismissedIDs.insert(item.id)
         dismissals.keep(dismissedIDs)
     }
+
+    /// Whether a newer release than the one the Marfa runs is waiting.
+    var updateAvailable: Bool { update?.isAvailable == true }
+
+    /// Starting an update restarts the Marfa, so it needs `instance.maintain`.
+    var updateAllowance: OwnerAllowance { context.allowance(of: .instanceMaintain) }
+
+    /// Reads the release status again. The Marfa looks for a new release on its own schedule, so this reads what it has
+    /// found; no call asks it to look now.
+    func checkForUpdates() async {
+        switch await context.call({ server throws(MarfaError) in try await server.updateStatus() }) {
+        case .success(let read):
+            update = read
+            failures[.update] = nil
+        case .failure(let failure):
+            failures[.update] = failure
+        }
+    }
+
+    /// Starts the update to the newest release, then keeps the status it answers.
+    func startUpdate() async {
+        guard updateAllowance.isAllowed else { return }
+        switch await context.call({ server throws(MarfaError) in try await server.startUpdate() }) {
+        case .success(let read):
+            update = read
+            failures[.update] = nil
+        case .failure(let failure):
+            failures[.update] = failure
+        }
+    }
 }

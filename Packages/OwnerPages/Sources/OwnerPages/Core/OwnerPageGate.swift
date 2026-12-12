@@ -2,7 +2,7 @@ import Foundation
 import Marfa
 
 /// Where the app's connection to the Marfa stands, as a page of Your Marfa needs to know it.
-enum OwnerConnection: Hashable, Sendable {
+public enum OwnerConnection: Hashable, Sendable {
     /// The Marfa is being opened.
     case opening
     /// No Marfa is open.

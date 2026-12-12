@@ -47,10 +47,10 @@ public enum OwnerPages {
         Words.sectionUnbuilt.string
     }
 
-    /// The content of one section: until its page is built, a note that names it and says where to find the same
-    /// thing for now.
+    /// The content of one section whose page is not built: a note that names it and says where to find the same thing
+    /// for now.
     @MainActor
-    public static func pane(for section: YourMarfaSection) -> AnyView {
+    static func placeholder(for section: YourMarfaSection) -> AnyView {
         AnyView(
             PageContainer(.yourMarfa) {
                 EmptyView()
