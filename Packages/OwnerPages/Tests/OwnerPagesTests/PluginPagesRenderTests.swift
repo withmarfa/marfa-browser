@@ -168,6 +168,7 @@ private func answer(_ request: ScriptedMarfa.Request) -> ScriptedMarfa.Reply {
             server: try scripted.server(), held: Set(InstancePermission.allCases), scopes: nil,
             instanceID: F.instance, clientID: nil, instanceHost: "mine.test.marfa.so", unsaved: nil,
             navigation: NavigationHub(), sync: RenderSync(state: .connected), types: { renderTypes },
+            typeCounts: { [:] }, tags: { TagReading(tags: [], completeness: .complete) },
             plugins: try PluginRelease(address: scripted.url.absoluteString + "/release"), signOut: {},
             signInAgain: { _ in })
     }
