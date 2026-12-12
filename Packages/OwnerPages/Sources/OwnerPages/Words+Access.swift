@@ -104,7 +104,12 @@ extension Words {
     static func endTitle(_ name: String) -> String { words("signIns.endTitle", "End “\(name)”?") }
 
     static func keysMade(_ count: Int) -> String {
-        words("signIns.keysMade", "The \(count) keys it made keep working unless you revoke them.")
+        words(
+            "signIns.keysMade",
+            """
+            The \(count) keys it made keep working unless you revoke them. \
+            Revoking them also revokes any keys they made. An owner’s key keeps working.
+            """)
     }
 
     // MARK: Apps
@@ -117,7 +122,12 @@ extension Words {
     static func approved(_ day: String) -> String { words("apps.approved", "Approved \(day)") }
 
     static func revokeKeysDetail(_ count: Int) -> String {
-        words("apps.revokeKeysDetail", "It made \(count) keys. They keep working unless you revoke them.")
+        words(
+            "apps.revokeKeysDetail",
+            """
+            It made \(count) keys. They keep working unless you revoke them. \
+            Revoking them also revokes any keys they made. An owner’s key keeps working.
+            """)
     }
 
     static func deleteOwnDataDetail(_ items: String) -> String {
