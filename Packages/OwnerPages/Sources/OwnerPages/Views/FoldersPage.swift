@@ -21,7 +21,7 @@ struct FoldersPage: View {
             MarfaHead(
                 Text(Words.sectionFolders.string),
                 count: folders.folders.isEmpty ? nil : Text(verbatim: String(folders.folders.count)),
-                note: Text(Words.foldersCaption.string)
+                lead: Text(Words.foldersCaption.string)
             ) {
                 EmptyView()
             }
