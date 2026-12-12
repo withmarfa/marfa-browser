@@ -96,7 +96,8 @@ final class AccountModel: OwnerDraftHolding {
         }
     }
 
-    /// Reads the sign-ins and the keys again after an ending revoked keys, which leave both lists.
+    /// Reads the sign-ins and the keys again after an ending revoked keys, or an app was given less access, which ends
+    /// the keys it made beyond it: they leave both lists.
     func keysWereRevoked() async {
         if canManageSignIns { await readSignIns() }
         await keys?.reload()
@@ -130,10 +131,26 @@ final class AccountModel: OwnerDraftHolding {
     /// Whether the Marfa renames `signIn`: an app or a key, never a browser.
     static func canRename(_ signIn: SignIn) -> Bool { signIn.kind == .app || signIn.kind == .key }
 
-    /// The keys an app or a key made, which stay when it ends unless the owner revokes them too.
+    /// Whether ending `signIn` may also revoke the keys it made without revoking the key this app reaches the Marfa with.
+    ///
+    /// A key an app made names the app's sign-in in `mintedBy`, so that app's keys are never revoked from here. While the
+    /// app signs in with a key it cannot find among the sign-ins, it revokes none.
+    func canRevokeKeys(of signIn: SignIn) -> Bool {
+        guard ownSignInKind == .key else { return true }
+        guard let own = ownSignInID, let mine = signIns.first(where: { $0.id == own }) else { return false }
+        return mine.mintedBy != signIn.id
+    }
+
+    /// Whether ending every sign-in of `kind` may also revoke the keys they made.
+    func canRevokeKeys(ofAll kind: SignInKind) -> Bool {
+        signIns.filter { $0.kind == kind }.allSatisfy(canRevokeKeys(of:))
+    }
+
+    /// The keys an app or a key made, and the keys those keys made, which stay when it ends unless the owner revokes
+    /// them too.
     func keysMade(by signIn: SignIn) -> Int { keysMade(bySignIn: signIn.id) }
 
-    /// The keys the sign-in `id` made, such as an app's, whose sign-in is its grant.
+    /// The keys the sign-in `id` made and the keys those keys made, such as an app's, whose sign-in is its grant.
     func keysMade(bySignIn id: String) -> Int { signIns.count { $0.kind == .key && $0.mintedBy == id } }
 
     // MARK: Profile
@@ -341,7 +358,7 @@ final class AccountModel: OwnerDraftHolding {
     ///
     /// An app's own keys and data are kept unless the owner chose otherwise.
     func end(_ signIn: SignIn, revokingKeys: Bool = false) async {
-        guard canEnd(signIn) else { return }
+        guard canEnd(signIn), !revokingKeys || canRevokeKeys(of: signIn) else { return }
         clearProblem()
         let id = signIn.id
         let instance = context.instanceID
@@ -360,7 +377,7 @@ final class AccountModel: OwnerDraftHolding {
 
     /// Ends every sign-in of a kind but this app's own and the ones named, such as every browser but this one.
     func endAll(of kind: SignInKind, keeping kept: Set<String> = [], revokingKeys: Bool = false) async {
-        guard canEndAll(of: kind) else { return }
+        guard canEndAll(of: kind), !revokingKeys || canRevokeKeys(ofAll: kind) else { return }
         clearProblem()
         let instance = context.instanceID
         let keeping = kept.union([ownSignInID].compactMap(\.self))

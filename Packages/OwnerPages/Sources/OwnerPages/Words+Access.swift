@@ -107,8 +107,8 @@ extension Words {
         words(
             "signIns.keysMade",
             """
-            The \(count) keys it made keep working unless you revoke them. \
-            Revoking them also revokes any keys they made. An owner’s key keeps working.
+            The \(count) keys it made, counting the keys those keys made, keep working unless you revoke them. \
+            Keys you made as the owner keep working.
             """)
     }
 
@@ -125,8 +125,8 @@ extension Words {
         words(
             "apps.revokeKeysDetail",
             """
-            It made \(count) keys. They keep working unless you revoke them. \
-            Revoking them also revokes any keys they made. An owner’s key keeps working.
+            It made \(count) keys, counting the keys those keys made. They keep working unless you revoke them. \
+            Keys you made as the owner keep working.
             """)
     }
 

@@ -59,7 +59,7 @@ final class OwnerModels {
         overview = OverviewModel(context: context, dismissals: dismissals)
         keys = KeysModel(context: context)
         account = AccountModel(context: context, keys: keys)
-        apps = AppsModel(context: context)
+        apps = AppsModel(context: context, account: account)
         sources = SourcesModel(context: context)
         webhooks = WebhooksModel(context: context)
         types = TypesModel(

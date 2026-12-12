@@ -144,9 +144,11 @@ struct AppsPage: View {
             .ownerWriteControl(needs: .schemaWrite)
         if !apps.isOwn(grant) {
             Divider()
-            Button(Words.actionGiveLessMenu.string) { sheet = .lessAccess(grant) }
-                .disabled(grant.scopes.count < 2)
-                .ownerWriteControl(needs: .grantsManage)
+            if !apps.madeOwnKey(grant) {
+                Button(Words.actionGiveLessMenu.string) { sheet = .lessAccess(grant) }
+                    .disabled(grant.scopes.count < 2)
+                    .ownerWriteControl(needs: .grantsManage)
+            }
             Button(Words.appsDisconnectMenu.string) { sheet = .disconnect(grant) }
                 .ownerWriteControl(needs: .grantsManage)
         }

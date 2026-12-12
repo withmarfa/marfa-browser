@@ -55,6 +55,7 @@ struct LiveAccessTests {
         #expect(!before.contains(made.id))
         #expect(made.label == "329 live test")
         #expect(made.edgePermissions["*"] == .read)
+        #expect(made.oauthClientID == nil, "A key made on the Keys page is the owner's")
 
         // As Give Less Access sends it.
         var narrowing = KeyNarrowing(key: made)
@@ -67,7 +68,7 @@ struct LiveAccessTests {
         #expect(narrowed.map { KeyNarrowing.most($0.edgePermissions) } == AccessLevel.none)
         #expect(narrowed?.typePermissions == made.typePermissions)
         #expect(narrowed?.metadataPermissions == made.metadataPermissions)
-        #expect(made.metadataPermissions.values.allSatisfy { $0 == .none }, "Items access registers no types")
+        #expect(made.metadataPermissions.isEmpty, "Items access registers no types")
 
         await keys.revoke(narrowed ?? made)
         #expect(keys.problem == nil)

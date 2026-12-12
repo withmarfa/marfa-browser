@@ -84,6 +84,7 @@ struct KeysPage: View {
             rows: keys.keys, selection: $selection, actionsWidth: PartSize.tableMore, showsActionsAlways: true,
             nameMinimum: PartSize.shortNameMinimum,
             title: { Text(verbatim: $0.label) },
+            note: { keys.isOwn($0) ? Text(Words.signInsThisApp.string) : nil },
             detail: { key in
                 guard keys.problemRow == key.id, let problem = keys.problem else { return nil }
                 return Text(verbatim: problem.message(keepingDraft: false)).foregroundStyle(DesignColor.needsYou)
@@ -106,16 +107,21 @@ struct KeysPage: View {
 
     @ViewBuilder private func menu(for key: APIKey) -> some View {
         let keys = surface.models.keys
-        Button(Words.actionGiveLessMenu.string) { sheet = .lessAccess(key) }
-            .disabled(!keys.canRevoke)
-            .ownerWriteControl(needs: keys.writeNeeds)
+        // This app's own key is never revoked or narrowed from here, which would end the app's access.
+        if !keys.isOwn(key) {
+            Button(Words.actionGiveLessMenu.string) { sheet = .lessAccess(key) }
+                .disabled(!keys.canChange(key))
+                .ownerWriteControl(needs: keys.writeNeeds)
+        }
         Button(Words.keysChangeExpiryMenu.string) { sheet = .expiry(key) }
             .disabled(!keys.canRevoke)
             .ownerWriteControl(needs: keys.writeNeeds)
-        Divider()
-        Button(Words.actionRevokeMenu.string, role: .destructive) { revoking = key }
-            .disabled(!keys.canRevoke)
-            .ownerWriteControl(needs: keys.writeNeeds)
+        if !keys.isOwn(key) {
+            Divider()
+            Button(Words.actionRevokeMenu.string, role: .destructive) { revoking = key }
+                .disabled(!keys.canChange(key))
+                .ownerWriteControl(needs: keys.writeNeeds)
+        }
     }
 
     /// The owner, or the app that made the key, by its name where the apps have been read.

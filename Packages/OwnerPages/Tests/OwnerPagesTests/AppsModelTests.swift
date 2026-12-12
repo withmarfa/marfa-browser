@@ -27,7 +27,8 @@ struct AppsModelTests {
             }
         }
         defer { scripted.stop() }
-        let apps = AppsModel(context: OwnerContext(server: try scripted.server(), grants: FixedGrants.everything))
+        let apps = AppsModel(
+            context: OwnerContext(server: try scripted.server(), grants: FixedGrants.everything, clientID: "browser"))
         await apps.reload()
         let grant = try #require(apps.grants.first)
 

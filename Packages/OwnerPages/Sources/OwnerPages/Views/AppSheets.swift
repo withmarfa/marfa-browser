@@ -200,11 +200,13 @@ struct DisconnectSheet: View {
             message: Text(Words.appsDisconnectMessage.string)
         ) {
             SurfaceGroup {
-                SurfaceRow(Text(Words.appsRevokeKeys.string), detail: keysDetail(keys)) {
-                    Toggle(isOn: $revokingKeys) { EmptyView() }
-                        .labelsHidden()
-                        .accessibilityLabel(Text(Words.appsRevokeKeys.string))
-                        .disabled(account.canManageSignIns && keys == 0)
+                if apps.canRevokeKeys(of: grant) {
+                    SurfaceRow(Text(Words.appsRevokeKeys.string), detail: keysDetail(keys)) {
+                        Toggle(isOn: $revokingKeys) { EmptyView() }
+                            .labelsHidden()
+                            .accessibilityLabel(Text(Words.appsRevokeKeys.string))
+                            .disabled(account.canManageSignIns && keys == 0)
+                    }
                 }
                 SurfaceRow(Text(Words.appsDeleteOwnData.string), detail: dataDetail(items, hasData, overCap)) {
                     Toggle(isOn: $removingData) { EmptyView() }
@@ -241,12 +243,9 @@ struct DisconnectSheet: View {
     }
 
     private func disconnect() {
-        let revokingKeys = revokingKeys
+        let revokingKeys = revokingKeys && apps.canRevokeKeys(of: grant)
         let removingData = removingData
         dismiss()
-        Task {
-            let disconnected = await apps.disconnect(grant, revokingKeys: revokingKeys, removingData: removingData)
-            if disconnected, revokingKeys { await account.keysWereRevoked() }
-        }
+        Task { await apps.disconnect(grant, revokingKeys: revokingKeys, removingData: removingData) }
     }
 }

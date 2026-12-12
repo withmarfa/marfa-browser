@@ -151,7 +151,7 @@ struct SignInsPage: View {
         } label: {
             Text(Words.actionEnd.string)
         }
-        if account.keysMade(by: signIn) > 0 {
+        if account.keysMade(by: signIn) > 0, account.canRevokeKeys(of: signIn) {
             Button(role: .destructive) {
                 Task { await account.end(signIn, revokingKeys: true) }
             } label: {
@@ -185,7 +185,9 @@ struct SignInsPage: View {
         } label: {
             Text(Words.signInsEndAll.string)
         }
-        if group.rows.contains(where: { account.canEnd($0) && account.keysMade(by: $0) > 0 }) {
+        if group.rows.contains(where: { account.canEnd($0) && account.keysMade(by: $0) > 0 }),
+            group.kinds.allSatisfy({ account.canRevokeKeys(ofAll: $0) })
+        {
             Button(role: .destructive) {
                 Task { await endAll(group, revokingKeys: true) }
             } label: {

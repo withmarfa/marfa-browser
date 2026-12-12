@@ -320,7 +320,8 @@ struct AccessPagesTests {
                 : .ok(keyJSON(id: "k-1"))
         }
         defer { scripted.stop() }
-        let keys = KeysModel(context: OwnerContext(server: try scripted.server(), grants: FixedGrants.everything))
+        let keys = KeysModel(
+            context: OwnerContext(server: try scripted.server(), grants: FixedGrants.everything, clientID: "browser"))
         keys.choices.label = "Reader"
         keys.choices.items = .none
         _ = try #require(await keys.create())
@@ -336,7 +337,7 @@ struct AccessPagesTests {
         await keys.narrow(key, permissions: narrowing.permissions, reach: narrowing.reach)
         let narrowed = try #require(scripted.writes.last?.json)
         #expect(narrowed["type_permissions"] as? [String: String] == ["*": "none"])
-        #expect(narrowed["metadata_permissions"] as? [String: String] == ["*": "read"])
+        #expect(narrowed["metadata_permissions"] == nil, "Metadata the sheet does not change stays as stored")
         #expect(narrowed["edge_permissions"] as? [String: String] == [:])
     }
 

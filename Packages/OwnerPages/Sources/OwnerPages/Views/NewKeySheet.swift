@@ -84,6 +84,9 @@ struct NewKeySheet: View {
                     }
                 }
             }
+            if keys.ownerKeyRefused {
+                RowDetail(Text(Words.keysOwnerKeyNeedsManage.string), tone: .needsYou)
+            }
             if keys.problemRow == nil, let problem = keys.problem {
                 RowDetail(Text(verbatim: problem.message(keepingDraft: true)), tone: .needsYou)
             }

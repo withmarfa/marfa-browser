@@ -24,12 +24,19 @@ final class AppsModel {
     private(set) var removalRow: String?
     private(set) var vendorsStillInUse: [VendorStillInUse] = []
 
+    /// The key this app reaches the Marfa with, where it signs in with a key; `nil` for an app's sign-in, and while it
+    /// cannot be read.
+    private(set) var ownKey: APIKey?
+
     private let context: OwnerContext
+    /// The sign-ins and keys, read again when a change to an app ends keys it made.
+    private let account: AccountModel?
     private var dataGeneration = 0
     private var loadingMoreData = false
 
-    init(context: OwnerContext) {
+    init(context: OwnerContext, account: AccountModel? = nil) {
         self.context = context
+        self.account = account
     }
 
     var allowance: OwnerAllowance { context.allowance(of: .grantsManage) }
@@ -37,6 +44,23 @@ final class AppsModel {
 
     /// Whether `grant` is the one this app reaches the Marfa with, which the app neither narrows nor disconnects.
     func isOwn(_ grant: AppGrant) -> Bool { grant.clientID == context.clientID }
+
+    /// Whether `grant` is the app that made the key this app reaches the Marfa with, so narrowing it or revoking its keys
+    /// would end that key.
+    ///
+    /// The key names its app in `oauthClientID`, as its sign-in names the app's grant in `mintedBy`. While the app signs
+    /// in with a key it cannot read, every app counts.
+    func madeOwnKey(_ grant: AppGrant) -> Bool {
+        guard context.clientID == nil else { return false }
+        guard let ownKey else { return true }
+        return ownKey.oauthClientID == grant.clientID
+    }
+
+    /// Whether the owner may give `grant` less access from here.
+    func canNarrow(_ grant: AppGrant) -> Bool { canManage && !isOwn(grant) && !madeOwnKey(grant) }
+
+    /// Whether disconnecting `grant` may also revoke the keys it made.
+    func canRevokeKeys(of grant: AppGrant) -> Bool { !madeOwnKey(grant) }
 
     func reload() async {
         guard canManage else { return }
@@ -49,7 +73,18 @@ final class AppsModel {
             load = .failed(failure)
             return
         }
+        await readOwnKey()
         await readItemCounts()
+    }
+
+    private func readOwnKey() async {
+        guard context.clientID == nil else {
+            ownKey = nil
+            return
+        }
+        if case .success(let key) = await context.call({ server throws(MarfaError) in try await server.currentKey() }) {
+            ownKey = key
+        }
     }
 
     private func readItemCounts() async {
@@ -79,16 +114,19 @@ final class AppsModel {
     /// Lowers what an app reaches.
     ///
     /// The scopes the owner saw are sent too, so a change made elsewhere meanwhile is refused and shown, not overwritten:
-    /// the page reads the apps again, and the owner's next try starts from what the app holds now.
+    /// the page reads the apps again, and the owner's next try starts from what the app holds now. The Marfa ends the keys
+    /// the app made beyond its new access, so the sign-ins and keys are read again too.
     func narrow(_ grant: AppGrant, to scopes: [String]) async {
-        guard canManage, !isOwn(grant) else { return }
+        guard canNarrow(grant) else { return }
         problem = nil
         problemRow = nil
         let seen = grant.scopes
         switch await context.call({ server throws(MarfaError) in
             try await server.narrow(grant: grant.id, to: scopes, expecting: seen)
         }) {
-        case .success: await reload()
+        case .success:
+            await reload()
+            await account?.keysWereRevoked()
         case .failure(let failure):
             problem = failure
             problemRow = grant.id
@@ -117,10 +155,12 @@ final class AppsModel {
     /// Disconnects an app: its sign-in and consent end at once.
     ///
     /// The keys it made stay unless `revokingKeys`, and its own data stays unless `removingData`. Anything it added
-    /// outside its own data always stays.
+    /// outside its own data always stays. Revoked keys leave the sign-ins and keys, which are read again.
     @discardableResult
     func disconnect(_ grant: AppGrant, revokingKeys: Bool, removingData: Bool) async -> Bool {
-        guard canManage, !isOwn(grant), !removingData || removeDataAllowance.isAllowed else { return false }
+        guard canManage, !isOwn(grant), !revokingKeys || canRevokeKeys(of: grant),
+            !removingData || removeDataAllowance.isAllowed
+        else { return false }
         problem = nil
         problemRow = nil
         let data: AppDataOnDisconnect = removingData ? .remove(.ownerConfirmed) : .keep
@@ -130,6 +170,7 @@ final class AppsModel {
         case .success(let ending):
             grants.removeAll { $0.id == grant.id }
             vendorsStillInUse = ending.vendorsStillInUse
+            if revokingKeys { await account?.keysWereRevoked() }
             return true
         case .failure(let failure):
             if failure.isGone { grants.removeAll { $0.id == grant.id } }
