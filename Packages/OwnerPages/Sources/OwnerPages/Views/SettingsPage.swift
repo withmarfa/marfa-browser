@@ -5,7 +5,7 @@ import SwiftUI
 
 /// The Marfa's own settings: grouped, searchable and each with a typed control.
 ///
-/// A change the Marfa refuses returns with its reason under the row.
+/// A change the Marfa refuses returns with its reason under the row, and the text the owner typed stays in the field.
 struct SettingsPage: View {
     let surface: OwnerSurface
     @State private var query = ""
@@ -74,11 +74,13 @@ struct SettingsPage: View {
 }
 
 /// One setting: its label (the server's own words, with its key in a tip), its control, and any refusal under it.
+///
+/// A field shows what the owner typed, held by the model, and otherwise what the Marfa holds, so a value that arrives
+/// after the page does is shown at once. What is typed is sent on Return or when the field loses focus.
 private struct SettingRow: View {
     let settings: SettingsModel
     let entry: SettingEntry
-    @State private var refused: String?
-    @State private var draft = ""
+    @FocusState private var focused: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.step4) {
@@ -86,13 +88,12 @@ private struct SettingRow: View {
                 control
             }
             .help(Text(verbatim: entry.key))
-            if let refused {
-                Text(verbatim: refused)
+            if let refusal = settings.refusals[entry.key] {
+                Text(verbatim: refusal.message(keepingDraft: settings.drafts[entry.key] != nil))
                     .textStyle(.callout)
                     .foregroundStyle(DesignColor.needsYou)
             }
         }
-        .onAppear(perform: showCurrent)
     }
 
     @ViewBuilder private var control: some View {
@@ -101,18 +102,24 @@ private struct SettingRow: View {
             Toggle(
                 isOn: Binding(
                     get: { settings.value(key) ?? false },
-                    set: { value in commit { await settings.set(key, to: value) } })
+                    set: { value in
+                        Task { await settings.setSwitch(key, to: value) }
+                    })
             ) {
                 EmptyView()
             }
             .labelsHidden()
+            .accessibilityLabel(Text(verbatim: entry.description))
             .ownerWriteControl(needs: .configManage)
-        case .int(let key):
+        case .int:
             HStack(spacing: Spacing.step8) {
-                TextField("", text: $draft)
+                TextField(settings.heldText(entry.key), text: draftText)
                     .textFieldStyle(.roundedBorder)
                     .frame(width: ControlWidth.text)
-                    .onSubmit { sendNumber(key) }
+                    .focused($focused)
+                    .onSubmit(send)
+                    .onChange(of: focused) { _, now in if !now { send() } }
+                    .accessibilityLabel(Text(verbatim: entry.description))
                     .ownerWriteControl(needs: .configManage)
                 if let unit = SettingKeys.unit(for: entry.key) {
                     Text(verbatim: Self.word(for: unit))
@@ -124,21 +131,23 @@ private struct SettingRow: View {
                 Text(verbatim: settings.isSet(key) ? Words.settingsSecretSet.string : Words.settingsSecretNotSet.string)
                     .foregroundStyle(DesignColor.textSecondary)
                 // A secret is never read back: the field takes a new one, and clears as soon as it is sent.
-                SecureField("", text: $draft)
+                SecureField("", text: draftText)
                     .textFieldStyle(.roundedBorder)
                     .frame(width: ControlWidth.text)
-                    .onSubmit {
-                        let value = draft
-                        draft = ""
-                        commit { await settings.set(key, to: value) }
-                    }
+                    .focused($focused)
+                    .onSubmit(send)
+                    .onChange(of: focused) { _, now in if !now { send() } }
+                    .accessibilityLabel(Text(verbatim: entry.description))
                     .ownerWriteControl(needs: .configManage)
             }
-        case .string(let key):
-            TextField("", text: $draft)
+        case .string:
+            TextField(settings.heldText(entry.key), text: draftText)
                 .textFieldStyle(.roundedBorder)
                 .frame(width: ControlWidth.text)
-                .onSubmit { commit { await settings.set(key, to: draft) } }
+                .focused($focused)
+                .onSubmit(send)
+                .onChange(of: focused) { _, now in if !now { send() } }
+                .accessibilityLabel(Text(verbatim: entry.description))
                 .ownerWriteControl(needs: .configManage)
         case .readOnly:
             Text(verbatim: Self.readOnlyText(entry.value))
@@ -146,31 +155,20 @@ private struct SettingRow: View {
         }
     }
 
-    private func showCurrent() {
-        switch SettingKeys.control(for: entry.key) {
-        case .int(let key): draft = settings.value(key).map(String.init) ?? ""
-        case .string(let key) where !key.isSecret: draft = settings.value(key) ?? ""
-        default: break
-        }
+    /// The text the field shows, held by the model, so a value that arrives later is shown in a field not yet typed in.
+    private var draftText: Binding<String> {
+        let name = entry.key
+        return Binding(
+            get: { settings.shownText(name) },
+            set: { settings.typeDraft($0, for: name) })
     }
 
-    private func sendNumber(_ key: ConfigKey<Int>) {
-        guard let number = Int(draft.trimmingCharacters(in: .whitespaces)) else {
-            refused = Words.settingsNotNumber.string
-            return
-        }
-        commit { await settings.change { $0.set(key, to: number) } }
-    }
-
-    /// Runs a change, then shows the Marfa's reason under the row if it refused, and clears it if it took the change.
-    private func commit(_ change: @escaping @MainActor () async -> Bool) {
-        Task { @MainActor in
-            if await change() {
-                refused = nil
-            } else {
-                refused = settings.problem.map { $0.message(keepingDraft: false) }
-            }
-        }
+    /// Sends what the owner typed for this setting.
+    ///
+    /// The model keeps the text if the Marfa refuses.
+    private func send() {
+        let name = entry.key
+        Task { await settings.sendDraft(name) }
     }
 
     static func word(for unit: SettingUnit) -> String {
