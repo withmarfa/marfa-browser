@@ -110,7 +110,7 @@ struct YouPage: View {
                 } label: {
                     Text(Words.actionChange.string)
                 }
-                .ownerWriteControl()
+                .ownerWriteControl(needs: .signInsManage)
             }
         }
     }
@@ -215,7 +215,7 @@ private struct PasswordSheet: View {
             CommandButton(.main, action: change) { Text(Words.youChangePassword.string) }
                 .keyboardShortcut(account.canChangePassword ? .defaultAction : nil)
                 .disabled(!account.canChangePassword || sending)
-                .ownerWriteControl()
+                .ownerWriteControl(needs: .signInsManage)
         }
         .onAppear { focused = true }
         .onDisappear(perform: clear)
