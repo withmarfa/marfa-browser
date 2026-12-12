@@ -7,6 +7,9 @@ import Testing
 
 @testable import MarfaConnection
 
+private let caughtUp = Date(timeIntervalSince1970: 1_000)
+private let copyExpired = MarfaError.copyExpired(reason: "instance_changed", message: "expired", server: nil)
+
 @MainActor
 struct MarfaAccountTests {
     private static let address = URL(string: "https://mira.marfa.example")!
@@ -199,7 +202,8 @@ struct MarfaAccountTests {
 
     @Test(arguments: [
         (CopyConnection.following, AccountReach.reachable),
-        (.needsHydration(nil), .reachable),
+        (.needsHydration(nil), .connecting),
+        (.needsHydration(copyExpired), .reachable),
         (.connecting, .connecting),
         (.local, .unreachable),
         (.offline(MarfaError.closed(message: "gone")), .unreachable),
@@ -209,6 +213,22 @@ struct MarfaAccountTests {
     ])
     func eachSyncStateIsAReach(connection: CopyConnection, reach: AccountReach) {
         #expect(MarfaAccount.reach(connection) == reach)
+    }
+
+    /// The pages and the account read one mapping: each copy state gives one owner connection, and the reach follows it.
+    @Test(arguments: [
+        (CopyConnection.following, OwnerConnection.connected),
+        (.needsHydration(nil), .opening),
+        (.connecting, .opening),
+        (.needsHydration(copyExpired), .connected),
+        (.local, .notAnswering(lastAnswered: caughtUp)),
+        (.offline(MarfaError.closed(message: "gone")), .notAnswering(lastAnswered: caughtUp)),
+        (.stopped(MarfaError.closed(message: "gone")), .notAnswering(lastAnswered: caughtUp)),
+        (.keyRefused(MarfaError.closed(message: "gone")), .signedOut),
+        (.closed, .notConnected),
+    ])
+    func eachSyncStateIsOneOwnerConnection(connection: CopyConnection, owner: OwnerConnection) {
+        #expect(MarfaAccount.ownerConnection(connection, lastCaughtUp: caughtUp) == owner)
     }
 
     private func cache(held: UInt64?, attachments: UInt64?, partial: UInt64 = 0) -> FileCache {
