@@ -506,13 +506,13 @@ struct PluginPage: View {
         .fillingTrailing()
     }
 
-    /// "Copies of pages" from `copies_of_pages`: the kind's name as words, first letter capitalised.
     /// What removing or updating a plugin writes: its bundle needs `schema.write`, and its connector registration
     /// `connectors.manage` as well.
     static func pluginWriteNeeds(_ plugin: Plugin) -> [InstancePermission] {
         plugin.connector == nil ? [.schemaWrite] : [.schemaWrite, .connectorsManage]
     }
 
+    /// "Copies of pages" from `copies_of_pages`: the kind's name as words, first letter capitalised.
     static func kindTitle(_ kind: String) -> String {
         let words = kind.replacing("_", with: " ").replacing("-", with: " ")
         return words.prefix(1).uppercased() + words.dropFirst()
