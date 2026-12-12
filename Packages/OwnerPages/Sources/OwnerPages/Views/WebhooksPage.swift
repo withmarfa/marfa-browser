@@ -47,10 +47,10 @@ struct WebhooksPage: View {
             }
         }
         .sheet(isPresented: $isMaking) {
-            WebhookSheet(surface: surface, mode: .new, isPresented: $isMaking) { secret in shownSecret = secret }
+            WebhookSheet(surface: surface, mode: .new, isPresented: $isMaking)
         }
         .sheet(isPresented: $isEditing) {
-            WebhookSheet(surface: surface, mode: .edit, isPresented: $isEditing) { _ in }
+            WebhookSheet(surface: surface, mode: .edit, isPresented: $isEditing)
         }
         .sheet(item: $shownSecret) { secret in
             WebhookSecretSheet(secret: secret) { shownSecret = nil }

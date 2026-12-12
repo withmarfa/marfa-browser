@@ -7,22 +7,30 @@ import SwiftUI
 /// The sheet that makes a webhook, or changes one the app made.
 ///
 /// What the owner types is the model's draft, which the app saves or reports before it quits, so Cancel closes the sheet
-/// and keeps nothing only for a new webhook. The sheet reads its own access: it is presented outside the page's
-/// environment.
+/// and keeps nothing only for a new webhook. Once a new webhook is made, the same sheet shows its secret until Done. The
+/// sheet reads its own access: it is presented outside the page's environment.
 struct WebhookSheet: View {
     enum Mode { case new, edit }
 
     let surface: OwnerSurface
     let mode: Mode
     @Binding var isPresented: Bool
-    /// What the page does with a new webhook's secret: shows it once.
-    let made: (ShownWebhookSecret) -> Void
     @State private var failure: String?
     @State private var isSending = false
+    /// The new webhook's secret, shown in place of the form; the sheet keeps it only while it is open.
+    @State private var secret: ShownWebhookSecret?
 
     var body: some View {
+        if let secret {
+            WebhookSecretSheet(secret: secret) { isPresented = false }
+        } else {
+            form
+        }
+    }
+
+    private var form: some View {
         let webhooks = surface.models.webhooks
-        SheetForm(
+        return SheetForm(
             Text(mode == .new ? Words.webhooksNew.string : Words.webhookEditTitle.string),
             message: mode == .new ? Text(Words.webhookNewMessage.string) : nil
         ) {
@@ -140,21 +148,10 @@ struct WebhookSheet: View {
         failure = nil
         Task {
             defer { isSending = false }
-            switch mode {
-            case .new:
-                guard let secret = await webhooks.make() else {
-                    failure = webhooks.problem?.message
-                    return
-                }
-                isPresented = false
-                made(secret)
-            case .edit:
-                if let problem = await webhooks.saveEdit() {
-                    // A conflict has its own row with the choices.
-                    failure = webhooks.conflict == nil ? problem.message : nil
-                    return
-                }
-                isPresented = false
+            switch await webhooks.send(mode) {
+            case .stay(let reason): failure = reason
+            case .showSecret(let made): secret = made
+            case .close: isPresented = false
             }
         }
     }

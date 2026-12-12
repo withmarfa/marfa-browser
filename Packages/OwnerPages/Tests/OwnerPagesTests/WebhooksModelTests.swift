@@ -149,6 +149,69 @@ struct WebhooksModelTests {
         #expect(!"\(webhooks.webhooks)".contains(secret))
     }
 
+    @Test func theSheetTurnsIntoTheNewSecretAndStaysOnTheFormWhenRefused() async throws {
+        let refuse = Mutex(true)
+        let scripted = try await ScriptedMarfa.start { request in
+            guard request.method == "POST" else { return .ok("{\"data\":[]}") }
+            if refuse.withLock({ $0 }) { return .refusal(400, "private_address_refused", "no") }
+            return .ok(String(webhookJSON().dropLast()) + ",\"secret\":\"whsec-SHEET\"}")
+        }
+        defer { scripted.stop() }
+        let webhooks = try model(scripted)
+        webhooks.newDraft.url = "https://example.com/hook"
+        webhooks.newDraft.events = [.itemCreated]
+
+        guard case .stay(let reason) = await webhooks.send(.new) else {
+            Issue.record("A refused webhook must keep the form.")
+            return
+        }
+        #expect(reason?.isEmpty == false)
+        #expect(webhooks.newDraft.url == "https://example.com/hook")
+
+        refuse.withLock { $0 = false }
+        guard case .showSecret(let secret) = await webhooks.send(.new) else {
+            Issue.record("A made webhook must show its secret in the sheet, not close it.")
+            return
+        }
+        #expect(secret.value == "whsec-SHEET")
+        #expect(webhooks.newDraft.isEmpty)
+    }
+
+    @Test func aSavedChangeClosesTheSheetAndAConflictKeepsItWithItsOwnRow() async throws {
+        let conflicts = Mutex(true)
+        let scripted = try await ScriptedMarfa.start { request in
+            switch (request.method, request.path) {
+            case ("GET", "/webhooks"): return .ok("{\"data\":[\(webhookJSON(version: 3))]}")
+            case ("GET", "/webhooks/wh-1"): return .ok(webhookJSON(version: 4))
+            case ("PATCH", "/webhooks/wh-1"):
+                if conflicts.withLock({ $0 }) {
+                    return .refusal(409, "version_conflict", "changed", details: "{\"version\":4}")
+                }
+                return .ok(webhookJSON(version: 5))
+            default: return .refusal(404, "not_found")
+            }
+        }
+        defer { scripted.stop() }
+        let webhooks = try model(scripted)
+        await webhooks.reload()
+        webhooks.beginEditing(try #require(webhooks.webhooks.first))
+        webhooks.draft.url = "https://example.com/mine"
+
+        guard case .stay(let reason) = await webhooks.send(.edit) else {
+            Issue.record("A conflict must keep the sheet open.")
+            return
+        }
+        #expect(reason == nil)
+        #expect(webhooks.conflict != nil)
+
+        webhooks.keepMine()
+        conflicts.withLock { $0 = false }
+        guard case .close = await webhooks.send(.edit) else {
+            Issue.record("A saved change must close the sheet.")
+            return
+        }
+    }
+
     @Test func whatTheOwnerTypesWhileAWebhookIsMadeStays() async throws {
         let gate = BlockingGate()
         let scripted = try await ScriptedMarfa.start { request in

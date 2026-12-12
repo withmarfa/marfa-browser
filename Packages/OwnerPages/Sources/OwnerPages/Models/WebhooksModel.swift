@@ -15,6 +15,15 @@ struct ShownWebhookSecret: Sendable, CustomStringConvertible, CustomDebugStringC
     var customMirror: Mirror { Mirror(self, children: ["webhookID": webhookID]) }
 }
 
+/// What the webhook sheet does after Create or Save.
+enum WebhookSheetStep {
+    /// The sheet keeps the form, with why it was not sent, or nothing to say where the form shows it.
+    case stay(String?)
+    /// The sheet becomes the new webhook's secret, which closes only by Done.
+    case showSecret(ShownWebhookSecret)
+    case close
+}
+
 /// What the owner typed for a webhook and has not saved: a new one, or a change to one the app made.
 struct WebhookDraft: Hashable, Sendable {
     var url = ""
@@ -163,6 +172,19 @@ final class WebhooksModel: OwnerDraftHolding {
             problem = failure
             await context.askForMore(failure)
             return nil
+        }
+    }
+
+    /// Sends what the webhook sheet holds, and answers what the sheet does next.
+    func send(_ mode: WebhookSheet.Mode) async -> WebhookSheetStep {
+        switch mode {
+        case .new:
+            guard let secret = await make() else { return .stay(problem?.message) }
+            return .showSecret(secret)
+        case .edit:
+            guard await saveEdit() != nil else { return .close }
+            // A conflict has its own row with the choices.
+            return .stay(conflict == nil ? problem?.message : nil)
         }
     }
 

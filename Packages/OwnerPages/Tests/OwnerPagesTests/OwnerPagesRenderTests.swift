@@ -483,7 +483,7 @@ private let renderRestoreReport =
 
         let sheet = NSSize(width: 520, height: 560)
         try draw(
-            AnyView(WebhookSheet(surface: live, mode: .new, isPresented: .constant(true), made: { _ in })),
+            AnyView(WebhookSheet(surface: live, mode: .new, isPresented: .constant(true))),
             "Y-New-Webhook-Sheet", folder, name, colorScheme, size: sheet)
         let secret = ShownWebhookSecret(webhookID: "wh-2", value: "whsec_3f9a1c07e2b84d5f96a0c1e7b2d48f6a")
         try draw(
