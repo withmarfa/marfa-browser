@@ -95,12 +95,9 @@ struct TagsPage: View {
                 .foregroundStyle(DesignColor.textSecondary)
         }
         if opens {
-            Button {
+            NavRow(Text(verbatim: tag.name), count: tag.count, lead: .tag) {
                 surface.navigation.go(to: .tag(tag.name))
-            } label: {
-                row.contentShape(.rect)
             }
-            .buttonStyle(.plain)
         } else {
             row
         }
