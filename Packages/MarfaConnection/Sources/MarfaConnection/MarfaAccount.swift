@@ -165,17 +165,17 @@ public final class MarfaAccount: AccountControl {
     /// Where the Your Marfa pages read the Marfa's answer from the copy's connection, which the Overview and the account
     /// both show.
     ///
-    /// A copy with no server to follow (`.local`, which includes a reader) has not shown that the Marfa answers, so it
-    /// is not answering. A copy that needs hydrating before the first fill has finished is still opening; one that
-    /// needs it after a fill failed for a reason other than the connection (such as an expired copy) has reached its
-    /// Marfa, so the Marfa answers.
+    /// The owner pages call the server directly and report their own failures, so a copy with no server to follow
+    /// (`.local`, which includes a reader) is connected too. A copy that needs hydrating before the first fill has
+    /// finished is still opening; one that needs it after a fill failed for a reason other than the connection (such as
+    /// an expired copy) has reached its Marfa, so the Marfa answers.
     public static func ownerConnection(_ connection: CopyConnection, lastCaughtUp: Date?) -> OwnerConnection {
         switch connection {
-        case .following: .connected
+        case .following, .local: .connected
         case .connecting, .needsHydration(nil): .opening
         case .needsHydration: .connected
         case .keyRefused: .signedOut
-        case .local, .offline, .stopped: .notAnswering(lastAnswered: lastCaughtUp)
+        case .offline, .stopped: .notAnswering(lastAnswered: lastCaughtUp)
         case .closed: .notConnected
         }
     }
