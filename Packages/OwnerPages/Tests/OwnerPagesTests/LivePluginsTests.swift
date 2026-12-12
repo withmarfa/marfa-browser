@@ -5,27 +5,6 @@ import Testing
 
 @testable import OwnerPages
 
-/// A test Marfa named by the environment, with a key that holds every owner permission.
-private struct LiveMarfa {
-    let url: URL
-    let key: String
-    /// Whether the environment allows a plugin to be installed and removed: it repeats the Marfa's address.
-    let allowsWrites: Bool
-
-    init?() {
-        let environment = ProcessInfo.processInfo.environment
-        guard let address = environment["MARFA_API_URL"], let url = URL(string: address),
-            let key = environment["MARFA_API_KEY"], !key.isEmpty
-        else { return nil }
-        self.url = url
-        self.key = key
-        allowsWrites = environment["MARFA_LIVE_DELETES"] == address
-    }
-
-    static var isConfigured: Bool { LiveMarfa() != nil }
-    static var allowsWrites: Bool { LiveMarfa()?.allowsWrites ?? false }
-}
-
 /// The Plugins page's model against a test Marfa and the published plugin list.
 ///
 /// They run only when `MARFA_API_URL` and `MARFA_API_KEY` name a test instance. Installing and removing a plugin also

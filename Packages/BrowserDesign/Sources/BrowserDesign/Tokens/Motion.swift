@@ -19,6 +19,9 @@ public enum Motion {
         reduceMotion ? nil : animation
     }
 
+    /// How long a button shows that it did its work, such as Copied after Copy, before it reads as it did.
+    public static let doneHold: Duration = .seconds(2)
+
     /// How long a part used all day, such as the palette or Quick Add, takes to fade in or out, with no movement.
     public static let fadeDuration: TimeInterval = 0.12
 

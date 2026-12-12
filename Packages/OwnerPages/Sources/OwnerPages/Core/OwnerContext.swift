@@ -1,6 +1,8 @@
+import AuthenticationServices
 import BrowserCore
 import Foundation
 import Marfa
+import SwiftUI
 
 /// What a model of the owner's pages is lent: the Marfa to call, what the credential may do, and the way to ask the owner
 /// for more.
@@ -71,7 +73,7 @@ struct OwnerContext {
         self.confirm = confirm
     }
 
-    /// How recently the owner must have signed in for ``confirmItsYou(maxAgeSeconds:)`` to take their sign-in as it is.
+    /// How recently the owner must have signed in for ``confirmItsYou(using:maxAgeSeconds:)`` to take their sign-in as it is.
     ///
     /// The Marfa asks again once a sign-in is more than 900 seconds old, so a sign-in confirmed within this grace still
     /// has ten minutes or more to run, and the owner is not asked again within a few minutes.
@@ -85,13 +87,17 @@ struct OwnerContext {
     /// act whose write rests on what the page read, then reads, then writes. A sign-in younger than `maxAgeSeconds` is
     /// taken as it is, with no password or passkey asked. It answers why the owner did not confirm, or `nil` when they did.
     ///
-    /// The app builds its server with `Server.confirming(...)`; the Marfa then asks for the sign-in by itself on these
-    /// acts, and this is needed only where it could not. A server made from a key answers
-    /// ``OwnerFailure/appSignInRequired``, since a key has no sign-in to confirm.
-    func confirmItsYou(maxAgeSeconds: UInt64 = recentSignInGrace) async -> OwnerFailure? {
+    /// A page passes its `webAuthenticationSession`, which shows the sign-in over the page's window: the server the app
+    /// lends is not set up to confirm by itself. The confirmed sign-in is kept for the credential, so the page's next calls
+    /// send it. A server made from a key answers ``OwnerFailure/appSignInRequired``, since a key has no sign-in to confirm.
+    func confirmItsYou(
+        using session: WebAuthenticationSession? = nil, maxAgeSeconds: UInt64 = recentSignInGrace
+    ) async -> OwnerFailure? {
         do {
             if let confirm {
                 try await confirm(maxAgeSeconds)
+            } else if let session {
+                try await server.confirming(using: session).confirmSignIn(maxAgeSeconds: maxAgeSeconds)
             } else {
                 try await server.confirmSignIn(maxAgeSeconds: maxAgeSeconds)
             }

@@ -1,3 +1,4 @@
+import AppKit
 import BrowserCore
 import Foundation
 import Marfa
@@ -146,6 +147,69 @@ struct WebhooksModelTests {
         #expect(!held.contains(secret))
         await webhooks.reload()
         #expect(!"\(webhooks.webhooks)".contains(secret))
+    }
+
+    @Test func theSheetTurnsIntoTheNewSecretAndStaysOnTheFormWhenRefused() async throws {
+        let refuse = Mutex(true)
+        let scripted = try await ScriptedMarfa.start { request in
+            guard request.method == "POST" else { return .ok("{\"data\":[]}") }
+            if refuse.withLock({ $0 }) { return .refusal(400, "private_address_refused", "no") }
+            return .ok(String(webhookJSON().dropLast()) + ",\"secret\":\"whsec-SHEET\"}")
+        }
+        defer { scripted.stop() }
+        let webhooks = try model(scripted)
+        webhooks.newDraft.url = "https://example.com/hook"
+        webhooks.newDraft.events = [.itemCreated]
+
+        guard case .stay(let reason) = await webhooks.send(.new) else {
+            Issue.record("A refused webhook must keep the form.")
+            return
+        }
+        #expect(reason?.isEmpty == false)
+        #expect(webhooks.newDraft.url == "https://example.com/hook")
+
+        refuse.withLock { $0 = false }
+        guard case .showSecret(let secret) = await webhooks.send(.new) else {
+            Issue.record("A made webhook must show its secret in the sheet, not close it.")
+            return
+        }
+        #expect(secret.value == "whsec-SHEET")
+        #expect(webhooks.newDraft.isEmpty)
+    }
+
+    @Test func aSavedChangeClosesTheSheetAndAConflictKeepsItWithItsOwnRow() async throws {
+        let conflicts = Mutex(true)
+        let scripted = try await ScriptedMarfa.start { request in
+            switch (request.method, request.path) {
+            case ("GET", "/webhooks"): return .ok("{\"data\":[\(webhookJSON(version: 3))]}")
+            case ("GET", "/webhooks/wh-1"): return .ok(webhookJSON(version: 4))
+            case ("PATCH", "/webhooks/wh-1"):
+                if conflicts.withLock({ $0 }) {
+                    return .refusal(409, "version_conflict", "changed", details: "{\"version\":4}")
+                }
+                return .ok(webhookJSON(version: 5))
+            default: return .refusal(404, "not_found")
+            }
+        }
+        defer { scripted.stop() }
+        let webhooks = try model(scripted)
+        await webhooks.reload()
+        webhooks.beginEditing(try #require(webhooks.webhooks.first))
+        webhooks.draft.url = "https://example.com/mine"
+
+        guard case .stay(let reason) = await webhooks.send(.edit) else {
+            Issue.record("A conflict must keep the sheet open.")
+            return
+        }
+        #expect(reason == nil)
+        #expect(webhooks.conflict != nil)
+
+        webhooks.keepMine()
+        conflicts.withLock { $0 = false }
+        guard case .close = await webhooks.send(.edit) else {
+            Issue.record("A saved change must close the sheet.")
+            return
+        }
     }
 
     @Test func whatTheOwnerTypesWhileAWebhookIsMadeStays() async throws {
@@ -328,7 +392,8 @@ struct WebhooksModelTests {
 
         webhooks.beginEditing(try #require(byID["theirs"]))
         #expect(webhooks.editing == nil)
-        await webhooks.remove(try #require(byID["theirs"]))
+        #expect(!webhooks.canChange(try #require(byID["theirs"])))
+        #expect(await webhooks.replaceSecret(of: try #require(byID["theirs"])) == nil)
         #expect(scripted.writes.isEmpty)
 
         let signedWithAKey = try model(scripted, clientID: nil)
@@ -510,14 +575,187 @@ struct WebhooksModelTests {
     }
 }
 
+@Suite(.timeLimit(.minutes(1)))
+@MainActor
+struct WebhookActsTests {
+    @Test func deleteSendsTheDeleteForThatWebhookAndTakesItOffTheList() async throws {
+        let scripted = try await ScriptedMarfa.start { request in
+            switch (request.method, request.path) {
+            case ("GET", "/webhooks"): .ok("{\"data\":[\(webhookJSON())]}")
+            case ("DELETE", "/webhooks/wh-1"): .status(204, "")
+            default: .refusal(404, "not_found")
+            }
+        }
+        defer { scripted.stop() }
+        let webhooks = try model(scripted)
+        await webhooks.reload()
+        let webhook = try #require(webhooks.webhooks.first)
+
+        await webhooks.remove(webhook)
+
+        #expect(scripted.writes.map { "\($0.method) \($0.path)" } == ["DELETE /webhooks/wh-1"])
+        #expect(webhooks.webhooks.isEmpty)
+        #expect(webhooks.problem == nil)
+    }
+
+    @Test func theOwnerDeletesAnotherMakersWebhookButChangesNothingElseOfIt() async throws {
+        let scripted = try await ScriptedMarfa.start { request in
+            switch (request.method, request.path) {
+            case ("GET", "/webhooks"):
+                .ok("{\"data\":[\(webhookJSON(makerID: "client-2")),\(webhookJSON(id: "wh-2", makerKind: "key"))]}")
+            case ("DELETE", _): .status(204, "")
+            default: .refusal(403, "forbidden")
+            }
+        }
+        defer { scripted.stop() }
+        let webhooks = try model(scripted)
+        await webhooks.reload()
+        let theirs = try #require(webhooks.webhooks.first)
+        let aKeys = try #require(webhooks.webhooks.last)
+
+        await webhooks.setActive(theirs, to: false)
+        #expect(await webhooks.replaceSecret(of: theirs) == nil)
+        webhooks.beginEditing(theirs)
+        #expect(webhooks.editing == nil)
+        #expect(scripted.writes.isEmpty, "Only the maker changes a webhook, so nothing is sent.")
+
+        #expect(webhooks.canRemove(theirs))
+        #expect(webhooks.removeNeeds(theirs) == [.webhooksManage, .keysManage])
+        await webhooks.remove(theirs)
+        await webhooks.remove(aKeys)
+
+        #expect(
+            scripted.writes.map { "\($0.method) \($0.path)" } == ["DELETE /webhooks/wh-1", "DELETE /webhooks/wh-2"])
+        #expect(webhooks.webhooks.isEmpty)
+        #expect(webhooks.problem == nil)
+    }
+
+    @Test func anotherMakersWebhookIsNotDeletedWithoutKeysManage() async throws {
+        let scripted = try await ScriptedMarfa.start { request in
+            switch (request.method, request.path) {
+            case ("GET", "/webhooks"):
+                .ok("{\"data\":[\(webhookJSON(makerID: "client-2")),\(webhookJSON(id: "wh-2"))]}")
+            case ("DELETE", _): .status(204, "")
+            default: .refusal(404, "not_found")
+            }
+        }
+        defer { scripted.stop() }
+        let lacking = FixedGrants([.webhooksManage])
+        let webhooks = try model(scripted, grants: lacking)
+        await webhooks.reload()
+        let theirs = try #require(webhooks.webhooks.first)
+        let mine = try #require(webhooks.webhooks.last)
+
+        #expect(!webhooks.canRemove(theirs))
+        #expect(webhooks.canRemove(mine))
+        await webhooks.remove(theirs)
+        await webhooks.remove(mine)
+
+        #expect(scripted.writes.map(\.path) == ["/webhooks/wh-2"])
+        let tip = Words.permissionNotAllowedTo(Words.allowedTo(.keysManage))
+        #expect(OwnerWriteGate.blockedTip(for: .open, needs: webhooks.removeNeeds(theirs), grants: lacking) == tip)
+        #expect(OwnerWriteGate.blockedTip(for: .open, needs: webhooks.removeNeeds(mine), grants: lacking) == nil)
+    }
+
+    @Test func theReasonAnotherMakersWebhookCannotChangeSaysItCanStillBeDeleted() {
+        #expect(Words.webhooksNotOwnCanDelete.string.hasSuffix("You can still delete it."))
+        #expect(!Words.webhooksNotOwn.string.contains("delete"))
+    }
+
+    @Test func redeliverSendsThatDeliveryAgainAndShowsItsNewState() async throws {
+        let scripted = try await ScriptedMarfa.start { request in
+            switch (request.method, request.path) {
+            case ("GET", "/webhooks"): .ok("{\"data\":[\(webhookJSON())]}")
+            case ("GET", "/webhooks/wh-1/deliveries"): .ok(deliveryPage(["d1"], next: nil, status: "failed"))
+            case ("POST", "/webhooks/wh-1/deliveries/d1/redeliver"): .ok(delivery("d1", status: "pending", attempt: 0))
+            default: .refusal(404, "not_found")
+            }
+        }
+        defer { scripted.stop() }
+        let webhooks = try model(scripted)
+        await webhooks.reload()
+        let webhook = try #require(webhooks.webhooks.first)
+        await webhooks.showDeliveries(of: webhook)
+        let failed = try #require(webhooks.deliveries.first)
+        #expect(DeliveryOutcome(failed).mark == .needsYou)
+
+        await webhooks.redeliver(failed, of: webhook)
+
+        #expect(scripted.writes.map(\.path) == ["/webhooks/wh-1/deliveries/d1/redeliver"])
+        #expect(webhooks.deliveries.first?.status == .pending)
+        #expect(webhooks.problem == nil)
+    }
+
+    @Test func anOutcomeIsMarkedOnlyWhenItFailedOrIsStillBeingTried() async throws {
+        let statuses = ["succeeded", "failed", "pending", "canceled"]
+        let rows = statuses.enumerated().map { delivery("d\($0)", status: $1, attempt: 1) }
+        let page = "{\"data\":[\(rows.joined(separator: ","))],\"next_cursor\":null}"
+        let scripted = try await ScriptedMarfa.start { request in
+            switch request.path {
+            case "/webhooks": .ok("{\"data\":[\(webhookJSON())]}")
+            default: .ok(page)
+            }
+        }
+        defer { scripted.stop() }
+        let webhooks = try model(scripted)
+        await webhooks.reload()
+        await webhooks.showDeliveries(of: try #require(webhooks.webhooks.first))
+
+        let outcomes = webhooks.deliveries.map(DeliveryOutcome.init)
+        #expect(outcomes.map(\.mark) == [nil, .needsYou, .working, nil])
+        #expect(
+            outcomes.map(\.words) == [
+                Words.deliverySucceeded.string, Words.deliveryFailed.string, Words.deliveryTryingAgain.string,
+                Words.deliveryNotSent.string,
+            ])
+    }
+
+    @Test func withoutThePermissionNoWriteIsSentAndEachControlSaysWhy() async throws {
+        let scripted = try await ScriptedMarfa.start { _ in .ok("{\"data\":[\(webhookJSON())]}") }
+        defer { scripted.stop() }
+        let lacking = FixedGrants([.instanceRead])
+        let webhooks = try model(scripted, grants: lacking)
+        let everything = try model(scripted)
+        await everything.reload()
+        let webhook = try #require(everything.webhooks.first)
+        let before = scripted.requests.count
+
+        await webhooks.setActive(webhook, to: false)
+        await webhooks.remove(webhook)
+        #expect(await webhooks.replaceSecret(of: webhook) == nil)
+        await webhooks.showDeliveries(of: webhook)
+
+        #expect(scripted.requests.count == before)
+        let tip = Words.permissionNotAllowedTo(Words.allowedTo(.webhooksManage))
+        #expect(OwnerWriteGate.blockedTip(for: .open, needs: [.webhooksManage], grants: lacking) == tip)
+        #expect(OwnerWriteGate.blockedTip(for: .open, needs: [.webhooksManage], grants: FixedGrants.everything) == nil)
+    }
+
+    @Test func aCopiedSecretAsksClipboardManagersNotToShowOrKeepIt() {
+        let pasteboard = NSPasteboard(name: NSPasteboard.Name("marfa-browser-test-\(UUID().uuidString)"))
+        defer { pasteboard.releaseGlobally() }
+
+        KeyCopy.write("whsec-COPIED", to: pasteboard)
+
+        #expect(pasteboard.string(forType: .string) == "whsec-COPIED")
+        let types = Set(pasteboard.types ?? [])
+        #expect(types.contains(NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")))
+        #expect(types.contains(NSPasteboard.PasteboardType("org.nspasteboard.TransientType")))
+    }
+}
+
 private func inactive(_ webhook: String) -> String {
     webhook.replacingOccurrences(of: "\"active\":true", with: "\"active\":false")
 }
 
-private func deliveryPage(_ ids: [String], next: String?, webhook: String = "wh-1") -> String {
-    let rows = ids.map {
-        #"{"id":"\#($0)","status":"succeeded","webhook_id":"\#(webhook)","event_type":"item.created","status_code":200,"attempt":1,"succeeded":true,"error":null,"created_at":"2026-12-01T10:00:00.000Z"}"#
-    }
+private func deliveryPage(_ ids: [String], next: String?, webhook: String = "wh-1", status: String = "succeeded")
+    -> String
+{
+    let rows = ids.map { delivery($0, status: status, attempt: 1, webhook: webhook) }
     let cursor = next.map { "\"\($0)\"" } ?? "null"
     return "{\"data\":[\(rows.joined(separator: ","))],\"next_cursor\":\(cursor)}"
+}
+
+private func delivery(_ id: String, status: String, attempt: Int, webhook: String = "wh-1") -> String {
+    #"{"id":"\#(id)","status":"\#(status)","webhook_id":"\#(webhook)","event_type":"item.created","status_code":200,"attempt":\#(attempt),"succeeded":\#(status == "succeeded"),"error":null,"created_at":"2026-12-01T10:00:00.000Z"}"#
 }

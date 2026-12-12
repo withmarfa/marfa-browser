@@ -147,6 +147,58 @@ private let renderConfig =
     + "\"name\":\"Mira\\u2019s Marfa\",\"trash_retention_days\":60,\"audit_retention_days\":90,"
     + "\"enrichment_enabled\":true,\"sign_in_address\":\"https://mira.marfa.so\",\"allow_private_addresses\":false}"
 
+private let renderWebhooks =
+    "{\"data\":[{\"id\":\"wh-1\",\"url\":\"https://digest.mira.dev/hooks/marfa\","
+    + "\"events\":[\"item.created\",\"item.updated\"],\"type_filter\":\"user.bookmark\",\"active\":true,"
+    + "\"version\":2,\"created_at\":\"2026-12-01T10:00:00Z\",\"updated_at\":\"2026-12-01T10:00:00Z\","
+    + "\"maker\":{\"kind\":\"app\",\"id\":\"client-9\",\"name\":\"Claude Code\"}},"
+    + "{\"id\":\"wh-2\",\"url\":\"https://home.mira.dev/marfa/attention\",\"events\":[\"attention.raised\"],"
+    + "\"type_filter\":null,\"active\":true,\"version\":5,\"created_at\":\"2026-12-02T10:00:00Z\","
+    + "\"updated_at\":\"2026-12-02T10:00:00Z\",\"maker\":{\"kind\":\"app\",\"id\":\"client-1\","
+    + "\"name\":\"Marfa Browser\"}}]}"
+
+private func renderDelivery(_ id: String, _ status: String, _ code: Int?, _ attempt: Int, _ at: String) -> String {
+    "{\"id\":\"\(id)\",\"status\":\"\(status)\",\"webhook_id\":\"wh-2\",\"event_type\":\"attention.raised\","
+        + "\"status_code\":\(code.map(String.init) ?? "null"),\"attempt\":\(attempt),\"succeeded\":\(status == "succeeded"),\"error\":null,"
+        + "\"created_at\":\"\(at)\"}"
+}
+
+private let renderDeliveries =
+    "{\"data\":["
+    + [
+        renderDelivery("d4", "pending", 502, 3, "2026-12-12T09:02:00Z"),
+        renderDelivery("d3", "failed", 502, 8, "2026-12-12T07:31:00Z"),
+        renderDelivery("d2", "succeeded", 200, 1, "2026-12-11T22:05:00Z"),
+        renderDelivery("d1", "canceled", nil, 0, "2026-12-10T08:00:00Z"),
+    ].joined(separator: ",") + "],\"next_cursor\":null}"
+
+private let renderBackupList =
+    "{\"data\":["
+    + [
+        ("2026-12-12T03", 222_298_112), ("2026-12-12T02", 222_298_112), ("2026-12-11T23", 221_249_536),
+        ("2026-12-02T03", 219_152_384),
+    ]
+    .map { name, size in
+        "{\"name\":\"backup-\(name)\",\"instance_id\":\"\(renderInstanceID)\",\"created_at\":\"\(name):00:00Z\","
+            + "\"size_bytes\":\(size)}"
+    }.joined(separator: ",")
+    + ",{\"name\":\"backup-2026-11-30T03\",\"instance_id\":\"01a1011b-0000-7000-8000-000000000002\","
+    + "\"created_at\":\"2026-11-30T03:00:00Z\",\"size_bytes\":218103808}]}"
+
+private let renderBackupSettings =
+    "{\"data\":[{\"key\":\"backup_path\",\"description\":\"d\",\"value\":\"/Volumes/Backups/marfa\","
+    + "\"default\":null,\"stored\":null,\"rule\":\"none\",\"together\":[],\"secret\":false,\"set\":true},"
+    + "{\"key\":\"backup_interval_seconds\",\"description\":\"d\",\"value\":3600,\"default\":3600,"
+    + "\"stored\":null,\"rule\":\"none\",\"together\":[],\"secret\":false,\"set\":false}],"
+    + "\"rules\":[],\"start_only\":[]}"
+
+private let renderRestoreReport =
+    "{\"imported\":38,\"duplicates\":4120,\"blobs_imported\":12,\"edges_imported\":40,\"types_registered\":1,"
+    + "\"secrets_to_set\":[\"object_store_secret_access_key\"],\"types_without_writer\":[\"user.reading\"],"
+    + "\"previous_instance\":{\"instance_id\":\"01a1011b-0000-7000-8000-000000000002\",\"destination\":\"folder\","
+    + "\"kept_by_previous_instance\":[\"backups/01a1011b-0000-7000-8000-000000000002\"],\"message\":"
+    + "\"The previous instance's backups stay in the backup folder. Delete them only once it no longer runs.\"}}"
+
 /// Draws the Your Marfa pages with a made-up Marfa to pictures, with no window on the screen, so a page can be put beside
 /// its design from the command line.
 ///
@@ -373,10 +425,10 @@ private let renderConfig =
     private func surface(
         _ scripted: ScriptedMarfa, held: Set<InstancePermission>, state: OwnerConnection,
         types: [ItemType] = [], counts: [String: Int] = [:], tags: [TagUse] = [],
-        folders: any OwnerFolders = NoFolders()
+        folders: any OwnerFolders = NoFolders(), clientID: String? = nil
     ) throws -> OwnerSurface {
         OwnerSurface(
-            server: try scripted.server(), held: held, scopes: nil, instanceID: renderInstanceID, clientID: nil,
+            server: try scripted.server(), held: held, scopes: nil, instanceID: renderInstanceID, clientID: clientID,
             instanceHost: "mine.test.marfa.so", unsaved: nil, navigation: NavigationHub(),
             sync: RenderSync(state: state), types: { types }, typeCounts: { counts },
             tags: { TagReading(tags: tags, completeness: .complete) }, folders: folders, signOut: {},
@@ -385,11 +437,99 @@ private let renderConfig =
 
     private func draw(
         _ view: AnyView, _ page: String, _ folder: URL, _ name: String, _ colorScheme: ColorScheme,
-        _ size: NSSize = size
+        size: NSSize = Self.size
     ) throws {
         try OffscreenRender.writeAtEachTextSize(
             to: folder.appending(path: "\(page)-\(name).png"), in: colorScheme, size: size
         ) { view.interfaceTextSize($0).background(DesignColor.sheet) }
+    }
+
+    @Test(arguments: [ColorScheme.light, .dark])
+    func drawsTheWebhooksAndBackupsTheirSheetsAndTheRestoreAlert(colorScheme: ColorScheme) async throws {
+        let folder = URL(
+            fileURLWithPath: try #require(ProcessInfo.processInfo.environment["OWNER_PAGES_RENDER_DIR"]))
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let name = colorScheme == .dark ? "dark" : "light"
+        let page = NSSize(width: 1210, height: 850)
+
+        let answering = try await ScriptedMarfa.start { request in
+            switch (request.method, request.path) {
+            case ("GET", "/webhooks"): .ok(renderWebhooks)
+            case ("GET", "/webhooks/wh-2/deliveries"): .ok(renderDeliveries)
+            case ("GET", "/backups"): .ok(renderBackupList)
+            case ("GET", "/config/settings"): .ok(renderBackupSettings)
+            case ("POST", "/backups/\(renderInstanceID)/backup-2026-12-12T03/restore"): .ok(renderRestoreReport)
+            default: .refusal(404, "not_found")
+            }
+        }
+        defer { answering.stop() }
+        let empty = try await ScriptedMarfa.start { request in
+            request.path == "/config/settings"
+                ? .ok("{\"data\":[],\"rules\":[],\"start_only\":[]}") : .ok("{\"data\":[]}")
+        }
+        defer { empty.stop() }
+
+        let held: Set<InstancePermission> = [.instanceRead, .webhooksManage, .backupsManage, .configManage]
+        let live = try surface(answering, held: held, state: .connected, clientID: "client-1")
+        await live.models.webhooks.reload()
+        let own = try #require(live.models.webhooks.webhooks.first { $0.id == "wh-2" })
+        await live.models.webhooks.showDeliveries(of: own)
+        await live.models.backups.reload()
+        await live.models.settings.reload()
+        try draw(live.pane(for: .webhooks), "Y-Webhooks", folder, name, colorScheme, size: page)
+        try draw(live.pane(for: .backups), "V3a-Backups", folder, name, colorScheme, size: page)
+
+        let none = try surface(empty, held: held, state: .connected)
+        await none.models.webhooks.reload()
+        await none.models.backups.reload()
+        await none.models.settings.reload()
+        try draw(none.pane(for: .webhooks), "Y-Webhooks-Empty", folder, name, colorScheme, size: page)
+        try draw(none.pane(for: .backups), "V3a-Backups-Nowhere", folder, name, colorScheme, size: page)
+
+        let sheet = NSSize(width: 520, height: 560)
+        try draw(
+            AnyView(WebhookSheet(surface: live, mode: .new, isPresented: .constant(true))),
+            "Y-New-Webhook-Sheet", folder, name, colorScheme, size: sheet)
+        let secret = ShownWebhookSecret(webhookID: "wh-2", value: "whsec_3f9a1c07e2b84d5f96a0c1e7b2d48f6a")
+        try draw(
+            AnyView(WebhookSecretSheet(secret: secret, done: {})), "Y-Webhook-Secret-Sheet", folder, name, colorScheme,
+            size: NSSize(width: 520, height: 260))
+
+        let restoring = BackupsModel(
+            context: OwnerContext(
+                server: try answering.server(), grants: FixedGrants.everything, instanceID: renderInstanceID,
+                confirm: { _ throws(MarfaError) in }))
+        await restoring.reload()
+        let backup = try #require(restoring.backups.first)
+        await restoring.restore(backup, confirmingWith: nil)
+        let report = try #require(restoring.restored)
+        try draw(
+            AnyView(RestoreReportSheet(report: report, done: {})), "V3a-Restore-Report", folder, name, colorScheme,
+            size: NSSize(width: 520, height: 520))
+
+        try drawAlert(
+            title: Words.backupRestoreTitle(Words.when(backup.createdAt)), message: Words.backupsRestoreMessage.string,
+            confirm: Words.backupsRestore.string, cancel: Words.backupsCancel.string,
+            to: folder.appending(path: "V3a-Restore-Alert-\(name).png"), colorScheme)
+    }
+
+    /// Draws the system alert a restore asks with, laid out as the system lays it out, with Cancel as the default.
+    private func drawAlert(
+        title: String, message: String, confirm: String, cancel: String, to url: URL, _ colorScheme: ColorScheme
+    ) throws {
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = message
+        let confirmButton = alert.addButton(withTitle: confirm)
+        confirmButton.hasDestructiveAction = true
+        confirmButton.keyEquivalent = ""
+        let cancelButton = alert.addButton(withTitle: cancel)
+        cancelButton.keyEquivalent = "\r"
+        alert.window.appearance = NSAppearance(named: colorScheme == .dark ? .darkAqua : .aqua)
+        alert.layout()
+        alert.window.displayIfNeeded()
+        let frame = try #require(alert.window.contentView?.superview)
+        try OffscreenRender.png(OffscreenRender.bitmap(of: frame)).write(to: url)
     }
 
 }

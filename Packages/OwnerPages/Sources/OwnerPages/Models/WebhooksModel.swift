@@ -15,6 +15,15 @@ struct ShownWebhookSecret: Sendable, CustomStringConvertible, CustomDebugStringC
     var customMirror: Mirror { Mirror(self, children: ["webhookID": webhookID]) }
 }
 
+/// What the webhook sheet does after Create or Save.
+enum WebhookSheetStep {
+    /// The sheet keeps the form, with why it was not sent, or nothing to say where the form shows it.
+    case stay(String?)
+    /// The sheet becomes the new webhook's secret, which closes only by Done.
+    case showSecret(ShownWebhookSecret)
+    case close
+}
+
 /// What the owner typed for a webhook and has not saved: a new one, or a change to one the app made.
 struct WebhookDraft: Hashable, Sendable {
     var url = ""
@@ -47,7 +56,7 @@ struct WebhookDraft: Hashable, Sendable {
 
 /// The webhooks that send Marfa's events out.
 ///
-/// The app changes and re-sends only the ones it made itself. A change sends the version the owner's draft was read at,
+/// The app changes and re-sends only the ones it made itself, and deletes any. A change sends the version the owner's draft was read at,
 /// never one read later, so a change another app made meanwhile is refused and never reverted. A secret the Marfa answers
 /// is handed to the caller to show and is never kept here.
 @MainActor @Observable
@@ -82,6 +91,12 @@ final class WebhooksModel: OwnerDraftHolding {
         self.context = context
     }
 
+    /// The events a webhook can send, in the order the sheet lists them.
+    static let events: [WebhookEvent] = [
+        .itemCreated, .itemUpdated, .itemStateChanged, .itemTrashed, .itemRestored, .itemPurged, .metadataChanged,
+        .rowsChanged, .edgeCreated, .edgeUpdated, .edgeDeleted, .attentionRaised,
+    ]
+
     var allowance: OwnerAllowance { context.allowance(of: .webhooksManage) }
     var canManage: Bool { allowance.isAllowed }
 
@@ -92,8 +107,19 @@ final class WebhooksModel: OwnerDraftHolding {
         return maker.kind == .app && maker.id == clientID
     }
 
-    /// Whether the owner may change, remove or re-send this webhook's deliveries from here.
+    /// Whether the owner may change this webhook, replace its secret or re-send its deliveries from here: only one the
+    /// app made, since the Marfa refuses those for another maker's.
     func canChange(_ webhook: Webhook) -> Bool { canManage && isOwn(webhook) }
+
+    /// The permissions deleting this webhook needs: another maker's also needs `keys.manage`.
+    func removeNeeds(_ webhook: Webhook) -> [InstancePermission] {
+        isOwn(webhook) ? [.webhooksManage] : [.webhooksManage, .keysManage]
+    }
+
+    /// Whether the owner may delete this webhook from here, whichever app or key made it.
+    func canRemove(_ webhook: Webhook) -> Bool {
+        removeNeeds(webhook).allSatisfy { context.allowance(of: $0).isAllowed }
+    }
 
     /// Reads the webhooks again.
     ///
@@ -101,7 +127,7 @@ final class WebhooksModel: OwnerDraftHolding {
     /// was read at.
     func reload() async {
         guard canManage else { return }
-        if webhooks.isEmpty { load = .loading }
+        if webhooks.isEmpty, load != .loaded { load = .loading }
         switch await context.call({ server throws(MarfaError) in try await server.webhooks() }) {
         case .success(let read):
             webhooks = read
@@ -146,6 +172,19 @@ final class WebhooksModel: OwnerDraftHolding {
             problem = failure
             await context.askForMore(failure)
             return nil
+        }
+    }
+
+    /// Sends what the webhook sheet holds, and answers what the sheet does next.
+    func send(_ mode: WebhookSheet.Mode) async -> WebhookSheetStep {
+        switch mode {
+        case .new:
+            guard let secret = await make() else { return .stay(problem?.message) }
+            return .showSecret(secret)
+        case .edit:
+            guard await saveEdit() != nil else { return .close }
+            // A conflict has its own row with the choices.
+            return .stay(conflict == nil ? problem?.message : nil)
         }
     }
 
@@ -320,7 +359,7 @@ final class WebhooksModel: OwnerDraftHolding {
     }
 
     func remove(_ webhook: Webhook) async {
-        guard canChange(webhook) else { return }
+        guard canRemove(webhook) else { return }
         problem = nil
         let instance = context.instanceID
         switch await context.call({ server throws(MarfaError) in
@@ -381,6 +420,31 @@ final class WebhooksModel: OwnerDraftHolding {
             deliveriesNext = page.next
         case .failure(let failure): problem = failure
         }
+    }
+
+    /// Sends a failed delivery of one of the app's own webhooks again, and shows the delivery as the Marfa now holds it.
+    func redeliver(_ delivery: WebhookDelivery, of webhook: Webhook) async {
+        guard canChange(webhook) else { return }
+        problem = nil
+        let instance = context.instanceID
+        switch await context.call({ server throws(MarfaError) in
+            try await server.redeliver(delivery: delivery.id, ofWebhook: webhook.id, expecting: instance)
+        }) {
+        case .success(let sent):
+            if let index = deliveries.firstIndex(where: { $0.id == delivery.id }) { deliveries[index] = sent }
+        case .failure(let failure):
+            problem = failure
+            await context.askForMore(failure)
+        }
+    }
+
+    /// Stops showing a webhook's deliveries.
+    func hideDeliveries() {
+        deliveriesGeneration += 1
+        deliveriesWebhook = nil
+        deliveries = []
+        deliveriesNext = nil
+        loadingMoreDeliveries = false
     }
 
     func loadMoreDeliveries(of webhook: Webhook) async {
