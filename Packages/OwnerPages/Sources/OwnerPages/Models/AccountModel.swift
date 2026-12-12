@@ -111,7 +111,10 @@ final class AccountModel: OwnerDraftHolding {
     func signIns(of kind: SignInKind) -> [SignIn] { signIns.filter { $0.kind == kind } }
 
     /// The keys an app or a key made, which stay when it ends unless the owner revokes them too.
-    func keysMade(by signIn: SignIn) -> Int { signIns.count { $0.kind == .key && $0.mintedBy == signIn.id } }
+    func keysMade(by signIn: SignIn) -> Int { keysMade(bySignIn: signIn.id) }
+
+    /// The keys the sign-in `id` made, such as an app's, whose sign-in is its grant.
+    func keysMade(bySignIn id: String) -> Int { signIns.count { $0.kind == .key && $0.mintedBy == id } }
 
     // MARK: Profile
 

@@ -8,7 +8,6 @@ import Observation
 final class AppsModel {
     private(set) var load: OwnerLoad = .notLoaded
     private(set) var grants: [AppGrant] = []
-    private(set) var vendors: [AppVendor] = []
     /// Why the last change was not made.
     private(set) var problem: OwnerFailure?
     /// The app the last refusal was about, so the page says why under its row.
@@ -21,6 +20,8 @@ final class AppsModel {
     private(set) var dataNext: String?
     /// What the last removal of an app's data left, so the owner can finish it.
     private(set) var removal: AppDataRemoval?
+    /// The app whose data ``removal`` deleted.
+    private(set) var removalRow: String?
     private(set) var vendorsStillInUse: [VendorStillInUse] = []
 
     private let context: OwnerContext
@@ -45,13 +46,12 @@ final class AppsModel {
             load = .failed(failure)
             return
         }
-        if case .success(let read) = await context.call({ server throws(MarfaError) in try await server.appVendors() })
-        {
-            vendors = read
-        }
+        await readItemCounts()
+    }
+
+    private func readItemCounts() async {
         var counts: [String: Int] = [:]
-        for vendor in vendors where vendor.clientID != nil {
-            let name = vendor.vendor
+        for name in Set(grants.flatMap(\.vendors)) {
             // One item is the smallest page; its counts by type cover every item the app keeps.
             if case .success(let page) = await context.call({ server throws(MarfaError) in
                 try await server.appData(vendor: name, limit: 1)
@@ -67,7 +67,7 @@ final class AppsModel {
 
     /// How many items `grant`'s app keeps for itself, or `nil` where it could not be read.
     func itemCount(of grant: AppGrant) -> Int? {
-        let names = vendors(of: grant).map(\.vendor)
+        let names = grant.vendors
         guard !names.isEmpty else { return 0 }
         let read = names.compactMap { itemCounts[$0] }
         return read.count == names.count ? read.reduce(0, +) : nil
@@ -95,10 +95,11 @@ final class AppsModel {
 
     // MARK: Disconnecting
 
-    /// The `app.<vendor>` namespaces `grant` holds, as the Marfa reports them.
-    func vendors(of grant: AppGrant) -> [AppVendor] {
-        vendors.filter { $0.clientID == grant.clientID }
-    }
+    /// The app's name, or its client ID where it gave none.
+    func appName(of grant: AppGrant) -> String { grant.clientName ?? grant.clientID }
+
+    /// The most items the Marfa deletes with a disconnect: above it, the app's data is deleted first, on its own.
+    static let disconnectDataCap = 1_000
 
     /// Whether the owner may delete an app's own data: it purges items and types, so it needs all three.
     var removeDataAllowance: OwnerAllowance {
@@ -126,7 +127,6 @@ final class AppsModel {
         case .success(let ending):
             grants.removeAll { $0.id == grant.id }
             vendorsStillInUse = ending.vendorsStillInUse
-            if removingData { vendors.removeAll { $0.clientID == grant.clientID } }
             return true
         case .failure(let failure):
             if failure.isGone { grants.removeAll { $0.id == grant.id } }
@@ -135,29 +135,37 @@ final class AppsModel {
         }
     }
 
-    /// Deletes for good every item and type the app keeps for itself under `vendor`.
+    /// Deletes for good every item and type the app keeps for itself, in each of its namespaces.
     ///
     /// Items it added outside its own data stay. A deletion that stopped part way is kept in ``removal`` so the page says
-    /// what is left.
-    func removeData(of grant: AppGrant, vendor: String) async {
+    /// what is left, and the deletion goes no further.
+    func removeData(of grant: AppGrant) async {
         guard removeDataAllowance.isAllowed else { return }
         problem = nil
         problemRow = nil
         removal = nil
+        removalRow = grant.id
         let instance = context.instanceID
-        switch await context.call({ server throws(MarfaError) in
-            try await server.removeAppData(vendor: vendor, .ownerConfirmed, expecting: instance)
-        }) {
-        case .success(let removed):
-            removal = removed
-            if dataVendor == vendor { await showData(of: vendor) }
-            if let stopped = removed.stoppedBy {
-                problem = OwnerFailure(stopped)
-                problemRow = grant.id
+        for vendor in grant.vendors {
+            switch await context.call({ server throws(MarfaError) in
+                try await server.removeAppData(vendor: vendor, .ownerConfirmed, expecting: instance)
+            }) {
+            case .success(let removed):
+                removal = removed
+                if dataVendor == vendor { await showData(of: vendor) }
+                if let stopped = removed.stoppedBy {
+                    problem = OwnerFailure(stopped)
+                    problemRow = grant.id
+                    await readItemCounts()
+                    return
+                }
+            case .failure(let failure):
+                await refuse(failure, about: grant.id)
+                await readItemCounts()
+                return
             }
-        case .failure(let failure):
-            await refuse(failure, about: grant.id)
         }
+        await readItemCounts()
     }
 
     /// The other apps that could take `grant`'s data: each approved app but this one, once.
@@ -177,12 +185,9 @@ final class AppsModel {
         switch await context.call({ server throws(MarfaError) in
             try await server.give(vendor: vendor, to: clientID, expecting: instance)
         }) {
-        case .success(let given):
-            if let index = vendors.firstIndex(where: { $0.vendor == given.vendor }) {
-                vendors[index] = given
-            } else {
-                vendors.append(given)
-            }
+        case .success:
+            // Each grant names the namespaces it holds, so the apps are read again to show where the data went.
+            await reload()
         case .failure(let failure):
             await refuse(failure, about: grant.id)
         }
