@@ -244,6 +244,9 @@ struct DisconnectSheet: View {
         let revokingKeys = revokingKeys
         let removingData = removingData
         dismiss()
-        Task { await apps.disconnect(grant, revokingKeys: revokingKeys, removingData: removingData) }
+        Task {
+            let disconnected = await apps.disconnect(grant, revokingKeys: revokingKeys, removingData: removingData)
+            if disconnected, revokingKeys { await account.keysWereRevoked() }
+        }
     }
 }
