@@ -194,7 +194,7 @@ struct WebhookSecretSheet: View {
     }
 
     private func copy() {
-        SecretPasteboard.copy(secret.value)
+        KeyCopy.pasteboard(secret.value)
         copied = true
         Task {
             try? await Task.sleep(for: Motion.doneHold)

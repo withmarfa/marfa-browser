@@ -1,4 +1,3 @@
-import AppKit
 import MarfaAPI
 
 /// How a webhook's delivery ended, in the owner's words, and whether it is marked.
@@ -34,22 +33,5 @@ struct DeliveryOutcome: Hashable, Sendable {
             words = name
             mark = nil
         }
-    }
-}
-
-/// Puts a secret on a pasteboard for the owner to paste once.
-///
-/// The markers ask clipboard managers not to show or keep it (nspasteboard.org).
-@MainActor
-enum SecretPasteboard {
-    static let concealed = NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")
-    static let transient = NSPasteboard.PasteboardType("org.nspasteboard.TransientType")
-
-    static func copy(_ secret: String, to pasteboard: NSPasteboard = .general) {
-        pasteboard.clearContents()
-        pasteboard.declareTypes([.string, concealed, transient], owner: nil)
-        pasteboard.setString(secret, forType: .string)
-        pasteboard.setData(Data(), forType: concealed)
-        pasteboard.setData(Data(), forType: transient)
     }
 }

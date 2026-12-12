@@ -731,18 +731,16 @@ struct WebhookActsTests {
         #expect(OwnerWriteGate.blockedTip(for: .open, needs: [.webhooksManage], grants: FixedGrants.everything) == nil)
     }
 
-    @Test func aCopiedSecretAsksClipboardManagersNotToShowOrKeepIt() throws {
+    @Test func aCopiedSecretAsksClipboardManagersNotToShowOrKeepIt() {
         let pasteboard = NSPasteboard(name: NSPasteboard.Name("marfa-browser-test-\(UUID().uuidString)"))
         defer { pasteboard.releaseGlobally() }
 
-        SecretPasteboard.copy("whsec-COPIED", to: pasteboard)
+        KeyCopy.write("whsec-COPIED", to: pasteboard)
 
         #expect(pasteboard.string(forType: .string) == "whsec-COPIED")
-        let types = try #require(pasteboard.types)
-        #expect(types.contains(SecretPasteboard.concealed))
-        #expect(types.contains(SecretPasteboard.transient))
-        #expect(SecretPasteboard.concealed.rawValue == "org.nspasteboard.ConcealedType")
-        #expect(SecretPasteboard.transient.rawValue == "org.nspasteboard.TransientType")
+        let types = Set(pasteboard.types ?? [])
+        #expect(types.contains(NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")))
+        #expect(types.contains(NSPasteboard.PasteboardType("org.nspasteboard.TransientType")))
     }
 }
 
