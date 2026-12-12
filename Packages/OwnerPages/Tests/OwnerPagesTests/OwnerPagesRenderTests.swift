@@ -403,10 +403,6 @@ private struct RenderFolders: OwnerFolders {
     func remove(_ directory: URL) async throws -> FolderRemoval {
         throw MarfaError.invalid(message: "Stop is not drawn")
     }
-
-    func revoke(_ folderID: String) async throws {
-        throw MarfaError.invalid(message: "Stop is not drawn")
-    }
 }
 
 /// A copy's sync as the render shows it, fixed in the state the picture needs.

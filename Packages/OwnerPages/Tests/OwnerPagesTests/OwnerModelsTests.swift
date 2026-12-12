@@ -23,7 +23,6 @@ private struct NoCatalog: PluginCatalog {
 struct NoFolders: OwnerFolders {
     func list() async throws -> [ListedFolder] { [] }
     func remove(_ directory: URL) async throws -> FolderRemoval { throw MarfaError.invalid(message: "none") }
-    func revoke(_ folderID: String) async throws {}
 }
 
 private actor Asked {

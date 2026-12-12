@@ -60,9 +60,9 @@ struct JobsPage: View {
                 switch index {
                 case 0: Text(verbatim: job.name)
                 case 1: Text(verbatim: JobWords.every(seconds: job.interval.components.seconds))
-                case 2: Text(verbatim: job.lastStartedAt.map { JobWords.tableWhen($0) } ?? Words.jobNever.string)
+                case 2: Text(verbatim: job.lastStartedAt.map { OwnerTime.tableWhen($0) } ?? Words.jobNever.string)
                 case 3: Self.outcome(job)
-                default: Text(verbatim: JobWords.tableWhen(job.nextRunAt))
+                default: Text(verbatim: OwnerTime.tableWhen(job.nextRunAt))
                 }
             },
             actions: { job in
@@ -77,8 +77,9 @@ struct JobsPage: View {
         let status = JobStatus(job)
         let words = Text(verbatim: status.words)
         guard status.isMarked else { return words }
-        // Running takes the accent, the system's tint; anything that needs the owner takes its own colour.
-        let colour = status == .running ? Color.accentColor : DesignColor.needsYou
+        // Running takes the app's accent; anything that needs the owner takes its own colour.
+        let colour: AnyShapeStyle =
+            status == .running ? AnyShapeStyle(AccentStyle.accent) : AnyShapeStyle(DesignColor.needsYou)
         let dot = Text(Image(systemName: Symbol.statusDot.rawValue)).foregroundStyle(colour)
         return Text("\(dot) \(words)")
     }

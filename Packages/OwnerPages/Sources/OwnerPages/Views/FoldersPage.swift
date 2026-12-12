@@ -3,7 +3,8 @@ import Marfa
 import MarfaAPI
 import SwiftUI
 
-/// The folders this Mac keeps in step with the Marfa, and Stop, which takes one off this Mac and leaves its files where they are.
+/// The folders this Mac keeps in step with the Marfa, and Stop, which takes one off this Mac and leaves its files where
+/// they are.
 struct FoldersPage: View {
     let surface: OwnerSurface
     // periphery:ignore - the table reads and writes it through $selection, which Periphery does not follow
@@ -40,15 +41,9 @@ struct FoldersPage: View {
             Button(Words.actionStopOnThisMac.string, role: .destructive) {
                 Task { await folders.removeFromThisMac(folder) }
             }
-            Button(Words.actionStopEverywhere.string, role: .destructive) {
-                Task { await folders.stopEverywhere(folder) }
-            }
             Button(BrowserDesign.Words.cancel.string, role: .cancel) {}
         } message: { _ in
-            VStack(alignment: .leading, spacing: Spacing.step4) {
-                Text(Words.foldersStopThisMacDetail.string)
-                Text(Words.foldersStopEverywhereDetail.string)
-            }
+            Text(Words.foldersStopThisMacDetail.string)
         }
         .dialogPreventsAppTermination(false)
     }

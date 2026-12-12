@@ -85,7 +85,6 @@ enum Words: String, CaseIterable, Sendable {
     case actionConfirmClock = "action.confirmClock"
     case actionStop = "action.stop"
     case actionStopOnThisMac = "action.stopOnThisMac"
-    case actionStopEverywhere = "action.stopEverywhere"
     case confirmClockTitle = "confirmClock.title"
     case confirmClockMessage = "confirmClock.message"
 
@@ -168,7 +167,6 @@ enum Words: String, CaseIterable, Sendable {
     case foldersStopped = "folders.stopped"
     case foldersStopTitle = "folders.stop.title"
     case foldersStopThisMacDetail = "folders.stop.thisMacDetail"
-    case foldersStopEverywhereDetail = "folders.stop.everywhereDetail"
     case lockedLimits = "locked.limits"
     case lockedActivity = "locked.activity"
 
