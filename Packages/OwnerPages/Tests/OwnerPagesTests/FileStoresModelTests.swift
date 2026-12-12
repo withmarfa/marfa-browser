@@ -25,7 +25,8 @@ struct FileStoresModelTests {
         #expect(stores.load == .loaded)
         #expect(stores.stores != nil)
         #expect(stores.usage == nil)
-        #expect(stores.problem != nil)
+        #expect(stores.usageProblem != nil)
+        #expect(stores.orphansProblem == nil)
     }
 
     @Test func nothingLoadedLeavesThePageFailedWithTheReason() async throws {

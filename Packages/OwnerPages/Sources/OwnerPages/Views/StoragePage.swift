@@ -31,7 +31,11 @@ struct StoragePage: View {
     private var usage: some View {
         let files = surface.models.fileStores
         let memory = surface.models.health.metrics?.process.memoryBytes
-        return SurfaceSection(Text(Words.usageTitle.string), grouped: false) {
+        return SurfaceSection(
+            Text(Words.usageTitle.string),
+            caption: files.usageProblem.map { Text(verbatim: $0.message(keepingDraft: false)) },
+            grouped: false
+        ) {
             UsageMeter(
                 figures: Self.figures(usage: files.usage, memory: memory),
                 parts: OverviewPage.parts(usage: files.usage))
@@ -117,10 +121,11 @@ struct StoragePage: View {
         let settings = surface.models.settings
         let orphans = files.orphans
         let bytes = orphans.reduce(Int64(0)) { $0 + $1.size }
+        let note = files.orphansProblem.map { Text(verbatim: $0.message(keepingDraft: false)) }
         // A failed read is said where the list would be; a list already read is kept, and the failure goes under it.
         return SurfaceSection(
             Text(Words.storageUnused.string),
-            caption: orphans.isEmpty ? nil : files.problem.map { Text(verbatim: $0.message(keepingDraft: false)) }
+            caption: orphans.isEmpty ? nil : note
         ) {
             if let enabled = settings.value(.blobCleanupEnabled) {
                 RemoveUnusedRow(settings: settings, enabled: enabled)
@@ -135,7 +140,7 @@ struct StoragePage: View {
                             ? Words.unusedOne(bytes.formatted(.byteCount(style: .file)))
                             : Words.unusedSummary(orphans.count, bytes.formatted(.byteCount(style: .file)))),
                     detail: Text(verbatim: Words.found(Words.when(newest))))
-            } else if let problem = files.problem {
+            } else if let problem = files.orphansProblem {
                 SurfaceRow(Text(verbatim: problem.message(keepingDraft: false)))
             } else {
                 SurfaceRow(Text(Words.storageNoneUnused.string))
@@ -156,6 +161,16 @@ struct StoragePage: View {
 /// The seconds in a day, which the grace period counts in.
 private let secondsPerDay = 86_400
 
+/// The words for how long unused files are kept.
+enum StorageGrace {
+    /// "Under one day" for any grace below a day, zero included; otherwise the whole days, with any part of a day dropped.
+    static func words(seconds: Int) -> String {
+        if seconds < secondsPerDay { return Words.storageUnderOneDay.string }
+        let days = seconds / secondsPerDay
+        return days == 1 ? Words.storageDayOne.string : Words.days(days)
+    }
+}
+
 /// The switch that removes unused files.
 ///
 /// It shows the value the owner set while the change is sent, then what the Marfa holds. A change the Marfa refuses puts the
@@ -173,8 +188,8 @@ private struct RemoveUnusedRow: View {
             Toggle(isOn: Binding(get: { sent ?? enabled }, set: { send($0) })) { EmptyView() }
                 .labelsHidden()
                 .accessibilityLabel(Text(Words.storageRemoveUnused.string))
-                .disabled(sent != nil || !settings.changeAllowance.isAllowed)
-                .ownerWriteControl(lessAccess: Words.permissionNotAllowedTo(Words.allowedTo(.configManage)))
+                .disabled(sent != nil)
+                .ownerWriteControl(needs: .configManage)
         }
     }
 
@@ -201,7 +216,8 @@ private struct KeepUnusedRow: View {
     @State private var sent: Int?
     @State private var refused: String?
 
-    private var heldDays: Int { max(1, (graceSeconds + secondsPerDay - 1) / secondsPerDay) }
+    /// Whole days, rounded down, and at least one so the stepper stays in its range; `label` says when it is under one.
+    private var heldDays: Int { max(1, graceSeconds / secondsPerDay) }
 
     var body: some View {
         let shown = sent ?? heldDays
@@ -213,16 +229,15 @@ private struct KeepUnusedRow: View {
                 Stepper(value: Binding(get: { shown }, set: { send($0) }), in: 1...3650) { EmptyView() }
                     .labelsHidden()
                     .accessibilityLabel(Text(Words.storageKeepUnusedFor.string))
-                    .disabled(sent != nil || !settings.changeAllowance.isAllowed)
-                    .ownerWriteControl(lessAccess: Words.permissionNotAllowedTo(Words.allowedTo(.configManage)))
+                    .disabled(sent != nil)
+                    .ownerWriteControl(needs: .configManage)
             }
         }
     }
 
-    /// Under one day for a grace the Marfa holds below a day; otherwise the whole days, with any part of a day rounded up.
+    /// The grace as the stepper shows it: the value sent while a change is sent, else what the Marfa holds.
     private func label(_ days: Int) -> String {
-        if sent == nil, graceSeconds > 0, graceSeconds < secondsPerDay { return Words.storageUnderOneDay.string }
-        return days == 1 ? Words.storageDayOne.string : Words.days(days)
+        StorageGrace.words(seconds: sent == nil ? graceSeconds : days * secondsPerDay)
     }
 
     private func send(_ days: Int) {
