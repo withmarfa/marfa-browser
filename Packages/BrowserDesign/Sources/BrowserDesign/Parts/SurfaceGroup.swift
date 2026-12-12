@@ -39,11 +39,13 @@ public struct SurfaceGroup<Content: View>: View {
 /// A heading, a ``SurfaceGroup`` of rows, and at most one quiet line under the group: a section of a settings page.
 ///
 /// The heading's words and the caption start ``Spacing/textEdge`` in from the group's edge, where a row's words start.
+/// A section that is not grouped draws its content bare under the heading, as a usage meter is drawn.
 public struct SurfaceSection<Content: View>: View {
     private let title: Text?
     private let caption: Text?
     private let action: Text?
     private let onAction: (@MainActor () -> Void)?
+    private let grouped: Bool
     private let content: Content
 
     /// - Parameters:
@@ -51,15 +53,17 @@ public struct SurfaceSection<Content: View>: View {
     ///   - caption: One quiet line under the group, which wraps.
     ///   - action: A plain button at the heading's end, such as Show Storage. Drawn only with a title and `onAction`.
     ///   - onAction: What the heading's button does.
-    ///   - content: The group's rows.
+    ///   - grouped: Whether the content sits in a ``SurfaceGroup``. With `false`, it is drawn bare.
+    ///   - content: The group's rows, or the bare content.
     public init(
         _ title: Text? = nil, caption: Text? = nil, action: Text? = nil,
-        onAction: (@MainActor () -> Void)? = nil, @ViewBuilder content: () -> Content
+        onAction: (@MainActor () -> Void)? = nil, grouped: Bool = true, @ViewBuilder content: () -> Content
     ) {
         self.title = title
         self.caption = caption
         self.action = action
         self.onAction = onAction
+        self.grouped = grouped
         self.content = content()
     }
 
@@ -81,7 +85,11 @@ public struct SurfaceSection<Content: View>: View {
                 }
                 .padding(.horizontal, Spacing.textEdge)
             }
-            SurfaceGroup { content }
+            if grouped {
+                SurfaceGroup { content }
+            } else {
+                content
+            }
             if let caption {
                 caption
                     .textStyle(.callout)
