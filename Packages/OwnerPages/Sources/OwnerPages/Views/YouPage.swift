@@ -10,6 +10,7 @@ struct YouPage: View {
     @State private var changingPassword = false
     @State private var passwordChanged = false
     @State private var removing: OwnerPasskey?
+    @State private var passkeyAddressRefused = false
     @FocusState private var field: ProfileField?
     @Environment(\.openURL) private var openURL
 
@@ -134,6 +135,9 @@ struct YouPage: View {
             ForEach(account.passkeys, id: \.id) { passkey in
                 passkeyRow(passkey)
             }
+            if passkeyAddressRefused {
+                SurfaceRow(Text(Words.youPasskeyAddressRefused.string))
+            }
         } accessory: {
             Button(Words.youAddPasskey.string, action: addPasskey)
                 .ownerWriteControl(needs: .signInsManage)
@@ -177,7 +181,14 @@ struct YouPage: View {
     /// Opens the Marfa's own page for adding a passkey in the owner's browser, where the passkey is made.
     private func addPasskey() {
         Task {
-            if let url = await surface.models.account.passkeyAddURL() { openURL(url) }
+            passkeyAddressRefused = false
+            guard let url = await surface.models.account.passkeyAddURL() else { return }
+            // The address comes from the server; a passkey works only on the Marfa's own host, so nothing else opens.
+            guard ServerLink.opens(url, onHost: surface.instanceHost) else {
+                passkeyAddressRefused = true
+                return
+            }
+            openURL(url)
         }
     }
 }
