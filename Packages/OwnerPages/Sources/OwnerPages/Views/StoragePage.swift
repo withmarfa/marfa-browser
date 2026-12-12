@@ -117,31 +117,16 @@ struct StoragePage: View {
         let settings = surface.models.settings
         let orphans = files.orphans
         let bytes = orphans.reduce(Int64(0)) { $0 + $1.size }
+        // A failed read is said where the list would be; a list already read is kept, and the failure goes under it.
         return SurfaceSection(
             Text(Words.storageUnused.string),
-            caption: files.problem.map { Text(verbatim: $0.message(keepingDraft: false)) }
+            caption: orphans.isEmpty ? nil : files.problem.map { Text(verbatim: $0.message(keepingDraft: false)) }
         ) {
             if let enabled = settings.value(.blobCleanupEnabled) {
-                SurfaceRow(Text(Words.storageRemoveUnused.string)) {
-                    Toggle(isOn: removesUnused(settings, enabled)) { EmptyView() }
-                        .labelsHidden()
-                        .accessibilityLabel(Text(Words.storageRemoveUnused.string))
-                        .disabled(!settings.changeAllowance.isAllowed)
-                }
+                RemoveUnusedRow(settings: settings, enabled: enabled)
             }
             if let grace = settings.value(.blobCleanupGraceSeconds) {
-                SurfaceRow(Text(Words.storageKeepUnusedFor.string)) {
-                    HStack(spacing: Spacing.step8) {
-                        let days = max(1, grace / Self.secondsPerDay)
-                        Text(verbatim: days == 1 ? Words.storageDayOne.string : Words.days(days))
-                            .textStyle(.callout)
-                            .foregroundStyle(DesignColor.textSecondary)
-                        Stepper(value: keptDays(settings, days), in: 1...3650) { EmptyView() }
-                            .labelsHidden()
-                            .accessibilityLabel(Text(Words.storageKeepUnusedFor.string))
-                            .disabled(!settings.changeAllowance.isAllowed)
-                    }
-                }
+                KeepUnusedRow(settings: settings, graceSeconds: grace)
             }
             if let newest = orphans.map(\.reportedAt).max() {
                 SurfaceRow(
@@ -150,26 +135,12 @@ struct StoragePage: View {
                             ? Words.unusedOne(bytes.formatted(.byteCount(style: .file)))
                             : Words.unusedSummary(orphans.count, bytes.formatted(.byteCount(style: .file)))),
                     detail: Text(verbatim: Words.found(Words.when(newest))))
+            } else if let problem = files.problem {
+                SurfaceRow(Text(verbatim: problem.message(keepingDraft: false)))
             } else {
                 SurfaceRow(Text(Words.storageNoneUnused.string))
             }
         }
-    }
-
-    private static let secondsPerDay = 86_400
-
-    private func removesUnused(_ settings: SettingsModel, _ enabled: Bool) -> Binding<Bool> {
-        Binding(
-            get: { enabled },
-            set: { value in Task { await settings.set(.blobCleanupEnabled, to: value) } })
-    }
-
-    private func keptDays(_ settings: SettingsModel, _ days: Int) -> Binding<Int> {
-        Binding(
-            get: { days },
-            set: { value in
-                Task { await settings.change { $0.set(.blobCleanupGraceSeconds, to: value * Self.secondsPerDay) } }
-            })
     }
 
     // MARK: Reading
@@ -179,5 +150,88 @@ struct StoragePage: View {
         await surface.models.fileStores.reload()
         await surface.models.health.reload()
         await surface.models.settings.reload()
+    }
+}
+
+/// The seconds in a day, which the grace period counts in.
+private let secondsPerDay = 86_400
+
+/// The switch that removes unused files.
+///
+/// It shows the value the owner set while the change is sent, then what the Marfa holds. A change the Marfa refuses puts the
+/// switch back to what it holds, and says why under the row.
+private struct RemoveUnusedRow: View {
+    let settings: SettingsModel
+    /// What the Marfa holds.
+    let enabled: Bool
+    /// The value sent and not yet answered, or `nil` when the switch shows what the Marfa holds.
+    @State private var sent: Bool?
+    @State private var refused: String?
+
+    var body: some View {
+        SurfaceRow(Text(Words.storageRemoveUnused.string), detail: refused.map { Text(verbatim: $0) }) {
+            Toggle(isOn: Binding(get: { sent ?? enabled }, set: { send($0) })) { EmptyView() }
+                .labelsHidden()
+                .accessibilityLabel(Text(Words.storageRemoveUnused.string))
+                .disabled(sent != nil || !settings.changeAllowance.isAllowed)
+                .ownerWriteControl(lessAccess: Words.permissionNotAllowedTo(Words.allowedTo(.configManage)))
+        }
+    }
+
+    private func send(_ value: Bool) {
+        sent = value
+        refused = nil
+        Task {
+            let saved = await settings.set(.blobCleanupEnabled, to: value)
+            sent = nil
+            if !saved { refused = settings.problem.map { $0.message(keepingDraft: false) } }
+        }
+    }
+}
+
+/// The stepper for how long unused files are kept, in whole days.
+///
+/// A grace under one day is shown as such. The stepper holds the value while a change is sent and is disabled until it
+/// is answered, so a tap is never lost to a value that is not yet saved.
+private struct KeepUnusedRow: View {
+    let settings: SettingsModel
+    /// What the Marfa holds, in seconds.
+    let graceSeconds: Int
+    /// The days sent and not yet answered, or `nil` when the stepper shows what the Marfa holds.
+    @State private var sent: Int?
+    @State private var refused: String?
+
+    private var heldDays: Int { max(1, (graceSeconds + secondsPerDay - 1) / secondsPerDay) }
+
+    var body: some View {
+        let shown = sent ?? heldDays
+        SurfaceRow(Text(Words.storageKeepUnusedFor.string), detail: refused.map { Text(verbatim: $0) }) {
+            HStack(spacing: Spacing.step8) {
+                Text(verbatim: label(shown))
+                    .textStyle(.callout)
+                    .foregroundStyle(DesignColor.textSecondary)
+                Stepper(value: Binding(get: { shown }, set: { send($0) }), in: 1...3650) { EmptyView() }
+                    .labelsHidden()
+                    .accessibilityLabel(Text(Words.storageKeepUnusedFor.string))
+                    .disabled(sent != nil || !settings.changeAllowance.isAllowed)
+                    .ownerWriteControl(lessAccess: Words.permissionNotAllowedTo(Words.allowedTo(.configManage)))
+            }
+        }
+    }
+
+    /// Under one day for a grace the Marfa holds below a day; otherwise the whole days, with any part of a day rounded up.
+    private func label(_ days: Int) -> String {
+        if sent == nil, graceSeconds > 0, graceSeconds < secondsPerDay { return Words.storageUnderOneDay.string }
+        return days == 1 ? Words.storageDayOne.string : Words.days(days)
+    }
+
+    private func send(_ days: Int) {
+        sent = days
+        refused = nil
+        Task {
+            let saved = await settings.change { $0.set(.blobCleanupGraceSeconds, to: days * secondsPerDay) }
+            sent = nil
+            if !saved { refused = settings.problem.map { $0.message(keepingDraft: false) } }
+        }
     }
 }

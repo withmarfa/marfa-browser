@@ -1,28 +1,45 @@
 import AuthenticationServices
+import BrowserCore
 import BrowserDesign
+import Marfa
 import SwiftUI
 
-/// Whether the write controls of the page being drawn may act. ``OwnerPageView`` sets it from the page's access.
+/// The access of the page being drawn, which decides whether its write controls may act. ``OwnerPageView`` sets it.
 extension EnvironmentValues {
-    @Entry var ownerWritesAllowed: Bool = true
+    @Entry var ownerAccess: OwnerPageAccess = .open
 }
 
 extension View {
-    /// Dims a control that writes to the Marfa while the page cannot write, and says why in its tip.
-    func ownerWriteControl(tip: Text) -> some View {
-        modifier(OwnerWriteControl(tip: tip))
+    /// Dims a control that writes to the Marfa unless its page can write, and says why in its tip.
+    ///
+    /// The tip is the offline line while the Marfa is not answering, and `lessAccess` when the sign-in lacks the
+    /// permission the page needs, so a caller gives only the words for the less-access case.
+    func ownerWriteControl(lessAccess: String) -> some View {
+        modifier(OwnerWriteControl(lessAccess: lessAccess))
+    }
+}
+
+/// Decides whether a control that writes to the Marfa may act on a page with an access, and the tip that says why not.
+enum OwnerWriteGate {
+    /// The tip of a control that cannot act on a page with `access`, or `nil` when it may act.
+    static func blockedTip(for access: OwnerPageAccess, lessAccess: String) -> String? {
+        switch access {
+        case .open: nil
+        case .needsPermission: lessAccess
+        case .opening, .noMarfa, .signedOut, .notAnswering: Words.failureOffline.string
+        }
     }
 }
 
 private struct OwnerWriteControl: ViewModifier {
-    @Environment(\.ownerWritesAllowed) private var allowed
-    let tip: Text
+    @Environment(\.ownerAccess) private var access
+    let lessAccess: String
 
     @ViewBuilder func body(content: Content) -> some View {
-        if allowed {
-            content
+        if let tip = OwnerWriteGate.blockedTip(for: access, lessAccess: lessAccess) {
+            content.disabled(true).help(Text(verbatim: tip))
         } else {
-            content.disabled(true).help(tip)
+            content
         }
     }
 }
@@ -82,7 +99,6 @@ struct OwnerPageView<Head: View, Content: View>: View {
     var body: some View {
         let access = surface.access(page)
         let shows = OwnerPageShows.of(access: access, load: load, hasContent: hasContent)
-        let writes = access == .open
         Group {
             switch shows {
             case .content:
@@ -115,10 +131,14 @@ struct OwnerPageView<Head: View, Content: View>: View {
             }
         }
         .animation(Motion.fade(reduceMotion: reduceMotion), value: shows)
-        .environment(\.ownerWritesAllowed, writes)
-        .task(id: surface.sync.state) {
-            // A connection that comes back, or a sign-in that changes, reads the page again.
-            if surface.sync.state == .connected { await reload() }
+        .environment(\.ownerAccess, access)
+        // A sign-in that allows more reads the page again, and so does a connection that comes back. A page whose first
+        // read was held back by a missing permission leaves its reading state here.
+        .task(id: self.surface.grants) {
+            if self.surface.sync.state == .connected { await reload() }
+        }
+        .onChange(of: self.surface.sync.state) { _, state in
+            if state == .connected { Task { await reload() } }
         }
     }
 
@@ -141,7 +161,18 @@ struct OwnerPageView<Head: View, Content: View>: View {
                     actionTitle: Text(Words.actionSignInAgain.string),
                     onAction: { Task { await surface.signInAgain(using: session) } })
             }
-        case .opening, .noMarfa, .signedOut, .open:
+        case .open:
+            // A write the Marfa refused for a permission the sign-in lacks, which asks the owner to allow it.
+            if let asked = surface.asks.permissions.min(by: { $0.rawValue < $1.rawValue }) {
+                Notices {
+                    Notice(
+                        Text(Words.noticeNotAllowed.string),
+                        detail: Text(verbatim: Words.permissionNotAllowedTo(Words.allowedTo(asked))),
+                        actionTitle: Text(Words.actionSignInAgain.string),
+                        onAction: { Task { await surface.signInAgain(using: session) } })
+                }
+            }
+        case .opening, .noMarfa, .signedOut:
             EmptyView()
         }
     }

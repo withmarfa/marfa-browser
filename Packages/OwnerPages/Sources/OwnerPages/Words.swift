@@ -203,6 +203,7 @@ enum Words: String, CaseIterable, Sendable {
     case storageRemoveUnused = "storage.removeUnused"
     case storageKeepUnusedFor = "storage.keepUnusedFor"
     case storageDayOne = "storage.dayOne"
+    case storageUnderOneDay = "storage.underOneDay"
     case storageKindDisk = "storage.kind.disk"
     case storageKindFolder = "storage.kind.folder"
     case storageKindBucket = "storage.kind.bucket"

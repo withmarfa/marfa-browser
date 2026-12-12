@@ -100,14 +100,13 @@ struct OverviewPage: View {
                         RowStatus(Text(Words.overviewUpdating.string), tone: .working)
                     }
                     Button(Words.actionCheckForUpdates.string) { Task { await overview.checkForUpdates() } }
+                        .ownerWriteControl(lessAccess: Words.permissionNotAllowedTo(Words.allowedTo(.instanceRead)))
                     if overview.updateAvailable {
                         Button(Words.actionUpdate.string) { Task { await overview.startUpdate() } }
                             .buttonStyle(.borderedProminent)
                             .disabled(!overview.updateAllowance.isAllowed)
                             .ownerWriteControl(
-                                tip: Text(
-                                    verbatim: Words.permissionNotAllowedTo(
-                                        Words.allowedTo(.instanceMaintain))))
+                                lessAccess: Words.permissionNotAllowedTo(Words.allowedTo(.instanceMaintain)))
                     }
                 }
             }
@@ -143,6 +142,7 @@ struct OverviewPage: View {
         return SurfaceSection(Text(Words.overviewSync.string)) {
             SurfaceRow(Text(verbatim: caught), detail: Text(verbatim: unsentLine(status.unsentCount))) {
                 Button(Words.actionSyncNow.string) { Task { await status.catchUpNow() } }
+                    .ownerWriteControl(lessAccess: Words.permissionNotAllowedTo(Words.allowedTo(.instanceRead)))
             }
         }
     }
