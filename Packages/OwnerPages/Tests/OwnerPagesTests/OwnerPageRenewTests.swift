@@ -78,25 +78,49 @@ struct UnusedFilesReadTests {
         #expect(stores.load == .loaded)
         #expect(stores.usage != nil)
         #expect(stores.orphans.isEmpty)
-        #expect(stores.problem != nil)
+        #expect(stores.orphansProblem != nil)
+        #expect(stores.usageProblem == nil)
     }
 }
 
 @Suite
 struct OwnerWriteGateTests {
-    @Test func aPageThatCanWriteActsWithNoTip() {
-        #expect(OwnerWriteGate.blockedTip(for: .open, lessAccess: "less") == nil)
+    private let configWords = Words.permissionNotAllowedTo(Words.allowedTo(.configManage))
+
+    @Test func aControlWithNoPermissionActsOnceTheMarfaAnswers() {
+        #expect(OwnerWriteGate.blockedTip(for: .open, needs: nil, grants: FixedGrants([])) == nil)
     }
 
-    @Test func anUnansweringMarfaDimsItsControlsWithTheOfflineLine() {
-        #expect(
-            OwnerWriteGate.blockedTip(for: .notAnswering(lastAnswered: nil), lessAccess: "less")
-                == Words.failureOffline.string)
-        #expect(OwnerWriteGate.blockedTip(for: .opening, lessAccess: "less") == Words.failureOffline.string)
+    @Test func anUnansweringMarfaDisablesEveryControlWithTheOfflineLine() {
+        let everything = FixedGrants.everything
+        let offline: [OwnerPageAccess] = [.notAnswering(lastAnswered: nil), .opening, .noMarfa, .signedOut]
+        for access in offline {
+            let tipWithPermission = OwnerWriteGate.blockedTip(for: access, needs: .configManage, grants: everything)
+            let tipWithoutPermission = OwnerWriteGate.blockedTip(for: access, needs: nil, grants: everything)
+            #expect(tipWithPermission == Words.failureOffline.string)
+            #expect(tipWithoutPermission == Words.failureOffline.string)
+        }
     }
 
-    @Test func aSignInWithLessAccessDimsItsControlsWithTheLessAccessLine() {
-        #expect(
-            OwnerWriteGate.blockedTip(for: .needsPermission(.configManage), lessAccess: "less") == "less")
+    /// The Storage page is gated by `instance.read`, but its switch needs `config.manage`, so only its own permission counts.
+    @Test func aControlIsHeldToItsOwnPermissionNotThePagesPermission() {
+        let configOnly = LentGrants(held: [.configManage], scopes: nil)
+        let access = OwnerPageAccess.needsPermission(.instanceRead)
+        #expect(OwnerWriteGate.blockedTip(for: access, needs: .configManage, grants: configOnly) == nil)
+        let readOnly = LentGrants(held: [.instanceRead], scopes: nil)
+        #expect(OwnerWriteGate.blockedTip(for: .open, needs: .configManage, grants: readOnly) == configWords)
+    }
+
+    @Test func aControlWithItsPermissionHeldIsEnabledAndOneWithoutItSaysWhy() {
+        let held = LentGrants(held: [.instanceMaintain], scopes: nil)
+        #expect(OwnerWriteGate.blockedTip(for: .open, needs: .instanceMaintain, grants: held) == nil)
+        let lacking = Words.permissionNotAllowedTo(Words.allowedTo(.instanceRead))
+        #expect(OwnerWriteGate.blockedTip(for: .open, needs: .instanceRead, grants: held) == lacking)
+    }
+
+    /// A sign-in that does not say what it holds allows the control: only a permission it is known to lack disables it.
+    @Test func anUnknownGrantDoesNotDisableAControl() {
+        let unknown = LentGrants(held: nil, scopes: nil)
+        #expect(OwnerWriteGate.blockedTip(for: .open, needs: .configManage, grants: unknown) == nil)
     }
 }

@@ -7,36 +7,45 @@ import SwiftUI
 /// The access of the page being drawn, which decides whether its write controls may act. ``OwnerPageView`` sets it.
 extension EnvironmentValues {
     @Entry var ownerAccess: OwnerPageAccess = .open
+    /// What the sign-in holds, which a write control checks for its own permission. ``OwnerPageView`` sets it.
+    @Entry var ownerGrants = LentGrants(held: nil, scopes: nil)
 }
 
 extension View {
-    /// Dims a control that writes to the Marfa unless its page can write, and says why in its tip.
+    /// Dims a control that writes to the Marfa unless the Marfa answers and the sign-in holds `needs`, and says why in its tip.
     ///
-    /// The tip is the offline line while the Marfa is not answering, and `lessAccess` when the sign-in lacks the
-    /// permission the page needs, so a caller gives only the words for the less-access case.
-    func ownerWriteControl(lessAccess: String) -> some View {
-        modifier(OwnerWriteControl(lessAccess: lessAccess))
+    /// A control with no `needs` only waits for the Marfa to answer, such as a copy's sync that asks the server with no
+    /// owner permission. The tip is the offline line while the Marfa is not answering, and the not-allowed words for
+    /// `needs` when the sign-in lacks it.
+    func ownerWriteControl(needs: InstancePermission? = nil) -> some View {
+        modifier(OwnerWriteControl(needs: needs))
     }
 }
 
-/// Decides whether a control that writes to the Marfa may act on a page with an access, and the tip that says why not.
+/// Decides whether a control that writes to the Marfa may act, and the tip that says why not.
 enum OwnerWriteGate {
-    /// The tip of a control that cannot act on a page with `access`, or `nil` when it may act.
-    static func blockedTip(for access: OwnerPageAccess, lessAccess: String) -> String? {
+    /// The tip of a control that cannot act with `access`, `grants` and the `needs` it asks for, or `nil` when it may act.
+    ///
+    /// The page's access only says whether the Marfa answers; each control is held to its own permission, not the page's.
+    static func blockedTip(
+        for access: OwnerPageAccess, needs: InstancePermission?, grants: any OwnerGrants
+    ) -> String? {
         switch access {
-        case .open: nil
-        case .needsPermission: lessAccess
-        case .opening, .noMarfa, .signedOut, .notAnswering: Words.failureOffline.string
+        case .open, .needsPermission: break
+        case .opening, .noMarfa, .signedOut, .notAnswering: return Words.failureOffline.string
         }
+        guard let needs, grants.grants(needs) == false else { return nil }
+        return Words.permissionNotAllowedTo(Words.allowedTo(needs))
     }
 }
 
 private struct OwnerWriteControl: ViewModifier {
     @Environment(\.ownerAccess) private var access
-    let lessAccess: String
+    @Environment(\.ownerGrants) private var grants
+    let needs: InstancePermission?
 
     @ViewBuilder func body(content: Content) -> some View {
-        if let tip = OwnerWriteGate.blockedTip(for: access, lessAccess: lessAccess) {
+        if let tip = OwnerWriteGate.blockedTip(for: access, needs: needs, grants: grants) {
             content.disabled(true).help(Text(verbatim: tip))
         } else {
             content
@@ -132,6 +141,7 @@ struct OwnerPageView<Head: View, Content: View>: View {
         }
         .animation(Motion.fade(reduceMotion: reduceMotion), value: shows)
         .environment(\.ownerAccess, access)
+        .environment(\.ownerGrants, surface.grants)
         // A sign-in that allows more reads the page again, and so does a connection that comes back. A page whose first
         // read was held back by a missing permission leaves its reading state here.
         .task(id: self.surface.grants) {
