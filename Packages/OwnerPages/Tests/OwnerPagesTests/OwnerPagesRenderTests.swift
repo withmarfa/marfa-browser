@@ -212,7 +212,8 @@ private let renderOrphans =
         OwnerSurface(
             server: try scripted.server(), held: held, scopes: nil, instanceID: renderInstanceID, clientID: nil,
             instanceHost: "mine.test.marfa.so", unsaved: nil, navigation: NavigationHub(),
-            sync: RenderSync(state: state), types: { types }, typeCounts: { counts }, tags: { tags }, signOut: {},
+            sync: RenderSync(state: state), types: { types }, typeCounts: { counts },
+            tags: { TagReading(tags: tags, isWhole: true) }, signOut: {},
             signInAgain: { _ in })
     }
 

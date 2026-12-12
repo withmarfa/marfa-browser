@@ -12,6 +12,8 @@ final class TagsModel {
 
     private(set) var load: OwnerLoad = .notLoaded
     private(set) var tags: [TagUse] = []
+    /// Whether the copy is still filling, so the counts are not final yet.
+    private(set) var isPartial = false
     private(set) var problem: OwnerFailure?
 
     private let context: OwnerContext
@@ -31,7 +33,8 @@ final class TagsModel {
         let result = await context.callAny { _ in try await source.tags() }
         switch result {
         case .success(let read):
-            tags = read
+            tags = read.tags
+            isPartial = !read.isWhole
             problem = nil
             load = .loaded
         case .failure(let failure):

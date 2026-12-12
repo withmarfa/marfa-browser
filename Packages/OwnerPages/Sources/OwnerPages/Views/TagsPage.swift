@@ -19,6 +19,11 @@ struct TagsPage: View {
             head
         } content: {
             listing(tags.tags)
+            if tags.isPartial {
+                Text(Words.tagsStillArriving.string)
+                    .textStyle(.callout)
+                    .foregroundStyle(DesignColor.textSecondary)
+            }
         }
         .background {
             Button("") { isSearching = true }
@@ -41,7 +46,7 @@ struct TagsPage: View {
                     query = ""
                     return .handled
                 }
-                .frame(width: PartSize.dialog / 2)
+                .frame(width: PartSize.searchField)
         }
     }
 

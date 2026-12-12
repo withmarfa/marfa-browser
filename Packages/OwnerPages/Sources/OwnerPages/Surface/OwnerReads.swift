@@ -13,14 +13,14 @@ struct CopyCounts: OwnerCountSource {
 
 /// The tags in use, read from the copy.
 protocol OwnerTagSource: Sendable {
-    func tags() async throws -> [TagUse]
+    func tags() async throws -> TagReading
 }
 
 /// The tags in use, read from the copy.
 struct CopyTags: OwnerTagSource {
-    let read: @Sendable () async throws -> [TagUse]
+    let read: @Sendable () async throws -> TagReading
 
-    func tags() async throws -> [TagUse] { try await read() }
+    func tags() async throws -> TagReading { try await read() }
 }
 
 /// A type's whole definition, read from the Marfa the page is shown for, in the form a change sends back.

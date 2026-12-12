@@ -106,7 +106,7 @@ public final class OwnerSurface {
         instanceHost: String, unsaved: UnsavedText?, navigation: NavigationHub, sync: any OwnerSync,
         types: @escaping @Sendable () async throws -> [ItemType],
         typeCounts: @escaping @Sendable () async throws -> [String: Int],
-        tags: @escaping @Sendable () async throws -> [TagUse],
+        tags: @escaping @Sendable () async throws -> TagReading,
         signOut: @escaping @MainActor () async -> Void,
         signInAgain: @escaping @MainActor (WebAuthenticationSession) async -> Void
     ) {
@@ -130,6 +130,8 @@ public final class OwnerSurface {
                 definitions: MarfaTypeDefinitions(), tags: CopyTags(read: tags),
                 plugins: PublishedPlugins(), folders: NoSyncedFolders()))
         models.registerDrafts()
+        followConnection()
+        Task { await readSectionCounts() }
     }
 
     /// Takes the pages' drafts off the app's list as the copy goes.
@@ -152,11 +154,33 @@ public final class OwnerSurface {
     }
 
     /// The counts the list of Your Marfa shows at the end of its rows: how many types and tags there are, once read.
+    ///
+    /// A count of tags is left off while the copy is still filling, because the Marfa may hold more of them yet.
     public var sectionCounts: [YourMarfaSection: Int] {
         var counts: [YourMarfaSection: Int] = [:]
         if models.types.load == .loaded { counts[.types] = models.types.rows.count }
-        if models.tags.load == .loaded { counts[.tags] = models.tags.tags.count }
+        if models.tags.load == .loaded, !models.tags.isPartial { counts[.tags] = models.tags.tags.count }
         return counts
+    }
+
+    /// Reads the types and tags the section list counts, once the copy is connected, so the counts show before a page opens.
+    func readSectionCounts() async {
+        guard sync.state == .connected else { return }
+        await models.types.reload()
+        await models.tags.reload()
+    }
+
+    /// Reads the section counts again each time the copy's connection changes, so a copy that connects after it opens is counted.
+    private func followConnection() {
+        withObservationTracking {
+            _ = sync.state
+        } onChange: { [weak self] in
+            Task { @MainActor in
+                guard let self else { return }
+                await self.readSectionCounts()
+                self.followConnection()
+            }
+        }
     }
 
     /// Whether a page's access lets it show its content, and its write controls act now.
@@ -178,6 +202,7 @@ public final class OwnerSurface {
         lease.grants = grants
         lease.clientID = clientID
         self.grants = grants
+        Task { await readSectionCounts() }
     }
 
     /// Signs in again through `session`, so the owner can allow what the pages asked for, then clears the asks.

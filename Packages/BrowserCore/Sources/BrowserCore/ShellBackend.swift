@@ -80,6 +80,18 @@ public struct TagUse: Hashable, Sendable, Identifiable {
     }
 }
 
+/// The tags in use, and whether the copy has counted every item yet.
+public struct TagReading: Hashable, Sendable {
+    public var tags: [TagUse]
+    /// Whether the copy holds every item, so the counts are final; `false` while a first sync is still filling it.
+    public var isWhole: Bool
+
+    public init(tags: [TagUse], isWhole: Bool) {
+        self.tags = tags
+        self.isWhole = isWhole
+    }
+}
+
 /// One result of a search.
 public struct FoundItem: Hashable, Sendable, Identifiable {
     public var row: ItemRow

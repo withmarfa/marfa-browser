@@ -85,6 +85,7 @@ enum Words: String, CaseIterable, Sendable {
     case stateOpening = "state.opening"
     case stateNoMarfa = "state.noMarfa"
     case stateNotAnswering = "state.notAnswering"
+    case stateFailed = "state.failed"
 
     // MARK: allowedTo
     case allowedToAuditRead = "allowedTo.auditRead"
@@ -193,6 +194,7 @@ enum Words: String, CaseIterable, Sendable {
     case tagsEmpty = "tags.empty"
     case tagsEmptyDetail = "tags.emptyDetail"
     case tagsNoMatch = "tags.noMatch"
+    case tagsStillArriving = "tags.stillArriving"
 
     // MARK: webhook
     case webhookEnterAddress = "webhook.enterAddress"

@@ -1355,6 +1355,28 @@
         }
       }
     },
+    "state.failed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This could not be read from your Marfa."
+          }
+        }
+      }
+    },
+    "tags.stillArriving" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Still arriving. The counts will change as your Marfa finishes syncing."
+          }
+        }
+      }
+    },
     "tags.search" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1966,7 +1988,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The type’s name can use lower case letters, digits and dots."
+            "value" : "The type’s name is lower case letters, digits, hyphens and underscores, with dots between parts that each start with a letter. With user. in front, the whole identifier is at most 128 characters."
           }
         }
       }

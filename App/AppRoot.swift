@@ -232,7 +232,7 @@ final class AppRoot {
                 typeCounts: {
                     try await backend.typeCounts(for: ItemQuery(filters: ListFilters(allStates: true)))
                 },
-                tags: { try await backend.tags() },
+                tags: { try await backend.tagReading() },
                 signOut: { [weak self] in await self?.signOut() },
                 signInAgain: { [weak self] session in await self?.allowMore(using: session) })
         }
