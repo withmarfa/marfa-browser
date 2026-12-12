@@ -78,7 +78,9 @@ public final class OwnerSurface {
     let sync: any OwnerSync
     let navigation: NavigationHub
     let asks: PermissionAsks
-    let grants: LentGrants
+    /// What the sign-in holds, which ``renew(server:held:scopes:)`` changes when the owner allows more.
+    private(set) var grants: LentGrants
+    @ObservationIgnored private let lease: OwnerLease
     /// The host of the Marfa's address, which a page names in its words.
     let instanceHost: String
     @ObservationIgnored private let signOutAction: @MainActor () async -> Void
@@ -106,8 +108,10 @@ public final class OwnerSurface {
     ) {
         let asks = PermissionAsks()
         let grants = LentGrants(held: held, scopes: scopes)
+        let lease = OwnerLease(server: server, grants: grants)
         self.asks = asks
         self.grants = grants
+        self.lease = lease
         self.sync = sync
         self.navigation = navigation
         self.instanceHost = instanceHost
@@ -115,7 +119,7 @@ public final class OwnerSurface {
         signInAgainAction = signInAgain
         models = OwnerModels(
             context: OwnerContext(
-                server: server, grants: grants, instanceID: instanceID, clientID: clientID,
+                lease: lease, instanceID: instanceID, clientID: clientID,
                 allowMore: { permissions in asks.ask(permissions) }, unsaved: unsaved),
             sources: OwnerSources(
                 types: CopyTypes(read: types), plugins: PublishedPlugins(), folders: NoSyncedFolders()))
@@ -147,6 +151,14 @@ public final class OwnerSurface {
     /// Signs out as the app's own Sign Out does.
     func signOut() async {
         await signOutAction()
+    }
+
+    /// Lends the pages the credential and grants of the sign-in the owner has just made, so they read what it allows.
+    public func renew(server: Server, held: Set<InstancePermission>?, scopes: Set<String>?) {
+        let grants = LentGrants(held: held, scopes: scopes)
+        lease.server = server
+        lease.grants = grants
+        self.grants = grants
     }
 
     /// Signs in again through `session`, so the owner can allow what the pages asked for, then clears the asks.

@@ -6,10 +6,24 @@ import Marfa
 /// for more.
 ///
 /// A model reaches nothing else, so a test scripts all of it.
+/// The Marfa and the grants every model of one copy reads. The app renews them when the owner signs in again, so the models
+/// that were lent the context read the new credential without being made again.
+@MainActor
+final class OwnerLease {
+    var server: Server
+    var grants: any OwnerGrants
+
+    init(server: Server, grants: any OwnerGrants) {
+        self.server = server
+        self.grants = grants
+    }
+}
+
 @MainActor
 struct OwnerContext {
-    let server: Server
-    let grants: any OwnerGrants
+    let lease: OwnerLease
+    var server: Server { lease.server }
+    var grants: any OwnerGrants { lease.grants }
     /// The Marfa the page was shown for.
     ///
     /// A write sent with it is refused when another Marfa answers at the address.
@@ -36,8 +50,18 @@ struct OwnerContext {
         unsaved: UnsavedText? = nil,
         confirm: (@MainActor (UInt64) async throws(MarfaError) -> Void)? = nil
     ) {
-        self.server = server
-        self.grants = grants
+        self.init(
+            lease: OwnerLease(server: server, grants: grants), instanceID: instanceID, clientID: clientID,
+            allowMore: allowMore, unsaved: unsaved, confirm: confirm)
+    }
+
+    init(
+        lease: OwnerLease, instanceID: String? = nil, clientID: String? = nil,
+        allowMore: @escaping @MainActor (Set<InstancePermission>) async -> Void = { _ in },
+        unsaved: UnsavedText? = nil,
+        confirm: (@MainActor (UInt64) async throws(MarfaError) -> Void)? = nil
+    ) {
+        self.lease = lease
         self.instanceID = instanceID
         self.clientID = clientID
         self.allowMore = allowMore

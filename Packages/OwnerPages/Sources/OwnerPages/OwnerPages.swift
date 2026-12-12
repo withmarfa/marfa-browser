@@ -50,7 +50,7 @@ public enum OwnerPages {
     /// The content of one section whose page is not built: a note that names it and says where to find the same thing
     /// for now.
     @MainActor
-    static func placeholder(for section: YourMarfaSection) -> AnyView {
+    public static func placeholder(for section: YourMarfaSection) -> AnyView {
         AnyView(
             PageContainer(.yourMarfa) {
                 EmptyView()
