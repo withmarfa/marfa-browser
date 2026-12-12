@@ -242,17 +242,23 @@ public struct PaneProviders {
     public var yourMarfa: @MainActor (_ section: YourMarfaSection) -> AnyView
     /// The sections of Your Marfa that other packages add, which the palette finds by name.
     public var yourMarfaPlaces: [YourMarfaPlace]
+    /// The count each section of Your Marfa shows at the end of its row in the list, such as the number of types.
+    ///
+    /// A section with no count is left out.
+    public var yourMarfaCounts: @MainActor () -> [YourMarfaSection: Int]
 
     public init(
         editor: @escaping @MainActor (_ itemID: String, _ heading: ItemHeadingLines) -> AnyView = { _, _ in
             AnyView(EmptyView())
         },
         yourMarfa: @escaping @MainActor (_ section: YourMarfaSection) -> AnyView = { _ in AnyView(EmptyView()) },
-        yourMarfaPlaces: [YourMarfaPlace] = []
+        yourMarfaPlaces: [YourMarfaPlace] = [],
+        yourMarfaCounts: @escaping @MainActor () -> [YourMarfaSection: Int] = { [:] }
     ) {
         self.editor = editor
         self.yourMarfa = yourMarfa
         self.yourMarfaPlaces = yourMarfaPlaces
+        self.yourMarfaCounts = yourMarfaCounts
     }
 }
 
