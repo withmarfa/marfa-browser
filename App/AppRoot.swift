@@ -235,7 +235,7 @@ final class AppRoot {
                     }
                     return OwnerPages.pane(for: section)
                 },
-                yourMarfaPlaces: [YourMarfaPlace(.thisMac, title: ThisMacPage.title)]),
+                yourMarfaPlaces: OwnerPages.places),
             changes: data.changes, instanceHost: instance.address.host(),
             shortcut: { shortcuts.shortcut(for: $0) })
         let backend = MarfaShellBackend(instanceID: instance.id, address: instance.address, data: data)

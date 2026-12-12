@@ -2,11 +2,6 @@ import BrowserCore
 import Foundation
 import MarfaInstall
 
-extension YourMarfaSection {
-    /// The programs Marfa Browser installed on this Mac: Marfa and the connector host.
-    public static let thisMac = YourMarfaSection(rawValue: "this-mac")
-}
-
 /// What This Mac needs from the rest of the app, which the app gives it, so this package depends on no other feature
 /// package.
 public struct ThisMacContext {

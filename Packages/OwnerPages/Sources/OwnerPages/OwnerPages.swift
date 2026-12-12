@@ -2,30 +2,44 @@ import BrowserCore
 import BrowserDesign
 import SwiftUI
 
-/// The models for looking after the owner's Marfa: its types, sign-ins, apps and keys, plugins, health and folders.
+/// The models for looking after the owner's Marfa, and the list of its sections.
 ///
-/// Only the pages' models are built; the views are not.
+/// Only the pages' models are built; the views of most sections are not.
 public enum OwnerPages {
     /// The commands the owner pages add.
     public static let commands: [BrowserCommand] = []
 
-    /// The sections the owner pages cover.
-    static let sections: [YourMarfaSection] = [
-        .overview, .types, .signIns, .appsAndKeys, .plugins, .health, .folders,
+    /// Every section of Your Marfa, in the order its list shows them, with its group and its symbol.
+    public static let places: [YourMarfaPlace] = [
+        YourMarfaPlace(.overview, title: Words.sectionOverview.string, group: .overview, symbol: "house"),
+        YourMarfaPlace(.types, title: Words.sectionTypes.string, group: .whatItHolds, symbol: "cube"),
+        YourMarfaPlace(.tags, title: Words.sectionTags.string, group: .whatItHolds, symbol: "tag"),
+        YourMarfaPlace(
+            .plugins, title: Words.sectionPlugins.string, group: .whatConnects, symbol: "puzzlepiece.extension"),
+        YourMarfaPlace(.hosts, title: Words.sectionHosts.string, group: .whatConnects, symbol: "server.rack"),
+        YourMarfaPlace(.folders, title: Words.sectionFolders.string, group: .whatConnects, symbol: "folder"),
+        YourMarfaPlace(
+            .webhooks, title: Words.sectionWebhooks.string, group: .whatConnects, symbol: "bolt.horizontal"),
+        YourMarfaPlace(.you, title: Words.sectionYou.string, group: .whoGetsIn, symbol: "person"),
+        YourMarfaPlace(.signIns, title: Words.sectionSignIns.string, group: .whoGetsIn, symbol: "person.badge.key"),
+        YourMarfaPlace(.apps, title: Words.sectionApps.string, group: .whoGetsIn, symbol: "square.grid.2x2"),
+        YourMarfaPlace(.keys, title: Words.sectionKeys.string, group: .whoGetsIn, symbol: "key"),
+        YourMarfaPlace(
+            .backups, title: Words.sectionBackups.string, group: .howItRuns, symbol: "externaldrive.badge.timemachine"),
+        YourMarfaPlace(.storage, title: Words.sectionStorage.string, group: .howItRuns, symbol: "internaldrive"),
+        YourMarfaPlace(.settings, title: Words.sectionSettings.string, group: .howItRuns, symbol: "gearshape"),
+        YourMarfaPlace(
+            .activity, title: Words.sectionActivity.string, group: .howItRuns, symbol: "clock.arrow.circlepath"),
+        YourMarfaPlace(.jobs, title: Words.sectionJobs.string, group: .howItRuns, symbol: "gearshape.2"),
+        YourMarfaPlace(.thisMac, title: Words.sectionThisMac.string, group: .howItRuns, symbol: "desktopcomputer"),
     ]
+
+    /// The sections the owner pages cover.
+    static var sections: [YourMarfaSection] { places.map(\.section) }
 
     /// What a section is called, as its page would title it.
     static func title(of section: YourMarfaSection) -> String {
-        switch section {
-        case .overview: Words.sectionOverview.string
-        case .types: Words.sectionTypes.string
-        case .signIns: Words.sectionSignIns.string
-        case .appsAndKeys: Words.sectionAppsAndKeys.string
-        case .plugins: Words.sectionPlugins.string
-        case .health: Words.sectionHealth.string
-        case .folders: Words.sectionFolders.string
-        default: Words.sectionOther.string
-        }
+        places.first { $0.section == section }?.title ?? Words.sectionOther.string
     }
 
     /// What a section with no page yet says, in place of a page.

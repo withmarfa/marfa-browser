@@ -42,16 +42,50 @@ public struct YourMarfaSection: Hashable, Sendable, Codable, RawRepresentable {
 
     /// The first page of Your Marfa.
     public static let overview = YourMarfaSection(rawValue: "overview")
-    /// Types and their fields.
+    /// The types of items and their fields.
     public static let types = YourMarfaSection(rawValue: "types")
-    /// The owner's profile, passkeys, password and sign-ins.
-    public static let signIns = YourMarfaSection(rawValue: "sign-ins")
-    /// Approved apps and agents, keys and sources.
-    public static let appsAndKeys = YourMarfaSection(rawValue: "apps-and-keys")
-    /// Plugins, connectors and connector hosts.
+    /// The tags the items carry.
+    public static let tags = YourMarfaSection(rawValue: "tags")
+    /// The plugins that connect the Marfa to other services.
     public static let plugins = YourMarfaSection(rawValue: "plugins")
-    /// What needs attention, usage, jobs, backups, archives, updates, settings, the audit log, webhooks and telemetry.
-    public static let health = YourMarfaSection(rawValue: "health")
-    /// Synced folders.
+    /// The connector hosts the Marfa talks to.
+    public static let hosts = YourMarfaSection(rawValue: "hosts")
+    /// The synced folders.
     public static let folders = YourMarfaSection(rawValue: "folders")
+    /// The webhooks that send the Marfa's events out.
+    public static let webhooks = YourMarfaSection(rawValue: "webhooks")
+    /// The owner's profile, passkeys and password.
+    public static let you = YourMarfaSection(rawValue: "you")
+    /// The sign-ins to the Marfa.
+    public static let signIns = YourMarfaSection(rawValue: "sign-ins")
+    /// The approved apps and agents.
+    public static let apps = YourMarfaSection(rawValue: "apps")
+    /// The API keys and their sources.
+    public static let keys = YourMarfaSection(rawValue: "keys")
+    /// The backups of the Marfa.
+    public static let backups = YourMarfaSection(rawValue: "backups")
+    /// The storage the Marfa uses, and the files it keeps.
+    public static let storage = YourMarfaSection(rawValue: "storage")
+    /// The settings of the Marfa.
+    public static let settings = YourMarfaSection(rawValue: "settings")
+    /// The audit log of what has happened in the Marfa.
+    public static let activity = YourMarfaSection(rawValue: "activity")
+    /// The jobs the Marfa runs.
+    public static let jobs = YourMarfaSection(rawValue: "jobs")
+    /// The programs Marfa Browser installed on this Mac: Marfa and the connector host.
+    public static let thisMac = YourMarfaSection(rawValue: "this-mac")
+}
+
+/// The five groups Your Marfa's sections fall into, in the order its list shows them.
+public enum YourMarfaGroup: CaseIterable, Hashable, Sendable {
+    /// The overview, on its own.
+    case overview
+    /// What the Marfa holds: its types and tags.
+    case whatItHolds
+    /// What the Marfa connects to: plugins, hosts, folders and webhooks.
+    case whatConnects
+    /// Who gets in: the owner, sign-ins, apps and keys.
+    case whoGetsIn
+    /// How the Marfa runs: backups, storage, settings, activity, jobs and this Mac.
+    case howItRuns
 }
