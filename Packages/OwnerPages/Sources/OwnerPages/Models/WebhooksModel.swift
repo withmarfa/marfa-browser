@@ -82,6 +82,12 @@ final class WebhooksModel: OwnerDraftHolding {
         self.context = context
     }
 
+    /// The events a webhook can send, in the order the sheet lists them.
+    static let events: [WebhookEvent] = [
+        .itemCreated, .itemUpdated, .itemStateChanged, .itemTrashed, .itemRestored, .itemPurged, .metadataChanged,
+        .rowsChanged, .edgeCreated, .edgeUpdated, .edgeDeleted, .attentionRaised,
+    ]
+
     var allowance: OwnerAllowance { context.allowance(of: .webhooksManage) }
     var canManage: Bool { allowance.isAllowed }
 
@@ -101,7 +107,7 @@ final class WebhooksModel: OwnerDraftHolding {
     /// was read at.
     func reload() async {
         guard canManage else { return }
-        if webhooks.isEmpty { load = .loading }
+        if webhooks.isEmpty, load != .loaded { load = .loading }
         switch await context.call({ server throws(MarfaError) in try await server.webhooks() }) {
         case .success(let read):
             webhooks = read
@@ -381,6 +387,31 @@ final class WebhooksModel: OwnerDraftHolding {
             deliveriesNext = page.next
         case .failure(let failure): problem = failure
         }
+    }
+
+    /// Sends a failed delivery of one of the app's own webhooks again, and shows the delivery as the Marfa now holds it.
+    func redeliver(_ delivery: WebhookDelivery, of webhook: Webhook) async {
+        guard canChange(webhook) else { return }
+        problem = nil
+        let instance = context.instanceID
+        switch await context.call({ server throws(MarfaError) in
+            try await server.redeliver(delivery: delivery.id, ofWebhook: webhook.id, expecting: instance)
+        }) {
+        case .success(let sent):
+            if let index = deliveries.firstIndex(where: { $0.id == delivery.id }) { deliveries[index] = sent }
+        case .failure(let failure):
+            problem = failure
+            await context.askForMore(failure)
+        }
+    }
+
+    /// Stops showing a webhook's deliveries.
+    func hideDeliveries() {
+        deliveriesGeneration += 1
+        deliveriesWebhook = nil
+        deliveries = []
+        deliveriesNext = nil
+        loadingMoreDeliveries = false
     }
 
     func loadMoreDeliveries(of webhook: Webhook) async {

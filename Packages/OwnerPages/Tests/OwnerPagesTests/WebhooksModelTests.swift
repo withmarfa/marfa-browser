@@ -1,3 +1,4 @@
+import AppKit
 import BrowserCore
 import Foundation
 import Marfa
@@ -510,14 +511,139 @@ struct WebhooksModelTests {
     }
 }
 
+@Suite(.timeLimit(.minutes(1)))
+@MainActor
+struct WebhookActsTests {
+    @Test func deleteSendsTheDeleteForThatWebhookAndTakesItOffTheList() async throws {
+        let scripted = try await ScriptedMarfa.start { request in
+            switch (request.method, request.path) {
+            case ("GET", "/webhooks"): .ok("{\"data\":[\(webhookJSON())]}")
+            case ("DELETE", "/webhooks/wh-1"): .status(204, "")
+            default: .refusal(404, "not_found")
+            }
+        }
+        defer { scripted.stop() }
+        let webhooks = try model(scripted)
+        await webhooks.reload()
+        let webhook = try #require(webhooks.webhooks.first)
+
+        await webhooks.remove(webhook)
+
+        #expect(scripted.writes.map { "\($0.method) \($0.path)" } == ["DELETE /webhooks/wh-1"])
+        #expect(webhooks.webhooks.isEmpty)
+        #expect(webhooks.problem == nil)
+    }
+
+    @Test func anotherAppsWebhookIsNotDeleted() async throws {
+        let scripted = try await ScriptedMarfa.start { _ in
+            .ok("{\"data\":[\(webhookJSON(makerID: "client-2"))]}")
+        }
+        defer { scripted.stop() }
+        let webhooks = try model(scripted)
+        await webhooks.reload()
+        let webhook = try #require(webhooks.webhooks.first)
+
+        await webhooks.remove(webhook)
+
+        #expect(scripted.writes.isEmpty)
+        #expect(webhooks.webhooks.count == 1)
+    }
+
+    @Test func redeliverSendsThatDeliveryAgainAndShowsItsNewState() async throws {
+        let scripted = try await ScriptedMarfa.start { request in
+            switch (request.method, request.path) {
+            case ("GET", "/webhooks"): .ok("{\"data\":[\(webhookJSON())]}")
+            case ("GET", "/webhooks/wh-1/deliveries"): .ok(deliveryPage(["d1"], next: nil, status: "failed"))
+            case ("POST", "/webhooks/wh-1/deliveries/d1/redeliver"): .ok(delivery("d1", status: "pending", attempt: 0))
+            default: .refusal(404, "not_found")
+            }
+        }
+        defer { scripted.stop() }
+        let webhooks = try model(scripted)
+        await webhooks.reload()
+        let webhook = try #require(webhooks.webhooks.first)
+        await webhooks.showDeliveries(of: webhook)
+        let failed = try #require(webhooks.deliveries.first)
+        #expect(DeliveryOutcome(failed).mark == .needsYou)
+
+        await webhooks.redeliver(failed, of: webhook)
+
+        #expect(scripted.writes.map(\.path) == ["/webhooks/wh-1/deliveries/d1/redeliver"])
+        #expect(webhooks.deliveries.first?.status == .pending)
+        #expect(webhooks.problem == nil)
+    }
+
+    @Test func anOutcomeIsMarkedOnlyWhenItFailedOrIsStillBeingTried() async throws {
+        let statuses = ["succeeded", "failed", "pending", "canceled"]
+        let rows = statuses.enumerated().map { delivery("d\($0)", status: $1, attempt: 1) }
+        let page = "{\"data\":[\(rows.joined(separator: ","))],\"next_cursor\":null}"
+        let scripted = try await ScriptedMarfa.start { request in
+            switch request.path {
+            case "/webhooks": .ok("{\"data\":[\(webhookJSON())]}")
+            default: .ok(page)
+            }
+        }
+        defer { scripted.stop() }
+        let webhooks = try model(scripted)
+        await webhooks.reload()
+        await webhooks.showDeliveries(of: try #require(webhooks.webhooks.first))
+
+        let outcomes = webhooks.deliveries.map(DeliveryOutcome.init)
+        #expect(outcomes.map(\.mark) == [nil, .needsYou, .working, nil])
+        #expect(outcomes.map(\.words) == [
+            Words.deliverySucceeded.string, Words.deliveryFailed.string, Words.deliveryTryingAgain.string,
+            Words.deliveryNotSent.string,
+        ])
+    }
+
+    @Test func withoutThePermissionNoWriteIsSentAndEachControlSaysWhy() async throws {
+        let scripted = try await ScriptedMarfa.start { _ in .ok("{\"data\":[\(webhookJSON())]}") }
+        defer { scripted.stop() }
+        let lacking = FixedGrants([.instanceRead])
+        let webhooks = try model(scripted, grants: lacking)
+        let everything = try model(scripted)
+        await everything.reload()
+        let webhook = try #require(everything.webhooks.first)
+        let before = scripted.requests.count
+
+        await webhooks.setActive(webhook, to: false)
+        await webhooks.remove(webhook)
+        #expect(await webhooks.replaceSecret(of: webhook) == nil)
+        await webhooks.showDeliveries(of: webhook)
+
+        #expect(scripted.requests.count == before)
+        let tip = Words.permissionNotAllowedTo(Words.allowedTo(.webhooksManage))
+        #expect(OwnerWriteGate.blockedTip(for: .open, needs: .webhooksManage, grants: lacking) == tip)
+        #expect(OwnerWriteGate.blockedTip(for: .open, needs: .webhooksManage, grants: FixedGrants.everything) == nil)
+    }
+
+    @Test func aCopiedSecretAsksClipboardManagersNotToShowOrKeepIt() throws {
+        let pasteboard = NSPasteboard(name: NSPasteboard.Name("marfa-browser-test-\(UUID().uuidString)"))
+        defer { pasteboard.releaseGlobally() }
+
+        SecretPasteboard.copy("whsec-COPIED", to: pasteboard)
+
+        #expect(pasteboard.string(forType: .string) == "whsec-COPIED")
+        let types = try #require(pasteboard.types)
+        #expect(types.contains(SecretPasteboard.concealed))
+        #expect(types.contains(SecretPasteboard.transient))
+        #expect(SecretPasteboard.concealed.rawValue == "org.nspasteboard.ConcealedType")
+        #expect(SecretPasteboard.transient.rawValue == "org.nspasteboard.TransientType")
+    }
+}
+
 private func inactive(_ webhook: String) -> String {
     webhook.replacingOccurrences(of: "\"active\":true", with: "\"active\":false")
 }
 
-private func deliveryPage(_ ids: [String], next: String?, webhook: String = "wh-1") -> String {
-    let rows = ids.map {
-        #"{"id":"\#($0)","status":"succeeded","webhook_id":"\#(webhook)","event_type":"item.created","status_code":200,"attempt":1,"succeeded":true,"error":null,"created_at":"2026-12-01T10:00:00.000Z"}"#
-    }
+private func deliveryPage(_ ids: [String], next: String?, webhook: String = "wh-1", status: String = "succeeded")
+    -> String
+{
+    let rows = ids.map { delivery($0, status: status, attempt: 1, webhook: webhook) }
     let cursor = next.map { "\"\($0)\"" } ?? "null"
     return "{\"data\":[\(rows.joined(separator: ","))],\"next_cursor\":\(cursor)}"
+}
+
+private func delivery(_ id: String, status: String, attempt: Int, webhook: String = "wh-1") -> String {
+    #"{"id":"\#(id)","status":"\#(status)","webhook_id":"\#(webhook)","event_type":"item.created","status_code":200,"attempt":\#(attempt),"succeeded":\#(status == "succeeded"),"error":null,"created_at":"2026-12-01T10:00:00.000Z"}"#
 }

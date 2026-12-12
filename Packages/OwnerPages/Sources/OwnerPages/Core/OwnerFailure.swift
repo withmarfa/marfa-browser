@@ -25,7 +25,7 @@ enum OwnerFailure: Error, Hashable, Sendable {
     case notConfirmed
     /// The Marfa wants the owner to confirm it is them before it does this: they signed in longer ago than it allows.
     ///
-    /// The page has the owner confirm with ``OwnerContext/confirmItsYou(maxAgeSeconds:)`` and then does it again.
+    /// The page has the owner confirm with ``OwnerContext/confirmItsYou(using:maxAgeSeconds:)`` and then does it again.
     case confirmationNeeded
     /// The call can only be made from an app the owner signed in to, not from a key.
     case appSignInRequired

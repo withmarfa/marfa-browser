@@ -669,6 +669,103 @@ enum Words: String, CaseIterable, Sendable {
     case keysRevokeMessage = "keys.revokeMessage"
     case keysEmpty = "keys.empty"
 
+    // MARK: webhooks page
+    case webhooksNew = "webhooks.new"
+    case webhooksEmpty = "webhooks.empty"
+    case webhooksEmptyDetail = "webhooks.emptyDetail"
+    case webhooksSending = "webhooks.sending"
+    case webhooksPaused = "webhooks.paused"
+    case webhooksActive = "webhooks.active"
+    case webhooksEdit = "webhooks.edit"
+    case webhooksPause = "webhooks.pause"
+    case webhooksResume = "webhooks.resume"
+    case webhooksReplaceSecret = "webhooks.replaceSecret"
+    case webhooksShowDeliveries = "webhooks.showDeliveries"
+    case webhooksDelete = "webhooks.delete"
+    case webhooksNotOwn = "webhooks.notOwn"
+    case webhooksDeleteMessage = "webhooks.deleteMessage"
+    case webhooksDeleteConfirm = "webhooks.deleteConfirm"
+    case webhooksReplaceTitle = "webhooks.replaceTitle"
+    case webhooksReplaceMessage = "webhooks.replaceMessage"
+    case webhooksReplaceConfirm = "webhooks.replaceConfirm"
+    case webhooksCancel = "webhooks.cancel"
+    case webhookNewMessage = "webhook.newMessage"
+    case webhookEditTitle = "webhook.editTitle"
+    case webhookAddress = "webhook.address"
+    case webhookAddressPrompt = "webhook.addressPrompt"
+    case webhookEvents = "webhook.events"
+    case webhookTypeFilter = "webhook.typeFilter"
+    case webhookTypeFilterPrompt = "webhook.typeFilterPrompt"
+    case webhookCreate = "webhook.create"
+    case webhookSave = "webhook.save"
+    case webhookConflict = "webhook.conflict"
+    case webhookUseCurrent = "webhook.useCurrent"
+    case webhookKeepMine = "webhook.keepMine"
+    case webhookSecretTitle = "webhook.secretTitle"
+    case webhookSecretMessage = "webhook.secretMessage"
+    case webhookCopy = "webhook.copy"
+    case webhookCopied = "webhook.copied"
+    case webhookDone = "webhook.done"
+    case deliveriesWhen = "deliveries.when"
+    case deliveriesEvent = "deliveries.event"
+    case deliveriesOutcome = "deliveries.outcome"
+    case deliveriesAnswer = "deliveries.answer"
+    case deliveriesTries = "deliveries.tries"
+    case deliveriesRedeliver = "deliveries.redeliver"
+    case deliveriesShowMore = "deliveries.showMore"
+    case deliveriesHide = "deliveries.hide"
+    case deliveriesEmpty = "deliveries.empty"
+    case deliveriesCaption = "deliveries.caption"
+    case deliverySucceeded = "delivery.succeeded"
+    case deliveryFailed = "delivery.failed"
+    case deliveryTryingAgain = "delivery.tryingAgain"
+    case deliverySending = "delivery.sending"
+    case deliveryNotSent = "delivery.notSent"
+    case backupsBackUpNow = "backups.backUpNow"
+    case backupsBackingUp = "backups.backingUp"
+    case backupsWhereTheyGo = "backups.whereTheyGo"
+    case backupsFolder = "backups.folder"
+    case backupsBucket = "backups.bucket"
+    case backupsNowhere = "backups.nowhere"
+    case backupsNowhereDetail = "backups.nowhereDetail"
+    case backupsBackUp = "backups.backUp"
+    case backupsEveryHour = "backups.everyHour"
+    case backupsEverySixHours = "backups.everySixHours"
+    case backupsEveryDay = "backups.everyDay"
+    case backupsNever = "backups.never"
+    case backupsList = "backups.list"
+    case backupsTaken = "backups.taken"
+    case backupsSize = "backups.size"
+    case backupsRestore = "backups.restore"
+    case backupsRestoring = "backups.restoring"
+    case backupsCaption = "backups.caption"
+    case backupsEmpty = "backups.empty"
+    case backupsEmptyDetail = "backups.emptyDetail"
+    case backupsRestoreMessage = "backups.restoreMessage"
+    case backupsCancel = "backups.cancel"
+    case backupsArchives = "backups.archives"
+    case backupsExportTitle = "backups.exportTitle"
+    case backupsExportDetail = "backups.exportDetail"
+    case backupsExport = "backups.export"
+    case backupsExporting = "backups.exporting"
+    case backupsRestoreArchiveTitle = "backups.restoreArchiveTitle"
+    case backupsRestoreArchiveDetail = "backups.restoreArchiveDetail"
+    case backupsRestoreArchive = "backups.restoreArchive"
+    case backupsReportTitle = "backups.reportTitle"
+    case backupsReportNothing = "backups.reportNothing"
+    case backupsReportSecrets = "backups.reportSecrets"
+    case backupsReportNotRestored = "backups.reportNotRestored"
+    case backupsReportFilesMissing = "backups.reportFilesMissing"
+    case backupsDone = "backups.done"
+    case backupsReportItems = "backups.reportItems"
+    case backupsReportDuplicates = "backups.reportDuplicates"
+    case backupsReportFiles = "backups.reportFiles"
+    case backupsReportTypes = "backups.reportTypes"
+    case backupsReportSettings = "backups.reportSettings"
+    case backupsReportPlugins = "backups.reportPlugins"
+    case backupsReportLinks = "backups.reportLinks"
+    case backupsFilesLost = "backups.filesLost"
+
     /// The words as a string.
     var string: String { String(localized: String.LocalizationValue(rawValue), bundle: .module) }
 }
@@ -755,6 +852,15 @@ extension Words {
         "job.every.minutes",
         "job.tomorrowAt",
         "job.dayTime",
+        "webhooks.deleteTitle",
+        "webhooks.registeredBy",
+        "webhooks.typeOnly",
+        "deliveries.title",
+        "backups.restoreTitle",
+        "backups.restoreArchiveTitleNamed",
+        "backups.exported",
+        "backups.every",
+        "backups.tookBackup",
     ])
 
     static func failureNotCuredBySignIn(_ scope: String) -> String {
@@ -941,6 +1047,15 @@ extension Words {
         let time = date.formatted(.dateTime.hour().minute())
         if calendar.isDate(date, inSameDayAs: now) { return todayAt(time) }
         return dayAt(day(date), time)
+    }
+
+    /// "Today at 09:14" or "2 Dec 2026 at 22:05", for a moment in a table, in the owner's time zone.
+    static func moment(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .short
+        formatter.doesRelativeDateFormatting = true
+        return formatter.string(from: date)
     }
 
     /// "3 Oct", a day the page names.
@@ -1226,6 +1341,66 @@ extension Words {
         String(
             localized: LocalizedStringResource(
                 "hosts.runsOnFor", defaultValue: "Runs On for \(connector)", bundle: bundle))
+    }
+
+    /// "Delete the webhook to hooks.example.com?"
+    static func webhookDeleteTitle(_ host: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "webhooks.deleteTitle", defaultValue: "Delete the webhook to \(host)?", bundle: bundle))
+    }
+
+    /// "Registered by Claude Code."
+    static func webhookRegisteredBy(_ name: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "webhooks.registeredBy", defaultValue: "Registered by \(name).", bundle: bundle))
+    }
+
+    /// "user.bookmark only.", for a webhook that sends one type's events.
+    static func webhookTypeOnly(_ type: String) -> String {
+        String(localized: LocalizedStringResource("webhooks.typeOnly", defaultValue: "\(type) only.", bundle: bundle))
+    }
+
+    /// "Deliveries to hooks.example.com"
+    static func deliveriesTitle(_ host: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "deliveries.title", defaultValue: "Deliveries to \(host)", bundle: bundle))
+    }
+
+    /// "Restore the backup from today at 03:00?", where `when` is a phrase from ``when(_:now:calendar:)``.
+    static func backupRestoreTitle(_ when: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "backups.restoreTitle", defaultValue: "Restore the backup from \(when)?", bundle: bundle))
+    }
+
+    /// "Restore Marfa 2026-12-12.tar?"
+    static func archiveRestoreTitle(_ name: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "backups.restoreArchiveTitleNamed", defaultValue: "Restore \(name)?", bundle: bundle))
+    }
+
+    /// "Saved 212 MB to Marfa 2026-12-12.tar."
+    static func archiveExported(_ size: String, _ name: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "backups.exported", defaultValue: "Saved \(size) to \(name).", bundle: bundle))
+    }
+
+    /// "Every 30 minutes, when anything changed", for an interval the pop-up has no choice for.
+    static func backupEvery(_ interval: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "backups.every", defaultValue: "Every \(interval), when anything changed", bundle: bundle))
+    }
+
+    /// "Took a backup of 212 MB."
+    static func tookBackup(_ size: String) -> String {
+        String(
+            localized: LocalizedStringResource("backups.tookBackup", defaultValue: "Took a backup of \(size).", bundle: bundle))
     }
 
     /// What a permission lets the app do, to finish "You haven’t allowed ...".
