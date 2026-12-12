@@ -29,9 +29,17 @@ How a release is made, gated and withdrawn. The root `AGENTS.md` still governs. 
 
 ## What checks the build
 
-- A pull request runs no release workflow. `Build and test` archives Release ad hoc and runs
-  `verify-app.sh adhoc` on every push to `main` that builds and on a pull request that changes what the release reads
-  or signs (`Scripts/ci-changes.sh`); otherwise it builds Debug only.
+- A pull request runs no release workflow. `Build and test` archives Release ad hoc and runs `verify-app.sh adhoc`, the
+  release scripts' macOS tests and the warnings check on the archive only for a push to `main` or a pull request that
+  changes what a Release build alone can break (`Scripts/ci-changes.sh`): the workflows, `Scripts/release/`,
+  `Scripts/configure`, `Config/`, `App/Info.plist`, `App/Entitlements/`, the Xcode project and workspace,
+  `Packages/Updates/`, any `Package.swift` or `Package.resolved`, and a Swift file with code only one configuration
+  compiles (`#if !DEBUG`, or `#if DEBUG` with an `#else`). Any other change builds Debug only, about 24 minutes less.
+- **Every tag's release run holds the build to the same checks, before it exports, notarizes or uploads anything:** the
+  archive's compiler warnings (`check-build-warnings.sh`), `test_release.py`, `verify-app.sh` and `verify-image.sh`.
+  A Release-only break that no rule in `ci-changes.sh` predicts, such as a Release build that cannot see a symbol that
+  only a `#if DEBUG` block declares in another file, fails that run and publishes nothing. Fix it forward, and tag again
+  with a higher version. When a change adds a check to the CI archive, add it to `release.yml` as well.
 - `Scripts/check-build.sh` holds the Debug build to what a build from a clone carries. The archive is held to
   `verify-app.sh` instead, because it carries a feed address and a key on purpose. Both check that the app claims its
   two URL schemes. `check-build.sh` also checks that a Debug build has a bundle identifier of its own, and

@@ -19,8 +19,9 @@ name: Release
 # - A manual run without `withdraw` makes a dry run: the same steps with ad hoc signing and a throwaway Sparkle key,
 #   which skip the export, notarizing and the upload, build the appcast from a fixture feed, sign it with a second
 #   throwaway key and check the signature, and keep the disk image and the appcast as the `dry-run` artifact. A dry run
-#   reads no secret and holds no environment. A pull request that changes what this reads gets only the part `ci.yml`'s
-#   one macOS job runs: an ad hoc archive held to `verify-app.sh`.
+#   reads no secret and holds no environment. `ci.yml` archives Release ad hoc only for a change to what a Release build
+#   alone can break (`Scripts/ci-changes.sh`), so this workflow holds every release to what that archive checks: the
+#   release scripts' macOS tests, a build with no compiler warning in our code, and `verify-app.sh`.
 # - A manual run with `withdraw` set to a tag takes that release out of the appcast and builds nothing, so it publishes
 #   no new build and skips the gate. It runs on a release tag's ref, so the `release` environment admits it; on any
 #   other ref it stops before a job that can read a secret. For a release, the stable download moves to the newest
@@ -209,14 +210,31 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           VERSION: ${{ steps.release.outputs.version }}
           BUILD: ${{ steps.release.outputs.build }}
-        run: bash Scripts/release/archive.sh signed "$VERSION" "$BUILD" "$RUNNER_TEMP/$APP_PRODUCT.xcarchive" "$RUNNER_TEMP/derived"
+        run: |
+          set -o pipefail
+          bash Scripts/release/archive.sh signed "$VERSION" "$BUILD" "$RUNNER_TEMP/$APP_PRODUCT.xcarchive" "$RUNNER_TEMP/derived" \
+            2>&1 | tee "$RUNNER_TEMP/archive.log"
 
       - name: Archive, signed ad hoc for a dry run
         if: github.event_name != 'push'
         env:
           VERSION: ${{ steps.release.outputs.version }}
           BUILD: ${{ steps.release.outputs.build }}
-        run: bash Scripts/release/archive.sh adhoc "$VERSION" "$BUILD" "$RUNNER_TEMP/$APP_PRODUCT.xcarchive" "$RUNNER_TEMP/derived"
+        run: |
+          set -o pipefail
+          bash Scripts/release/archive.sh adhoc "$VERSION" "$BUILD" "$RUNNER_TEMP/$APP_PRODUCT.xcarchive" "$RUNNER_TEMP/derived" \
+            2>&1 | tee "$RUNNER_TEMP/archive.log"
+
+      # Fails on a compiler warning in `App/` or a local package, which the project's warnings-as-errors setting leaves as
+      # a plain warning in a few cases. Nothing is exported, notarized or uploaded before it and the tests below pass.
+      - name: Check the archive printed no warnings in our code
+        run: bash Scripts/check-build-warnings.sh "$RUNNER_TEMP/archive.log"
+
+      # The macOS-only tests, which sign and read real bundles. They run after the archive so that Sparkle's own
+      # `sign_update`, which the archive fetched, is there for the test that compares its signature with ours.
+      # `ci.yml` runs them only for a change that reads what the release signs.
+      - name: Test the release scripts
+        run: python3 Scripts/release/test_release.py
 
       - name: Export for Developer ID
         if: github.event_name == 'push'
