@@ -20,6 +20,15 @@ private func settingsJSON(tokenSet: Bool) -> String {
     """
 }
 
+/// Settings with a secret, a number, a switch and a pop-up, as a connector with every kind declares them.
+private let everyKindJSON = """
+    {"plugin":"github","missing":[],"settings":[
+     {"name":"token","label":"Token","kind":"text","required":true,"secret":true,"set":true,"value":null,"default":null},
+     {"name":"limit","label":"Limit","kind":"number","required":false,"secret":false,"set":true,"value":10,"default":null},
+     {"name":"drafts","label":"Drafts","kind":"boolean","required":false,"secret":false,"set":true,"value":false,"default":null},
+     {"name":"order","label":"Order","kind":"choice","choices":["newest","oldest"],"required":false,"secret":false,"set":true,"value":"newest","default":null}]}
+    """
+
 private func mappingJSON(version: Int, target: String = "user.issue") -> String {
     "{\"version\":\(version),\"rewrites\":[],\"kinds\":{\"issue\":{\"target_type\":\"\(target)\"}}}"
 }
@@ -149,6 +158,7 @@ struct ConnectorModelTests {
         #expect(scripted.writes.count == 1)
         #expect(connector.draft.values["owner"] == nil)
         #expect(connector.settingProblems["owner"] != nil)
+        #expect(connector.problem == nil, "The reason is said under the row alone.")
         #expect(connector.hasUnsavedDraft == false)
         #expect(await connector.saveDraft() == nil)
         #expect(scripted.writes.count == 1)
@@ -172,6 +182,108 @@ struct ConnectorModelTests {
         #expect(scripted.writes.first?.json?["owner"] as? String == "withmarfa")
         #expect(connector.draft.values["owner"] == nil)
         #expect(connector.settingProblems["owner"] == nil)
+    }
+
+    @Test func aSwitchSendsOnlyItselfAndLeavesWhatWasTypedUnsent() async throws {
+        let scripted = try await ScriptedMarfa.start { request in
+            switch (request.method, request.path) {
+            case ("GET", "/plugins/github/connector"): .ok(control)
+            case ("GET", "/plugins/github/connector/settings"): .ok(everyKindJSON)
+            case ("PATCH", "/plugins/github/connector/settings"):
+                .ok(everyKindJSON.replacingOccurrences(of: "\"value\":false", with: "\"value\":true"))
+            default: .refusal(404, "not_found")
+            }
+        }
+        defer { scripted.stop() }
+        let connector = try model(scripted)
+        await connector.reload()
+        connector.draft.secrets["token"] = "ghp_half"
+        connector.draft.values["limit"] = "ten"
+
+        await connector.changeSetting("drafts", to: "true")
+
+        let sent = try #require(scripted.writes.first)
+        #expect(scripted.writes.count == 1)
+        #expect(sent.json?.keys.sorted() == ["drafts"])
+        #expect(sent.json?["drafts"] as? Bool == true)
+        #expect(!sent.text.contains("ghp_half"))
+        #expect(connector.draft.secrets == ["token": "ghp_half"])
+        #expect(connector.draft.values == ["limit": "ten"])
+        #expect(connector.secretsToEnterAgain.isEmpty)
+        #expect(connector.choosing.isEmpty)
+        let drafts = try #require(connector.settings?.settings.first { $0.name == "drafts" })
+        #expect(drafts.state == .plain(value: .bool(true), defaultValue: nil, isSet: true))
+    }
+
+    @Test func aRefusedPopUpGoesBackAndSaysWhyUnderTheRowTheRefusalNames() async throws {
+        let scripted = try await ScriptedMarfa.start { request in
+            switch (request.method, request.path) {
+            case ("GET", "/plugins/github/connector"): .ok(control)
+            case ("GET", "/plugins/github/connector/settings"): .ok(everyKindJSON)
+            case ("PATCH", "/plugins/github/connector/settings"):
+                .refusal(
+                    400, "validation_error", "refused",
+                    details: "{\"errors\":[{\"path\":\"limit\",\"code\":\"invalid\",\"message\":\"limit is too low\"}]}"
+                )
+            default: .refusal(404, "not_found")
+            }
+        }
+        defer { scripted.stop() }
+        let connector = try model(scripted)
+        await connector.reload()
+
+        await connector.changeSetting("order", to: "oldest")
+
+        #expect(scripted.writes.first?.json?.keys.sorted() == ["order"])
+        #expect(connector.settingProblems == ["limit": "limit is too low"])
+        #expect(connector.choosing["order"] == nil, "The pop-up shows the Marfa's value again.")
+        #expect(connector.problem == nil)
+        #expect(!connector.hasUnsavedDraft)
+    }
+
+    @Test func aRefusalNamingNoRowIsSaidUnderTheSwitch() async throws {
+        let scripted = try await ScriptedMarfa.start { request in
+            switch (request.method, request.path) {
+            case ("GET", "/plugins/github/connector"): .ok(control)
+            case ("GET", "/plugins/github/connector/settings"): .ok(everyKindJSON)
+            case ("PATCH", "/plugins/github/connector/settings"):
+                .refusal(400, "validation_error", "drafts cannot change now", details: "{\"errors\":[]}")
+            default: .refusal(404, "not_found")
+            }
+        }
+        defer { scripted.stop() }
+        let connector = try model(scripted)
+        await connector.reload()
+
+        await connector.changeSetting("drafts", to: "true")
+
+        #expect(connector.settingProblems == ["drafts": "drafts cannot change now"])
+        connector.clearRefusals()
+        #expect(connector.settingProblems.isEmpty)
+    }
+
+    @Test func aSecretOfOnlyWhitespaceIsNeverSent() async throws {
+        let scripted = try await ScriptedMarfa.start { request in
+            switch (request.method, request.path) {
+            case ("GET", "/plugins/github/connector"): .ok(control)
+            case ("GET", "/plugins/github/connector/settings"): .ok(settingsJSON(tokenSet: false))
+            case ("PATCH", "/plugins/github/connector/settings"): .ok(settingsJSON(tokenSet: true))
+            default: .refusal(404, "not_found")
+            }
+        }
+        defer { scripted.stop() }
+        let connector = try model(scripted)
+        await connector.reload()
+        connector.draft.secrets["token"] = " \n\t "
+
+        #expect(await connector.saveSecret("token") == false)
+        #expect(scripted.writes.isEmpty)
+        #expect(connector.settingProblems["token"] == Words.secretNothingEntered.string)
+        #expect(connector.draft.secrets["token"] == " \n\t ")
+
+        #expect(await connector.saveDraft() == nil)
+        #expect(scripted.writes.isEmpty, "A quit sends no empty change.")
+        #expect(connector.draft.isEmpty)
     }
 
     @Test func whatTheOwnerTypesWhileSettingsSaveStays() async throws {
@@ -233,6 +345,28 @@ struct ConnectorModelTests {
 
         #expect(scripted.writes.count == 1)
         #expect(connector.isPaused)
+    }
+
+    @Test func aRefusedKindSwitchGoesBackAndSaysWhyUnderItsRowAlone() async throws {
+        let scripted = try await ScriptedMarfa.start { request in
+            switch (request.method, request.path) {
+            case ("GET", "/plugins/github/connector"): .ok(control)
+            case ("GET", "/plugins/github/connector/mapping"): .ok(mappingJSON(version: 3))
+            case ("PUT", "/plugins/github/connector/mapping"):
+                .refusal(400, "validation_error", "issue cannot be switched off")
+            default: .refusal(404, "not_found")
+            }
+        }
+        defer { scripted.stop() }
+        let connector = try model(scripted)
+        await connector.reload()
+
+        await connector.change(kind: "issue") { $0.enabled = false }
+
+        #expect(connector.kindProblems["issue"] == "issue cannot be switched off")
+        #expect(connector.problem == nil, "The reason is said under the row alone.")
+        #expect(connector.mappingDraft?.kinds["issue"]?.enabled == nil)
+        #expect(!connector.hasUnsavedMapping)
     }
 
     @Test func aChangedMappingKeepsTheDraftAndShowsTheCurrentOne() async throws {

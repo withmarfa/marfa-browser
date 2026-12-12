@@ -368,6 +368,7 @@ enum Words: String, CaseIterable, Sendable {
     case secretUnreadable = "plugin.secretUnreadable"
     case secretPrompt = "plugin.secretPrompt"
     case secretTypeAgain = "plugin.secretTypeAgain"
+    case secretNothingEntered = "plugin.secretNothingEntered"
     case signInSignedIn = "signIn.signedIn"
     case signInWaiting = "signIn.waiting"
     case signInRequired = "signIn.required"

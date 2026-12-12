@@ -40,8 +40,11 @@ final class ConnectorModel: OwnerDraftHolding {
     var draft = ConnectorSettingsDraft()
     /// The secret settings a refused save sent, which the owner types again: the model keeps no copy.
     private(set) var secretsToEnterAgain: Set<String> = []
-    /// Why a switch or pop-up setting the owner chose was refused, by setting name, said under its row.
+    /// Why a switch or pop-up setting the owner chose was refused, or why a secret was not sent, by setting name, said
+    /// under its row.
     private(set) var settingProblems: [String: String] = [:]
+    /// The value a switch or pop-up shows while its change is on its way, by setting name.
+    private(set) var choosing: [String: String] = [:]
     /// The settings the connector still needs, by name, after a save.
     private(set) var missing: [String] = []
     /// The mapping as the Marfa held it when a save of the owner's was refused because it changed meanwhile.
@@ -198,17 +201,88 @@ final class ConnectorModel: OwnerDraftHolding {
         return trimmed.isEmpty ? nil : trimmed
     }
 
-    /// Saves one setting the owner chose with a switch or a pop-up, at once.
+    /// Saves the secret setting `name` the owner typed, with the rest of the draft.
     ///
-    /// A value the Marfa refuses leaves the draft, so the control shows the Marfa's value again and is never sent at
-    /// quit; ``settingProblems`` says why, under its row.
+    /// A secret of only whitespace sends nothing, stays in its field, and ``settingProblems`` says nothing was entered.
+    @discardableResult
+    func saveSecret(_ name: String) async -> Bool {
+        settingProblems[name] = nil
+        guard Self.trimmedSecret(draft.secrets[name] ?? "") != nil else {
+            settingProblems[name] = Words.secretNothingEntered.string
+            return false
+        }
+        return await saveSettings()
+    }
+
+    /// Saves one setting the owner chose with a switch or a pop-up, at once, and sends nothing else.
+    ///
+    /// The rest of the draft stays as typed and unsent. A value the Marfa refuses is never kept, so the control shows the
+    /// Marfa's value again; ``settingProblems`` says why, under the row the refusal names, or under this one.
     func changeSetting(_ name: String, to value: String) async {
         guard canManage else { return }
-        draft.values[name] = value
         settingProblems[name] = nil
-        guard !(await saveSettings(asking: true)) else { return }
-        draft.values[name] = nil
-        settingProblems[name] = problem?.message(keepingDraft: false)
+        choosing[name] = value
+        defer { if choosing[name] == value { choosing[name] = nil } }
+        let sent = [name: Self.change(value, kind: settings?.settings.first { $0.name == name }?.kind)]
+        let plugin = plugin
+        let instance = context.instanceID
+        switch await context.call({ server throws(MarfaError) -> SettingAnswer in
+            do throws(MarfaError) {
+                return .saved(try await server.changeConnectorSettings(sent, ofPlugin: plugin, expecting: instance))
+            } catch {
+                guard case .validation(_, let message, let details, let answer) = error else { throw error }
+                return .refused(message, Self.rowErrors(details ?? answer?.details))
+            }
+        }) {
+        case .success(.saved(let read)):
+            settings = read
+            missing = read.missing
+        case .success(.refused(let message, let rows)):
+            let known = Set((settings?.settings ?? []).map(\.name))
+            let placed = rows.filter { known.contains($0.key) }
+            if placed.isEmpty {
+                settingProblems[name] = message
+            } else {
+                for (row, reason) in placed { settingProblems[row] = reason }
+            }
+        case .failure(let failure):
+            settingProblems[name] = failure.message(keepingDraft: false)
+            await context.askForMore(failure)
+        }
+    }
+
+    private enum SettingAnswer: Sendable {
+        case saved(ConnectorSettings)
+        case refused(String, [String: String])
+    }
+
+    /// The reasons of a refusal's `details.errors`, by the setting each one's `path` names.
+    static func rowErrors(_ details: JSONValue?) -> [String: String] {
+        var rows: [String: String] = [:]
+        for entry in details?.object?["errors"]?.array ?? [] {
+            guard let path = entry.object?["path"]?.string, let row = path.split(separator: ".").first else { continue }
+            let reason = entry.object?["message"]?.string ?? ""
+            rows[String(row)] = rows[String(row)] ?? reason
+        }
+        return rows
+    }
+
+    /// A plain setting's text as the Marfa takes it for a setting of `kind`.
+    static func change(_ text: String, kind: ConnectorSetting.Kind?) -> ConnectorSettingChange {
+        switch kind {
+        case .number?:
+            if let whole = Int(text) { return .number(whole) }
+            if let number = Double(text) { return .number(number) }
+            return .text(text)
+        case .boolean?: return .boolean(text == "true")
+        default: return .text(text)
+        }
+    }
+
+    /// Forgets why the owner's last switches and pop-ups were refused, as the page closes or reads again.
+    func clearRefusals() {
+        settingProblems = [:]
+        kindProblems = [:]
     }
 
     private func saveSettings(asking: Bool) async -> Bool {
@@ -220,20 +294,7 @@ final class ConnectorModel: OwnerDraftHolding {
         problem = nil
         var changes: [String: ConnectorSettingChange] = [:]
         let known = Dictionary(uniqueKeysWithValues: (settings?.settings ?? []).map { ($0.name, $0) })
-        for (name, text) in draft.values {
-            switch known[name]?.kind {
-            case .number?:
-                if let whole = Int(text) {
-                    changes[name] = .number(whole)
-                } else if let number = Double(text) {
-                    changes[name] = .number(number)
-                } else {
-                    changes[name] = .text(text)
-                }
-            case .boolean?: changes[name] = .boolean(text == "true")
-            default: changes[name] = .text(text)
-            }
-        }
+        for (name, text) in draft.values { changes[name] = Self.change(text, kind: known[name]?.kind) }
         let secrets = draft.secrets.compactMapValues(Self.trimmedSecret)
         for (name, secret) in secrets { changes[name] = .secret(secret) }
         for name in draft.removed { changes[name] = .remove }
@@ -241,6 +302,8 @@ final class ConnectorModel: OwnerDraftHolding {
         let sentValues = draft.values
         let sentRemoved = draft.removed
         draft.secrets = [:]
+        // Only secrets of whitespace were typed: there is nothing to send.
+        guard !changes.isEmpty else { return true }
         let sent = changes
         let name = plugin
         let instance = context.instanceID
@@ -360,6 +423,7 @@ final class ConnectorModel: OwnerDraftHolding {
         kindProblems[name] = nil
         guard !(await saveMapping(asking: true)) else { return }
         let reason = problem?.message(keepingDraft: false)
+        problem = nil
         if let current = mappingConflict {
             mapping = current
             mappingBase = current
@@ -670,6 +734,9 @@ final class ConnectorsModel: OwnerDraftHolding {
             return nil
         }
     }
+
+    /// Forgets why the last change to a host or a connector's host was refused.
+    func clearRowProblem(_ id: String) { rowProblems[id] = nil }
 
     /// The host a plugin's connector runs on, or `nil` for none.
     func host(ofPlugin name: String) -> ConnectorHost? {

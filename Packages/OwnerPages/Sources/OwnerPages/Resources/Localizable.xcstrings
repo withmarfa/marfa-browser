@@ -2328,6 +2328,7 @@
     "plugin.secretUnreadable" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Can’t be read. Set it again." } } } },
     "plugin.secretPrompt" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "New value" } } } },
     "plugin.secretTypeAgain" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Not saved. Type it again: a secret isn’t kept once it’s sent." } } } },
+    "plugin.secretNothingEntered" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Nothing was entered." } } } },
     "signIn.signedIn" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Signed in" } } } },
     "signIn.waiting" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Waiting for you to sign in" } } } },
     "signIn.required" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Sign-in required" } } } },
