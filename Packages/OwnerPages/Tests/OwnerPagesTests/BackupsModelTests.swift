@@ -37,6 +37,17 @@ struct BackupsModelTests {
         #expect(backups.backups.map(\.name) == ["backup-2026-12-12", "backup-2026-12-11"])
     }
 
+    @Test func aMarfaWithNowhereToPutBackupsReadsAsHoldingNone() async throws {
+        let scripted = try await ScriptedMarfa.start { _ in
+            .refusal(409, "no_backup_destination", "no backup destination is set")
+        }
+        defer { scripted.stop() }
+        let backups = try model(scripted)
+        await backups.reload()
+        #expect(backups.load == .loaded)
+        #expect(backups.backups.isEmpty)
+    }
+
     @Test func aRestoreRunsOnlyOnceTheOwnerConfirmedAndShowsItsReport() async throws {
         let scripted = try await ScriptedMarfa.start { request in
             switch (request.method, request.path) {

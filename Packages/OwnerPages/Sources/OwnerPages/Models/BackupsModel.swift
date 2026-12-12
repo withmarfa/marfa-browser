@@ -48,6 +48,10 @@ final class BackupsModel {
         case .success(let read):
             backups = read.sorted { $0.createdAt > $1.createdAt }
             load = .loaded
+        case .failure(.refused(.noBackupDestination)):
+            // A Marfa with nowhere to put backups holds none; the page says where to set one.
+            backups = []
+            load = .loaded
         case .failure(let failure):
             load = .failed(failure)
         }
