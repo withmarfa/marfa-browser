@@ -4,7 +4,7 @@ import SwiftUI
 
 /// The models for looking after the owner's Marfa, and the list of its sections.
 ///
-/// Only the pages' models are built; the views of most sections are not.
+/// The models of every page are built. The views of Overview and Storage are too; the other sections show a placeholder.
 public enum OwnerPages {
     /// The commands the owner pages add.
     public static let commands: [BrowserCommand] = []
