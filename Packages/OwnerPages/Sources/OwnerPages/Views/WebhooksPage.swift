@@ -197,6 +197,7 @@ extension ShownWebhookSecret: Identifiable {
 private struct WebhookDeliveries: View {
     let webhooks: WebhooksModel
     let webhook: Webhook
+    // periphery:ignore - read and written through `$selection` by `OwnerTable`
     @State private var selection: String?
     /// Why the last Redeliver was not done.
     @State private var refused: String?

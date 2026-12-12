@@ -141,8 +141,6 @@ final class BackupsModel {
     /// The owner read the restore's report.
     func closeReport() { restored = nil }
 
-    /// The owner read why an act was not done.
-    func clearProblem() { problem = nil }
 }
 
 /// Where the Marfa puts its backups, as its settings say: a folder on its own computer, or an object store's bucket.

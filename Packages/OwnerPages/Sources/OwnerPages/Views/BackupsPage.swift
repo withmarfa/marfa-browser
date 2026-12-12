@@ -14,6 +14,8 @@ struct BackupsPage: View {
     let surface: OwnerSurface
     @State private var restoring: BackupSummary?
     @State private var restoringArchive: URL?
+    // periphery:ignore - read and written through `$selection` by `OwnerTable`
+    @State private var selection: String?
     @Environment(\.webAuthenticationSession) private var session
 
     var body: some View {
@@ -141,7 +143,7 @@ struct BackupsPage: View {
                             Text(Words.backupsSize.string), width: 100, priority: 1, kind: .numeric,
                             alignsTrailing: true)
                     ],
-                    rows: backups.backups.map(BackupLine.init), selection: .constant(nil),
+                    rows: backups.backups.map(BackupLine.init), selection: $selection,
                     actionsWidth: PartSize.tableActions,
                     title: { Text(verbatim: Words.moment($0.backup.createdAt)) },
                     cell: { line, _ in Text(verbatim: line.backup.size.formatted(.byteCount(style: .file))) },
