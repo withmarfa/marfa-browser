@@ -97,9 +97,10 @@ final class AppRoot {
     /// The parts made for the open copy.
     ///
     /// Whatever replaces or clears them stops the Marfa's model, so nothing reads a copy that has closed.
-    @ObservationIgnored private var composed: (copy: WorkingCopy, shell: Shell)? {
+    @ObservationIgnored private var composed: (copy: WorkingCopy, shell: Shell, owner: OwnerSurface?)? {
         didSet {
             oldValue?.shell.marfa.stop()
+            oldValue?.owner?.close()
             closeWatch?.cancel()
             closeWatch = nil
         }
@@ -220,6 +221,16 @@ final class AppRoot {
         let shortcuts = shortcuts
         let (preferences, navigation, editorReports) = (preferences, navigation, editorReports)
         let editorLinks = WorkingCopyLinks(copy: copy)
+        let owner = connection.server.map { server in
+            OwnerSurface(
+                server: server, held: connection.permissions.held, scopes: connection.permissions.scopes,
+                instanceID: instance.id, clientID: nil,
+                instanceHost: instance.address.host() ?? instance.address.absoluteString,
+                unsaved: unsavedText, navigation: navigation, sync: data.sync,
+                types: { try await copy.catalog.itemTypes() },
+                signOut: { [weak self] in await self?.signOut() },
+                signInAgain: { [weak self] session in await self?.allowMore(using: session) })
+        }
         let services = BrowserServices(
             listings: data, unsavedText: unsavedText, navigation: navigation,
             preferences: preferences, commands: commands,
@@ -233,7 +244,7 @@ final class AppRoot {
                     if section == .thisMac, let self {
                         return AnyView(ThisMacPage(programs: programs, context: thisMacContext(connection, instance)))
                     }
-                    return OwnerPages.pane(for: section)
+                    return owner?.pane(for: section) ?? OwnerPages.placeholder(for: section)
                 },
                 yourMarfaPlaces: OwnerPages.places),
             changes: data.changes, instanceHost: instance.address.host(),
@@ -242,7 +253,7 @@ final class AppRoot {
         let marfa = MarfaModel(services: services, backend: backend, defaults: defaults)
         marfa.start()
         let shell = Shell(marfa: marfa, sync: data.sync)
-        composed = (copy, shell)
+        composed = (copy, shell, owner)
         closeWatch = Task { [weak connection] in
             for await isOpen in Observations({ @MainActor in connection?.opened?.copy === copy }) where !isOpen {
                 marfa.stop()
@@ -276,6 +287,21 @@ final class AppRoot {
             composed = nil
             closeAnywherePanel()
         }
+    }
+
+    /// Signs in again through `session`, so the owner can allow what a page asked for, then lends the pages the credential
+    /// the sign-in gives. A sign-in that does not finish leaves the pages as they were, with their notice.
+    private func allowMore(using session: WebAuthenticationSession) async {
+        guard let connection else { return }
+        do {
+            try await connection.allowMore(using: session, flushing: unsavedText)
+        } catch {
+            Self.log.info("Signing in again to allow more did not finish.")
+            return
+        }
+        guard let server = connection.server else { return }
+        composed?.owner?.renew(
+            server: server, held: connection.permissions.held, scopes: connection.permissions.scopes)
     }
 
     /// Quits, from the app's own Quit command or a quit sent as an Apple Event (the Dock, a logout, a script, an
