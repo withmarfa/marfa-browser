@@ -117,6 +117,12 @@ final class KeysModel: OwnerDraftHolding {
     }
     var canRevoke: Bool { listAllowance.isAllowed }
 
+    /// The permission a write control on this page is held to: `keys.manage` where the sign-in holds it, else
+    /// `keys.mint`, which makes keys and changes the ones within the app's own access.
+    var writeNeeds: InstancePermission {
+        context.allowance(of: .keysManage).isAllowed ? .keysManage : .keysMint
+    }
+
     /// The permissions a new key can be given: only what the owner's own sign-in holds, since a key never holds more.
     var grantablePermissions: [KeyPermission] {
         let all: [(KeyPermission, InstancePermission)] = [

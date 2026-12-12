@@ -1,0 +1,281 @@
+import BrowserDesign
+import MarfaAPI
+import SwiftUI
+
+/// The New Key sheet: what the key is called, what it reaches and when it expires, then its value, shown once.
+///
+/// The value lives only in this sheet's state while it shows, and goes nowhere but the pasteboard on Copy. The sheet
+/// closes only by its own buttons, so the value is not lost to a stray click.
+struct NewKeySheet: View {
+    let keys: KeysModel
+    let types: [TypeRow]
+    @State private var shown: ShownKeyValue?
+    @State private var copy = KeyCopy(hold: Motion.confirmationHold)
+    @State private var creating = false
+    @FocusState private var labelFocused: Bool
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        Group {
+            if let shown {
+                created(shown)
+            } else {
+                choosing
+            }
+        }
+        .interactiveDismissDisabled()
+        .onDisappear { shown = nil }
+    }
+
+    // MARK: Choosing
+
+    private var choosing: some View {
+        @Bindable var keys = keys
+        return SheetForm(
+            Text(Words.keysNewKey.string), message: Text(Words.keysNewKeyMessage.string), width: PartSize.wideDialog
+        ) {
+            SurfaceGroup {
+                SurfaceRow(Text(Words.keysLabel.string)) {
+                    BoxedTextField(Text(Words.keysLabel.string), text: $keys.choices.label)
+                        .focused($labelFocused)
+                        .onSubmit(create)
+                        .scaledFrame(width: ControlWidth.text)
+                }
+                SurfaceRow(Text(Words.keysSource.string), detail: Text(Words.keysSourceDetail.string)) {
+                    BoxedTextField(
+                        Text(Words.keysSource.string),
+                        text: Binding(get: { keys.choices.source }, set: { keys.choices.typedSource = $0 })
+                    )
+                    .onSubmit(create)
+                    .scaledFrame(width: ControlWidth.text)
+                }
+            }
+            SurfaceGroup {
+                SurfaceRow(Text(Words.keysItems.string)) {
+                    levelPopUp(Words.keysItems, selection: $keys.choices.items)
+                }
+                SurfaceRow(Text(Words.keysItemTypes.string), detail: Text(Words.keysItemTypesDetail.string)) {
+                    PopUp(Text(Words.keysItemTypes.string), selection: $keys.choices.itemType) {
+                        Text(Words.keysAllTypes.string).tag(String?.none)
+                        ForEach(types, id: \.id) { type in
+                            Text(verbatim: type.title).tag(String?.some(type.id))
+                        }
+                    }
+                }
+                SurfaceRow(Text(Words.keysLinks.string)) {
+                    levelPopUp(Words.keysLinks, selection: $keys.choices.links)
+                }
+                SurfaceRow(Text(Words.keysProfile.string)) {
+                    levelPopUp(Words.keysProfile, selection: $keys.choices.profile)
+                }
+                SurfaceRow(Text(Words.keysOwnerTasks.string), detail: Text(Words.keysOwnerTasksDetail.string)) {
+                    PopUp(Text(Words.keysOwnerTasks.string), selection: $keys.choices.ownerTasks) {
+                        ForEach(KeyOwnerTasks.offered(grantable: keys.grantablePermissions), id: \.self) { tasks in
+                            Text(tasks.words.string).tag(tasks)
+                        }
+                    }
+                }
+            }
+            SurfaceGroup {
+                SurfaceRow(Text(Words.keysExpires.string)) {
+                    PopUp(Text(Words.keysExpires.string), selection: $keys.choices.expiry) {
+                        ForEach(KeyExpiry.allCases, id: \.self) { expiry in
+                            Text(expiry.words.string).tag(expiry)
+                        }
+                    }
+                }
+            }
+            if keys.problemRow == nil, let problem = keys.problem {
+                RowDetail(Text(verbatim: problem.message(keepingDraft: true)), tone: .needsYou)
+            }
+        } foot: {
+            CommandButton(.standard, action: cancel) { Text(Words.actionCancel.string) }
+                .keyboardShortcut(.cancelAction)
+            CommandButton(.main, action: create) { Text(Words.keysCreateKey.string) }
+                .keyboardShortcut(keys.canCreate ? .defaultAction : nil)
+                .disabled(!keys.canCreate || creating)
+                .ownerWriteControl(needs: keys.writeNeeds)
+        }
+        .onAppear { labelFocused = true }
+    }
+
+    private func levelPopUp(_ label: Words, selection: Binding<AccessLevel>) -> some View {
+        PopUp(Text(label.string), selection: selection) {
+            ForEach(KeyNarrowing.levels(upTo: .write), id: \.self) { level in
+                Text(verbatim: Words.level(level)).tag(level)
+            }
+        }
+    }
+
+    private func cancel() {
+        keys.discardChoices()
+        dismiss()
+    }
+
+    private func create() {
+        guard keys.canCreate, !creating else { return }
+        creating = true
+        Task {
+            shown = await keys.create()
+            creating = false
+        }
+    }
+
+    // MARK: Created
+
+    private func created(_ shown: ShownKeyValue) -> some View {
+        SheetForm(
+            Text(Words.keysCreatedTitle.string), message: Text(Words.keysCreatedMessage.string),
+            width: PartSize.wideDialog
+        ) {
+            SurfaceGroup {
+                SurfaceRow(
+                    Text(verbatim: shown.value).fontDesign(.monospaced),
+                    detail: nil
+                ) {
+                    CommandButton(.standard, isSmall: true) {
+                        copy.copy(shown.value)
+                    } label: {
+                        if copy.copied {
+                            HStack(spacing: Spacing.step6) {
+                                SymbolIcon(.check, size: IconSize.smallButton)
+                                Text(Words.actionCopied.string)
+                            }
+                        } else {
+                            Text(Words.actionCopy.string)
+                        }
+                    }
+                }
+            }
+        } foot: {
+            CommandButton(.main, action: done) { Text(Words.actionDone.string) }
+                .keyboardShortcut(.defaultAction)
+        }
+    }
+
+    private func done() {
+        shown = nil
+        dismiss()
+    }
+}
+
+/// Gives a key less access: each family capped at no more than it holds now, and its owner tasks kept or taken away.
+struct KeyLessAccessSheet: View {
+    let keys: KeysModel
+    let key: APIKey
+    @State private var narrowing: KeyNarrowing
+    private let held: KeyNarrowing
+    @Environment(\.dismiss) private var dismiss
+
+    init(keys: KeysModel, key: APIKey) {
+        self.keys = keys
+        self.key = key
+        held = KeyNarrowing(key: key)
+        _narrowing = State(initialValue: KeyNarrowing(key: key))
+    }
+
+    var body: some View {
+        SheetForm(
+            Text(Words.keysLessAccessTitle.string), message: Text(verbatim: Words.keysLessAccessMessage(key.label))
+        ) {
+            SurfaceGroup {
+                SurfaceRow(Text(Words.keysItems.string)) {
+                    levelPopUp(Words.keysItems, upTo: held.items, selection: $narrowing.items)
+                }
+                SurfaceRow(Text(Words.keysLinks.string)) {
+                    levelPopUp(Words.keysLinks, upTo: held.links, selection: $narrowing.links)
+                }
+                SurfaceRow(Text(Words.keysProfile.string)) {
+                    levelPopUp(Words.keysProfile, upTo: held.profile, selection: $narrowing.profile)
+                }
+                if !key.permissions.isEmpty {
+                    SurfaceRow(Text(Words.keysOwnerTasks.string)) {
+                        PopUp(Text(Words.keysOwnerTasks.string), selection: $narrowing.keepsTasks) {
+                            Text(Words.keysTasksKeep.string).tag(true)
+                            Text(Words.keysTasksNone.string).tag(false)
+                        }
+                    }
+                }
+            }
+        } foot: {
+            CommandButton(.standard, action: { dismiss() }) { Text(Words.actionCancel.string) }
+                .keyboardShortcut(.cancelAction)
+            CommandButton(.main, action: narrow) { Text(Words.actionGiveLess.string) }
+                .keyboardShortcut(narrowing.takesAway ? .defaultAction : nil)
+                .disabled(!narrowing.takesAway)
+                .ownerWriteControl(needs: keys.writeNeeds)
+        }
+    }
+
+    private func levelPopUp(_ label: Words, upTo level: AccessLevel, selection: Binding<AccessLevel>) -> some View {
+        PopUp(Text(label.string), selection: selection) {
+            ForEach(KeyNarrowing.levels(upTo: level), id: \.self) { level in
+                Text(verbatim: Words.level(level)).tag(level)
+            }
+        }
+    }
+
+    private func narrow() {
+        let narrowing = narrowing
+        dismiss()
+        Task { await keys.narrow(narrowing.key, permissions: narrowing.permissions, reach: narrowing.reach) }
+    }
+}
+
+/// Gives a key a new expiry, counted from now, or none.
+struct KeyExpirySheet: View {
+    let keys: KeysModel
+    let key: APIKey
+    @State private var expiry = KeyExpiry.days90
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        SheetForm(Text(Words.keysChangeExpiry.string), message: Text(verbatim: Words.changeExpiryMessage(key.label))) {
+            SurfaceGroup {
+                SurfaceRow(Text(Words.keysExpires.string)) {
+                    PopUp(Text(Words.keysExpires.string), selection: $expiry) {
+                        ForEach(KeyExpiry.allCases, id: \.self) { expiry in
+                            Text(expiry.words.string).tag(expiry)
+                        }
+                    }
+                }
+            }
+        } foot: {
+            CommandButton(.standard, action: { dismiss() }) { Text(Words.actionCancel.string) }
+                .keyboardShortcut(.cancelAction)
+            CommandButton(.main, action: change) { Text(Words.actionChange.string) }
+                .keyboardShortcut(.defaultAction)
+                .ownerWriteControl(needs: keys.writeNeeds)
+        }
+    }
+
+    private func change() {
+        let date = expiry.date(from: .now)
+        dismiss()
+        Task { await keys.setExpiry(of: key, to: date) }
+    }
+}
+
+extension KeyOwnerTasks {
+    var words: Words {
+        switch self {
+        case .none: .keysTasksNone
+        case .backups: .keysTasksBackups
+        case .settings: .keysTasksSettings
+        case .webhooks: .keysTasksWebhooks
+        case .activity: .keysTasksActivity
+        case .all: .keysTasksAll
+        }
+    }
+}
+
+extension KeyExpiry {
+    var words: Words {
+        switch self {
+        case .days30: .keysIn30Days
+        case .days90: .keysIn90Days
+        case .year: .keysIn1Year
+        case .never: .timeNever
+        }
+    }
+}
