@@ -190,12 +190,16 @@ public final class OwnerSurface {
         case .signIns: AnyView(SignInsPage(surface: self))
         case .apps: AnyView(AppsPage(surface: self))
         case .keys: AnyView(KeysPage(surface: self))
+        case .jobs: AnyView(JobsPage(surface: self))
+        case .activity: AnyView(ActivityPage(surface: self))
+        case .settings: AnyView(SettingsPage(surface: self))
+        case .folders: AnyView(FoldersPage(surface: self))
         default: OwnerPages.placeholder(for: section)
         }
     }
 
-    /// The counts the list of Your Marfa shows at the end of its rows: how many types, tags, plugins, hosts, sign-ins, apps
-    /// and keys there are, once read, for each the signed-in owner may see.
+    /// The counts the list of Your Marfa shows at the end of its rows: how many types, tags, plugins, hosts, sign-ins, apps,
+    /// keys and folders there are, once read, for each the signed-in owner may see.
     ///
     /// A count stays while the rows it counts are held, so a refresh that is under way does not blank it. A count of tags
     /// is left off while the copy is still filling, because the Marfa may hold more of them yet.
@@ -223,6 +227,9 @@ public final class OwnerSurface {
         if models.connectors.load == .loaded || !models.connectors.hosts.isEmpty {
             counts[.hosts] = models.connectors.hosts.count
         }
+        if models.folders.load == .loaded || !models.folders.folders.isEmpty {
+            counts[.folders] = models.folders.folders.count
+        }
         return counts
     }
 
@@ -244,6 +251,7 @@ public final class OwnerSurface {
         if models.connectors.canManage, Self.needsCountRead(models.connectors.load) {
             await models.connectors.reloadHosts()
         }
+        if Self.needsCountRead(models.folders.load) { await models.folders.reload() }
     }
 
     private static func needsCountRead(_ load: OwnerLoad) -> Bool {

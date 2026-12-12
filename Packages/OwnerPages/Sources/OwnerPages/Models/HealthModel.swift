@@ -57,5 +57,61 @@ final class HealthModel {
 
     // MARK: Jobs
 
+    /// Running a job and confirming the clock need `instance.maintain`.
+    var maintainAllowance: OwnerAllowance { context.allowance(of: .instanceMaintain) }
+
+    /// Runs `job` now, waits for it, and reads the jobs again.
+    ///
+    /// A run that failed still counts as run; ``lastRun`` says how. Answers whether the Marfa ran it.
+    @discardableResult
+    func run(_ job: HousekeepingJob) async -> Bool {
+        guard maintainAllowance.isAllowed else {
+            problem = .notPermitted(InstancePermission.instanceMaintain.rawValue)
+            return false
+        }
+        problem = nil
+        running = job.name
+        defer { running = nil }
+        let instance = context.instanceID
+        let name = job.name
+        switch await context.call({ server throws(MarfaError) in
+            try await server.runHousekeeping(name, expecting: instance)
+        }) {
+        case .success(let run):
+            lastRun = run
+            await reload()
+            return true
+        case .failure(let failure):
+            problem = failure
+            await context.askForMore(failure)
+            return false
+        }
+    }
+
+    /// Takes the Marfa's clock as right, which lets the jobs that delete run again after a hold, and reads the jobs again.
+    ///
+    /// Answers whether the Marfa confirmed it.
+    @discardableResult
+    func confirmClock() async -> Bool {
+        guard maintainAllowance.isAllowed else {
+            problem = .notPermitted(InstancePermission.instanceMaintain.rawValue)
+            return false
+        }
+        problem = nil
+        let instance = context.instanceID
+        switch await context.call({ server throws(MarfaError) in
+            try await server.confirmClock(expecting: instance)
+        }) {
+        case .success(let confirmed):
+            clockConfirmed = confirmed
+            await reload()
+            return true
+        case .failure(let failure):
+            problem = failure
+            await context.askForMore(failure)
+            return false
+        }
+    }
+
     // MARK: Updates
 }

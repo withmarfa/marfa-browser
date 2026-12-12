@@ -115,6 +115,38 @@ private let renderAppData =
     #"{"vendor":"app.claude","client_id":"client-9","types":[{"type":"app.claude.memory","active":6,"archived":0,"trashed":0}],"#
     + #""data":[],"next_cursor":null}"#
 
+private let renderJobs =
+    "{\"data\":["
+    + "{\"name\":\"trash-purge\",\"interval_seconds\":3600,\"next_run_at\":\"2026-12-12T10:00:00Z\",\"running_since\":\"2026-12-12T09:00:00Z\",\"last_started_at\":\"2026-12-12T09:00:00Z\",\"last_finished_at\":null,\"last_outcome\":null,\"last_error\":null,\"last_result\":null},"
+    + "{\"name\":\"backup\",\"interval_seconds\":86400,\"next_run_at\":\"2026-12-13T03:00:00Z\",\"running_since\":null,\"last_started_at\":\"2026-12-11T03:00:00Z\",\"last_finished_at\":\"2026-12-11T03:02:00Z\",\"last_outcome\":\"failed\",\"last_error\":\"The backup folder did not answer.\",\"last_result\":null},"
+    + "{\"name\":\"heartbeat\",\"interval_seconds\":60,\"next_run_at\":\"2026-12-12T09:31:00Z\",\"running_since\":null,\"last_started_at\":\"2026-12-12T09:30:00Z\",\"last_finished_at\":\"2026-12-12T09:30:00Z\",\"last_outcome\":\"held\",\"last_error\":null,\"last_result\":null},"
+    + "{\"name\":\"feed-expiry\",\"interval_seconds\":3600,\"next_run_at\":\"2026-12-12T10:00:00Z\",\"running_since\":null,\"last_started_at\":\"2026-12-12T09:00:00Z\",\"last_finished_at\":\"2026-12-12T09:00:01Z\",\"last_outcome\":\"succeeded\",\"last_error\":null,\"last_result\":null},"
+    + "{\"name\":\"version-thinning\",\"interval_seconds\":86400,\"next_run_at\":\"2026-12-13T04:00:00Z\",\"running_since\":null,\"last_started_at\":null,\"last_finished_at\":null,\"last_outcome\":null,\"last_error\":null,\"last_result\":null}"
+    + "]}"
+
+private let renderAudit =
+    "{\"data\":["
+    + "{\"id\":\"e1\",\"created_at\":\"2026-12-12T09:14:00Z\",\"actor\":{\"kind\":\"app\",\"id\":\"k1\",\"name\":\"Marfa Browser\"},\"key_id\":null,\"action\":\"item.update\",\"resource_type\":\"item\",\"resource_id\":\"Lisbon in May\",\"client_ip\":null,\"details\":{}},"
+    + "{\"id\":\"e2\",\"created_at\":\"2026-12-12T08:02:00Z\",\"actor\":{\"kind\":\"server\"},\"key_id\":null,\"action\":\"items.trash_purged\",\"resource_type\":\"items\",\"resource_id\":null,\"client_ip\":null,\"details\":{}},"
+    + "{\"id\":\"e3\",\"created_at\":\"2026-12-11T21:30:00Z\",\"actor\":{\"kind\":\"app\",\"id\":\"k2\",\"name\":\"Safari\"},\"key_id\":null,\"action\":\"config.update\",\"resource_type\":\"setting\",\"resource_id\":\"trash_retention_days\",\"client_ip\":null,\"details\":{}}"
+    + "]}"
+
+private let renderSettings =
+    "{\"data\":["
+    + "{\"key\":\"name\",\"description\":\"Name\",\"value\":\"Mira\\u2019s Marfa\",\"default\":\"\",\"stored\":\"Mira\\u2019s Marfa\",\"rule\":\"\",\"together\":[],\"secret\":false},"
+    + "{\"key\":\"trash_retention_days\",\"description\":\"Keep deleted items for\",\"value\":60,\"default\":30,\"stored\":60,\"rule\":\"\",\"together\":[],\"secret\":false},"
+    + "{\"key\":\"audit_retention_days\",\"description\":\"Keep the audit log for\",\"value\":90,\"default\":90,\"stored\":null,\"rule\":\"\",\"together\":[],\"secret\":false},"
+    + "{\"key\":\"enrichment_enabled\",\"description\":\"Read text from files and pictures\",\"value\":true,\"default\":true,\"stored\":null,\"rule\":\"\",\"together\":[],\"secret\":false},"
+    + "{\"key\":\"sign_in_address\",\"description\":\"Sign-in address\",\"value\":\"https://mira.marfa.so\",\"default\":\"\",\"stored\":\"https://mira.marfa.so\",\"rule\":\"\",\"together\":[],\"secret\":false},"
+    + "{\"key\":\"allow_private_addresses\",\"description\":\"Send to private addresses\",\"value\":false,\"default\":false,\"stored\":null,\"rule\":\"\",\"together\":[],\"secret\":false}"
+    + "],\"rules\":[],\"start_only\":[]}"
+
+private let renderConfig =
+    "{\"instance_id\":\"\(renderInstanceID)\",\"enforcement\":{},\"enforcement_revision\":\"r1\","
+    + "\"types_without_writer\":[],\"secrets_set\":[],"
+    + "\"name\":\"Mira\\u2019s Marfa\",\"trash_retention_days\":60,\"audit_retention_days\":90,"
+    + "\"enrichment_enabled\":true,\"sign_in_address\":\"https://mira.marfa.so\",\"allow_private_addresses\":false}"
+
 /// Draws the Your Marfa pages with a made-up Marfa to pictures, with no window on the screen, so a page can be put beside
 /// its design from the command line.
 ///
@@ -305,6 +337,38 @@ private let renderAppData =
     }
 
     private static let sheet = NSSize(width: 700, height: 900)
+
+    @Test(arguments: [ColorScheme.light, .dark])
+    func drawsTheJobsActivitySettingsAndFoldersPages(colorScheme: ColorScheme) async throws {
+        let folder = URL(
+            fileURLWithPath: try #require(ProcessInfo.processInfo.environment["OWNER_PAGES_RENDER_DIR"]))
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let name = colorScheme == .dark ? "dark" : "light"
+
+        let answering = try await ScriptedMarfa.start { request in
+            switch request.path {
+            case "/housekeeping": .ok(renderJobs)
+            case "/metrics": .ok(renderMetrics)
+            case "/health": .ok(renderHealth)
+            case "/audit": .ok(renderAudit)
+            case "/config/settings": .ok(renderSettings)
+            case "/config": .ok(renderConfig)
+            default: .refusal(404, "not_found")
+            }
+        }
+        defer { answering.stop() }
+
+        let held: Set<InstancePermission> = [.instanceRead, .instanceMaintain, .configManage, .auditRead]
+        let live = try surface(answering, held: held, state: .connected)
+        await live.models.health.reload()
+        await live.models.auditLog.reload()
+        await live.models.settings.reload()
+
+        try draw(live.pane(for: .jobs), "Y-Jobs", folder, name, colorScheme)
+        try draw(live.pane(for: .activity), "V3c-Activity", folder, name, colorScheme)
+        try draw(live.pane(for: .settings), "V3b-Settings", folder, name, colorScheme)
+        try draw(live.pane(for: .folders), "V3d-Folders", folder, name, colorScheme)
+    }
 
     private func surface(
         _ scripted: ScriptedMarfa, held: Set<InstancePermission>, state: OwnerConnection,

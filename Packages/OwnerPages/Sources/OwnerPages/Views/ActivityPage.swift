@@ -1,0 +1,139 @@
+import BrowserDesign
+import Marfa
+import MarfaAPI
+import SwiftUI
+
+/// The audit log: who changed what in the Marfa and when, filtered by kind and by words, a page at a time.
+struct ActivityPage: View {
+    let surface: OwnerSurface
+    /// The words typed in the search field, which are sent to the Marfa after a short pause.
+    @State private var query = ""
+    @State private var kind = Self.allKinds
+    // periphery:ignore - the table reads and writes it through $selection, which Periphery does not follow
+    @State private var selection: String?
+
+    /// The chip that shows every kind.
+    private static let allKinds = "all"
+
+    var body: some View {
+        let log = surface.models.auditLog
+        OwnerPageView(
+            surface: surface, page: .activity, width: .yourMarfaWide, hasContent: !log.entries.isEmpty,
+            load: log.load, reload: { await log.reload() }
+        ) {
+            head
+        } content: {
+            chips
+            if log.load == .loaded, log.entries.isEmpty {
+                EmptyState(
+                    Text(Words.activityEmpty.string),
+                    actionTitle: Text(Words.activityShowAll.string),
+                    actionSymbol: nil
+                ) {
+                    kind = Self.allKinds
+                    query = ""
+                }
+            } else {
+                table
+            }
+            footer
+        }
+        .task(id: query) { await applyQuery(log) }
+        .onChange(of: kind) { _, chosen in
+            log.filter.kind = AuditFilter.Kind(rawValue: chosen)
+            Task { await log.reload() }
+        }
+    }
+
+    private var head: some View {
+        MarfaHead(Text(Words.sectionActivity.string)) {
+            PageSearchField(text: $query)
+        }
+    }
+
+    private var chips: some View {
+        let kinds: [Chip] =
+            [Chip(id: Self.allKinds, title: Text(Words.activityAll.string))]
+            + AuditFilter.Kind.allCases.map { Chip(id: $0.rawValue, title: Text(Self.title(of: $0))) }
+        return Chips(kinds, selection: $kind)
+    }
+
+    private var table: some View {
+        let log = surface.models.auditLog
+        return VStack(alignment: .leading, spacing: 0) {
+            OwnerTable(
+                nameTitle: Text(Words.activityColumnWhat.string),
+                columns: [
+                    OwnerColumn(Text(Words.activityColumnWhen.string), width: 150, priority: 3, kind: .numeric),
+                    OwnerColumn(Text(Words.activityColumnWho.string), width: 170, priority: 2),
+                    OwnerColumn(Text(Words.activityColumnAction.string), width: 170, priority: 1),
+                ],
+                rows: log.entries,
+                selection: $selection,
+                title: { Text(verbatim: Self.what($0)) },
+                cell: { entry, index in
+                    switch index {
+                    case 0: Text(verbatim: JobWords.tableWhen(entry.createdAt))
+                    case 1: Text(verbatim: Self.who(entry))
+                    default: Text(verbatim: entry.action)
+                    }
+                },
+                actions: { _ in EmptyView() })
+            // Reading the next page is asked for when the list reaches this line, never before.
+            if log.next != nil {
+                Color.clear
+                    .frame(height: Spacing.hairline)
+                    .onAppear { Task { await log.loadMore() } }
+            }
+            if let problem = log.problem {
+                Text(verbatim: problem.message(keepingDraft: false))
+                    .textStyle(.callout)
+                    .foregroundStyle(DesignColor.needsYou)
+            }
+        }
+    }
+
+    private var footer: some View {
+        let days = surface.models.settings.entry("audit_retention_days")?.value.integer
+        return Text(
+            verbatim: days.map { Words.activityKept(Int($0)) + " " + Words.activityReadingNotRecorded.string }
+                ?? Words.activityReadingNotRecorded.string
+        )
+        .textStyle(.callout)
+        .foregroundStyle(DesignColor.textSecondary)
+    }
+
+    /// Sends the words typed, once they have stopped for a moment, and reads the first page again for them.
+    private func applyQuery(_ log: AuditLogModel) async {
+        let words = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let sent = words.isEmpty ? nil : words
+        guard sent != log.filter.text else { return }
+        try? await Task.sleep(for: .milliseconds(250))
+        guard !Task.isCancelled else { return }
+        log.filter.text = sent
+        await log.reload()
+    }
+
+    static func title(of kind: AuditFilter.Kind) -> String {
+        switch kind {
+        case .access: Words.activityKindAccess.string
+        case .data: Words.activityKindData.string
+        case .settings: Words.activityKindSettings.string
+        case .housekeeping: Words.activityKindHousekeeping.string
+        }
+    }
+
+    /// The thing the change was made to, by its kind and identifier.
+    static func what(_ entry: AuditEntry) -> String {
+        [entry.resourceType, entry.resourceID].compactMap { $0 }.joined(separator: " ")
+    }
+
+    /// The sign-in that made the change, or Marfa itself.
+    static func who(_ entry: AuditEntry) -> String {
+        switch entry.actor {
+        case .signIn(_, _, let name): name
+        case .server: Words.activityServer.string
+        case nil: ""
+        }
+    }
+}

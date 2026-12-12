@@ -230,5 +230,6 @@ struct OverviewPage: View {
         await surface.models.overview.reload()
         await surface.models.health.reload()
         await surface.models.backups.reload()
+        await surface.models.folders.reload()
     }
 }

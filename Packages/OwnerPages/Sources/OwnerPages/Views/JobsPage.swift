@@ -1,0 +1,100 @@
+import BrowserDesign
+import Marfa
+import MarfaAPI
+import SwiftUI
+
+/// The housekeeping jobs the Marfa runs on their own schedules: each one's last outcome and next run, and Run Now.
+struct JobsPage: View {
+    let surface: OwnerSurface
+    // periphery:ignore - the table reads and writes it through $selection, which Periphery does not follow
+    @State private var selection: String?
+
+    var body: some View {
+        let health = surface.models.health
+        OwnerPageView(
+            surface: surface, page: .housekeeping, width: .yourMarfaWide, hasContent: health.metrics != nil,
+            load: health.load, reload: reload
+        ) {
+            head
+        } content: {
+            table
+            caption
+        }
+    }
+
+    private var head: some View {
+        let count = surface.models.health.jobs.count
+        return MarfaHead(
+            Text(Words.sectionJobs.string),
+            count: count > 0 ? Text(verbatim: String(count)) : nil,
+            note: Text(Words.jobsDescription.string)
+        ) {
+            EmptyView()
+        }
+    }
+
+    private var table: some View {
+        let health = surface.models.health
+        return OwnerTable(
+            nameTitle: Text(Words.jobsColumnJob.string),
+            columns: [
+                OwnerColumn(Text(Words.jobsColumnName.string), width: 190, priority: 2),
+                OwnerColumn(Text(Words.jobsColumnRuns.string), width: 150, priority: 1),
+                OwnerColumn(Text(Words.jobsColumnLastRun.string), width: 90, priority: 3, kind: .numeric),
+                OwnerColumn(Text(Words.jobsColumnOutcome.string), width: 130, priority: 4),
+                OwnerColumn(Text(Words.jobsColumnNextRun.string), width: 150, priority: 3, kind: .numeric),
+            ],
+            rows: health.jobs,
+            selection: $selection,
+            actionsWidth: PartSize.tableActions,
+            title: { Text(verbatim: JobWords.title($0.name)) },
+            cell: { job, index in
+                switch index {
+                case 0: Text(verbatim: job.name)
+                case 1: Text(verbatim: JobWords.every(seconds: job.interval.components.seconds))
+                case 2: Text(verbatim: job.lastStartedAt.map { JobWords.tableWhen($0) } ?? Words.jobNever.string)
+                case 3: Self.outcome(job)
+                default: Text(verbatim: JobWords.tableWhen(job.nextRunAt))
+                }
+            },
+            actions: { job in
+                Button(Words.actionRunNow.string) { Task { await health.run(job) } }
+                    .disabled(health.running != nil)
+                    .ownerWriteControl(needs: .instanceMaintain)
+            })
+    }
+
+    /// The outcome's words, with a dot in colour only for a status that needs the owner or is running.
+    static func outcome(_ job: HousekeepingJob) -> Text {
+        let status = JobStatus(job)
+        let words = Text(verbatim: status.words)
+        guard status.isMarked else { return words }
+        let colour = status == .running ? DesignColor.current : DesignColor.needsYou
+        let dot = Text(Image(systemName: Symbol.statusDot.rawValue)).foregroundStyle(colour)
+        return Text("\(dot) \(words)")
+    }
+
+    /// What the table's held jobs mean, the one clock action the page offers, and any problem the last read or run had.
+    @ViewBuilder private var caption: some View {
+        let health = surface.models.health
+        let held = health.jobs.contains { JobStatus($0) == .held }
+        VStack(alignment: .leading, spacing: Spacing.step8) {
+            if let problem = health.problem {
+                Text(verbatim: problem.message(keepingDraft: false))
+                    .textStyle(.callout)
+                    .foregroundStyle(DesignColor.needsYou)
+            }
+            Text(Words.jobsHeldCaption.string)
+                .textStyle(.callout)
+                .foregroundStyle(DesignColor.textSecondary)
+            if held {
+                Button(Words.actionConfirmClock.string) { Task { await health.confirmClock() } }
+                    .ownerWriteControl(needs: .instanceMaintain)
+            }
+        }
+    }
+
+    private func reload() async {
+        await surface.models.health.reload()
+    }
+}

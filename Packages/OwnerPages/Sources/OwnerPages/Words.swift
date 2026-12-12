@@ -78,6 +78,90 @@ enum Words: String, CaseIterable, Sendable {
     case lockedBackups = "locked.backups"
     case lockedHousekeeping = "locked.housekeeping"
     case lockedMonitoring = "locked.monitoring"
+    case lockedSettings = "locked.settings"
+
+    // MARK: actions
+    case actionRunNow = "action.runNow"
+    case actionConfirmClock = "action.confirmClock"
+    case actionStop = "action.stop"
+
+    // MARK: jobs
+    case jobsDescription = "jobs.description"
+    case jobsColumnJob = "jobs.column.job"
+    case jobsColumnName = "jobs.column.name"
+    case jobsColumnRuns = "jobs.column.runs"
+    case jobsColumnLastRun = "jobs.column.lastRun"
+    case jobsColumnOutcome = "jobs.column.outcome"
+    case jobsColumnNextRun = "jobs.column.nextRun"
+    case jobsHeldCaption = "jobs.heldCaption"
+    case jobNever = "job.never"
+    case jobStatusRunning = "job.status.running"
+    case jobStatusSucceeded = "job.status.succeeded"
+    case jobStatusFailed = "job.status.failed"
+    case jobStatusHeld = "job.status.held"
+    case jobStatusNotRun = "job.status.notRun"
+    case jobEveryMinute = "job.every.minute"
+    case jobEveryHour = "job.every.hour"
+    case jobEveryDay = "job.every.day"
+    case jobAttentionCheck = "job.title.attentionCheck"
+    case jobAuditCleanup = "job.title.auditCleanup"
+    case jobBackup = "job.title.backup"
+    case jobBlobIntegrity = "job.title.blobIntegrity"
+    case jobBlobOrphans = "job.title.blobOrphans"
+    case jobBlobReplicate = "job.title.blobReplicate"
+    case jobBulkActionGC = "job.title.bulkActionGC"
+    case jobCredentialCleanup = "job.title.credentialCleanup"
+    case jobEnrichmentSweep = "job.title.enrichmentSweep"
+    case jobEventLogCleanup = "job.title.eventLogCleanup"
+    case jobFeedExpiry = "job.title.feedExpiry"
+    case jobHeartbeat = "job.title.heartbeat"
+    case jobInboundDeliveryCleanup = "job.title.inboundDeliveryCleanup"
+    case jobReleaseCheck = "job.title.releaseCheck"
+    case jobTableRowCleanup = "job.title.tableRowCleanup"
+    case jobTrashPurge = "job.title.trashPurge"
+    case jobVersionThinning = "job.title.versionThinning"
+
+    // MARK: activity
+    case activityAll = "activity.all"
+    case activityColumnWhen = "activity.column.when"
+    case activityColumnWho = "activity.column.who"
+    case activityColumnWhat = "activity.column.what"
+    case activityColumnAction = "activity.column.action"
+    case activityKindAccess = "activity.kind.access"
+    case activityKindData = "activity.kind.data"
+    case activityKindSettings = "activity.kind.settings"
+    case activityKindHousekeeping = "activity.kind.housekeeping"
+    case activityEmpty = "activity.empty"
+    case activityShowAll = "activity.showAll"
+    case activityServer = "activity.server"
+    case activityReadingNotRecorded = "activity.readingNotRecorded"
+
+    // MARK: settings
+    case settingsGroupGeneral = "settings.group.general"
+    case settingsGroupRetention = "settings.group.retention"
+    case settingsGroupReading = "settings.group.reading"
+    case settingsGroupAccess = "settings.group.access"
+    case settingsGroupOther = "settings.group.other"
+    case settingsSecretSet = "settings.secret.set"
+    case settingsSecretNotSet = "settings.secret.notSet"
+    case settingsUnitDays = "settings.unit.days"
+    case settingsUnitHours = "settings.unit.hours"
+    case settingsUnitSeconds = "settings.unit.seconds"
+    case settingsUnitBytes = "settings.unit.bytes"
+    case settingsNoMatch = "settings.noMatch"
+    case settingsClearSearch = "settings.clearSearch"
+    case settingsNotNumber = "settings.notNumber"
+    case settingsReadOnly = "settings.readOnly"
+
+    // MARK: folders
+    case foldersCaption = "folders.caption"
+    case foldersFollowing = "folders.following"
+    case foldersPaused = "folders.paused"
+    case foldersEmpty = "folders.empty"
+    case foldersColumnFolder = "folders.column.folder"
+    case foldersColumnWhere = "folders.column.where"
+    case foldersColumnStatus = "folders.column.status"
+    case foldersStopped = "folders.stopped"
     case lockedLimits = "locked.limits"
     case lockedActivity = "locked.activity"
 
@@ -657,6 +741,13 @@ extension Words {
         "hosts.moveRevokes",
         "hosts.moveRevokesNoHost",
         "hosts.runsOnFor",
+        "activity.kept",
+        "folders.unsent",
+        "job.every.seconds",
+        "job.every.hours",
+        "job.every.minutes",
+        "job.tomorrowAt",
+        "job.dayTime",
     ])
 
     static func failureNotCuredBySignIn(_ scope: String) -> String {
