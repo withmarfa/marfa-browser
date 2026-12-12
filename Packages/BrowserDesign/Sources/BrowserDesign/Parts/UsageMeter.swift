@@ -158,26 +158,30 @@ public struct UsageMeter: View {
         .accessibilityHidden(true)
     }
 
+    /// The kinds in one line, as many as fit; in a narrow column they stack.
     private var legend: some View {
-        LazyVGrid(
-            columns: [GridItem(.adaptive(minimum: 120), spacing: Spacing.legend, alignment: .leading)],
-            alignment: .leading, spacing: Spacing.step6
-        ) {
-            ForEach(Array(parts.enumerated()), id: \.offset) { _, part in
-                HStack(spacing: Spacing.step6) {
-                    RoundedRectangle(cornerRadius: Radius.label)
-                        .fill(part.family.color)
-                        .frame(width: PartSize.swatch, height: PartSize.swatch)
-                    Text(verbatim: part.label)
-                        .foregroundStyle(DesignColor.text)
-                    Text(verbatim: part.value)
-                        .monospacedDigit()
-                        .foregroundStyle(DesignColor.textSecondary)
-                }
-                .textStyle(.callout)
-            }
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Spacing.legend) { legendEntries }
+            VStack(alignment: .leading, spacing: Spacing.step6) { legendEntries }
         }
         .accessibilityHidden(true)
+    }
+
+    private var legendEntries: some View {
+        ForEach(Array(parts.enumerated()), id: \.offset) { _, part in
+            HStack(spacing: Spacing.step6) {
+                RoundedRectangle(cornerRadius: Radius.swatch)
+                    .fill(part.family.color)
+                    .frame(width: PartSize.swatch, height: PartSize.swatch)
+                Text(verbatim: part.label)
+                    .foregroundStyle(DesignColor.text)
+                Text(verbatim: part.value)
+                    .monospacedDigit()
+                    .foregroundStyle(DesignColor.textSecondary)
+            }
+            .textStyle(.callout)
+            .fixedSize()
+        }
     }
 }
 

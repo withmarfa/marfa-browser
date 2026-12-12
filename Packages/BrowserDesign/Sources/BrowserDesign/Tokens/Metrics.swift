@@ -385,6 +385,8 @@ enum ControlFade {
 /// The corner radii, apart from a command button's, which is a capsule.
 public enum Radius {
     /// Tags, tiers, an item named in text and a stepper.
+    /// A legend's colour swatch.
+    public static let swatch: CGFloat = 2
     public static let label: CGFloat = 5
     /// Fields in a row, pop-ups, a filter token and a keycap.
     public static let input: CGFloat = 6

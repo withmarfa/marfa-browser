@@ -49,21 +49,11 @@ public struct MarfaHead<Leading: View, Controls: View>: View {
                 MarfaCrumbTrail(names: crumb)
             }
             PageTitle(
-                title, count: count, note: note, topSpace: crumb.isEmpty ? Spacing.step48 : 0,
-                bottomSpace: Spacing.step8,
+                title, count: count, note: note, detail: factsLine,
+                topSpace: crumb.isEmpty ? Spacing.step48 : 0,
+                bottomSpace: lead == nil ? Spacing.step12 : Spacing.step8,
                 icon: { leading },
                 controls: { HStack(spacing: Spacing.step8) { controls } })
-            if !facts.isEmpty {
-                HStack(spacing: Spacing.step12) {
-                    ForEach(Array(facts.enumerated()), id: \.offset) { _, fact in
-                        fact
-                    }
-                }
-                .textStyle(.body)
-                .foregroundStyle(DesignColor.textSecondary)
-                .padding(.horizontal, Spacing.textEdge)
-                .padding(.bottom, lead == nil ? 0 : Spacing.step8)
-            }
             if let lead {
                 lead
                     .textStyle(.body)
@@ -73,6 +63,12 @@ public struct MarfaHead<Leading: View, Controls: View>: View {
             }
         }
         .foregroundStyle(DesignColor.text)
+    }
+
+    /// The quiet facts as one line under the title, beside any leading view, spaced as the canvas spaces them.
+    private var factsLine: Text? {
+        guard let first = facts.first else { return nil }
+        return facts.dropFirst().reduce(first) { line, fact in Text("\(line)\u{2003}\(fact)") }
     }
 }
 
