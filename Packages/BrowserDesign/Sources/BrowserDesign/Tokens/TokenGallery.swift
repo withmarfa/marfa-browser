@@ -55,6 +55,15 @@ struct TokenGallery: View {
                 }
             }
             .environment(\.typeIconStyle, .gray)
+            HStack(spacing: Spacing.step12) {
+                let marks: [String?] = [
+                    "simple-icons:apple", "simple-icons:github", "simple-icons:googlecalendar", "simple-icons:rss",
+                    "simple-icons:todoist", "simple-icons:no-such-brand", nil,
+                ]
+                ForEach(marks, id: \.self) { id in
+                    MarfaIconView(id, fallback: .more, size: 32)
+                }
+            }
             LazyVGrid(columns: Array(repeating: GridItem(.fixed(28)), count: 22), spacing: Spacing.step8) {
                 ForEach(Symbol.allCases, id: \.self) { symbol in
                     SymbolIcon(symbol, box: 28).foregroundStyle(DesignColor.textSecondary)

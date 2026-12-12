@@ -63,7 +63,7 @@ public struct NewItemPlace<TierMenu: View, Collections: View, TagPicking: View>:
                 collectionsShown.wrappedValue.toggle()
             } label: {
                 QuietPlace(
-                    icon: LucideIcon(CollectionPicker<[NamedChoice]>.icon, size: IconSize.glyph)
+                    icon: MarfaIconImage(CollectionPicker<[NamedChoice]>.icon, size: IconSize.glyph)
                         .foregroundStyle(TypeFamily.sky.color),
                     words: collections, menu: hasCollections, isOn: collectionsShown.wrappedValue)
             }
@@ -191,7 +191,7 @@ public struct CollectionPicker<Rows: RandomAccessCollection>: View where Rows.El
 
     private func line(icon: String, words: Text, isChosen: Bool) -> some View {
         HStack(spacing: Spacing.related) {
-            LucideIcon(icon, size: PartSize.icon).foregroundStyle(TypeFamily.sky.color)
+            MarfaIconImage(icon, size: PartSize.icon).foregroundStyle(TypeFamily.sky.color)
             words.lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
             if isChosen {
                 SymbolIcon(.check, size: IconSize.smallButton).foregroundStyle(Color.accentColor)
