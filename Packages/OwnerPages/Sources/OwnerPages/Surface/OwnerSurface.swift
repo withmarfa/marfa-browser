@@ -54,22 +54,6 @@ enum PluginsPlace: Hashable, Sendable {
     case plugin(String)
 }
 
-/// The folders this Mac keeps in step with the Marfa.
-///
-/// The app keeps no list of them for the owner pages yet, so none are listed and none can be stopped here. The Folders
-/// page is not built, so nothing asks.
-struct NoSyncedFolders: OwnerFolders {
-    func list() async throws -> [ListedFolder] { [] }
-
-    func remove(_ directory: URL) async throws -> FolderRemoval {
-        throw MarfaError.invalid(message: "The folders page is not built yet.")
-    }
-
-    func revoke(folder id: String) async throws {
-        throw MarfaError.invalid(message: "The folders page is not built yet.")
-    }
-}
-
 /// The permissions a page asked for that the owner has not yet allowed.
 @MainActor @Observable
 final class PermissionAsks {
@@ -116,6 +100,7 @@ public final class OwnerSurface {
     ///   - types: Reads the copy's item types.
     ///   - typeCounts: Reads how many items of each type the copy holds.
     ///   - tags: Reads the tags in use and how many items carry each.
+    ///   - folders: The folders this Mac keeps in step with the Marfa.
     ///   - signOut: Signs out as the app's Sign Out does, asking first about changes waiting to send.
     ///   - signInAgain: Signs in again through the session, so the owner can allow more.
     public convenience init(
@@ -123,14 +108,14 @@ public final class OwnerSurface {
         instanceHost: String, unsaved: UnsavedText?, navigation: NavigationHub, sync: any OwnerSync,
         types: @escaping @Sendable () async throws -> [ItemType],
         typeCounts: @escaping @Sendable () async throws -> [String: Int],
-        tags: @escaping @Sendable () async throws -> TagReading,
+        tags: @escaping @Sendable () async throws -> TagReading, folders: any OwnerFolders,
         signOut: @escaping @MainActor () async -> Void,
         signInAgain: @escaping @MainActor (WebAuthenticationSession) async -> Void
     ) {
         self.init(
             server: server, held: held, scopes: scopes, instanceID: instanceID, clientID: clientID,
             instanceHost: instanceHost, unsaved: unsaved, navigation: navigation, sync: sync, types: types,
-            typeCounts: typeCounts, tags: tags, plugins: PublishedPlugins(), signOut: signOut,
+            typeCounts: typeCounts, tags: tags, plugins: PublishedPlugins(), folders: folders, signOut: signOut,
             signInAgain: signInAgain)
     }
 
@@ -141,6 +126,7 @@ public final class OwnerSurface {
         types: @escaping @Sendable () async throws -> [ItemType],
         typeCounts: @escaping @Sendable () async throws -> [String: Int],
         tags: @escaping @Sendable () async throws -> TagReading, plugins: any PluginCatalog,
+        folders: any OwnerFolders,
         signOut: @escaping @MainActor () async -> Void,
         signInAgain: @escaping @MainActor (WebAuthenticationSession) async -> Void
     ) {
@@ -162,7 +148,7 @@ public final class OwnerSurface {
             sources: OwnerSources(
                 types: CopyTypes(read: types), counts: CopyCounts(read: typeCounts),
                 definitions: MarfaTypeDefinitions(), tags: CopyTags(read: tags),
-                plugins: plugins, folders: NoSyncedFolders()))
+                plugins: plugins, folders: folders))
         models.registerDrafts()
         wasConnected = sync.state == .connected
         followConnection()

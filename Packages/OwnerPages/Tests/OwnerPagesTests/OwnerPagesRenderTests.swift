@@ -359,7 +359,7 @@ private let renderConfig =
         defer { answering.stop() }
 
         let held: Set<InstancePermission> = [.instanceRead, .instanceMaintain, .configManage, .auditRead]
-        let live = try surface(answering, held: held, state: .connected)
+        let live = try surface(answering, held: held, state: .connected, folders: RenderFolders())
         await live.models.health.reload()
         await live.models.auditLog.reload()
         await live.models.settings.reload()
@@ -372,13 +372,14 @@ private let renderConfig =
 
     private func surface(
         _ scripted: ScriptedMarfa, held: Set<InstancePermission>, state: OwnerConnection,
-        types: [ItemType] = [], counts: [String: Int] = [:], tags: [TagUse] = []
+        types: [ItemType] = [], counts: [String: Int] = [:], tags: [TagUse] = [],
+        folders: any OwnerFolders = NoFolders()
     ) throws -> OwnerSurface {
         OwnerSurface(
             server: try scripted.server(), held: held, scopes: nil, instanceID: renderInstanceID, clientID: nil,
             instanceHost: "mine.test.marfa.so", unsaved: nil, navigation: NavigationHub(),
             sync: RenderSync(state: state), types: { types }, typeCounts: { counts },
-            tags: { TagReading(tags: tags, completeness: .complete) }, signOut: {},
+            tags: { TagReading(tags: tags, completeness: .complete) }, folders: folders, signOut: {},
             signInAgain: { _ in })
     }
 
@@ -391,6 +392,21 @@ private let renderConfig =
         ) { view.interfaceTextSize($0).background(DesignColor.sheet) }
     }
 
+}
+
+/// A folder this Mac keeps in step with the made-up Marfa.
+private struct RenderFolders: OwnerFolders {
+    func list() async throws -> [ListedFolder] {
+        [ListedFolder(directory: URL(filePath: "/Users/mira/Notes", directoryHint: .isDirectory), folderId: "f-notes")]
+    }
+
+    func remove(_ directory: URL) async throws -> FolderRemoval {
+        throw MarfaError.invalid(message: "Stop is not drawn")
+    }
+
+    func revoke(folder id: String) async throws {
+        throw MarfaError.invalid(message: "Stop is not drawn")
+    }
 }
 
 /// A copy's sync as the render shows it, fixed in the state the picture needs.
