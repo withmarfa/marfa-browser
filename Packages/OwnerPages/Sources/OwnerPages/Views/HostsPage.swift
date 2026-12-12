@@ -120,13 +120,7 @@ struct HostsPage: View {
 
     @ViewBuilder private var machines: some View {
         let connectors = surface.models.connectors
-        if connectors.hosts.isEmpty, let failure = connectors.load.failure {
-            EmptyState(
-                Text(Words.hostsReadFailedTitle.string),
-                detail: Text(verbatim: failure.message(keepingDraft: false)),
-                actionTitle: Text(Words.actionTryAgain.string), actionSymbol: nil, isDefaultAction: true,
-                onAction: { Task { await reload() } })
-        } else if connectors.hosts.isEmpty {
+        if connectors.hosts.isEmpty {
             EmptyState(
                 Text(Words.hostsNoneTitle.string), detail: Text(Words.hostsNoneDetail.string),
                 actionTitle: connectors.canManage ? Text(Words.actionAddHost.string) : nil, isDefaultAction: true,

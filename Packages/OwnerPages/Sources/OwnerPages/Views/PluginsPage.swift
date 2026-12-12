@@ -33,13 +33,7 @@ struct PluginsPage: View {
             head
         } content: {
             notes
-            if plugins.installed.isEmpty, let failure = plugins.load.failure {
-                EmptyState(
-                    Text(Words.pluginsReadFailedTitle.string),
-                    detail: Text(verbatim: failure.message(keepingDraft: false)),
-                    actionTitle: Text(Words.actionTryAgain.string), actionSymbol: nil, isDefaultAction: true,
-                    onAction: { Task { await reload() } })
-            } else if plugins.installed.isEmpty {
+            if plugins.installed.isEmpty {
                 EmptyState(
                     Text(Words.pluginsNoneTitle.string), detail: Text(Words.pluginsNoneDetail.string),
                     actionTitle: Text(Words.actionBrowsePlugins.string), actionSymbol: nil, isDefaultAction: true,

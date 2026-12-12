@@ -56,7 +56,7 @@ struct BrowsePluginsPage: View {
     }
 
     /// Goes back to the list of installed plugins from the head's trail.
-    private func backToPlugins(_: Int) {
+    private func backToPlugins() {
         surface.pluginsPlace = .list
     }
 
@@ -65,7 +65,7 @@ struct BrowsePluginsPage: View {
         return MarfaHead(
             Text(Words.actionBrowsePlugins.string),
             crumb: [Text(Words.sectionPlugins.string), Text(Words.actionBrowsePlugins.string)],
-            onCrumb: backToPlugins,
+            crumbAction: backToPlugins,
             count: plugins.catalogProblem == nil && plugins.catalogRead
                 ? Text(verbatim: plugins.available(matching: search, filter).count.formatted()) : nil,
             facts: plugins.catalogCheckedAt.map { [Text(verbatim: Words.checked(Words.when($0)))] } ?? []

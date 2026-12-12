@@ -109,7 +109,7 @@ struct PluginPage: View {
     // MARK: Head
 
     /// Goes back to the list of installed plugins from the head's trail.
-    private func backToPlugins(_: Int) {
+    private func backToPlugins() {
         surface.pluginsPlace = .list
     }
 
@@ -118,7 +118,7 @@ struct PluginPage: View {
         return MarfaHead(
             Text(verbatim: plugin?.title ?? name),
             crumb: [Text(Words.sectionPlugins.string), Text(verbatim: plugin?.title ?? name)],
-            onCrumb: backToPlugins,
+            crumbAction: backToPlugins,
             facts: plugin.map {
                 [Text(verbatim: Words.version($0.version.description)), Text(verbatim: Words.by($0.maker))]
             }

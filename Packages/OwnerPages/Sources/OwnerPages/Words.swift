@@ -316,7 +316,6 @@ enum Words: String, CaseIterable, Sendable {
     case pluginsRemoveCaption = "plugins.removeCaption"
     case connectorsAlphaCaption = "plugins.connectorsAlpha"
     case catalogUnreachableTitle = "plugins.catalogUnreachable"
-    case pluginsReadFailedTitle = "plugins.readFailed"
     case searchPlugins = "plugins.search"
     case pluginActive = "plugin.active"
     case pluginPaused = "plugin.paused"
@@ -392,7 +391,6 @@ enum Words: String, CaseIterable, Sendable {
     // MARK: hosts
     case hostsLead = "hosts.lead"
     case hostsNoneTitle = "hosts.noneTitle"
-    case hostsReadFailedTitle = "hosts.readFailed"
     case hostsNoneDetail = "hosts.noneDetail"
     case headingMachines = "hosts.machines"
     case headingNoHost = "hosts.notOnHost"
