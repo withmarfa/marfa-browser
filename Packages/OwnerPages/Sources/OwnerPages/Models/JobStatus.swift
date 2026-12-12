@@ -64,6 +64,7 @@ enum JobWords {
         case "audit-cleanup": Words.jobAuditCleanup.string
         case "inbound-delivery-cleanup": Words.jobInboundDeliveryCleanup.string
         case "credential-cleanup": Words.jobCredentialCleanup.string
+        case "transfer-cleanup": Words.jobTransferCleanup.string
         case "attention-check": Words.jobAttentionCheck.string
         case "heartbeat": Words.jobHeartbeat.string
         case "release-check": Words.jobReleaseCheck.string

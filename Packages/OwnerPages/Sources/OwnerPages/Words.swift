@@ -84,6 +84,10 @@ enum Words: String, CaseIterable, Sendable {
     case actionRunNow = "action.runNow"
     case actionConfirmClock = "action.confirmClock"
     case actionStop = "action.stop"
+    case actionStopOnThisMac = "action.stopOnThisMac"
+    case actionStopEverywhere = "action.stopEverywhere"
+    case confirmClockTitle = "confirmClock.title"
+    case confirmClockMessage = "confirmClock.message"
 
     // MARK: jobs
     case jobsDescription = "jobs.description"
@@ -111,6 +115,7 @@ enum Words: String, CaseIterable, Sendable {
     case jobBlobReplicate = "job.title.blobReplicate"
     case jobBulkActionGC = "job.title.bulkActionGC"
     case jobCredentialCleanup = "job.title.credentialCleanup"
+    case jobTransferCleanup = "job.title.transferCleanup"
     case jobEnrichmentSweep = "job.title.enrichmentSweep"
     case jobEventLogCleanup = "job.title.eventLogCleanup"
     case jobFeedExpiry = "job.title.feedExpiry"
@@ -161,6 +166,9 @@ enum Words: String, CaseIterable, Sendable {
     case foldersColumnWhere = "folders.column.where"
     case foldersColumnStatus = "folders.column.status"
     case foldersStopped = "folders.stopped"
+    case foldersStopTitle = "folders.stop.title"
+    case foldersStopThisMacDetail = "folders.stop.thisMacDetail"
+    case foldersStopEverywhereDetail = "folders.stop.everywhereDetail"
     case lockedLimits = "locked.limits"
     case lockedActivity = "locked.activity"
 

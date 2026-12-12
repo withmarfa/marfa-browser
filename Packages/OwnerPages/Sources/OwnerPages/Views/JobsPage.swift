@@ -8,6 +8,7 @@ struct JobsPage: View {
     let surface: OwnerSurface
     // periphery:ignore - the table reads and writes it through $selection, which Periphery does not follow
     @State private var selection: String?
+    @State private var confirmingClock = false
 
     var body: some View {
         let health = surface.models.health
@@ -20,6 +21,13 @@ struct JobsPage: View {
             table
             caption
         }
+        .alert(Words.confirmClockTitle.string, isPresented: $confirmingClock) {
+            Button(Words.actionConfirmClock.string) { Task { await health.confirmClock() } }
+            Button(BrowserDesign.Words.cancel.string, role: .cancel) {}
+        } message: {
+            Text(Words.confirmClockMessage.string)
+        }
+        .dialogPreventsAppTermination(false)
     }
 
     private var head: some View {
@@ -88,7 +96,7 @@ struct JobsPage: View {
                 .textStyle(.callout)
                 .foregroundStyle(DesignColor.textSecondary)
             if held {
-                Button(Words.actionConfirmClock.string) { Task { await health.confirmClock() } }
+                Button(Words.actionConfirmClock.string) { confirmingClock = true }
                     .ownerWriteControl(needs: .instanceMaintain)
             }
         }

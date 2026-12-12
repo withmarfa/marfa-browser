@@ -24,7 +24,7 @@ struct ActivityPage: View {
             head
         } content: {
             chips
-            if log.load == .loaded, log.entries.isEmpty {
+            if log.load == .loaded, log.entries.isEmpty, log.next == nil {
                 EmptyState(
                     Text(Words.activityEmpty.string),
                     actionTitle: Text(Words.activityShowAll.string),
@@ -73,7 +73,7 @@ struct ActivityPage: View {
                 title: { Text(verbatim: Self.what($0)) },
                 cell: { entry, index in
                     switch index {
-                    case 0: Text(verbatim: JobWords.tableWhen(entry.createdAt))
+                    case 0: Text(verbatim: Self.when(entry.createdAt))
                     case 1: Text(verbatim: Self.who(entry))
                     default: Text(verbatim: entry.action)
                     }
@@ -121,6 +121,11 @@ struct ActivityPage: View {
         case .settings: Words.activityKindSettings.string
         case .housekeeping: Words.activityKindHousekeeping.string
         }
+    }
+
+    /// When a change was made: the date and time, in the Mac's own format for each.
+    static func when(_ date: Date) -> String {
+        date.formatted(date: .abbreviated, time: .shortened)
     }
 
     /// The thing the change was made to, by its kind and identifier.
