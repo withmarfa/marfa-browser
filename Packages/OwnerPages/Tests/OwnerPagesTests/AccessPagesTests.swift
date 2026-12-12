@@ -213,7 +213,7 @@ struct AccessPagesTests {
 
     @Test func lessAccessCapsEachFamilyAndKeepsWhatTheKeyDenies() async throws {
         let key = try await APIKeyFixture.key(
-            types: ["user.note": .write, "user.task": .none], metadata: ["user.note": .write], edges: ["*": .read])
+            types: ["user.note": .write, "user.task": .none], metadata: ["types": .write], edges: ["*": .read])
         var narrowing = KeyNarrowing(key: key)
         #expect(narrowing.items == .write && narrowing.links == .read && narrowing.profile == .none)
         #expect(!narrowing.takesAway)
@@ -221,7 +221,7 @@ struct AccessPagesTests {
         narrowing.items = .read
         let reach = narrowing.reach
         #expect(reach.types == ["user.note": .read, "user.task": .none])
-        #expect(reach.metadata == ["user.note": .read])
+        #expect(reach.metadata == ["types": .write], "Metadata registers types; the sheet does not show it")
         #expect(reach.edges == ["*": .read])
         #expect(narrowing.takesAway)
         #expect(narrowing.permissions == nil)
@@ -258,7 +258,7 @@ struct AccessPagesTests {
         await keys.narrow(key, permissions: narrowing.permissions, reach: narrowing.reach)
         let narrowed = try #require(scripted.writes.last?.json)
         #expect(narrowed["type_permissions"] as? [String: String] == ["*": "none"])
-        #expect(narrowed["metadata_permissions"] as? [String: String] == [:])
+        #expect(narrowed["metadata_permissions"] as? [String: String] == ["*": "read"])
         #expect(narrowed["edge_permissions"] as? [String: String] == [:])
     }
 

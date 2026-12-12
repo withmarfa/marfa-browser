@@ -92,14 +92,14 @@ struct NewKeyChoices: Hashable, Sendable {
     }
 
     /// The key these choices make, with every family named so it holds only what the owner chose.
+    ///
+    /// Metadata stays empty: it is the right to register item and edge types, which the sheet does not offer.
     func draft(now: Date, grantable: [KeyPermission]) -> NewKeyDraft {
         var draft = NewKeyDraft()
         draft.label = trimmedLabel
         draft.source = source
         draft.permissions = ownerTasks.permissions(grantable: grantable)
-        let types = itemType ?? "*"
-        draft.reach.types = [types: items]
-        draft.reach.metadata = [types: items]
+        draft.reach.types = [itemType ?? "*": items]
         draft.reach.edges = ["*": links]
         draft.reach.profile = ["*": profile]
         draft.expiresAt = expiry.date(from: now)

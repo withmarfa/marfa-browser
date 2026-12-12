@@ -110,7 +110,7 @@ struct KeysModelTests {
         #expect(await keys.make() == nil)
         #expect(scripted.writes.isEmpty)
 
-        keys.draft.reach.metadata = ["user.note": .read]
+        keys.draft.reach.metadata = ["types": .read]
         #expect(keys.canSubmitDraft)
     }
 

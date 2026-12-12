@@ -43,8 +43,9 @@ final class KeyCopy {
 
 /// What a key keeps when the owner gives it less access: each family capped at a level no higher than it holds now.
 ///
-/// Items cap the key's item types and their metadata together, as the New Key sheet gives them; extensions stay as they
-/// are. Every entry the key denies is carried forward, so the Marfa counts the change as a narrowing.
+/// Items cap only the key's item types. Extensions and metadata, which registers item and edge types, stay as they are,
+/// since the sheet does not show them. Every entry the key denies is carried forward, so the Marfa counts the change as
+/// a narrowing.
 struct KeyNarrowing: Hashable {
     let key: APIKey
     var items: AccessLevel
@@ -92,7 +93,6 @@ struct KeyNarrowing: Hashable {
     var reach: KeyReach {
         var reach = KeyReach(key)
         reach.types = Self.capped(reach.types, at: items)
-        reach.metadata = Self.capped(reach.metadata, at: items)
         reach.edges = Self.capped(reach.edges, at: links)
         reach.profile = Self.capped(reach.profile, at: profile)
         return reach
