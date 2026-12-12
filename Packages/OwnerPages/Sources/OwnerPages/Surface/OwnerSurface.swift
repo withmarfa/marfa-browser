@@ -190,7 +190,8 @@ public final class OwnerSurface {
         }
     }
 
-    /// The counts the list of Your Marfa shows at the end of its rows: how many types, tags, plugins and hosts there are, once read.
+    /// The counts the list of Your Marfa shows at the end of its rows: how many types, tags, plugins and hosts there are,
+    /// once read.
     ///
     /// A count stays while the rows it counts are held, so a refresh that is under way does not blank it. A count of tags
     /// is left off while the copy is still filling, because the Marfa may hold more of them yet.
