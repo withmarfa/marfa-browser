@@ -1,3 +1,4 @@
+import BrowserCore
 import BrowserDesign
 import Marfa
 import MarfaAPI
@@ -9,6 +10,8 @@ import SwiftUI
 struct SettingsPage: View {
     let surface: OwnerSurface
     @State private var query = ""
+    @State private var find = PageFind()
+    @Environment(\.findTarget) private var findTarget
 
     var body: some View {
         let settings = surface.models.settings
@@ -17,7 +20,8 @@ struct SettingsPage: View {
             load: settings.load, reload: settings.reload
         ) {
             MarfaHead(Text(Words.sectionSettings.string)) {
-                PageSearchField(text: $query)
+                PageSearchField(text: $query, prompt: Words.settingsSearch.string, focusRequests: find.requests)
+                    .scaledFrame(width: ControlWidth.text)
             }
         } content: {
             let groups = Self.groups(settings.listing?.settings ?? [], matching: query)
@@ -38,6 +42,8 @@ struct SettingsPage: View {
                 }
             }
         }
+        .onAppear { findTarget?.show(find) }
+        .onDisappear { findTarget?.remove(find) }
     }
 
     /// The settings in each section, in section order, that match the words typed.

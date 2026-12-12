@@ -1,3 +1,4 @@
+import BrowserCore
 import BrowserDesign
 import Marfa
 import MarfaAPI
@@ -8,6 +9,8 @@ struct ActivityPage: View {
     let surface: OwnerSurface
     /// The words typed in the search field, which are sent to the Marfa after a short pause.
     @State private var query = ""
+    @State private var find = PageFind()
+    @Environment(\.findTarget) private var findTarget
     @State private var kind = Self.allKinds
     // periphery:ignore - the table reads and writes it through $selection, which Periphery does not follow
     @State private var selection: String?
@@ -43,11 +46,14 @@ struct ActivityPage: View {
             log.filter.kind = AuditFilter.Kind(rawValue: chosen)
             Task { await log.reload() }
         }
+        .onAppear { findTarget?.show(find) }
+        .onDisappear { findTarget?.remove(find) }
     }
 
     private var head: some View {
         MarfaHead(Text(Words.sectionActivity.string)) {
-            PageSearchField(text: $query)
+            PageSearchField(text: $query, prompt: Words.activitySearch.string, focusRequests: find.requests)
+                .scaledFrame(width: ControlWidth.text)
         }
     }
 

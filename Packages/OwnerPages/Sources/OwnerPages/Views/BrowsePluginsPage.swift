@@ -7,7 +7,7 @@ import SwiftUI
 
 /// Gives the Browse Plugins search field the keyboard when the owner chooses Find.
 @MainActor @Observable
-final class CatalogFind: PageFinding {
+final class PageFind: PageFinding {
     private(set) var requests = 0
 
     func showFind() { requests += 1 }
@@ -22,7 +22,7 @@ struct BrowsePluginsPage: View {
     let surface: OwnerSurface
     private var search: String { surface.pluginSearch }
     @State private var filter: PluginFilter = .all
-    @State private var find = CatalogFind()
+    @State private var find = PageFind()
     @Environment(\.findTarget) private var findTarget
 
     var body: some View {
