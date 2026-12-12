@@ -29,7 +29,8 @@ private struct LiveMarfa {
 /// The Plugins page's model against a test Marfa and the published plugin list.
 ///
 /// They run only when `MARFA_API_URL` and `MARFA_API_KEY` name a test instance. Installing and removing a plugin also
-/// needs `MARFA_LIVE_DELETES` equal to `MARFA_API_URL`; the test removes only the plugin it installed.
+/// needs `MARFA_LIVE_DELETES` equal to `MARFA_API_URL`. The test removes the plugin it installed, and its types stay,
+/// as a removal keeps them.
 @MainActor
 @Suite(.enabled(if: LiveMarfa.isConfigured), .serialized, .timeLimit(.minutes(2)))
 struct LivePluginsTests {

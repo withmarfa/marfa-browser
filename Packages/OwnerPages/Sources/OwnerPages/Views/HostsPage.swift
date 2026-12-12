@@ -236,7 +236,7 @@ struct HostsPage: View {
                         Task { await move(row.plugin, to: chosen) }
                     }
                 }),
-            width: .fixed(160)
+            width: .fixed(ControlWidth.choice)
         ) {
             ForEach(connectors.hosts) { host in
                 Label(host.name, systemImage: Symbol.devices.systemName).tag(host.id)
