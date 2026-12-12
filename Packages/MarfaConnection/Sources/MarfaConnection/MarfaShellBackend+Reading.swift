@@ -18,6 +18,8 @@ protocol CopyReads {
     func edges(from id: String, type: String, limit: Int) async throws -> EdgePage
     /// The first `limit` edges to `id` of one `type`, with how many the copy holds.
     func edges(to id: String, type: String, limit: Int) async throws -> EdgePage
+    /// How many active items `counted` finds for `id`.
+    func count(of id: String, _ counted: Counted) async throws -> Int?
 }
 
 /// The reads of a working copy.
@@ -46,6 +48,10 @@ struct CopyReadCalls: CopyReads {
 
     func edges(to id: String, type: String, limit: Int) async throws -> EdgePage {
         try await copy.edges.to(id, types: [type], limit: limit)
+    }
+
+    func count(of id: String, _ counted: Counted) async throws -> Int? {
+        try await copy.counts(of: [id], counted).first?.total
     }
 
     func messageRows(of id: String, after cursor: String?, limit: Int) async throws -> TableRowPage {
@@ -170,6 +176,13 @@ extension MarfaShellBackend {
         Edge.references: .referencedBy, Edge.about: .subjectOf, Edge.excerptOf: .excerpts,
     ]
 
+    private static let counted: [LinkKind: Counted] = {
+        var counted: [LinkKind: Counted] = [:]
+        for (type, kind) in outgoingKinds { counted[kind] = .backref(edgeType: type) }
+        for (type, kind) in incomingKinds { counted[kind] = .edge(edgeType: type) }
+        return counted
+    }()
+
     /// The IDs in their first order, each once, and not `own`.
     private static func unique(_ ids: [String], without own: String?) -> [String] {
         var seen: Set<String> = own.map { [$0] } ?? []
@@ -180,7 +193,8 @@ extension MarfaShellBackend {
     /// five are found, the IDs run out or the chunk cap is reached, so an ID the copy does not hold never takes a place.
     ///
     /// `more` counts only items found to resolve. Where IDs were left unread, or `clipped` says the kind has edges
-    /// beyond those read, a collection's contents take the count read, and any other group says its count is not exact.
+    /// beyond those read, the group takes the count read, as `RowDetails.read` counts; where that cannot be answered,
+    /// the group says its count is not exact.
     private func linkGroups(
         of itemID: String, _ targets: [LinkKind: [String]], clipped: Set<LinkKind>
     ) async throws -> [LinkGroup] {
@@ -202,7 +216,7 @@ extension MarfaShellBackend {
             let shown = Array(items.prefix(Self.mostLinked))
             var more = items.count - shown.count
             var moreIsCounted = next >= ids.count && !clipped.contains(kind)
-            if kind == .contents, !moreIsCounted, let total = await memberCount(of: itemID) {
+            if !moreIsCounted, let total = await count(of: itemID, kind) {
                 (more, moreIsCounted) = (max(0, total - shown.count), true)
             }
             groups.append(LinkGroup(kind: kind, items: shown, more: more, moreIsCounted: moreIsCounted))
@@ -210,10 +224,13 @@ extension MarfaShellBackend {
         return groups
     }
 
-    /// How many active items a collection holds, or `nil` where the count cannot be read.
-    private func memberCount(of collectionID: String) async -> Int? {
-        let counts = try? await copy.counts(of: [collectionID], .edge(edgeType: Edge.inCollection))
-        return counts?.first?.total
+    /// How many active items an item has of one kind of link, or `nil` where the count cannot be read.
+    ///
+    /// An outgoing edge counts as `backref` and an incoming one as `edge`, as `RowDetails.read` counts children and a
+    /// collection's members.
+    private func count(of itemID: String, _ kind: LinkKind) async -> Int? {
+        guard let counted = Self.counted[kind] else { return nil }
+        return try? await reads.count(of: itemID, counted)
     }
 
     private func linkedItems(_ ids: [String]) async throws -> [String: RelatedItem] {
