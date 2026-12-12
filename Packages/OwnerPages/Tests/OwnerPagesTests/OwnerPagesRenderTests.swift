@@ -134,7 +134,7 @@ private let renderOrphans =
     {
         try OffscreenRender.writeAtEachTextSize(
             to: folder.appending(path: "\(page)-\(name).png"), in: colorScheme, size: Self.size
-        ) { view.interfaceTextSize($0) }
+        ) { view.interfaceTextSize($0).background(DesignColor.sheet) }
     }
 }
 
