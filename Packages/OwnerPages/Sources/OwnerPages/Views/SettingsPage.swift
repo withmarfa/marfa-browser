@@ -127,10 +127,9 @@ private struct SettingRow: View {
                     .onChange(of: focused) { _, now in if !now { send() } }
                     .accessibilityLabel(Text(verbatim: entry.description))
                     .ownerWriteControl(needs: .configManage)
-                if let unit = SettingKeys.unit(for: entry.key) {
-                    Text(verbatim: Self.word(for: unit))
-                        .foregroundStyle(DesignColor.textSecondary)
-                }
+                Text(verbatim: SettingKeys.unit(for: entry.key).map(Self.word(for:)) ?? "")
+                    .foregroundStyle(DesignColor.textSecondary)
+                    .scaledFrame(width: ControlWidth.unit, alignment: .leading)
             }
         case .string(let key) where key.isSecret:
             HStack(spacing: Spacing.step8) {
