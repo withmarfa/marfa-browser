@@ -1,0 +1,103 @@
+import BrowserCore
+import Foundation
+import Marfa
+import Synchronization
+import Testing
+
+@testable import OwnerPages
+
+private let instance = "01a1011b-b5e5-7be6-8f3b-77492475b5a4"
+
+private final class TypeList: OwnerTypeSource, OwnerCountSource {
+    private let held: Mutex<[ItemType]>
+    private let counts: [String: Int]
+
+    init(_ types: [ItemType], counts: [String: Int] = [:]) {
+        held = Mutex(types)
+        self.counts = counts
+    }
+
+    func itemTypes() async throws -> [ItemType] { held.withLock { $0 } }
+
+    func typeCounts() async throws -> [String: Int] { counts }
+}
+
+@MainActor
+@Suite(.timeLimit(.minutes(1)))
+struct TypePagesLogicTests {
+    @Test func subtypesSitOneStepInUnderTheirParentAndCanBeClosed() {
+        let rows = [
+            TypeRow(type: ItemType(id: "core.file", origin: .platform), group: .builtIn),
+            TypeRow(
+                type: ItemType(id: "core.file.image", parent: "core.file", origin: .platform), group: .builtIn),
+            TypeRow(type: ItemType(id: "core.note", origin: .platform), group: .builtIn),
+        ]
+        let open = TypesModel.lines(of: rows)
+        #expect(open.map(\.id) == ["core.file", "core.file.image", "core.note"])
+        #expect(open.map(\.depth) == [0, 1, 0])
+
+        let closed = TypesModel.lines(of: rows, collapsed: ["core.file"])
+        #expect(closed.map(\.id) == ["core.file", "core.note"])
+        #expect(TypesModel.hasSubtypes("core.file", in: rows))
+        #expect(!TypesModel.hasSubtypes("core.note", in: rows))
+    }
+
+    @Test func aSubtypeWhoseParentIsElsewhereIsListedAtTheTopOfItsOwnGroup() {
+        let rows = [
+            TypeRow(type: ItemType(id: "user.plant.fern", parent: "core.note", origin: .registered), group: .yours)
+        ]
+        let lines = TypesModel.lines(of: rows)
+        #expect(lines.map(\.depth) == [0])
+    }
+
+    @Test func aNewTypeIsValidOnlyWithAMarfaAcceptedNameAndALabel() {
+        #expect(NewTypeDraft(name: "plant", label: "Plant").isValid)
+        #expect(NewTypeDraft(name: "plant.fern", label: "Fern").isValid)
+        #expect(!NewTypeDraft(name: "", label: "Plant").isValid)
+        #expect(!NewTypeDraft(name: "Plant", label: "Plant").isValid)
+        #expect(!NewTypeDraft(name: "plant.", label: "Plant").isValid)
+        #expect(!NewTypeDraft(name: "1plant", label: "Plant").isValid)
+        #expect(!NewTypeDraft(name: "plant", label: "   ").isValid)
+        #expect(NewTypeDraft(name: "plant", label: "").isStarted)
+        #expect(NewTypeDraft().isStarted == false)
+    }
+
+    @Test func deleteIsBlockedWhileItemsHoldTheTypeOrSubtypesSitUnderIt() async throws {
+        let server = try await ScriptedMarfa.start { _ in .refusal(404, "not_found") }
+        defer { server.stop() }
+        let list = TypeList(
+            [
+                ItemType(id: "user.note", label: "Note", revision: "r1", origin: .registered),
+                ItemType(id: "user.plant", label: "Plant", revision: "r2", origin: .registered),
+                ItemType(id: "user.plant.fern", parent: "user.plant", origin: .registered),
+            ], counts: ["user.note": 3])
+        let model = TypesModel(
+            context: OwnerContext(server: try server.server(), grants: FixedGrants.everything, instanceID: instance),
+            source: list, itemCounts: list)
+        await model.reload()
+
+        let note = try #require(model.row("user.note"))
+        let plant = try #require(model.row("user.plant"))
+        #expect(TypePage.deleteBlock(of: note, in: model) == Words.refusalTypeInUse.string)
+        #expect(TypePage.deleteBlock(of: plant, in: model) == Words.refusalTypeHasSubtypes.string)
+        #expect(TypePage.deleteBlock(of: try #require(model.row("user.plant.fern")), in: model) == nil)
+    }
+
+    @Test func tagsListMarfasOwnFirstThenTheOwnersByCount() {
+        let tags = [
+            TagUse(name: "travel", count: 126), TagUse(name: "favorite", count: 23),
+            TagUse(name: "music", count: 22), TagUse(name: "house", count: 84),
+            TagUse(name: "ideas", count: 84),
+        ]
+        let listing = TagsModel.listing(of: tags)
+        #expect(listing.marfa.map(\.name) == ["favorite", "conflicted-copy"])
+        #expect(listing.marfa.map { $0.count ?? -1 } == [23, 0])
+        #expect(listing.yours.map(\.name) == ["travel", "house", "ideas", "music"])
+    }
+
+    @Test func aTagSearchKeepsWhatContainsItIgnoringCase() {
+        let tags = [TagUse(name: "Travel", count: 2), TagUse(name: "music", count: 1)]
+        #expect(TagsModel.listing(of: tags, matching: "trav").yours.map(\.name) == ["Travel"])
+        #expect(TagsModel.listing(of: tags, matching: "trav").marfa.isEmpty)
+    }
+}
