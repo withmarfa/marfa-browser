@@ -21,7 +21,7 @@ public protocol OwnerSync: AnyObject, Observable {
 }
 
 /// What the sign-in holds, as the connection reads it: `nil` where the sign-in does not say.
-struct LentGrants: OwnerGrants {
+struct LentGrants: OwnerGrants, Hashable {
     let held: Set<InstancePermission>?
     let scopes: Set<String>?
 
@@ -108,7 +108,7 @@ public final class OwnerSurface {
     ) {
         let asks = PermissionAsks()
         let grants = LentGrants(held: held, scopes: scopes)
-        let lease = OwnerLease(server: server, grants: grants)
+        let lease = OwnerLease(server: server, grants: grants, clientID: clientID)
         self.asks = asks
         self.grants = grants
         self.lease = lease
@@ -119,7 +119,7 @@ public final class OwnerSurface {
         signInAgainAction = signInAgain
         models = OwnerModels(
             context: OwnerContext(
-                lease: lease, instanceID: instanceID, clientID: clientID,
+                lease: lease, instanceID: instanceID,
                 allowMore: { permissions in asks.ask(permissions) }, unsaved: unsaved),
             sources: OwnerSources(
                 types: CopyTypes(read: types), plugins: PublishedPlugins(), folders: NoSyncedFolders()))
@@ -153,11 +153,14 @@ public final class OwnerSurface {
         await signOutAction()
     }
 
-    /// Lends the pages the credential and grants of the sign-in the owner has just made, so they read what it allows.
-    public func renew(server: Server, held: Set<InstancePermission>?, scopes: Set<String>?) {
+    /// Lends the pages the credential, client and grants of the sign-in the owner has just made.
+    ///
+    /// The pages read what the sign-in allows. A page whose grants change reads again (see ``OwnerPageView``).
+    public func renew(server: Server, held: Set<InstancePermission>?, scopes: Set<String>?, clientID: String?) {
         let grants = LentGrants(held: held, scopes: scopes)
         lease.server = server
         lease.grants = grants
+        lease.clientID = clientID
         self.grants = grants
     }
 

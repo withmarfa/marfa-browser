@@ -224,7 +224,7 @@ final class AppRoot {
         let owner = connection.server.map { server in
             OwnerSurface(
                 server: server, held: connection.permissions.held, scopes: connection.permissions.scopes,
-                instanceID: instance.id, clientID: nil,
+                instanceID: instance.id, clientID: connection.clientID,
                 instanceHost: instance.address.host() ?? instance.address.absoluteString,
                 unsaved: unsavedText, navigation: navigation, sync: data.sync,
                 types: { try await copy.catalog.itemTypes() },
@@ -303,7 +303,8 @@ final class AppRoot {
         }
         guard let server = connection.server else { return }
         composed?.owner?.renew(
-            server: server, held: connection.permissions.held, scopes: connection.permissions.scopes)
+            server: server, held: connection.permissions.held, scopes: connection.permissions.scopes,
+            clientID: connection.clientID)
     }
 
     /// Quits, from the app's own Quit command or a quit sent as an Apple Event (the Dock, a logout, a script, an
