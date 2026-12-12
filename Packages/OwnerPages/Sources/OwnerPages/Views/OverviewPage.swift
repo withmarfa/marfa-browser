@@ -13,7 +13,7 @@ struct OverviewPage: View {
         let overview = surface.models.overview
         OwnerPageView(
             surface: surface, page: .account, width: .yourMarfa, hasContent: overview.overview != nil,
-            load: overview.load, reload: { await reload() }
+            load: overview.load, reload: reload
         ) {
             head
         } content: {
@@ -98,8 +98,10 @@ struct OverviewPage: View {
                         Button(Words.actionUpdate.string) { Task { await overview.startUpdate() } }
                             .buttonStyle(.borderedProminent)
                             .disabled(!overview.updateAllowance.isAllowed)
-                            .ownerWriteControl(tip: Text(verbatim: Words.permissionNotAllowedTo(
-                                Words.allowedTo(.instanceMaintain))))
+                            .ownerWriteControl(
+                                tip: Text(
+                                    verbatim: Words.permissionNotAllowedTo(
+                                        Words.allowedTo(.instanceMaintain))))
                     }
                 }
             }
@@ -161,13 +163,15 @@ struct OverviewPage: View {
             figures.append(UsageFigure(label: Words.usageItems.string, value: items.formatted()))
         }
         if let usage {
-            figures.append(UsageFigure(
-                label: Words.usageFiles.string, value: usage.files.bytes.formatted(.byteCount(style: .file)),
-                note: Words.fileCount(usage.files.count)))
+            figures.append(
+                UsageFigure(
+                    label: Words.usageFiles.string, value: usage.files.bytes.formatted(.byteCount(style: .file)),
+                    note: Words.fileCount(usage.files.count)))
             if let free = usage.freeBytes {
-                figures.append(UsageFigure(
-                    label: Words.usageFreeSpace.string, value: free.formatted(.byteCount(style: .file)),
-                    note: usage.diskSizeBytes.map { Words.ofTotal($0.formatted(.byteCount(style: .file))) }))
+                figures.append(
+                    UsageFigure(
+                        label: Words.usageFreeSpace.string, value: free.formatted(.byteCount(style: .file)),
+                        note: usage.diskSizeBytes.map { Words.ofTotal($0.formatted(.byteCount(style: .file))) }))
             }
         }
         return figures
@@ -199,8 +203,10 @@ struct OverviewPage: View {
             action: Text(Words.actionShowBackups.string),
             onAction: { surface.navigation.go(to: .yourMarfa(.backups)) },
             content: {
-                SurfaceRow(Text(verbatim: latest.map { Words.lastBackup(Words.when($0.createdAt)) }
-                    ?? Words.overviewNoBackups.string))
+                SurfaceRow(
+                    Text(
+                        verbatim: latest.map { Words.lastBackup(Words.when($0.createdAt)) }
+                            ?? Words.overviewNoBackups.string))
             })
     }
 

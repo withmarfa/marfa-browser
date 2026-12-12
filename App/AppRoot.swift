@@ -289,8 +289,10 @@ final class AppRoot {
         }
     }
 
-    /// Signs in again through `session`, so the owner can allow what a page asked for, then lends the pages the credential
-    /// the sign-in gives. A sign-in that does not finish leaves the pages as they were, with their notice.
+    /// Signs in again through `session`, so the owner can allow what a page asked for.
+    ///
+    /// The pages then take the credential the sign-in gives. A sign-in that does not finish leaves the pages as they
+    /// were, with their notice.
     private func allowMore(using session: WebAuthenticationSession) async {
         guard let connection else { return }
         do {

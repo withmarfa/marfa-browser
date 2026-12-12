@@ -63,7 +63,9 @@ enum OwnerPageShows: Hashable, Sendable {
 /// content when the Marfa cannot be reached or the sign-in was given less access than the page needs.
 struct OwnerPageView<Head: View, Content: View>: View {
     let surface: OwnerSurface
-    /// The access the page is gated by. A page that every sign-in may open uses `.account`.
+    /// The access the page is gated by.
+    ///
+    /// A page that every sign-in may open uses `.account`.
     let page: OwnerPage
     let width: PageWidth
     /// Whether the page holds something it has read, so it can draw it before a refresh ends.

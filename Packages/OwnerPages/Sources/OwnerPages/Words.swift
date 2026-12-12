@@ -309,44 +309,51 @@ extension Words {
 
     /// "Version 0.0.133", the release the Marfa runs.
     static func version(_ release: String) -> String {
-        String(localized: LocalizedStringResource(
-            "overview.version", defaultValue: "Version \(release)", bundle: bundle))
+        String(
+            localized: LocalizedStringResource(
+                "overview.version", defaultValue: "Version \(release)", bundle: bundle))
     }
 
     /// "Version 0.0.134 is ready to install.", for the newest release the Marfa found.
     static func updateReady(_ release: String) -> String {
-        String(localized: LocalizedStringResource(
-            "overview.updateReady", defaultValue: "Version \(release) is ready to install.", bundle: bundle))
+        String(
+            localized: LocalizedStringResource(
+                "overview.updateReady", defaultValue: "Version \(release) is ready to install.", bundle: bundle))
     }
 
     /// "Checked today at 09:16.", where `when` is a phrase from ``when(_:now:calendar:)``.
     static func checked(_ when: String) -> String {
-        String(localized: LocalizedStringResource(
-            "overview.checked", defaultValue: "Checked \(when).", bundle: bundle))
+        String(
+            localized: LocalizedStringResource(
+                "overview.checked", defaultValue: "Checked \(when).", bundle: bundle))
     }
 
     /// "3 changes waiting to send.", for any count but one.
     static func waiting(_ count: Int) -> String {
-        String(localized: LocalizedStringResource(
-            "overview.waiting", defaultValue: "\(count) changes waiting to send.", bundle: bundle))
+        String(
+            localized: LocalizedStringResource(
+                "overview.waiting", defaultValue: "\(count) changes waiting to send.", bundle: bundle))
     }
 
     /// "Updated today at 09:16.", where `when` is a phrase from ``when(_:now:calendar:)``.
     static func updated(_ when: String) -> String {
-        String(localized: LocalizedStringResource(
-            "overview.updated", defaultValue: "Updated \(when).", bundle: bundle))
+        String(
+            localized: LocalizedStringResource(
+                "overview.updated", defaultValue: "Updated \(when).", bundle: bundle))
     }
 
     /// "Last backup today at 03:00.", where `when` is a phrase from ``when(_:now:calendar:)``.
     static func lastBackup(_ when: String) -> String {
-        String(localized: LocalizedStringResource(
-            "overview.lastBackup", defaultValue: "Last backup \(when).", bundle: bundle))
+        String(
+            localized: LocalizedStringResource(
+                "overview.lastBackup", defaultValue: "Last backup \(when).", bundle: bundle))
     }
 
     /// "2,946 files", for any count but one.
     static func fileCount(_ count: Int) -> String {
-        String(localized: LocalizedStringResource(
-            "usage.fileCount", defaultValue: "\(count.formatted()) files", bundle: bundle))
+        String(
+            localized: LocalizedStringResource(
+                "usage.fileCount", defaultValue: "\(count.formatted()) files", bundle: bundle))
     }
 
     /// "of 460 GB", the disk's whole size after the free space.
@@ -356,8 +363,9 @@ extension Words {
 
     /// "In use since 3 Oct", where `day` is a date from ``day(_:)``.
     static func inUseSince(_ day: String) -> String {
-        String(localized: LocalizedStringResource(
-            "storage.inUseSince", defaultValue: "In use since \(day)", bundle: bundle))
+        String(
+            localized: LocalizedStringResource(
+                "storage.inUseSince", defaultValue: "In use since \(day)", bundle: bundle))
     }
 
     /// "Removed 3 Oct", where `day` is a date from ``day(_:)``.
@@ -372,14 +380,16 @@ extension Words {
 
     /// "3 unused files, 14 MB", for any count but one.
     static func unusedSummary(_ count: Int, _ size: String) -> String {
-        String(localized: LocalizedStringResource(
-            "storage.unusedSummary", defaultValue: "\(count.formatted()) unused files, \(size)", bundle: bundle))
+        String(
+            localized: LocalizedStringResource(
+                "storage.unusedSummary", defaultValue: "\(count.formatted()) unused files, \(size)", bundle: bundle))
     }
 
     /// "1 unused file, 14 MB".
     static func unusedOne(_ size: String) -> String {
-        String(localized: LocalizedStringResource(
-            "storage.unusedOne", defaultValue: "1 unused file, \(size)", bundle: bundle))
+        String(
+            localized: LocalizedStringResource(
+                "storage.unusedOne", defaultValue: "1 unused file, \(size)", bundle: bundle))
     }
 
     /// "Found today at 04:00.", where `when` is a phrase from ``when(_:now:calendar:)``.
@@ -394,8 +404,9 @@ extension Words {
 
     /// "on 3 Oct at 09:16", for a time on an earlier day.
     static func dayAt(_ day: String, _ time: String) -> String {
-        String(localized: LocalizedStringResource(
-            "time.dayAt", defaultValue: "on \(day) at \(time)", bundle: bundle))
+        String(
+            localized: LocalizedStringResource(
+                "time.dayAt", defaultValue: "on \(day) at \(time)", bundle: bundle))
     }
 
     /// "today at 09:16" or "on 3 Oct at 09:16", for a moment the page names, in the owner's time zone.

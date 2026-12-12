@@ -110,7 +110,9 @@ final class OverviewModel {
     /// Starting an update restarts the Marfa, so it needs `instance.maintain`.
     var updateAllowance: OwnerAllowance { context.allowance(of: .instanceMaintain) }
 
-    /// Reads the release status again. The Marfa looks for a new release on its own schedule, so this reads what it has
+    /// Reads the release status again.
+    ///
+    /// The Marfa looks for a new release on its own schedule, so this reads what it has
     /// found; no call asks it to look now.
     func checkForUpdates() async {
         switch await context.call({ server throws(MarfaError) in try await server.updateStatus() }) {

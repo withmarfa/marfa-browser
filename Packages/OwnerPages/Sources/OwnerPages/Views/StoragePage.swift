@@ -12,7 +12,7 @@ struct StoragePage: View {
         let files = surface.models.fileStores
         OwnerPageView(
             surface: surface, page: .fileStorage, width: .yourMarfa, hasContent: files.stores != nil,
-            load: files.load, reload: { await reload() }
+            load: files.load, reload: reload
         ) {
             head
         } content: {
@@ -43,22 +43,26 @@ struct StoragePage: View {
     static func figures(usage: StorageUsage?, memory: Int64?) -> [UsageFigure] {
         var figures: [UsageFigure] = []
         if let usage {
-            figures.append(UsageFigure(
-                label: Words.usageFiles.string, value: usage.files.bytes.formatted(.byteCount(style: .file)),
-                note: Words.fileCount(usage.files.count)))
+            figures.append(
+                UsageFigure(
+                    label: Words.usageFiles.string, value: usage.files.bytes.formatted(.byteCount(style: .file)),
+                    note: Words.fileCount(usage.files.count)))
             if let database = usage.databaseBytes {
-                figures.append(UsageFigure(
-                    label: Words.usageDatabase.string, value: database.formatted(.byteCount(style: .file))))
+                figures.append(
+                    UsageFigure(
+                        label: Words.usageDatabase.string, value: database.formatted(.byteCount(style: .file))))
             }
             if let free = usage.freeBytes {
-                figures.append(UsageFigure(
-                    label: Words.usageFreeSpace.string, value: free.formatted(.byteCount(style: .file)),
-                    note: usage.diskSizeBytes.map { Words.ofTotal($0.formatted(.byteCount(style: .file))) }))
+                figures.append(
+                    UsageFigure(
+                        label: Words.usageFreeSpace.string, value: free.formatted(.byteCount(style: .file)),
+                        note: usage.diskSizeBytes.map { Words.ofTotal($0.formatted(.byteCount(style: .file))) }))
             }
         }
         if let memory {
-            figures.append(UsageFigure(
-                label: Words.usageMemory.string, value: memory.formatted(.byteCount(style: .file))))
+            figures.append(
+                UsageFigure(
+                    label: Words.usageMemory.string, value: memory.formatted(.byteCount(style: .file))))
         }
         return figures
     }
@@ -75,10 +79,12 @@ struct StoragePage: View {
                     }
                 }
                 SurfaceRow(Text(Words.storageMinCopies.string)) {
-                    Text(verbatim: stores.minCopies == 1
-                        ? Words.storageCopyOne.string : Words.copies(stores.minCopies))
-                        .textStyle(.callout)
-                        .foregroundStyle(DesignColor.textSecondary)
+                    Text(
+                        verbatim: stores.minCopies == 1
+                            ? Words.storageCopyOne.string : Words.copies(stores.minCopies)
+                    )
+                    .textStyle(.callout)
+                    .foregroundStyle(DesignColor.textSecondary)
                 }
             }
         }
@@ -116,9 +122,10 @@ struct StoragePage: View {
         ) {
             if let newest = orphans.map(\.reportedAt).max() {
                 SurfaceRow(
-                    Text(verbatim: orphans.count == 1
-                        ? Words.unusedOne(bytes.formatted(.byteCount(style: .file)))
-                        : Words.unusedSummary(orphans.count, bytes.formatted(.byteCount(style: .file)))),
+                    Text(
+                        verbatim: orphans.count == 1
+                            ? Words.unusedOne(bytes.formatted(.byteCount(style: .file)))
+                            : Words.unusedSummary(orphans.count, bytes.formatted(.byteCount(style: .file)))),
                     detail: Text(verbatim: Words.found(Words.when(newest))))
             } else {
                 SurfaceRow(Text(Words.storageNoneUnused.string))
