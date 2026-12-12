@@ -160,9 +160,9 @@ struct BackupsModelTests {
 
         #expect(scripted.requests.isEmpty)
         let tip = Words.permissionNotAllowedTo(Words.allowedTo(.backupsManage))
-        #expect(OwnerWriteGate.blockedTip(for: .open, needs: .backupsManage, grants: lacking) == tip)
-        #expect(OwnerWriteGate.blockedTip(for: .open, needs: .backupsManage, grants: FixedGrants.everything) == nil)
+        #expect(OwnerWriteGate.blockedTip(for: .open, needs: [.backupsManage], grants: lacking) == tip)
+        #expect(OwnerWriteGate.blockedTip(for: .open, needs: [.backupsManage], grants: FixedGrants.everything) == nil)
         let config = Words.permissionNotAllowedTo(Words.allowedTo(.configManage))
-        #expect(OwnerWriteGate.blockedTip(for: .open, needs: .configManage, grants: lacking) == config)
+        #expect(OwnerWriteGate.blockedTip(for: .open, needs: [.configManage], grants: lacking) == config)
     }
 }

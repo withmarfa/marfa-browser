@@ -613,8 +613,8 @@ struct WebhookActsTests {
 
         #expect(scripted.requests.count == before)
         let tip = Words.permissionNotAllowedTo(Words.allowedTo(.webhooksManage))
-        #expect(OwnerWriteGate.blockedTip(for: .open, needs: .webhooksManage, grants: lacking) == tip)
-        #expect(OwnerWriteGate.blockedTip(for: .open, needs: .webhooksManage, grants: FixedGrants.everything) == nil)
+        #expect(OwnerWriteGate.blockedTip(for: .open, needs: [.webhooksManage], grants: lacking) == tip)
+        #expect(OwnerWriteGate.blockedTip(for: .open, needs: [.webhooksManage], grants: FixedGrants.everything) == nil)
     }
 
     @Test func aCopiedSecretAsksClipboardManagersNotToShowOrKeepIt() throws {
