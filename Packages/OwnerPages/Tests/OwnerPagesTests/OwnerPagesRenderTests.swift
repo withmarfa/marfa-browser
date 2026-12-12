@@ -404,7 +404,7 @@ private struct RenderFolders: OwnerFolders {
         throw MarfaError.invalid(message: "Stop is not drawn")
     }
 
-    func revoke(folder id: String) async throws {
+    func revoke(_ folderID: String) async throws {
         throw MarfaError.invalid(message: "Stop is not drawn")
     }
 }

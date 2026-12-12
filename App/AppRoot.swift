@@ -233,7 +233,7 @@ final class AppRoot {
                     try await backend.typeCounts(for: ItemQuery(filters: ListFilters(allStates: true)))
                 },
                 tags: { try await backend.tagReading() },
-                folders: MarfaFolders(server: server),
+                folders: MarfaFolders(server: server, copy: copy),
                 signOut: { [weak self] in await self?.signOut() },
                 signInAgain: { [weak self] session in await self?.allowMore(using: session) })
         }

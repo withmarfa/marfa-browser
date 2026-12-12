@@ -8,6 +8,8 @@ struct FoldersPage: View {
     let surface: OwnerSurface
     // periphery:ignore - the table reads and writes it through $selection, which Periphery does not follow
     @State private var selection: String?
+    /// The folder whose Stop the owner chose, until they answer which Stop it is.
+    @State private var stopping: SyncedFolder?
 
     var body: some View {
         let folders = surface.models.folders
@@ -30,6 +32,25 @@ struct FoldersPage: View {
             }
             caption
         }
+        .alert(
+            Words.foldersStopTitle.string,
+            isPresented: Binding(get: { stopping != nil }, set: { if !$0 { stopping = nil } }),
+            presenting: stopping
+        ) { folder in
+            Button(Words.actionStopOnThisMac.string, role: .destructive) {
+                Task { await folders.removeFromThisMac(folder) }
+            }
+            Button(Words.actionStopEverywhere.string, role: .destructive) {
+                Task { await folders.stopEverywhere(folder) }
+            }
+            Button(BrowserDesign.Words.cancel.string, role: .cancel) {}
+        } message: { _ in
+            VStack(alignment: .leading, spacing: Spacing.step4) {
+                Text(Words.foldersStopThisMacDetail.string)
+                Text(Words.foldersStopEverywhereDetail.string)
+            }
+        }
+        .dialogPreventsAppTermination(false)
     }
 
     private var table: some View {
@@ -51,7 +72,7 @@ struct FoldersPage: View {
                 }
             },
             actions: { folder in
-                Button(Words.actionStop.string) { Task { await folders.removeFromThisMac(folder) } }
+                Button(Words.actionStop.string) { stopping = folder }
             })
     }
 
