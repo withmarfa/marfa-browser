@@ -46,10 +46,13 @@ final class AccountModel: OwnerDraftHolding {
     private var base = ProfileWords()
 
     private let context: OwnerContext
+    /// The Keys page's model, read again when an ending revokes keys.
+    private let keys: KeysModel?
     private var slot = DraftSlot()
 
-    init(context: OwnerContext) {
+    init(context: OwnerContext, keys: KeysModel? = nil) {
         self.context = context
+        self.keys = keys
     }
 
     /// What the owner may do about their sign-ins and passkeys.
@@ -82,11 +85,21 @@ final class AccountModel: OwnerDraftHolding {
         case .success(let read): passkeys = read
         case .failure(let failure): signInsFailure = failure
         }
+        await readSignIns()
+        await readOwnSignIn()
+    }
+
+    private func readSignIns() async {
         switch await context.call({ server throws(MarfaError) in try await server.signIns() }) {
         case .success(let read): signIns = read
         case .failure(let failure): signInsFailure = failure
         }
-        await readOwnSignIn()
+    }
+
+    /// Reads the sign-ins and the keys again after an ending revoked keys, which leave both lists.
+    func keysWereRevoked() async {
+        if canManageSignIns { await readSignIns() }
+        await keys?.reload()
     }
 
     private func readOwnSignIn() async {
@@ -106,6 +119,16 @@ final class AccountModel: OwnerDraftHolding {
 
     /// Whether `signIn` is the one this app reaches the Marfa with.
     func isOwn(_ signIn: SignIn) -> Bool { signIn.id == ownSignInID }
+
+    /// Whether `signIn` can be ended without ending this app's own.
+    ///
+    /// While the app cannot tell which sign-in is its own, it ends none of its own kind.
+    func canEnd(_ signIn: SignIn) -> Bool {
+        canManageSignIns && !isOwn(signIn) && (signIn.kind != ownSignInKind || ownSignInID != nil)
+    }
+
+    /// Whether the Marfa renames `signIn`: an app or a key, never a browser.
+    static func canRename(_ signIn: SignIn) -> Bool { signIn.kind == .app || signIn.kind == .key }
 
     /// The keys an app or a key made, which stay when it ends unless the owner revokes them too.
     func keysMade(by signIn: SignIn) -> Int { keysMade(bySignIn: signIn.id) }
@@ -317,9 +340,10 @@ final class AccountModel: OwnerDraftHolding {
     /// Ends one sign-in.
     ///
     /// An app's own keys and data are kept unless the owner chose otherwise.
-    func end(signIn id: String, revokingKeys: Bool = false) async {
-        guard canManageSignIns, id != ownSignInID else { return }
+    func end(_ signIn: SignIn, revokingKeys: Bool = false) async {
+        guard canEnd(signIn) else { return }
         clearProblem()
+        let id = signIn.id
         let instance = context.instanceID
         switch await context.call({ server throws(MarfaError) in
             try await server.end(signIn: id, revokingKeys: revokingKeys, expecting: instance)
@@ -327,6 +351,7 @@ final class AccountModel: OwnerDraftHolding {
         case .success(let ending):
             signIns.removeAll { $0.id == id }
             vendorsStillInUse = ending.vendorsStillInUse
+            if revokingKeys { await keysWereRevoked() }
         case .failure(let failure):
             if failure.isGone { signIns.removeAll { $0.id == id } }
             await refuse(failure, about: id)
@@ -349,6 +374,7 @@ final class AccountModel: OwnerDraftHolding {
                 problem = OwnerFailure(first.error)
                 problemRow = first.id
             }
+            if revokingKeys { await keysWereRevoked() }
         case .failure(let failure): await refuse(failure)
         }
     }

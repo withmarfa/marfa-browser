@@ -29,15 +29,26 @@ private func signInJSON(_ id: String, kind: String = "key", mintedBy: String? = 
         """
 }
 
-/// A Marfa whose own key is `k-own`, holding the sign-ins `signIns`, that ends any sign-in it is asked to.
+/// A Marfa whose own key is `k-own`, holding the sign-ins `signIns`, that ends any sign-in it is asked to, and with
+/// `revoke_keys` the keys it made.
 private func signInsMarfa(_ signIns: [String]) async throws -> ScriptedMarfa {
-    try await ScriptedMarfa.start { request in
+    let held = Mutex(
+        signIns.map { json -> (id: String, mintedBy: String?, json: String) in
+            let object = (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [String: Any] ?? [:]
+            return (object["id"] as? String ?? "", object["minted_by"] as? String, json)
+        })
+    return try await ScriptedMarfa.start { request in
         switch (request.method, request.path) {
-        case ("GET", "/profile"): .ok(profile)
-        case ("GET", "/owner/sign-ins"): .ok("{\"data\":[\(signIns.joined(separator: ","))]}")
-        case ("GET", "/keys/current"): .ok(keyJSON(id: "k-own"))
-        case ("DELETE", _): .ok("{}")
-        default: .ok("{\"data\":[]}")
+        case ("GET", "/profile"): return .ok(profile)
+        case ("GET", "/owner/sign-ins"):
+            return .ok("{\"data\":[\(held.withLock { $0.map(\.json) }.joined(separator: ","))]}")
+        case ("GET", "/keys/current"): return .ok(keyJSON(id: "k-own"))
+        case ("DELETE", let path):
+            let id = String(path.split(separator: "/").last ?? "")
+            let revoking = request.query.contains("revoke_keys=true")
+            held.withLock { $0.removeAll { $0.id == id || (revoking && $0.mintedBy == id) } }
+            return .ok("{}")
+        default: return .ok("{\"data\":[]}")
         }
     }
 }
@@ -127,7 +138,7 @@ struct AccessPagesTests {
         let account = AccountModel(
             context: OwnerContext(server: try scripted.server(), grants: FixedGrants.everything, instanceID: instance))
         await account.reload()
-        await account.end(signIn: "g-1", revokingKeys: revoking)
+        await account.end(try #require(account.signIns.first { $0.id == "g-1" }), revokingKeys: revoking)
 
         let ended = try #require(scripted.requests(to: "/owner/sign-ins/g-1").first)
         #expect(ended.method == "DELETE")
@@ -159,6 +170,61 @@ struct AccessPagesTests {
         #expect(account.canEndAll(of: .browser))
         await account.endAll(of: .key)
         #expect(scripted.requests.allSatisfy { $0.method != "DELETE" })
+    }
+
+    @Test func noSignInOfThisAppsKindIsEndedWhileItsOwnIsUnknown() async throws {
+        let scripted = try await ScriptedMarfa.start { request in
+            switch (request.method, request.path) {
+            case ("GET", "/profile"): .ok(profile)
+            case ("GET", "/owner/sign-ins"):
+                .ok("{\"data\":[\(signInJSON("k-2")),\(signInJSON("b-1", kind: "browser"))]}")
+            case ("GET", "/keys/current"): .refusal(500, "internal")
+            default: .ok("{}")
+            }
+        }
+        defer { scripted.stop() }
+        let account = AccountModel(context: OwnerContext(server: try scripted.server(), grants: FixedGrants.everything))
+        await account.reload()
+        #expect(account.ownSignInID == nil)
+        let key = try #require(account.signIns.first { $0.id == "k-2" })
+        let browser = try #require(account.signIns.first { $0.id == "b-1" })
+        #expect(!account.canEnd(key))
+        #expect(account.canEnd(browser))
+
+        await account.end(key)
+        #expect(scripted.writes.isEmpty)
+        await account.end(browser)
+        #expect(scripted.writes.map(\.path) == ["/owner/sign-ins/b-1"])
+    }
+
+    @Test func aBrowserSignInIsNotRenamed() async throws {
+        #expect(!AccountModel.canRename(try await APIKeyFixture.signIn(kind: "browser")))
+        #expect(AccountModel.canRename(try await APIKeyFixture.signIn(kind: "app")))
+        #expect(AccountModel.canRename(try await APIKeyFixture.signIn(kind: "key")))
+    }
+
+    @Test(arguments: [false, true])
+    func endingWithRevokeKeysReadsTheSignInsAndKeysAgain(all: Bool) async throws {
+        let scripted = try await signInsMarfa([
+            signInJSON("k-own"), signInJSON("g-1", kind: "app"), signInJSON("k-9", mintedBy: "g-1"),
+        ])
+        defer { scripted.stop() }
+        let context = OwnerContext(server: try scripted.server(), grants: FixedGrants.everything, instanceID: instance)
+        let keys = KeysModel(context: context)
+        let account = AccountModel(context: context, keys: keys)
+        await account.reload()
+        let app = try #require(account.signIns.first { $0.id == "g-1" })
+        #expect(account.keysMade(by: app) == 1)
+
+        if all {
+            await account.endAll(of: .app, revokingKeys: true)
+        } else {
+            await account.end(app, revokingKeys: true)
+        }
+
+        #expect(account.signIns.map(\.id) == ["k-own"])
+        let deleted = try #require(scripted.requests.lastIndex { $0.method == "DELETE" })
+        #expect(scripted.requests[deleted...].contains { $0.method == "GET" && $0.path == "/keys" })
     }
 
     @Test func theEndMessageSaysWhatStaysAndWhatGoes() async throws {

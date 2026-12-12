@@ -68,7 +68,7 @@ struct SignInsPage: View {
     private func section(_ group: SignInGroup) -> some View {
         let account = surface.models.account
         let canEndAll = group.kinds.allSatisfy { account.canEndAll(of: $0) }
-        let anyToEnd = group.rows.contains { !account.isOwn($0) }
+        let anyToEnd = group.rows.contains { account.canEnd($0) }
         return SurfaceSection(
             Text(group.title.string), count: Text(verbatim: String(group.rows.count)), grouped: false
         ) {
@@ -110,13 +110,15 @@ struct SignInsPage: View {
 
     @ViewBuilder private func actions(for signIn: SignIn) -> some View {
         let account = surface.models.account
-        CommandButton(.plain, isSmall: true, minimumWidth: 0) {
-            account.startRenaming(signIn)
-        } label: {
-            Text(Words.actionRename.string)
+        if AccountModel.canRename(signIn) {
+            CommandButton(.plain, isSmall: true, minimumWidth: 0) {
+                account.startRenaming(signIn)
+            } label: {
+                Text(Words.actionRename.string)
+            }
+            .ownerWriteControl(needs: .signInsManage)
         }
-        .ownerWriteControl(needs: .signInsManage)
-        if !account.isOwn(signIn) {
+        if account.canEnd(signIn) {
             CommandButton(.standard, role: .destructive, isSmall: true, minimumWidth: 0) {
                 ending = signIn
             } label: {
@@ -128,9 +130,11 @@ struct SignInsPage: View {
 
     @ViewBuilder private func menu(for signIn: SignIn) -> some View {
         let account = surface.models.account
-        Button(Words.actionRenameMenu.string) { account.startRenaming(signIn) }
-            .ownerWriteControl(needs: .signInsManage)
-        if !account.isOwn(signIn) {
+        if AccountModel.canRename(signIn) {
+            Button(Words.actionRenameMenu.string) { account.startRenaming(signIn) }
+                .ownerWriteControl(needs: .signInsManage)
+        }
+        if account.canEnd(signIn) {
             Button(Words.actionEndMenu.string, role: .destructive) { ending = signIn }
                 .ownerWriteControl(needs: .signInsManage)
         }
@@ -143,13 +147,13 @@ struct SignInsPage: View {
         Button(Words.actionCancel.string, role: .cancel) {}
             .keyboardShortcut(.defaultAction)
         Button(role: .destructive) {
-            Task { await account.end(signIn: signIn.id, revokingKeys: false) }
+            Task { await account.end(signIn, revokingKeys: false) }
         } label: {
             Text(Words.actionEnd.string)
         }
         if account.keysMade(by: signIn) > 0 {
             Button(role: .destructive) {
-                Task { await account.end(signIn: signIn.id, revokingKeys: true) }
+                Task { await account.end(signIn, revokingKeys: true) }
             } label: {
                 Text(Words.signInsEndAndRevoke.string)
             }
@@ -181,7 +185,7 @@ struct SignInsPage: View {
         } label: {
             Text(Words.signInsEndAll.string)
         }
-        if group.rows.contains(where: { !account.isOwn($0) && account.keysMade(by: $0) > 0 }) {
+        if group.rows.contains(where: { account.canEnd($0) && account.keysMade(by: $0) > 0 }) {
             Button(role: .destructive) {
                 Task { await endAll(group, revokingKeys: true) }
             } label: {
