@@ -61,6 +61,7 @@ import Testing
             ("ActionsPanel", AnyView(ActionsPanelGallery())),
             ("QuickAdd", AnyView(QuickAddGallery())), ("AddFilesDialog", AnyView(AddFilesDialogGallery())),
             ("NewItemPlace", AnyView(NewItemPlaceGallery())), ("PlainTextArea", AnyView(PlainTextAreaGallery())),
+            ("SectionList", AnyView(SectionListGallery())),
             ("CardMosaic", AnyView(CardMosaicGallery())), ("SetupWindow", AnyView(SetupWindowGallery())),
         ]
     }

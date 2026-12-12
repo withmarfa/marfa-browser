@@ -161,6 +161,8 @@ public enum PartSize {
     public static let nameMinimum: CGFloat = 320
     /// The list, folded to a column beside an open item.
     public static let foldedList: CGFloat = 320
+    /// The list of Your Marfa's sections, at the left of a page of Your Marfa, at the base text size.
+    public static let sectionList: CGFloat = 216
     /// How far the bottom bar sits above its page's foot.
     public static let bottomBarLift: CGFloat = 28
     /// The room a page keeps clear at its foot for the bottom bar: the bar, its lift and 12 above it.
@@ -354,10 +356,10 @@ public enum PageWidth: CGFloat, CaseIterable, Sendable {
     case reading = 640
     /// A recording's page: its title, its waveform and its transcript.
     case sound = 800
-    /// A page of settings in Your Marfa.
-    case settings = 720
-    /// A page with a table in Your Marfa.
-    case table = 960
+    /// A page of Your Marfa: its settings, and its text.
+    case yourMarfa = 720
+    /// A page of Your Marfa with a table in it.
+    case yourMarfaWide = 960
 }
 
 /// How faint a control is while it has nothing to do.

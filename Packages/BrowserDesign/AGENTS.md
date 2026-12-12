@@ -23,7 +23,8 @@ The root `AGENTS.md` governs; read this file before you change a screen or add a
   controls), `BottomBar` (the formatting bar, the players and the selection bar are built on it), `SelectionBar`,
   `FindBar` (one find for a note and a PDF: `PDFView` has no find bar on the Mac, `WKWebView` is not a documented
   `NSTextFinderClient`, and InkKit's find searches only the note's text and opens folded parts), `ListRow`,
-  `Panel`, the notices (`Notice`, `FloatingNotice`, `Advice`), `SurfaceGroup`, `SurfaceSection`, `SurfaceRow` and
+  `SectionList` (the system list of sections in groups, for Settings and Your Marfa), `Panel`, the notices (`Notice`,
+  `FloatingNotice`, `Advice`), `SurfaceGroup`, `SurfaceSection`, `SurfaceRow` and
   `ChoiceRow` (the settings rows), `ItemBar` and `ItemHeading`, the palette parts, `QuickAdd`, `PlainTextArea` (a new
   item's text, held byte for byte before the item exists), and the setup window's parts (`SetupWindow`, `LabelField`,
   `WaitLine`, `Steps`). The `GalleryRenderTests` gallery lists every part.
