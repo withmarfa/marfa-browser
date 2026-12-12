@@ -266,10 +266,10 @@ struct AccessPagesTests {
         InstancePermission.signInsManage, .grantsManage, .itemsPurge, .schemaWrite, .keysManage, .keysMint,
     ])
     func aWriteControlIsDimmedWithoutItsPermission(permission: InstancePermission) {
-        #expect(OwnerWriteGate.blockedTip(for: .open, needs: permission, grants: FixedGrants([])) != nil)
-        #expect(OwnerWriteGate.blockedTip(for: .open, needs: permission, grants: FixedGrants([permission])) == nil)
+        #expect(OwnerWriteGate.blockedTip(for: .open, needs: [permission], grants: FixedGrants([])) != nil)
+        #expect(OwnerWriteGate.blockedTip(for: .open, needs: [permission], grants: FixedGrants([permission])) == nil)
         #expect(
-            OwnerWriteGate.blockedTip(for: .signedOut, needs: permission, grants: FixedGrants([permission])) != nil)
+            OwnerWriteGate.blockedTip(for: .signedOut, needs: [permission], grants: FixedGrants([permission])) != nil)
     }
 
     @Test func theKeysPageHoldsItsControlsToThePermissionTheSignInHas() async throws {
