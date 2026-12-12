@@ -368,6 +368,7 @@ enum PluginRemovalWords {
         var lines = [kept.map(Words.removeKeeps) ?? Words.removeKeepsItems.string]
         if plugin.connector != nil {
             lines.append(Words.removeConnectorGoes.string)
+            lines.append(Words.removeConnectorSettingsGo.string)
             lines.append(Words.removeSourceKeeps.string)
         }
         return lines.joined(separator: " ")

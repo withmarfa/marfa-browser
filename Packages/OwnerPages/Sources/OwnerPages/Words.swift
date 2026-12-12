@@ -316,6 +316,7 @@ enum Words: String, CaseIterable, Sendable {
     case pluginsRemoveCaption = "plugins.removeCaption"
     case connectorsAlphaCaption = "plugins.connectorsAlpha"
     case catalogUnreachableTitle = "plugins.catalogUnreachable"
+    case pluginsReadFailedTitle = "plugins.readFailed"
     case searchPlugins = "plugins.search"
     case pluginActive = "plugin.active"
     case pluginPaused = "plugin.paused"
@@ -345,6 +346,7 @@ enum Words: String, CaseIterable, Sendable {
     // MARK: remove
     case removeKeepsItems = "remove.keepsItems"
     case removeConnectorGoes = "remove.connectorGoes"
+    case removeConnectorSettingsGo = "remove.connectorSettingsGo"
     case removeSourceKeeps = "remove.sourceKeeps"
     case removedKeptItems = "remove.keptItems"
 
@@ -390,6 +392,7 @@ enum Words: String, CaseIterable, Sendable {
     // MARK: hosts
     case hostsLead = "hosts.lead"
     case hostsNoneTitle = "hosts.noneTitle"
+    case hostsReadFailedTitle = "hosts.readFailed"
     case hostsNoneDetail = "hosts.noneDetail"
     case headingMachines = "hosts.machines"
     case headingNoHost = "hosts.notOnHost"
@@ -487,6 +490,7 @@ extension Words {
         "hosts.left",
         "hosts.removeLeaves",
         "hosts.moveRevokes",
+        "hosts.moveRevokesNoHost",
         "hosts.runsOnFor",
     ]
 
@@ -941,6 +945,16 @@ extension Words {
                 "hosts.moveRevokes",
                 defaultValue:
                     "This revokes the key \(host) made for this connector. The host it moves to makes a new one.",
+                bundle: bundle))
+    }
+
+    /// What moving a connector from `host` to no host revokes, and that it waits until a host is chosen.
+    static func moveRevokesToNoHost(_ host: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "hosts.moveRevokesNoHost",
+                defaultValue:
+                    "This revokes the key \(host) made for this connector. It doesn’t run until you choose a host.",
                 bundle: bundle))
     }
 

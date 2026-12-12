@@ -31,6 +31,7 @@ struct PluginPage: View {
             head(connector)
         } content: {
             if let plugin {
+                refusals(plugin)
                 if plugin.connector != nil, let connector {
                     status(plugin, connector)
                     connectorSection(connector)
@@ -75,8 +76,11 @@ struct PluginPage: View {
             } label: {
                 Text(Words.actionMove.string)
             }
-        } message: { _ in
-            Text(verbatim: Words.moveRevokes(surface.models.connectors.host(ofPlugin: name)?.name ?? ""))
+        } message: { destination in
+            let host = surface.models.connectors.host(ofPlugin: name)?.name ?? ""
+            Text(
+                verbatim: destination.isEmpty
+                    ? Words.moveRevokesToNoHost(host) : Words.moveRevokes(host))
         }
         .alert(
             Text(verbatim: rewriteTitle), isPresented: isRewriting, presenting: pendingRewrite
@@ -168,11 +172,40 @@ struct PluginPage: View {
                     .textStyle(.callout)
                     .foregroundStyle(DesignColor.textSecondary)
             }
-            if let reason = Self.reason(plugin, connector, plugins.rowProblems[plugin.name]) {
+            if let reason = Self.reason(plugin, connector) {
                 RowDetail(Text(verbatim: reason), tone: .needsYou)
             }
         }
         .padding(.horizontal, Spacing.textEdge)
+    }
+
+    /// Shows every refusal the owner's last change to the plugin met.
+    ///
+    /// These are a Runs On move, an Update and a Remove. A plugin without a connector shows the last two.
+    @ViewBuilder private func refusals(_ plugin: Plugin) -> some View {
+        let plugins = surface.models.plugins
+        let reasons = Self.refusals(
+            move: surface.models.connectors.rowProblems[plugin.name],
+            update: Self.failedReason(plugins.progress[plugin.name]),
+            removal: plugins.rowProblems[plugin.name])
+        if !reasons.isEmpty {
+            VStack(alignment: .leading, spacing: Spacing.tight) {
+                ForEach(reasons, id: \.self) { reason in
+                    RowDetail(Text(verbatim: reason), tone: .needsYou)
+                }
+            }
+            .padding(.horizontal, Spacing.textEdge)
+        }
+    }
+
+    static func refusals(move: String?, update: String?, removal: String?) -> [String] {
+        [move, update, removal].compactMap(\.self)
+    }
+
+    /// The reason an install or update was refused, or `nil` when it was not.
+    static func failedReason(_ progress: InstallProgress?) -> String? {
+        guard case .failed(let reason)? = progress else { return nil }
+        return reason
     }
 
     /// "Last run today at 09:00. It succeeded.", or that it has not run.
@@ -186,9 +219,8 @@ struct PluginPage: View {
     }
 
     /// Why the connector needs the owner, or why the last change was refused.
-    static func reason(_ plugin: Plugin, _ connector: ConnectorModel, _ rowProblem: String?) -> String? {
+    static func reason(_ plugin: Plugin, _ connector: ConnectorModel) -> String? {
         if let failure = connector.problem { return failure.message(keepingDraft: false) }
-        if let rowProblem { return rowProblem }
         if plugin.connectorHost == nil { return Words.pluginNoHostReason.string }
         if let problem = connector.connector?.problems.first { return problem.message }
         return nil
@@ -275,7 +307,9 @@ struct PluginPage: View {
 
     @ViewBuilder private func settingRow(_ setting: ConnectorSetting, _ connector: ConnectorModel) -> some View {
         SurfaceRow(Text(verbatim: setting.label)) {
-            if connector.secretsToEnterAgain.contains(setting.name) {
+            if let reason = connector.settingProblems[setting.name] {
+                RowDetail(Text(verbatim: reason), tone: .needsYou)
+            } else if connector.secretsToEnterAgain.contains(setting.name) {
                 RowDetail(Text(Words.secretTypeAgain.string), tone: .needsYou)
             } else if connector.missing.contains(setting.name) {
                 RowDetail(Text(Words.settingRequired.string), tone: .needsYou)
@@ -328,8 +362,7 @@ struct PluginPage: View {
                 isOn: Binding(
                     get: { connector.draft.values[setting.name].map { $0 == "true" } ?? (value?.bool ?? false) },
                     set: { on in
-                        connector.draft.values[setting.name] = on ? "true" : "false"
-                        Task { await connector.saveSettings() }
+                        Task { await connector.changeSetting(setting.name, to: on ? "true" : "false") }
                     })
             ) { EmptyView() }
             .toggleStyle(.switch)
@@ -341,8 +374,7 @@ struct PluginPage: View {
                 selection: Binding(
                     get: { connector.draft.values[setting.name] ?? Self.text(value) },
                     set: { choice in
-                        connector.draft.values[setting.name] = choice
-                        Task { await connector.saveSettings() }
+                        Task { await connector.changeSetting(setting.name, to: choice) }
                     })
             ) {
                 ForEach(choices, id: \.self) { choice in Text(verbatim: choice).tag(choice) }
@@ -432,8 +464,7 @@ struct PluginPage: View {
                 caption: connector.control.map { $0.pendingRewrites > 0 } == true
                     ? Text(Words.rewriteWaitingCaption.string) : nil,
                 action: Text(Words.actionApplyToRecordsHere.string),
-                onAction: surface.access(.plugins) == .open
-                    ? { @MainActor in askRewrite(connector) } : nil
+                onAction: canApplyToRecords(connector) ? { @MainActor in askRewrite(connector) } : nil
             ) {
                 ForEach(Self.kindNames(plugin, draft), id: \.self) { kind in
                     if let entry = draft.kinds[kind] {
@@ -618,6 +649,7 @@ struct PluginPage: View {
     private func move(to destination: String) async {
         await surface.models.connectors.assign(plugin: name, toHost: destination.isEmpty ? nil : destination)
         await surface.models.connectors.openModel(forPlugin: name)?.reload()
+        await surface.models.plugins.refreshInstalled()
     }
 
     private func pause(_ connector: ConnectorModel) async {
@@ -633,6 +665,14 @@ struct PluginPage: View {
     private func saveSecret(_ setting: ConnectorSetting, _ connector: ConnectorModel) async {
         let saved = await connector.saveSettings()
         if saved { replacing.remove(setting.name) }
+    }
+
+    /// Whether Apply to Records Already Here may start: the connector can be managed, and the page may write with
+    /// `connectors.manage`, the same gate as ``OwnerWriteControl`` draws.
+    private func canApplyToRecords(_ connector: ConnectorModel) -> Bool {
+        connector.canManage
+            && OwnerWriteGate.blockedTip(
+                for: surface.access(.plugins), needs: [.connectorsManage], grants: surface.grants) == nil
     }
 
     /// Counts the records a rewrite would move, then asks the owner before moving them.

@@ -2282,6 +2282,7 @@
     "plugins.removeCaption" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Removing a plugin keeps its types and every item of them." } } } },
     "plugins.connectorsAlpha" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Connectors are in alpha and may change between releases." } } } },
     "plugins.catalogUnreachable" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Can’t Reach the Plugin Index" } } } },
+    "plugins.readFailed" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Can’t Read the Plugins" } } } },
     "plugins.search" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Search Plugins" } } } },
     "plugin.active" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Active" } } } },
     "plugin.paused" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Paused" } } } },
@@ -2307,6 +2308,7 @@
     "install.versionOlder" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "This version is older than the one installed." } } } },
     "remove.keepsItems" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Your Marfa keeps every item." } } } },
     "remove.connectorGoes" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Its connector stops, and its registrations are removed." } } } },
+    "remove.connectorSettingsGo" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Its settings, secrets, mapping and key are removed. If you install it again, you set them up again." } } } },
     "remove.sourceKeeps" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The source keeps what it has read and its agreements, for a later install." } } } },
     "remove.keptItems" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Kept every item." } } } },
     "plugin.heading.connector" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Connector" } } } },
@@ -2348,6 +2350,7 @@
     "plugin.typesStay" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "These types stay if you remove the plugin." } } } },
     "hosts.lead" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "A host is a Mac or a server that runs connectors for your Marfa." } } } },
     "hosts.noneTitle" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "No Hosts" } } } },
+    "hosts.readFailed" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Can’t Read the Hosts" } } } },
     "hosts.noneDetail" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Add a host to run connectors on a Mac or a server." } } } },
     "hosts.machines" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Machines" } } } },
     "hosts.notOnHost" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Not on a Host" } } } },
@@ -2406,6 +2409,7 @@
     "hosts.left" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "No host runs %@ now." } } } },
     "hosts.removeLeaves" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Then no host runs %@." } } } },
     "hosts.moveRevokes" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "This revokes the key %@ made for this connector. The host it moves to makes a new one." } } } },
+    "hosts.moveRevokesNoHost" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "This revokes the key %@ made for this connector. It doesn’t run until you choose a host." } } } },
     "hosts.runsOnFor" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Runs On for %@" } } } }
   },
   "version" : "1.0"

@@ -72,8 +72,17 @@ struct HostsPage: View {
                 Text(Words.actionMove.string)
             }
         } message: {
-            Text(verbatim: Words.moveRevokes(pendingMove.flatMap { connectors.host(ofPlugin: $0.plugin)?.name } ?? ""))
+            let host = pendingMove.flatMap { connectors.host(ofPlugin: $0.plugin)?.name } ?? ""
+            Text(
+                verbatim: pendingMove?.destination.isEmpty == true
+                    ? Words.moveRevokesToNoHost(host) : Words.moveRevokes(host))
         }
+    }
+
+    /// Opens the Add Host sheet with no failure left from an action before it.
+    private func openAddHost() {
+        surface.models.connectors.beginAddHost()
+        addingHost = true
     }
 
     private var head: some View {
@@ -83,7 +92,7 @@ struct HostsPage: View {
             count: connectors.load == .loaded ? Text(verbatim: connectors.hosts.count.formatted()) : nil,
             lead: Text(Words.hostsLead.string)
         ) {
-            CommandButton(action: { addingHost = true }) {
+            CommandButton(action: openAddHost) {
                 Label(Words.actionAddHost.string, systemImage: Symbol.plus.systemName)
             }
             .disabled(!connectors.canManage)
@@ -111,11 +120,17 @@ struct HostsPage: View {
 
     @ViewBuilder private var machines: some View {
         let connectors = surface.models.connectors
-        if connectors.hosts.isEmpty {
+        if connectors.hosts.isEmpty, let failure = connectors.load.failure {
+            EmptyState(
+                Text(Words.hostsReadFailedTitle.string),
+                detail: Text(verbatim: failure.message(keepingDraft: false)),
+                actionTitle: Text(Words.actionTryAgain.string), actionSymbol: nil, isDefaultAction: true,
+                onAction: { Task { await reload() } })
+        } else if connectors.hosts.isEmpty {
             EmptyState(
                 Text(Words.hostsNoneTitle.string), detail: Text(Words.hostsNoneDetail.string),
                 actionTitle: connectors.canManage ? Text(Words.actionAddHost.string) : nil, isDefaultAction: true,
-                onAction: { addingHost = true })
+                onAction: openAddHost)
         } else {
             SurfaceSection(BrowsePluginsPage.heading(Words.headingMachines.string, count: connectors.hosts.count)) {
                 ForEach(connectors.hosts) { host in
@@ -332,13 +347,19 @@ struct HostLinkSheet: View {
                         .foregroundStyle(DesignColor.needsYou)
                 }
             } foot: {
-                CommandButton(BrowserDesign.Words.cancel, action: { addingHost = false })
+                CommandButton(BrowserDesign.Words.cancel, action: cancel)
                     .keyboardShortcut(.cancelAction)
                 CommandButton(BrowserDesign.Words.add, .main, action: add)
                     .keyboardShortcut(.defaultAction)
                     .disabled(!connectors.hasUnsavedDraft || adding)
             }
         }
+    }
+
+    /// Closes the sheet unsent, dropping the name typed and any failure.
+    private func cancel() {
+        connectors.cancelAddHost()
+        addingHost = false
     }
 
     private func add() {

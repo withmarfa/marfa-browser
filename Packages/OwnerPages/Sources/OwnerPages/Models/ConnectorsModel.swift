@@ -40,6 +40,8 @@ final class ConnectorModel: OwnerDraftHolding {
     var draft = ConnectorSettingsDraft()
     /// The secret settings a refused save sent, which the owner types again: the model keeps no copy.
     private(set) var secretsToEnterAgain: Set<String> = []
+    /// Why a switch or pop-up setting the owner chose was refused, by setting name, said under its row.
+    private(set) var settingProblems: [String: String] = [:]
     /// The settings the connector still needs, by name, after a save.
     private(set) var missing: [String] = []
     /// The mapping as the Marfa held it when a save of the owner's was refused because it changed meanwhile.
@@ -189,6 +191,26 @@ final class ConnectorModel: OwnerDraftHolding {
     @discardableResult
     func saveSettings() async -> Bool { await saveSettings(asking: true) }
 
+    /// A secret as it is sent: without the whitespace a paste brings, since a secret cannot start or end with it. `nil`
+    /// when nothing is left.
+    static func trimmedSecret(_ text: String) -> String? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+
+    /// Saves one setting the owner chose with a switch or a pop-up, at once.
+    ///
+    /// A value the Marfa refuses leaves the draft, so the control shows the Marfa's value again and is never sent at
+    /// quit; ``settingProblems`` says why, under its row.
+    func changeSetting(_ name: String, to value: String) async {
+        guard canManage else { return }
+        draft.values[name] = value
+        settingProblems[name] = nil
+        guard !(await saveSettings(asking: true)) else { return }
+        draft.values[name] = nil
+        settingProblems[name] = problem?.message(keepingDraft: false)
+    }
+
     private func saveSettings(asking: Bool) async -> Bool {
         guard canManage else {
             problem = .notPermitted(InstancePermission.connectorsManage.rawValue)
@@ -212,9 +234,10 @@ final class ConnectorModel: OwnerDraftHolding {
             default: changes[name] = .text(text)
             }
         }
-        for (name, secret) in draft.secrets where !secret.isEmpty { changes[name] = .secret(secret) }
+        let secrets = draft.secrets.compactMapValues(Self.trimmedSecret)
+        for (name, secret) in secrets { changes[name] = .secret(secret) }
         for name in draft.removed { changes[name] = .remove }
-        let sentSecrets = Set(draft.secrets.filter { !$0.value.isEmpty }.keys)
+        let sentSecrets = Set(secrets.keys)
         let sentValues = draft.values
         let sentRemoved = draft.removed
         draft.secrets = [:]
@@ -582,8 +605,20 @@ final class ConnectorsModel: OwnerDraftHolding {
         let made = await makeLink { server, instance throws(MarfaError) in
             try await server.createConnectorHostLink(id: id, expecting: instance)
         }
-        if !made, let problem { rowProblems[id] = problem.message }
+        if !made, let failure = problem {
+            rowProblems[id] = failure.message
+            problem = nil
+        }
         return made
+    }
+
+    /// Opens the Add Host sheet with no failure left from an action before it.
+    func beginAddHost() { problem = nil }
+
+    /// Closes the Add Host sheet unsent: the name typed and any failure go with it.
+    func cancelAddHost() {
+        hostName = ""
+        problem = nil
     }
 
     private func makeLink(

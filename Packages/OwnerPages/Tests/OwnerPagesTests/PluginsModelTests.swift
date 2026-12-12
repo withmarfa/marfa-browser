@@ -183,6 +183,7 @@ struct PluginsModelTests {
             alert.hasPrefix(
                 Words.removeKeeps([Words.pluginTypeOne.string, Words.edgeTypeOne.string].formatted(.list(type: .and)))))
         #expect(alert.contains(Words.removeConnectorGoes.string))
+        #expect(alert.contains(Words.removeConnectorSettingsGo.string))
         #expect(alert.contains(Words.removeSourceKeeps.string))
 
         let family = try await decodePlugin(F.plugin("tickets", title: "Tickets", types: ["a", "b", "c"]))

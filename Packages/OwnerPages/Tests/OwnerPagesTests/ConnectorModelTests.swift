@@ -110,6 +110,70 @@ struct ConnectorModelTests {
         #expect(!held.contains("ghp_typed"))
     }
 
+    @Test func aPastedSecretIsSentTrimmedAndAWhitespaceOnlyOneIsNotSent() async throws {
+        let scripted = try await ScriptedMarfa.start { request in
+            switch (request.method, request.path) {
+            case ("GET", "/plugins/github/connector"): .ok(control)
+            case ("GET", "/plugins/github/connector/settings"): .ok(settingsJSON(tokenSet: false))
+            case ("PATCH", "/plugins/github/connector/settings"): .ok(settingsJSON(tokenSet: true))
+            default: .refusal(404, "not_found")
+            }
+        }
+        defer { scripted.stop() }
+        let connector = try model(scripted)
+        await connector.reload()
+        connector.draft.secrets["token"] = "\n  ghp_pasted \t\n"
+
+        #expect(await connector.saveSettings())
+        #expect(scripted.writes.first?.json?["token"] as? String == "ghp_pasted")
+        #expect(ConnectorModel.trimmedSecret(" \n\t ") == nil)
+        #expect(ConnectorModel.trimmedSecret("ghp with space ") == "ghp with space")
+    }
+
+    @Test func aRefusedSwitchLeavesTheDraftSoItIsNeverSentAgain() async throws {
+        let scripted = try await ScriptedMarfa.start { request in
+            switch (request.method, request.path) {
+            case ("GET", "/plugins/github/connector"): .ok(control)
+            case ("GET", "/plugins/github/connector/settings"): .ok(settingsJSON(tokenSet: false))
+            case ("PATCH", "/plugins/github/connector/settings"):
+                .refusal(400, "validation_error", "owner is not a valid owner")
+            default: .refusal(404, "not_found")
+            }
+        }
+        defer { scripted.stop() }
+        let connector = try model(scripted)
+        await connector.reload()
+
+        await connector.changeSetting("owner", to: "bad value")
+
+        #expect(scripted.writes.count == 1)
+        #expect(connector.draft.values["owner"] == nil)
+        #expect(connector.settingProblems["owner"] != nil)
+        #expect(connector.hasUnsavedDraft == false)
+        #expect(await connector.saveDraft() == nil)
+        #expect(scripted.writes.count == 1)
+    }
+
+    @Test func anAcceptedSwitchIsSentOnceAndShowsNoProblem() async throws {
+        let scripted = try await ScriptedMarfa.start { request in
+            switch (request.method, request.path) {
+            case ("GET", "/plugins/github/connector"): .ok(control)
+            case ("GET", "/plugins/github/connector/settings"): .ok(settingsJSON(tokenSet: false))
+            case ("PATCH", "/plugins/github/connector/settings"): .ok(settingsJSON(tokenSet: false))
+            default: .refusal(404, "not_found")
+            }
+        }
+        defer { scripted.stop() }
+        let connector = try model(scripted)
+        await connector.reload()
+
+        await connector.changeSetting("owner", to: "withmarfa")
+
+        #expect(scripted.writes.first?.json?["owner"] as? String == "withmarfa")
+        #expect(connector.draft.values["owner"] == nil)
+        #expect(connector.settingProblems["owner"] == nil)
+    }
+
     @Test func whatTheOwnerTypesWhileSettingsSaveStays() async throws {
         let gate = BlockingGate()
         let scripted = try await ScriptedMarfa.start { request in
