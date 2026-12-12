@@ -66,10 +66,12 @@ struct WebhookSheet: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         } foot: {
+            // While Create is being sent, the sheet stays: closing it would lose the new webhook's only shown secret.
             CommandButton(.plain, action: cancel) {
                 Text(Words.webhooksCancel.string)
             }
             .keyboardShortcut(.cancelAction)
+            .disabled(isSending)
             CommandButton(.main, action: send) {
                 Text(mode == .new ? Words.webhookCreate.string : Words.webhookSave.string)
             }

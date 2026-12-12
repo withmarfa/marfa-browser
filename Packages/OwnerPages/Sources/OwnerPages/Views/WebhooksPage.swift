@@ -127,7 +127,7 @@ struct WebhooksPage: View {
                 .controlSize(.small)
                 .accessibilityLabel(Text(Words.webhooksActive.string))
                 .disabled(switching[webhook.id] != nil || !webhooks.isOwn(webhook))
-                .help(webhooks.isOwn(webhook) ? Text(verbatim: "") : Text(Words.webhooksNotOwn.string))
+                .help(Self.notOwnTip(webhook, in: webhooks))
                 .ownerWriteControl(needs: .webhooksManage)
                 menu(webhook, in: webhooks)
             }
@@ -148,7 +148,7 @@ struct WebhooksPage: View {
                 Button(Words.webhooksReplaceSecret.string) { replacing = webhook }
             }
             .disabled(!own)
-            .help(own ? Text(verbatim: "") : Text(Words.webhooksNotOwn.string))
+            .help(Self.notOwnTip(webhook, in: webhooks))
             .ownerWriteControl(needs: .webhooksManage)
             Button(Words.webhooksShowDeliveries.string) {
                 Task { await webhooks.showDeliveries(of: webhook) }
@@ -274,5 +274,16 @@ private struct WebhookDeliveries: View {
             case .working: .working
             }
         return RowStatus(Text(verbatim: outcome.words), tone: tone)
+    }
+}
+
+extension WebhooksPage {
+
+    /// Why a webhook another app or key made cannot be changed here, and whether it can still be deleted; nothing for
+    /// the app's own.
+    static func notOwnTip(_ webhook: Webhook, in webhooks: WebhooksModel) -> Text {
+        guard !webhooks.isOwn(webhook) else { return Text(verbatim: "") }
+        let words = webhooks.canRemove(webhook) ? Words.webhooksNotOwnCanDelete : Words.webhooksNotOwn
+        return Text(words.string)
     }
 }

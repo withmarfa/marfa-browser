@@ -136,7 +136,7 @@ struct BackupsPage: View {
     @ViewBuilder private var list: some View {
         let backups = surface.models.backups
         if backups.backups.isEmpty {
-            if BackupPlace.of(surface.models.settings) != .nowhere {
+            if !backups.hasNoDestination, BackupPlace.of(surface.models.settings) != .nowhere {
                 EmptyState(
                     Text(Words.backupsEmpty.string), detail: Text(Words.backupsEmptyDetail.string),
                     actionTitle: Text(Words.backupsBackUpNow.string), actionSymbol: nil,

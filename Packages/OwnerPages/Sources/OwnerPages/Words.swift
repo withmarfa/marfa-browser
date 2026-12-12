@@ -683,6 +683,7 @@ enum Words: String, CaseIterable, Sendable {
     case webhooksShowDeliveries = "webhooks.showDeliveries"
     case webhooksDelete = "webhooks.delete"
     case webhooksNotOwn = "webhooks.notOwn"
+    case webhooksNotOwnCanDelete = "webhooks.notOwnCanDelete"
     case webhooksDeleteMessage = "webhooks.deleteMessage"
     case webhooksDeleteConfirm = "webhooks.deleteConfirm"
     case webhooksReplaceTitle = "webhooks.replaceTitle"

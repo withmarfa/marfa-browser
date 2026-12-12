@@ -22,6 +22,8 @@ enum BackupsWork: Hashable, Sendable {
 final class BackupsModel {
     private(set) var load: OwnerLoad = .notLoaded
     private(set) var backups: [BackupSummary] = []
+    /// Whether the Marfa answered that it has nowhere to put backups, which the page trusts over the settings it read.
+    private(set) var hasNoDestination = false
     /// Why the last act was not done.
     private(set) var problem: OwnerFailure?
     /// The act ``problem`` belongs to, so the page says why under the row or section acted on.
@@ -69,8 +71,10 @@ final class BackupsModel {
         switch await context.call({ server throws(MarfaError) in try await server.backups() }) {
         case .success(let read):
             backups = read.sorted { $0.createdAt > $1.createdAt }
+            hasNoDestination = false
             load = .loaded
         case .failure(.refused(.noBackupDestination)):
+            hasNoDestination = true
             // A Marfa with nowhere to put backups holds none; the page says where to set one.
             backups = []
             load = .loaded

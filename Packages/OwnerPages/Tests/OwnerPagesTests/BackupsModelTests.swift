@@ -46,6 +46,7 @@ struct BackupsModelTests {
         await backups.reload()
         #expect(backups.load == .loaded)
         #expect(backups.backups.isEmpty)
+        #expect(backups.hasNoDestination)
     }
 
     @Test func aRestoreRunsOnlyOnceTheOwnerConfirmedAndShowsItsReport() async throws {
@@ -220,7 +221,8 @@ struct BackupsPageLogicTests {
         }
         #expect(
             Words.backupsExportDetail.string
-                == "Your items, the bin and your files, as one file you keep. It holds no key, webhook or secret.")
+                == "Your items with their history, the bin, links, tables, types, plugins, settings and files, as one file you keep. It holds no key, app, sign-in, webhook or secret."
+        )
         #expect(
             Words.backupsEmptyDetail.string
                 == "Marfa backs up on its schedule when anything changed, or now if you ask.")

@@ -658,7 +658,8 @@ struct WebhookActsTests {
     }
 
     @Test func theReasonAnotherMakersWebhookCannotChangeSaysItCanStillBeDeleted() {
-        #expect(Words.webhooksNotOwn.string.hasSuffix("You can still delete it."))
+        #expect(Words.webhooksNotOwnCanDelete.string.hasSuffix("You can still delete it."))
+        #expect(!Words.webhooksNotOwn.string.contains("delete"))
     }
 
     @Test func redeliverSendsThatDeliveryAgainAndShowsItsNewState() async throws {
