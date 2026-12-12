@@ -141,7 +141,6 @@ enum Words: String, CaseIterable, Sendable {
     case settingsGroupRetention = "settings.group.retention"
     case settingsGroupReading = "settings.group.reading"
     case settingsGroupAccess = "settings.group.access"
-    case settingsGroupOther = "settings.group.other"
     case settingsSecretSet = "settings.secret.set"
     case settingsSecretNotSet = "settings.secret.notSet"
     case settingsUnitDays = "settings.unit.days"
