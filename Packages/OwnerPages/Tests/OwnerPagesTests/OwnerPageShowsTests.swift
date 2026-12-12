@@ -15,9 +15,18 @@ struct OwnerPageShowsTests {
         #expect(OwnerPageShows.of(access: .open, load: .loading, hasContent: false) == .reading)
     }
 
-    @Test func aFinishedReadShowsItsContentOrItsFailure() {
+    @Test func aFinishedReadShowsItsContent() {
         #expect(OwnerPageShows.of(access: .open, load: .loaded, hasContent: false) == .content)
-        #expect(OwnerPageShows.of(access: .open, load: .failed(.offline), hasContent: false) == .content)
+    }
+
+    @Test func aFailedFirstReadShowsItsFailureInPlaceOfEmptyContent() {
+        #expect(OwnerPageShows.of(access: .open, load: .failed(.offline), hasContent: false) == .failure(.offline))
+        let lacking = OwnerPageAccess.needsPermission(.backupsManage)
+        #expect(OwnerPageShows.of(access: lacking, load: .failed(.offline), hasContent: false) == .failure(.offline))
+    }
+
+    @Test func aFailedRefreshKeepsWhatIsHeldAndShowsItsFailureUnderIt() {
+        #expect(OwnerPageShows.of(access: .open, load: .failed(.offline), hasContent: true) == .content)
     }
 
     @Test func aMarfaThatDoesNotAnswerShowsCachedContentOrItsMessage() {

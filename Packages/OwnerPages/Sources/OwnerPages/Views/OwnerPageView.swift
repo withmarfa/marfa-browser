@@ -61,22 +61,25 @@ enum OwnerPageShows: Hashable, Sendable {
     case reading
     /// The page's message in place of its content, such as the reason it cannot open.
     case message
+    /// The first read failed and nothing is held: the failure in place of the content, with Try Again.
+    case failure(OwnerFailure)
 
     /// What a page shows, from its access and what it has read.
     ///
-    /// A page with something read draws it at once, whatever its read is doing, so a refresh changes it in place. A page
-    /// with nothing read waits for its first read, and a page that cannot reach its Marfa says so in its message.
+    /// A page with something read draws it at once, whatever its read is doing, so a refresh changes it in place, and a
+    /// failed refresh shows its failure under that content. A page with nothing read waits for its first read, shows the
+    /// failure of a first read that did not work, and a page that cannot reach its Marfa says so in its message.
     static func of(access: OwnerPageAccess, load: OwnerLoad, hasContent: Bool) -> OwnerPageShows {
         switch access {
         case .opening, .noMarfa, .signedOut:
             return .message
         case .notAnswering:
             return hasContent ? .content : .message
-        case .needsPermission:
-            // The page shows what it can with the notice above it; a read it may not make is never started.
-            return .content
-        case .open:
+        case .needsPermission, .open:
             if hasContent { return .content }
+            if let failure = load.failure { return .failure(failure) }
+            // A page the sign-in lacks the access for shows what it can with its notice, and starts no read.
+            guard case .open = access else { return .content }
             switch load {
             case .notLoaded, .loading: return .reading
             case .loaded, .failed: return .content
@@ -114,6 +117,7 @@ struct OwnerPageView<Head: View, Content: View>: View {
                 PageContainer(width, spacing: Spacing.pageSection) {
                     head()
                     notice(for: access)
+                    readFailure()
                     content()
                 } foot: {
                     EmptyView()
@@ -124,6 +128,15 @@ struct OwnerPageView<Head: View, Content: View>: View {
                     head()
                 } message: {
                     LoadingSpinner(Text(Words.stateReading.string))
+                } foot: {
+                    EmptyView()
+                }
+                .transition(.opacity)
+            case .failure(let failure):
+                PageContainer(width) {
+                    head()
+                } message: {
+                    failureNotice(failure)
                 } foot: {
                     EmptyView()
                 }
@@ -149,6 +162,24 @@ struct OwnerPageView<Head: View, Content: View>: View {
         }
         .onChange(of: self.surface.sync.state) { _, state in
             if state == .connected { Task { await reload() } }
+        }
+    }
+
+    /// The failure of a read that did not work while something is held, under the content it still shows.
+    @ViewBuilder private func readFailure() -> some View {
+        if let failure = load.failure {
+            failureNotice(failure)
+        }
+    }
+
+    /// The failure of a read, in the owner's words, with Try Again to read the page again.
+    private func failureNotice(_ failure: OwnerFailure) -> some View {
+        Notices {
+            Notice(
+                Text(Words.stateFailed.string),
+                detail: Text(verbatim: failure.message),
+                actionTitle: Text(Words.actionTryAgain.string),
+                onAction: { Task { await reload() } })
         }
     }
 
