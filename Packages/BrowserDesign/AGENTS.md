@@ -84,7 +84,7 @@ Render tests draw screens without a window, in light and dark. Set the folder va
 | `BROWSER_SHELL_RENDER_DIR` | `ShellRenderTests`, `SheetRenderTests`, `StatusRenderTests`, `NewItemRenderTests` (`BrowserShell`) | The window's pages and sheets, with made-up items |
 | `BROWSER_SHELL_ITEM_RENDER_DIR` | `ItemRenderTests`, `ItemWindowRenderTests` (`BrowserShell`) | An item's page and its window |
 | `SETUP_RENDER_DIR`, `THIS_MAC_RENDER_DIR` | `SetupRenderTests`, `ThisMacRenderTests` (`Setup`) | Every setup step, every state of This Mac |
-| `OWNER_PAGES_RENDER_DIR` | `OwnerPagesRenderTests` (`OwnerPages`) | The Overview and Storage pages with a made-up Marfa, and their less-access and offline states |
+| `OWNER_PAGES_RENDER_DIR` | `OwnerPagesRenderTests`, `PluginPagesRenderTests` (`OwnerPages`) | The Overview and Storage pages with a made-up Marfa, and their less-access and offline states; Plugins, Browse Plugins (with a search), a plugin's page and Hosts |
 | `BROWSER_LIVE_RENDER_DIR` | `LiveScreens` | The same screens with a test Marfa's items (see Live tests in the root file) |
 
 The window's own buttons and the Native bar are the system's and not drawn; `WindowButtonsTests` and

@@ -1,32 +1,47 @@
 import AppKit
-import BrowserDesign
 import SwiftUI
 
-/// The system's search field, for a page of a settings window.
+/// The system's search field, inside a page rather than a window's toolbar.
 ///
 /// SwiftUI's `searchable` puts the field in the window's toolbar, and a settings window then changes size and title
-/// from one pane to the next. This is the same control inside the page. It filters as the person types and Escape
-/// clears it.
-struct SettingsSearchField: NSViewRepresentable {
-    @Binding var text: String
-    let prompt: String
+/// from one pane to the next. This is the same control inside the page. It filters as the person types, and Escape
+/// clears it. Each time `focusRequests` changes, the field takes the keyboard, as a page's Find command asks.
+public struct PageSearchField: NSViewRepresentable {
+    @Binding private var text: String
+    private let prompt: String
+    private let focusRequests: Int
     @Environment(\.interfaceTextSize) private var textSize
 
-    func makeNSView(context: Context) -> NSSearchField {
+    /// - Parameters:
+    ///   - text: The words to search for.
+    ///   - prompt: What the field says before anything is typed.
+    ///   - focusRequests: A count the page raises to give the field the keyboard.
+    public init(text: Binding<String>, prompt: String, focusRequests: Int = 0) {
+        _text = text
+        self.prompt = prompt
+        self.focusRequests = focusRequests
+    }
+
+    public func makeNSView(context: Context) -> NSSearchField {
         let field = NSSearchField()
         field.placeholderString = prompt
         field.sendsSearchStringImmediately = true
         field.delegate = context.coordinator
         field.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        context.coordinator.focusRequests = focusRequests
         size(field)
         return field
     }
 
-    func updateNSView(_ field: NSSearchField, context: Context) {
+    public func updateNSView(_ field: NSSearchField, context: Context) {
         context.coordinator.text = $text
         if field.stringValue != text { field.stringValue = text }
         if field.placeholderString != prompt { field.placeholderString = prompt }
         size(field)
+        if context.coordinator.focusRequests != focusRequests {
+            context.coordinator.focusRequests = focusRequests
+            field.window?.makeFirstResponder(field)
+        }
     }
 
     /// The field's words and control size follow the interface's text size; at the base size the system's stay.
@@ -39,24 +54,25 @@ struct SettingsSearchField: NSViewRepresentable {
         field.invalidateIntrinsicContentSize()
     }
 
-    func makeCoordinator() -> Coordinator { Coordinator(text: $text) }
+    public func makeCoordinator() -> Coordinator { Coordinator(text: $text) }
 
     @MainActor
-    final class Coordinator: NSObject, NSSearchFieldDelegate {
+    public final class Coordinator: NSObject, NSSearchFieldDelegate {
         var text: Binding<String>
+        var focusRequests = 0
 
         init(text: Binding<String>) { self.text = text }
 
-        func controlTextDidChange(_ notification: Notification) {
+        public func controlTextDidChange(_ notification: Notification) {
             guard let field = notification.object as? NSSearchField else { return }
             text.wrappedValue = field.stringValue
         }
 
-        func searchFieldDidEndSearching(_ sender: NSSearchField) {
+        public func searchFieldDidEndSearching(_ sender: NSSearchField) {
             text.wrappedValue = ""
         }
 
-        func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
+        public func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
             guard selector == #selector(NSResponder.cancelOperation(_:)), !text.wrappedValue.isEmpty else {
                 return false
             }

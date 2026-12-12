@@ -16,14 +16,14 @@ import Testing
     /// Without `schema.write` the gate holds a type write back with the not-allowed tip, and with it the write may act.
     @Test func aTypeWriteNeedsSchemaWrite() {
         let tip = Words.permissionNotAllowedTo(Words.allowedTo(.schemaWrite))
-        #expect(OwnerWriteGate.blockedTip(for: .open, needs: .schemaWrite, grants: withoutWrite) == tip)
-        #expect(OwnerWriteGate.blockedTip(for: .open, needs: .schemaWrite, grants: withWrite) == nil)
+        #expect(OwnerWriteGate.blockedTip(for: .open, needs: [.schemaWrite], grants: withoutWrite) == tip)
+        #expect(OwnerWriteGate.blockedTip(for: .open, needs: [.schemaWrite], grants: withWrite) == nil)
     }
 
     /// A page that cannot reach its Marfa holds every write back with the offline line, whatever the grants.
     @Test func typeWritesWaitWhileTheMarfaIsNotAnswering() {
         #expect(
-            OwnerWriteGate.blockedTip(for: .notAnswering(lastAnswered: nil), needs: .schemaWrite, grants: withWrite)
+            OwnerWriteGate.blockedTip(for: .notAnswering(lastAnswered: nil), needs: [.schemaWrite], grants: withWrite)
                 == Words.failureOffline.string)
     }
 

@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// One chip in a row of ``Chips``: a word and, after it, how many.
-struct Chip: Identifiable {
-    let id: String
+public struct Chip: Identifiable {
+    public let id: String
     let title: Text
     let count: Int?
 
@@ -10,7 +10,7 @@ struct Chip: Identifiable {
     ///   - id: Identifies the chip, for the selection.
     ///   - title: The chip's word, such as "All" or "Connectors".
     ///   - count: How many the chip stands for, drawn after the word.
-    init(id: String, title: Text, count: Int? = nil) {
+    public init(id: String, title: Text, count: Int? = nil) {
         self.id = id
         self.title = title
         self.count = count
@@ -21,19 +21,19 @@ struct Chip: Identifiable {
 ///
 /// It filters a list that is not made of items, such as Plugins' All, Connectors and Type Families. Each chip is a
 /// button, and the chosen one is marked as selected for VoiceOver.
-struct Chips: View {
+public struct Chips: View {
     private let chips: [Chip]
     private let selection: Binding<Chip.ID>
 
     /// - Parameters:
     ///   - chips: The chips, in order.
     ///   - selection: The chosen chip's ID.
-    init(_ chips: [Chip], selection: Binding<Chip.ID>) {
+    public init(_ chips: [Chip], selection: Binding<Chip.ID>) {
         self.chips = chips
         self.selection = selection
     }
 
-    var body: some View {
+    public var body: some View {
         HStack(spacing: Spacing.segment) {
             ForEach(chips) { chip in
                 let isChosen = chip.id == selection.wrappedValue

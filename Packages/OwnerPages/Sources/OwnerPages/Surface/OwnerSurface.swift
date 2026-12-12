@@ -41,6 +41,17 @@ struct PublishedPlugins: PluginCatalog {
     func index() async throws(PluginReleaseError) -> [PluginIndexEntry] {
         try await PluginRelease().index()
     }
+
+    func bundle(for entry: PluginIndexEntry) async throws(PluginReleaseError) -> ReleasedPlugin {
+        try await PluginRelease().bundle(for: entry)
+    }
+}
+
+/// Where the Plugins section is: its list, the published plugins, or one plugin's page.
+enum PluginsPlace: Hashable, Sendable {
+    case list
+    case browse
+    case plugin(String)
 }
 
 /// The folders this Mac keeps in step with the Marfa.
@@ -87,6 +98,10 @@ public final class OwnerSurface {
     @ObservationIgnored private let signInAgainAction: @MainActor (WebAuthenticationSession) async -> Void
     /// Whether the copy was connected when its connection was last noted, so a connect is told from a change that keeps it.
     @ObservationIgnored private var wasConnected = false
+    /// Where the Plugins section is, kept while the owner visits other sections.
+    var pluginsPlace: PluginsPlace = .list
+    /// What the owner typed to search the published plugins, kept while they open one and come back.
+    var pluginSearch = ""
 
     /// - Parameters:
     ///   - server: The Marfa the pages call.
@@ -103,12 +118,29 @@ public final class OwnerSurface {
     ///   - tags: Reads the tags in use and how many items carry each.
     ///   - signOut: Signs out as the app's Sign Out does, asking first about changes waiting to send.
     ///   - signInAgain: Signs in again through the session, so the owner can allow more.
-    public init(
+    public convenience init(
         server: Server, held: Set<InstancePermission>?, scopes: Set<String>?, instanceID: String?, clientID: String?,
         instanceHost: String, unsaved: UnsavedText?, navigation: NavigationHub, sync: any OwnerSync,
         types: @escaping @Sendable () async throws -> [ItemType],
         typeCounts: @escaping @Sendable () async throws -> [String: Int],
         tags: @escaping @Sendable () async throws -> TagReading,
+        signOut: @escaping @MainActor () async -> Void,
+        signInAgain: @escaping @MainActor (WebAuthenticationSession) async -> Void
+    ) {
+        self.init(
+            server: server, held: held, scopes: scopes, instanceID: instanceID, clientID: clientID,
+            instanceHost: instanceHost, unsaved: unsaved, navigation: navigation, sync: sync, types: types,
+            typeCounts: typeCounts, tags: tags, plugins: PublishedPlugins(), signOut: signOut,
+            signInAgain: signInAgain)
+    }
+
+    /// Makes the pages with the published plugins read from `plugins`, as a test gives them.
+    init(
+        server: Server, held: Set<InstancePermission>?, scopes: Set<String>?, instanceID: String?, clientID: String?,
+        instanceHost: String, unsaved: UnsavedText?, navigation: NavigationHub, sync: any OwnerSync,
+        types: @escaping @Sendable () async throws -> [ItemType],
+        typeCounts: @escaping @Sendable () async throws -> [String: Int],
+        tags: @escaping @Sendable () async throws -> TagReading, plugins: any PluginCatalog,
         signOut: @escaping @MainActor () async -> Void,
         signInAgain: @escaping @MainActor (WebAuthenticationSession) async -> Void
     ) {
@@ -130,7 +162,7 @@ public final class OwnerSurface {
             sources: OwnerSources(
                 types: CopyTypes(read: types), counts: CopyCounts(read: typeCounts),
                 definitions: MarfaTypeDefinitions(), tags: CopyTags(read: tags),
-                plugins: PublishedPlugins(), folders: NoSyncedFolders()))
+                plugins: plugins, folders: NoSyncedFolders()))
         models.registerDrafts()
         wasConnected = sync.state == .connected
         followConnection()
@@ -152,11 +184,14 @@ public final class OwnerSurface {
         case .storage: AnyView(StoragePage(surface: self))
         case .types: AnyView(TypesPage(surface: self))
         case .tags: AnyView(TagsPage(surface: self))
+        case .plugins: AnyView(PluginsSection(surface: self))
+        case .hosts: AnyView(HostsPage(surface: self))
         default: OwnerPages.placeholder(for: section)
         }
     }
 
-    /// The counts the list of Your Marfa shows at the end of its rows: how many types and tags there are, once read.
+    /// The counts the list of Your Marfa shows at the end of its rows: how many types, tags, plugins and hosts there are,
+    /// once read.
     ///
     /// A count stays while the rows it counts are held, so a refresh that is under way does not blank it. A count of tags
     /// is left off while the copy is still filling, because the Marfa may hold more of them yet.
@@ -166,14 +201,36 @@ public final class OwnerSurface {
         if models.tags.load == .loaded || !models.tags.tags.isEmpty, !models.tags.isPartial {
             counts[.tags] = models.tags.tags.count
         }
+        if models.plugins.load == .loaded || !models.plugins.installed.isEmpty {
+            counts[.plugins] = models.plugins.installed.count
+        }
+        if models.connectors.load == .loaded || !models.connectors.hosts.isEmpty {
+            counts[.hosts] = models.connectors.hosts.count
+        }
         return counts
     }
 
-    /// Reads the types and tags the section list counts, once the copy is connected, so the counts show before a page opens.
+    /// Reads what the section list counts, so the counts show before a page opens: the types and tags once the copy is
+    /// connected, and the installed plugins and the hosts, which the Marfa answers for itself.
+    ///
+    /// The plugins and hosts are read again after a read that failed, so counts missed while offline show once the copy
+    /// connects.
     func readSectionCounts() async {
-        guard sync.state == .connected else { return }
-        await models.types.reload()
-        await models.tags.reload()
+        if sync.state == .connected {
+            await models.types.reload()
+            await models.tags.reload()
+        }
+        if Self.needsCountRead(models.plugins.load) { await models.plugins.refreshInstalled() }
+        if models.connectors.canManage, Self.needsCountRead(models.connectors.load) {
+            await models.connectors.reloadHosts()
+        }
+    }
+
+    private static func needsCountRead(_ load: OwnerLoad) -> Bool {
+        switch load {
+        case .notLoaded, .failed: true
+        case .loading, .loaded: false
+        }
     }
 
     /// Reads the section counts when the copy goes from not connected to connected.

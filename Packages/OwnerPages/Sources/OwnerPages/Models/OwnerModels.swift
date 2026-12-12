@@ -105,6 +105,7 @@ final class OwnerModels {
             (sources.registerDrafts, sources.unregisterDrafts), (webhooks.registerDrafts, webhooks.unregisterDrafts),
             (types.registerDrafts, types.unregisterDrafts), (settings.registerDrafts, settings.unregisterDrafts),
             (addresses.registerDrafts, addresses.unregisterDrafts),
+            (connectors.registerDrafts, connectors.unregisterDrafts),
         ]
     }
 }

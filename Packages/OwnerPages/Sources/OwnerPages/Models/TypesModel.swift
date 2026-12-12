@@ -301,7 +301,7 @@ final class TypesModel: OwnerDraftHolding {
         if rows.isEmpty { load = .loading }
         let result = await context.callAny { _ in try await source.itemTypes() }
         guard case .success(let types) = result else {
-            if case .failure(let failure) = result { load = .failed(failure) }
+            if case .failure(let failure) = result { load = load.after(failure) }
             return nil
         }
         // A count read that fails keeps the counts last read, so a type that holds items is not taken for an empty one.

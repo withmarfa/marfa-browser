@@ -221,6 +221,40 @@ struct SectionCountsTests {
         #expect(reads.withLock { $0 } == 1, "A later catch-up does not read the counts again.")
     }
 
+    /// Plugin and host counts that could not be read while the Marfa was out of reach are read again when the copy connects.
+    @Test func pluginAndHostCountsRecoverAfterAnOfflineStart() async throws {
+        let online = Mutex(false)
+        let scripted = try await ScriptedMarfa.start { request in
+            guard online.withLock({ $0 }) else { return .refusal(404, "not_found") }
+            switch (request.method, request.path) {
+            case ("GET", "/plugins"):
+                return .ok(PluginFixtures.list([PluginFixtures.plugin("raindrop", title: "Raindrop.io")]))
+            case ("GET", "/connector-hosts"):
+                return .ok(PluginFixtures.hosts([PluginFixtures.host("h1", name: "Atlas")]))
+            default: return .refusal(404, "not_found")
+            }
+        }
+        defer { scripted.stop() }
+        let sync = ObservedSync()
+        let surface = OwnerSurface(
+            server: try scripted.server(), held: nil, scopes: nil, instanceID: instance, clientID: nil,
+            instanceHost: "marfa.test", unsaved: nil, navigation: NavigationHub(), sync: sync,
+            types: { [ItemType(id: "user.note", label: "Note", revision: "r1", origin: .registered)] },
+            typeCounts: { [:] }, tags: { TagReading(tags: [], completeness: .complete) },
+            signOut: {}, signInAgain: { _ in })
+        #expect(await eventually { surface.models.connectors.load.failure != nil })
+        #expect(surface.models.plugins.load.failure != nil)
+        #expect(surface.sectionCounts[.plugins] == nil)
+        #expect(surface.sectionCounts[.hosts] == nil)
+
+        online.withLock { $0 = true }
+        sync.state = .connected
+
+        #expect(await eventually { surface.sectionCounts[.hosts] == 1 })
+        #expect(surface.sectionCounts[.plugins] == 1)
+        #expect(surface.sectionCounts[.types] == 1)
+    }
+
     /// While the copy is still filling, a tag count is left off the section list, and the Tags page says why.
     @Test func aTagCountIsLeftOffWhileTheCopyIsStillFilling() async throws {
         let scripted = try await ScriptedMarfa.start { _ in .refusal(404, "not_found") }

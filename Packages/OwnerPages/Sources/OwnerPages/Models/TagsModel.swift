@@ -44,8 +44,8 @@ final class TagsModel {
             problem = nil
             load = .loaded
         case .failure(let failure):
-            problem = failure
-            load = .failed(failure)
+            load = load.after(failure)
+            if load.failure != nil { problem = failure }
         }
     }
 

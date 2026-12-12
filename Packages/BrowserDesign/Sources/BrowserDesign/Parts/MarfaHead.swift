@@ -78,12 +78,12 @@ public struct MarfaHead<Leading: View, Controls: View>: View {
 extension MarfaHead where Leading == EmptyView {
     /// Creates a head with nothing before its title.
     public init(
-        _ title: Text, crumb: [Text] = [], count: Text? = nil, note: Text? = nil, facts: [Text] = [],
-        lead: Text? = nil, @ViewBuilder controls: () -> Controls
+        _ title: Text, crumb: [Text] = [], crumbAction: (@MainActor () -> Void)? = nil, count: Text? = nil,
+        note: Text? = nil, facts: [Text] = [], lead: Text? = nil, @ViewBuilder controls: () -> Controls
     ) {
         self.init(
-            title, crumb: crumb, count: count, note: note, facts: facts, lead: lead, leading: { EmptyView() },
-            controls: controls)
+            title, crumb: crumb, crumbAction: crumbAction, count: count, note: note, facts: facts, lead: lead,
+            leading: { EmptyView() }, controls: controls)
     }
 }
 
@@ -118,7 +118,7 @@ private struct MarfaCrumbTrail: View {
         .padding(.top, Spacing.step48)
         .padding(.leading, Spacing.textEdge)
         .padding(.bottom, Spacing.step8)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: action == nil ? .combine : .contain)
     }
 }
 
