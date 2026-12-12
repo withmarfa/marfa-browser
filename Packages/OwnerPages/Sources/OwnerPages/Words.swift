@@ -566,6 +566,7 @@ enum Words: String, CaseIterable, Sendable {
     case youAddPasskey = "you.addPasskey"
     case youNoPasskeys = "you.noPasskeys"
     case youPasskeyUnnamed = "you.passkeyUnnamed"
+    case youPasskeyAddressRefused = "you.passkeyAddressRefused"
     case youRenamePasskey = "you.renamePasskey"
     case youRemovePasskeyMessage = "you.removePasskeyMessage"
 

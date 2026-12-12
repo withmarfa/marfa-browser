@@ -688,7 +688,7 @@ struct PluginPage: View {
     private func signIn(_ connector: ConnectorModel) async {
         signInRefused = false
         guard let url = await connector.startSignIn() else { return }
-        guard ConnectorSignInLink.opens(url) else {
+        guard ServerLink.opens(url) else {
             signInRefused = true
             return
         }

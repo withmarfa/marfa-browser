@@ -367,8 +367,8 @@ struct HostLinkSheet: View {
 
     private func copy() {
         guard let link = connectors.link else { return }
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(link.link, forType: .string)
+        // The link signs a host in once, so it is copied as a key is: concealed, transient and kept on this Mac.
+        KeyCopy.write(link.link, to: NSPasteboard.general)
     }
 
     private func close() {

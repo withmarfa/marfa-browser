@@ -2557,6 +2557,7 @@
     "you.addPasskey" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Add Passkey" } } } },
     "you.noPasskeys" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "You have no passkeys yet." } } } },
     "you.passkeyUnnamed" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Passkey" } } } },
+    "you.passkeyAddressRefused" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The address to add a passkey isn’t on your Marfa, so it wasn’t opened." } } } },
     "you.renamePasskey" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Rename Passkey" } } } },
     "you.removePasskeyMessage" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "You can’t sign in with this passkey again. Browsers signed in with it stay signed in." } } } },
     "you.passkeysCaption" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Adding a passkey opens your browser. A passkey works only at %@." } } } },
