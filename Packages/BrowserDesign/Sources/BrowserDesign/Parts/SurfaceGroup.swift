@@ -190,7 +190,7 @@ public struct RowDetail: View {
     }
 }
 
-/// The square before the name of a ``SurfaceRow`` that holds its icon, 28 round-cornered on the control fill.
+/// The square before the name of a ``SurfaceRow`` that holds its icon: a ``Tile`` of the regular size.
 public struct RowTile: View {
     private let symbol: Symbol
 
@@ -199,27 +199,24 @@ public struct RowTile: View {
     }
 
     public var body: some View {
-        SymbolIcon(symbol, size: PartSize.smallIcon)
-            .foregroundStyle(DesignColor.textSecondary)
-            .scaledFrame(width: PartSize.rowTile, height: PartSize.rowTile)
-            .background(DesignColor.controlFill, in: .rect(cornerRadius: Radius.field))
-            .accessibilityHidden(true)
+        Tile(symbol)
     }
 }
 
 /// How a ``RowStatus`` stands, which sets what sits before its words.
+///
+/// A dot, or a spinner, is drawn only for what is under way or needs the person. A good outcome is plain words.
 public enum RowStatusTone: Sendable, Hashable {
-    /// A gray dot: nothing is wrong, and nothing is happening.
+    /// Plain words and no dot: a good outcome, such as Running or Up to date, or nothing happening at all.
     case quiet
-    /// A green dot: running, succeeded or up to date.
-    case good
-    /// An orange dot: it needs the person, or it failed.
+    /// An orange dot: it needs the person, or it failed. The words are orange with `says`.
     case needsYou
-    /// A small spinner in place of the dot: work is under way.
+    /// A small spinner in the system's accent in place of the dot: work is under way.
     case working
 }
 
-/// How something is doing, in a row: a dot, or a small spinner while work is under way, and a few words.
+/// How something is doing, in a row: plain words for a good outcome, a dot for what needs the person, and a spinner
+/// while work is under way.
 ///
 /// The words are in the secondary gray, or orange too with `says` when the status needs the person.
 public struct RowStatus: View {
@@ -239,10 +236,11 @@ public struct RowStatus: View {
 
     public var body: some View {
         HStack(spacing: Spacing.step6) {
-            if tone == .working {
-                ProgressView().controlSize(.mini)
-            } else {
-                Circle().fill(dotColor).frame(width: PartSize.statusDot, height: PartSize.statusDot)
+            switch tone {
+            case .quiet: EmptyView()
+            case .working: ProgressView().controlSize(.mini)
+            case .needsYou:
+                Circle().fill(DesignColor.attention).frame(width: PartSize.statusDot, height: PartSize.statusDot)
             }
             words
                 .textStyle(.callout)
@@ -251,13 +249,6 @@ public struct RowStatus: View {
         .accessibilityElement(children: .combine)
     }
 
-    private var dotColor: Color {
-        switch tone {
-        case .quiet, .working: DesignColor.textTertiary
-        case .good: DesignColor.done
-        case .needsYou: DesignColor.attention
-        }
-    }
 }
 
 #if DEBUG
@@ -297,7 +288,7 @@ struct SurfaceGroupGallery: View {
                 SurfaceRow(Text(verbatim: "A path"), detail: nil) {
                     EmptyView()
                 } trailing: {
-                    RowStatus(Text(verbatim: "Running"), tone: .good)
+                    RowStatus(Text(verbatim: "Running"), tone: .quiet)
                 }
                 SurfaceRow(Text(verbatim: "A path that is cut")) {
                     RowDetail(
