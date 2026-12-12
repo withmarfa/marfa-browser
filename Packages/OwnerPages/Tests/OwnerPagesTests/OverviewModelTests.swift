@@ -45,9 +45,7 @@ struct OverviewModelTests {
 
         #expect(model.name == "Mine")
         #expect(model.needsAttention.count == 5)
-        #expect(model.onHome.count == OverviewModel.homeLimit)
-
-        model.dismiss(try #require(model.onHome.first))
+        model.dismiss(try #require(model.needsAttention.first))
 
         #expect(model.needsAttention.count == 4)
         #expect(dismissals.dismissed().count == 1)

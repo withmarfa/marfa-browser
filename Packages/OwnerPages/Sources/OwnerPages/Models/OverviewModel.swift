@@ -45,9 +45,6 @@ final class OverviewModel {
     private let dismissals: any AttentionDismissals
     private var dismissedIDs: Set<String>
 
-    /// How many items of attention the Home page lists.
-    static let homeLimit = 3
-
     init(context: OwnerContext, dismissals: any AttentionDismissals = MemoryDismissals()) {
         self.context = context
         self.dismissals = dismissals
@@ -61,9 +58,6 @@ final class OverviewModel {
 
     /// Everything that needs attention, apart from what the owner dismissed.
     var needsAttention: [AttentionItem] { attention.filter { !dismissedIDs.contains($0.id) } }
-
-    /// What Home lists: at most three.
-    var onHome: [AttentionItem] { Array(needsAttention.prefix(Self.homeLimit)) }
 
     func reload() async {
         if overview == nil { load = .loading }

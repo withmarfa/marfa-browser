@@ -51,15 +51,18 @@ struct OverviewPage: View {
         return SurfaceSection(
             title, caption: overview.failures[.attention].map { Text(verbatim: $0.message(keepingDraft: false)) }
         ) {
-            if overview.onHome.isEmpty {
+            if overview.needsAttention.isEmpty {
                 SurfaceRow(Text(Words.overviewNothingNeeds.string))
             }
-            ForEach(overview.onHome, id: \.id) { item in
+            ForEach(overview.needsAttention, id: \.id) { item in
                 SurfaceRow(Text(verbatim: item.title), detail: Text(verbatim: item.description)) {
                     if let section = Self.section(for: item.kind) {
                         Button(Words.actionShow.string) { surface.navigation.go(to: .yourMarfa(section)) }
                     }
                 }
+                // The Marfa's own description can run long; the row keeps to two lines and the tip holds the rest.
+                .lineLimit(2)
+                .help(item.description)
                 .contextMenu {
                     Button(Words.actionDismiss.string) { overview.dismiss(item) }
                 }
