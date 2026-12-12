@@ -1471,7 +1471,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Its fields and settings are removed. Items of this type are not deleted."
+            "value" : "Its fields, words and feed setting are removed. No item uses it, so no item changes. You can’t undo this."
           }
         }
       }
