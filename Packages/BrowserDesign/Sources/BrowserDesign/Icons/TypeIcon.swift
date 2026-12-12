@@ -107,10 +107,9 @@ extension EnvironmentValues {
     @Entry public var typeIconStyle: TypeIconStyle = .color
 }
 
-/// A type's icon: the Lucide icon the type names, in the color of the type's family.
+/// A type's icon: the icon the type names, in the color of the type's family.
 ///
-/// A type with no icon, with an icon from another set or with a name the pinned Lucide release does not hold is
-/// drawn with the file icon.
+/// A type with no icon, or with a name no pinned set holds, is drawn with the file icon.
 public struct TypeIcon: View {
     @Environment(\.typeIconStyle) private var style
     private let icon: String?
@@ -130,33 +129,11 @@ public struct TypeIcon: View {
     }
 
     public var body: some View {
-        LucideIcon(icon ?? TypeIcon.fallback, size: size)
+        MarfaIconImage(icon ?? TypeIcon.fallback, size: size)
             .foregroundStyle(style == .color ? family.color : DesignColor.textSecondary)
     }
 
     static let fallback = "lucide:file"
-}
-
-/// A Lucide icon as a template image that takes the foreground style.
-struct LucideIcon: View {
-    private let icon: String
-    private let size: CGFloat
-
-    /// Creates an icon from an icon ID or a bare Lucide name.
-    init(_ icon: String, size: CGFloat = PartSize.icon) {
-        self.icon = icon
-        self.size = size
-    }
-
-    var body: some View {
-        if let image = Lucide.image(for: icon) ?? Lucide.image(for: TypeIcon.fallback) {
-            Image(nsImage: image)
-                .renderingMode(.template)
-                .resizable()
-                .scaledFrame(width: size, height: size)
-                .accessibilityHidden(true)
-        }
-    }
 }
 
 /// A type's icon for the inside of a menu, which draws an image and nothing built on one.
@@ -171,6 +148,6 @@ public enum MenuTypeIcon {
     ///   - family: The type's family, which sets its color.
     ///   - style: The Settings choice of color or gray.
     @MainActor public static func image(_ icon: String?, family: TypeFamily, style: TypeIconStyle) -> Image {
-        Image(nsImage: Lucide.menuImage(icon ?? TypeIcon.fallback, tint: style == .color ? family.nsColor : nil))
+        Image(nsImage: MarfaIcon.menuImage(icon ?? TypeIcon.fallback, tint: style == .color ? family.nsColor : nil))
     }
 }

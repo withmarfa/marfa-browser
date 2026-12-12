@@ -39,3 +39,8 @@ Marfa Browser is under the [Apache License 2.0](LICENSE). The app draws item typ
 [Lucide](https://lucide.dev) (ISC License) and some from Feather (MIT License). The notice is in
 [Lucide-LICENSE.txt](Packages/BrowserDesign/Sources/BrowserDesign/Resources/Lucide-LICENSE.txt), and it ships inside the
 app.
+
+It also draws the brand marks of plugins and sources from [Simple Icons](https://simpleicons.org) (CC0 1.0 Universal).
+The notice is in
+[SimpleIcons-LICENSE.txt](Packages/BrowserDesign/Sources/BrowserDesign/Resources/SimpleIcons-LICENSE.txt). Each mark is a
+trademark of its owner, and the license does not grant rights to a mark.

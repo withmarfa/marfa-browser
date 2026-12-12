@@ -15,9 +15,13 @@ The root `AGENTS.md` governs; read this file before you change a screen or add a
   more than one screen. Another package keeps its own words in its own `Words` and `Localizable.xcstrings`. Type no
   words into a view. Add a word to a catalog and to its `Words` together. Each package's `WordsTests` fails when
   they differ.
-- **Icons:** `Symbol` names the SF Symbols that controls use. `TypeIcon` draws an item type's icon from the Lucide name
-  Marfa gives, in the color of the type's `TypeFamily`. `Scripts/lucide-icons.py` writes the Lucide drawings from the
-  release that Marfa pins, and `Lucide-LICENSE.txt` beside them is Lucide's license notice.
+- **Icons:** `Symbol` names the SF Symbols that controls use. `TypeIcon` draws an item type's icon, in the color of the
+  type's `TypeFamily`. An icon ID is `lucide:<name>` or `simple-icons:<name>`, and a bare name is Lucide; `MarfaIcon`
+  resolves an ID to its set (`IconSet` holds one pinned release, drawn stroked for Lucide and filled for Simple Icons).
+  `MarfaIconView(_:fallback:)` draws any Marfa icon ID, such as a plugin's mark, with a `Symbol` for a missing or
+  unknown one. `Scripts/lucide-icons.py` and `Scripts/simple-icons.py` write each set's drawings from the release that
+  Marfa pins; `Lucide-LICENSE.txt` and `SimpleIcons-LICENSE.txt` beside them are the license notices. Simple Icons'
+  marks are trademarks of their owners.
 - **Parts with no system equivalent** are built once here, with previews in light and dark, and never styled on a
   screen: the page on its desk (`Desk`, `PageSheet`, `PageColumn`, `PageContainer`), the window's bar (`BarRow` and its
   controls), `BottomBar` (the formatting bar, the players and the selection bar are built on it), `SelectionBar`,
