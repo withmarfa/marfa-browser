@@ -180,12 +180,14 @@ public final class OwnerSurface {
         case .activity: AnyView(ActivityPage(surface: self))
         case .settings: AnyView(SettingsPage(surface: self))
         case .folders: AnyView(FoldersPage(surface: self))
+        case .webhooks: AnyView(WebhooksPage(surface: self))
+        case .backups: AnyView(BackupsPage(surface: self))
         default: OwnerPages.placeholder(for: section)
         }
     }
 
     /// The counts the list of Your Marfa shows at the end of its rows: how many types, tags, plugins, hosts, sign-ins, apps,
-    /// keys and folders there are, once read, for each the signed-in owner may see.
+    /// keys, folders and webhooks there are, once read, for each the signed-in owner may see.
     ///
     /// A count stays while the rows it counts are held, so a refresh that is under way does not blank it. A count of tags
     /// is left off while the copy is still filling, because the Marfa may hold more of them yet.
@@ -216,14 +218,17 @@ public final class OwnerSurface {
         if models.folders.load == .loaded || !models.folders.folders.isEmpty {
             counts[.folders] = models.folders.folders.count
         }
+        if models.webhooks.load == .loaded || !models.webhooks.webhooks.isEmpty {
+            counts[.webhooks] = models.webhooks.webhooks.count
+        }
         return counts
     }
 
     /// Reads what the section list counts, so the counts show before a page opens: the sign-in, apps and keys where the
-    /// owner may see them, the types and tags once the copy is connected, and the installed plugins and the hosts, which
-    /// the Marfa answers for itself.
+    /// owner may see them, the types and tags once the copy is connected, and the installed plugins, the hosts and the
+    /// webhooks, which the Marfa answers for itself.
     ///
-    /// The plugins and hosts are read again after a read that failed, so counts missed while offline show once the copy
+    /// The plugins, hosts and webhooks are read again after a read that failed, so counts missed while offline show once the copy
     /// connects.
     func readSectionCounts() async {
         await models.account.reload()
@@ -238,6 +243,7 @@ public final class OwnerSurface {
             await models.connectors.reloadHosts()
         }
         if Self.needsCountRead(models.folders.load) { await models.folders.reload() }
+        if models.webhooks.canManage, Self.needsCountRead(models.webhooks.load) { await models.webhooks.reload() }
     }
 
     private static func needsCountRead(_ load: OwnerLoad) -> Bool {
