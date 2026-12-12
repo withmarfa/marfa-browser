@@ -42,26 +42,44 @@ public struct SurfaceGroup<Content: View>: View {
 public struct SurfaceSection<Content: View>: View {
     private let title: Text?
     private let caption: Text?
+    private let action: Text?
+    private let onAction: (@MainActor () -> Void)?
     private let content: Content
 
     /// - Parameters:
     ///   - title: The section's name, in the headline style.
     ///   - caption: One quiet line under the group, which wraps.
+    ///   - action: A plain button at the heading's end, such as Show Storage. Drawn only with a title and `onAction`.
+    ///   - onAction: What the heading's button does.
     ///   - content: The group's rows.
-    public init(_ title: Text? = nil, caption: Text? = nil, @ViewBuilder content: () -> Content) {
+    public init(
+        _ title: Text? = nil, caption: Text? = nil, action: Text? = nil,
+        onAction: (@MainActor () -> Void)? = nil, @ViewBuilder content: () -> Content
+    ) {
         self.title = title
         self.caption = caption
+        self.action = action
+        self.onAction = onAction
         self.content = content()
     }
 
     public var body: some View {
         VStack(alignment: .leading, spacing: Spacing.step8) {
             if let title {
-                title
-                    .textStyle(.headline)
-                    .foregroundStyle(DesignColor.text)
-                    .padding(.horizontal, Spacing.textEdge)
-                    .accessibilityAddTraits(.isHeader)
+                HStack(alignment: .firstTextBaseline) {
+                    title
+                        .textStyle(.headline)
+                        .foregroundStyle(DesignColor.text)
+                        .accessibilityAddTraits(.isHeader)
+                    Spacer(minLength: Spacing.step8)
+                    if let action, let onAction {
+                        Button(action: onAction) { action }
+                            .buttonStyle(.plain)
+                            .textStyle(.callout)
+                            .foregroundStyle(DesignColor.textSecondary)
+                    }
+                }
+                .padding(.horizontal, Spacing.textEdge)
             }
             SurfaceGroup { content }
             if let caption {
