@@ -14,6 +14,8 @@ public enum Symbol: String, CaseIterable, Sendable {
     case chevronUpDown = "chevron.up.chevron.down"
     case home = "house"
     case search = "magnifyingglass"
+    /// A status that needs the owner, drawn as a dot beside its words.
+    case statusDot = "circle.fill"
     case command = "command"
     case recent = "clock"
     case external = "arrow.up.right.square"
