@@ -135,7 +135,10 @@ private let renderOrphans =
             ItemType(id: "core.file", label: "File", plural: "Files", origin: .platform),
             ItemType(
                 id: "core.file.image", label: "Image", plural: "Images", parent: "core.file", origin: .platform),
-            ItemType(id: "user.plant", label: "Plant", plural: "Plants", revision: "r1", origin: .registered),
+            ItemType(
+                id: "user.plant", label: "Plant", plural: "Plants",
+                description: "A plant I look after, indoors or on the balcony.",
+                revision: "r1", fields: Self.plantFields, icon: "lucide:sprout", feedDays: 30, origin: .registered),
             ItemType(
                 id: "user.plant.fern", label: "Fern", plural: "Ferns", parent: "user.plant", revision: "r2",
                 origin: .registered),
@@ -147,17 +150,60 @@ private let renderOrphans =
             TagUse(name: "house", count: 84), TagUse(name: "ideas", count: 84), TagUse(name: "music", count: 22),
         ]
         let live = try surface(
-            answering, held: [.instanceRead], state: .connected, types: types, counts: counts, tags: tags)
+            answering, held: [.instanceRead, .schemaWrite], state: .connected, types: types, counts: counts, tags: tags)
         await live.models.types.reload()
         await live.models.tags.reload()
+        // The same Marfa, with the sign-in holding no schema write: the type page shows what cannot change.
+        let readOnly = try surface(
+            answering, held: [.instanceRead], state: .connected, types: types, counts: counts, tags: tags)
+        await readOnly.models.types.reload()
 
         try draw(live.pane(for: .types), "V3e-Types", folder, name, colorScheme)
         try draw(AnyView(TypePage(surface: live, id: "user.plant", back: {})), "K18-Type", folder, name, colorScheme)
+        try draw(AnyView(TypePage(surface: readOnly, id: "user.plant", back: {})), "N4-Type", folder, name, colorScheme)
         try draw(
             AnyView(NewTypeSheet(surface: live, isPresented: .constant(true), made: { _ in })),
             "New-Type-Sheet", folder, name, colorScheme)
         try draw(live.pane(for: .tags), "Y-Tags", folder, name, colorScheme)
     }
+
+    /// The fields of the made-up plant type: text, a choice, a date and a status, as the type page's table shows them.
+    private static let plantFields: [TypeField] = [
+        TypeField(
+            name: "name", label: "Name", type: "string", required: true, description: "Names the item",
+            declaredBy: "user.plant"),
+        TypeField(name: "species", label: "Species", type: "string", required: true, declaredBy: "user.plant"),
+        TypeField(
+            name: "light", label: "Light", type: "enum", declaredBy: "user.plant",
+            definition: JSONObject(members: [
+                JSONMember(
+                    key: "enum_values", value: .array([.string("Shade"), .string("Part sun"), .string("Full sun")]))
+            ])),
+        TypeField(name: "watered", label: "Watered", type: "date", declaredBy: "user.plant"),
+        TypeField(
+            name: "status", label: "Status", type: "status", declaredBy: "user.plant",
+            definition: JSONObject(members: [
+                JSONMember(
+                    key: "status_values",
+                    value: .array([
+                        .object(
+                            JSONObject(members: [
+                                JSONMember(key: "value", value: .string("Thriving")),
+                                JSONMember(key: "group", value: .string("in_progress")),
+                            ])),
+                        .object(
+                            JSONObject(members: [
+                                JSONMember(key: "value", value: .string("Needs care")),
+                                JSONMember(key: "group", value: .string("not_started")),
+                            ])),
+                        .object(
+                            JSONObject(members: [
+                                JSONMember(key: "value", value: .string("Lost")),
+                                JSONMember(key: "group", value: .string("canceled")),
+                            ])),
+                    ]))
+            ])),
+    ]
 
     private func surface(
         _ scripted: ScriptedMarfa, held: Set<InstancePermission>, state: OwnerConnection,
