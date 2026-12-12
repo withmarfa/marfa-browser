@@ -10,7 +10,6 @@ struct NewKeySheet: View {
     let keys: KeysModel
     let types: [TypeRow]
     @State private var shown: ShownKeyValue?
-    @State private var copy = KeyCopy(hold: Motion.confirmationHold)
     @State private var creating = false
     @FocusState private var labelFocused: Bool
     @Environment(\.dismiss) private var dismiss
@@ -18,7 +17,7 @@ struct NewKeySheet: View {
     var body: some View {
         Group {
             if let shown {
-                created(shown)
+                ShownKeySheet(shown: shown, done: done)
             } else {
                 choosing
             }
@@ -121,18 +120,25 @@ struct NewKeySheet: View {
         }
     }
 
-    // MARK: Created
+    private func done() {
+        shown = nil
+        dismiss()
+    }
+}
 
-    private func created(_ shown: ShownKeyValue) -> some View {
+/// A new key's value, shown once, with Copy and Done.
+struct ShownKeySheet: View {
+    let shown: ShownKeyValue
+    let done: @MainActor () -> Void
+    @State private var copy = KeyCopy(hold: Motion.confirmationHold)
+
+    var body: some View {
         SheetForm(
             Text(Words.keysCreatedTitle.string), message: Text(Words.keysCreatedMessage.string),
             width: PartSize.wideDialog
         ) {
             SurfaceGroup {
-                SurfaceRow(
-                    Text(verbatim: shown.value).fontDesign(.monospaced),
-                    detail: nil
-                ) {
+                SurfaceRow(Text(verbatim: shown.value).fontDesign(.monospaced)) {
                     CommandButton(.standard, isSmall: true) {
                         copy.copy(shown.value)
                     } label: {
@@ -151,11 +157,6 @@ struct NewKeySheet: View {
             CommandButton(.main, action: done) { Text(Words.actionDone.string) }
                 .keyboardShortcut(.defaultAction)
         }
-    }
-
-    private func done() {
-        shown = nil
-        dismiss()
     }
 }
 
