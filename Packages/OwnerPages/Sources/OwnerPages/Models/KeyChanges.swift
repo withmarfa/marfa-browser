@@ -33,11 +33,22 @@ final class KeyCopy {
         }
     }
 
-    /// Puts `value` on the general pasteboard as plain text, in place of what was there.
+    /// Puts `value` on the general pasteboard as plain text, in place of what was there, marked concealed and transient
+    /// (nspasteboard.org) so clipboard managers do not keep it.
     static func pasteboard(_ value: String) {
-        let pasteboard = NSPasteboard.general
+        write(value, to: NSPasteboard.general)
+    }
+
+    static let concealedTypes: [NSPasteboard.PasteboardType] = [
+        NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType"),
+        NSPasteboard.PasteboardType("org.nspasteboard.TransientType"),
+    ]
+
+    static func write(_ value: String, to pasteboard: NSPasteboard) {
         pasteboard.clearContents()
+        pasteboard.declareTypes([.string] + concealedTypes, owner: nil)
         pasteboard.setString(value, forType: .string)
+        for type in concealedTypes { pasteboard.setData(Data(), forType: type) }
     }
 }
 

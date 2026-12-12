@@ -1,3 +1,4 @@
+import AppKit
 import BrowserDesign
 import Foundation
 import Marfa
@@ -89,6 +90,17 @@ struct AccessPagesTests {
         dump(keys, to: &held)
         #expect(!held.contains(value))
         #expect(!keys.hasUnsavedDraft)
+    }
+
+    @Test func theCopiedKeyIsMarkedForClipboardManagersToSkip() {
+        let pasteboard = NSPasteboard(name: NSPasteboard.Name("marfa-browser-test-\(UUID().uuidString)"))
+        defer { pasteboard.releaseGlobally() }
+        KeyCopy.write("mk_value", to: pasteboard)
+
+        #expect(pasteboard.string(forType: .string) == "mk_value")
+        let types = Set(pasteboard.types ?? [])
+        #expect(types.contains(NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")))
+        #expect(types.contains(NSPasteboard.PasteboardType("org.nspasteboard.TransientType")))
     }
 
     @Test func copiedShowsForTwoSecondsAndThenResets() async throws {
