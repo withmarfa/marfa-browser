@@ -89,15 +89,15 @@ struct OwnerWriteGateTests {
     private let configWords = Words.permissionNotAllowedTo(Words.allowedTo(.configManage))
 
     @Test func aControlWithNoPermissionActsOnceTheMarfaAnswers() {
-        #expect(OwnerWriteGate.blockedTip(for: .open, needs: nil, grants: FixedGrants([])) == nil)
+        #expect(OwnerWriteGate.blockedTip(for: .open, needs: [], grants: FixedGrants([])) == nil)
     }
 
     @Test func anUnansweringMarfaDisablesEveryControlWithTheOfflineLine() {
         let everything = FixedGrants.everything
         let offline: [OwnerPageAccess] = [.notAnswering(lastAnswered: nil), .opening, .noMarfa, .signedOut]
         for access in offline {
-            let tipWithPermission = OwnerWriteGate.blockedTip(for: access, needs: .configManage, grants: everything)
-            let tipWithoutPermission = OwnerWriteGate.blockedTip(for: access, needs: nil, grants: everything)
+            let tipWithPermission = OwnerWriteGate.blockedTip(for: access, needs: [.configManage], grants: everything)
+            let tipWithoutPermission = OwnerWriteGate.blockedTip(for: access, needs: [], grants: everything)
             #expect(tipWithPermission == Words.failureOffline.string)
             #expect(tipWithoutPermission == Words.failureOffline.string)
         }
@@ -107,21 +107,45 @@ struct OwnerWriteGateTests {
     @Test func aControlIsHeldToItsOwnPermissionNotThePagesPermission() {
         let configOnly = LentGrants(held: [.configManage], scopes: nil)
         let access = OwnerPageAccess.needsPermission(.instanceRead)
-        #expect(OwnerWriteGate.blockedTip(for: access, needs: .configManage, grants: configOnly) == nil)
+        #expect(OwnerWriteGate.blockedTip(for: access, needs: [.configManage], grants: configOnly) == nil)
         let readOnly = LentGrants(held: [.instanceRead], scopes: nil)
-        #expect(OwnerWriteGate.blockedTip(for: .open, needs: .configManage, grants: readOnly) == configWords)
+        #expect(OwnerWriteGate.blockedTip(for: .open, needs: [.configManage], grants: readOnly) == configWords)
     }
 
     @Test func aControlWithItsPermissionHeldIsEnabledAndOneWithoutItSaysWhy() {
         let held = LentGrants(held: [.instanceMaintain], scopes: nil)
-        #expect(OwnerWriteGate.blockedTip(for: .open, needs: .instanceMaintain, grants: held) == nil)
+        #expect(OwnerWriteGate.blockedTip(for: .open, needs: [.instanceMaintain], grants: held) == nil)
         let lacking = Words.permissionNotAllowedTo(Words.allowedTo(.instanceRead))
-        #expect(OwnerWriteGate.blockedTip(for: .open, needs: .instanceRead, grants: held) == lacking)
+        #expect(OwnerWriteGate.blockedTip(for: .open, needs: [.instanceRead], grants: held) == lacking)
+    }
+
+    @Test func aControlNeedingTwoPermissionsIsEnabledOnlyWhenBothAreHeld() {
+        let both = LentGrants(held: [.schemaWrite, .connectorsManage], scopes: nil)
+        #expect(OwnerWriteGate.blockedTip(for: .open, needs: [.schemaWrite, .connectorsManage], grants: both) == nil)
+        let schemaOnly = LentGrants(held: [.schemaWrite], scopes: nil)
+        let connectorsWords = Words.permissionNotAllowedTo(Words.allowedTo(.connectorsManage))
+        #expect(
+            OwnerWriteGate.blockedTip(for: .open, needs: [.schemaWrite, .connectorsManage], grants: schemaOnly)
+                == connectorsWords)
+        let connectorsOnly = LentGrants(held: [.connectorsManage], scopes: nil)
+        let schemaWords = Words.permissionNotAllowedTo(Words.allowedTo(.schemaWrite))
+        #expect(
+            OwnerWriteGate.blockedTip(for: .open, needs: [.schemaWrite, .connectorsManage], grants: connectorsOnly)
+                == schemaWords)
+    }
+
+    /// With two permissions missing, the tip names the first one listed, so the words do not change between renders.
+    @Test func aControlNamesTheFirstMissingPermissionInOrder() {
+        let neither = LentGrants(held: [], scopes: nil)
+        let schemaWords = Words.permissionNotAllowedTo(Words.allowedTo(.schemaWrite))
+        #expect(
+            OwnerWriteGate.blockedTip(for: .open, needs: [.schemaWrite, .connectorsManage], grants: neither)
+                == schemaWords)
     }
 
     /// A sign-in that does not say what it holds allows the control: only a permission it is known to lack disables it.
     @Test func anUnknownGrantDoesNotDisableAControl() {
         let unknown = LentGrants(held: nil, scopes: nil)
-        #expect(OwnerWriteGate.blockedTip(for: .open, needs: .configManage, grants: unknown) == nil)
+        #expect(OwnerWriteGate.blockedTip(for: .open, needs: [.configManage], grants: unknown) == nil)
     }
 }

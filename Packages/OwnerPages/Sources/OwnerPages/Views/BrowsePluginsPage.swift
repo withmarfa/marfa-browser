@@ -115,6 +115,11 @@ struct BrowsePluginsPage: View {
         }
     }
 
+    /// What installing or updating a plugin writes: its bundle needs `schema.write`, and its connector `connectors.manage`.
+    private func installNeeds(_ entry: PluginIndexEntry) -> [InstancePermission] {
+        entry.hasConnector ? [.schemaWrite, .connectorsManage] : [.schemaWrite]
+    }
+
     @ViewBuilder private func trailing(_ plugin: AvailablePlugin, progress: InstallProgress?) -> some View {
         let plugins = surface.models.plugins
         switch progress {
@@ -126,7 +131,7 @@ struct BrowsePluginsPage: View {
             CommandButton(isSmall: true, action: { Task { await plugins.install(plugin.entry) } }) {
                 Text(Words.actionTryAgain.string)
             }
-            .ownerWriteControl(tip: surface.writeTip(.plugins))
+            .ownerWriteControl(needing: installNeeds(plugin.entry))
         case nil:
             switch plugin.standing {
             case .installed:
@@ -138,13 +143,13 @@ struct BrowsePluginsPage: View {
                     Text(Words.actionUpdate.string)
                 }
                 .disabled(!plugins.allowance.isAllowed)
-                .ownerWriteControl(tip: surface.writeTip(.plugins))
+                .ownerWriteControl(needing: installNeeds(plugin.entry))
             case .available:
                 CommandButton(isSmall: true, action: { Task { await plugins.install(plugin.entry) } }) {
                     Text(Words.actionInstall.string)
                 }
                 .disabled(!plugins.allowance.isAllowed)
-                .ownerWriteControl(tip: surface.writeTip(.plugins))
+                .ownerWriteControl(needing: installNeeds(plugin.entry))
             }
         }
     }

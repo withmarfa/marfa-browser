@@ -55,9 +55,11 @@ struct PluginsPage: View {
             Text(Words.sectionPlugins.string),
             count: plugins.load == .loaded ? Text(verbatim: plugins.installed.count.formatted()) : nil
         ) {
+            // The bundle's connector is known only once a file is chosen, so the button needs `schema.write` alone; a
+            // bundle with a connector that the sign-in cannot manage is refused by the server, and the refusal is shown.
             CommandButton(action: { choosingFile = true }) { Text(Words.actionInstallFromFile.string) }
                 .disabled(!plugins.allowance.isAllowed)
-                .ownerWriteControl(tip: surface.writeTip(.plugins))
+                .ownerWriteControl(needs: .schemaWrite)
             CommandButton(.main, action: { surface.pluginsPlace = .browse }) {
                 Text(Words.actionBrowsePlugins.string)
             }

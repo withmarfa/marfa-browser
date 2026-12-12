@@ -135,18 +135,18 @@ struct PluginPage: View {
                         }
                     }
                     .disabled(!connector.canManage || connector.control == nil)
-                    .ownerWriteControl(tip: surface.writeTip(.plugins))
+                    .ownerWriteControl(needs: .connectorsManage)
                 }
                 if plugins.update(for: plugin) != nil {
                     CommandButton(action: { Task { await plugins.update(plugin) } }) {
                         Text(Words.actionUpdate.string)
                     }
                     .disabled(!plugins.allowance.isAllowed || plugins.progress[plugin.name] == .installing)
-                    .ownerWriteControl(tip: surface.writeTip(.plugins))
+                    .ownerWriteControl(needing: Self.pluginWriteNeeds(plugin))
                 }
                 CommandButton(command: .remove, action: { removing = true })
                     .disabled(!plugins.allowance.isAllowed)
-                    .ownerWriteControl(tip: surface.writeTip(.plugins))
+                    .ownerWriteControl(needing: Self.pluginWriteNeeds(plugin))
             }
         }
     }
@@ -231,7 +231,7 @@ struct PluginPage: View {
                 }
             }
             .disabled(connector.control == nil)
-            .ownerWriteControl(tip: surface.writeTip(.plugins))
+            .ownerWriteControl(needs: .connectorsManage)
         }
     }
 
@@ -267,7 +267,7 @@ struct PluginPage: View {
                 }
                 Text(Words.noHost.string).tag("")
             }
-            .ownerWriteControl(tip: surface.writeTip(.plugins))
+            .ownerWriteControl(needs: .connectorsManage)
         }
     }
 
@@ -280,7 +280,7 @@ struct PluginPage: View {
             }
         } trailing: {
             settingControl(setting, connector)
-                .ownerWriteControl(tip: surface.writeTip(.plugins))
+                .ownerWriteControl(needs: .connectorsManage)
         }
     }
 
@@ -394,7 +394,7 @@ struct PluginPage: View {
                     CommandButton(isSmall: true, action: { Task { await signIn(connector) } }) {
                         Text(Words.actionSignIn.string)
                     }
-                    .ownerWriteControl(tip: surface.writeTip(.plugins))
+                    .ownerWriteControl(needs: .connectorsManage)
                 }
             }
         }
@@ -487,7 +487,7 @@ struct PluginPage: View {
                 .disabled(dims)
             }
             .disabled(dims)
-            .ownerWriteControl(tip: surface.writeTip(.plugins))
+            .ownerWriteControl(needs: .connectorsManage)
             Toggle(
                 isOn: Binding(
                     get: { ConnectorModel.isOn(entry) },
@@ -496,12 +496,18 @@ struct PluginPage: View {
             .toggleStyle(.switch)
             .labelsHidden()
             .accessibilityLabel(Text(verbatim: Self.kindTitle(kind)))
-            .ownerWriteControl(tip: surface.writeTip(.plugins))
+            .ownerWriteControl(needs: .connectorsManage)
         }
         .fillingTrailing()
     }
 
     /// "Copies of pages" from `copies_of_pages`: the kind's name as words, first letter capitalised.
+    /// What removing or updating a plugin writes: its bundle needs `schema.write`, and its connector registration
+    /// `connectors.manage` as well.
+    static func pluginWriteNeeds(_ plugin: Plugin) -> [InstancePermission] {
+        plugin.connector == nil ? [.schemaWrite] : [.schemaWrite, .connectorsManage]
+    }
+
     static func kindTitle(_ kind: String) -> String {
         let words = kind.replacing("_", with: " ").replacing("-", with: " ")
         return words.prefix(1).uppercased() + words.dropFirst()
@@ -537,7 +543,7 @@ struct PluginPage: View {
                     }
                     .menuStyle(.button)
                     .fixedSize()
-                    .ownerWriteControl(tip: surface.writeTip(.plugins))
+                    .ownerWriteControl(needs: .connectorsManage)
                 }
                 ForEach(connector.previews.sorted { $0.createdAt > $1.createdAt }) { preview in
                     SurfaceRow(Text(verbatim: Self.kindTitle(preview.kind))) {

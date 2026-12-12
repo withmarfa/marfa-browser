@@ -12,13 +12,20 @@ extension EnvironmentValues {
 }
 
 extension View {
-    /// Dims a control that writes to the Marfa unless the Marfa answers and the sign-in holds `needs`, and says why in its tip.
+    /// Dims a control that writes to the Marfa unless the Marfa answers and the sign-in holds every permission in `needs`,
+    /// and says why in its tip.
     ///
     /// A control with no `needs` only waits for the Marfa to answer, such as a copy's sync that asks the server with no
-    /// owner permission. The tip is the offline line while the Marfa is not answering, and the not-allowed words for
-    /// `needs` when the sign-in lacks it.
-    func ownerWriteControl(needs: InstancePermission? = nil) -> some View {
+    /// owner permission. The tip is the offline line while the Marfa is not answering, and the not-allowed words for the
+    /// first permission in `needs` the sign-in lacks.
+    func ownerWriteControl(needs: InstancePermission...) -> some View {
         modifier(OwnerWriteControl(needs: needs))
+    }
+
+    /// The same as ``ownerWriteControl(needs:)`` for a set of permissions chosen at run time, such as one that needs
+    /// `connectors.manage` only for a plugin with a connector.
+    func ownerWriteControl(needing: [InstancePermission]) -> some View {
+        modifier(OwnerWriteControl(needs: needing))
     }
 }
 
@@ -26,23 +33,24 @@ extension View {
 enum OwnerWriteGate {
     /// The tip of a control that cannot act with `access`, `grants` and the `needs` it asks for, or `nil` when it may act.
     ///
-    /// The page's access only says whether the Marfa answers; each control is held to its own permission, not the page's.
+    /// The page's access only says whether the Marfa answers; each control is held to its own permissions, not the page's.
+    /// The tip names the first permission in `needs`, in order, that the sign-in is known to lack.
     static func blockedTip(
-        for access: OwnerPageAccess, needs: InstancePermission?, grants: any OwnerGrants
+        for access: OwnerPageAccess, needs: [InstancePermission], grants: any OwnerGrants
     ) -> String? {
         switch access {
         case .open, .needsPermission: break
         case .opening, .noMarfa, .signedOut, .notAnswering: return Words.failureOffline.string
         }
-        guard let needs, grants.grants(needs) == false else { return nil }
-        return Words.permissionNotAllowedTo(Words.allowedTo(needs))
+        guard let lacking = needs.first(where: { grants.grants($0) == false }) else { return nil }
+        return Words.permissionNotAllowedTo(Words.allowedTo(lacking))
     }
 }
 
 private struct OwnerWriteControl: ViewModifier {
     @Environment(\.ownerAccess) private var access
     @Environment(\.ownerGrants) private var grants
-    let needs: InstancePermission?
+    let needs: [InstancePermission]
 
     @ViewBuilder func body(content: Content) -> some View {
         if let tip = OwnerWriteGate.blockedTip(for: access, needs: needs, grants: grants) {

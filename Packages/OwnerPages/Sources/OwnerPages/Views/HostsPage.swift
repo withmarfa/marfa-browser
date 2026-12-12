@@ -87,7 +87,7 @@ struct HostsPage: View {
                 Label(Words.actionAddHost.string, systemImage: Symbol.plus.systemName)
             }
             .disabled(!connectors.canManage)
-            .ownerWriteControl(tip: surface.writeTip(.connectors))
+            .ownerWriteControl(needs: .connectorsManage)
         }
     }
 
@@ -135,7 +135,7 @@ struct HostsPage: View {
                             CommandButton(command: .remove, isSmall: true, action: { removingHost = host })
                         }
                         .disabled(!connectors.canManage)
-                        .ownerWriteControl(tip: surface.writeTip(.connectors))
+                        .ownerWriteControl(needs: .connectorsManage)
                     }
                 }
             }
@@ -244,7 +244,7 @@ struct HostsPage: View {
             Text(Words.noHost.string).tag("")
         }
         .disabled(!connectors.canManage)
-        .ownerWriteControl(tip: surface.writeTip(.connectors))
+        .ownerWriteControl(needs: .connectorsManage)
     }
 
     // MARK: Words

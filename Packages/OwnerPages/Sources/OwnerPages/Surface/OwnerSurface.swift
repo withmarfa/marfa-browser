@@ -247,11 +247,6 @@ public final class OwnerSurface {
         OwnerPageAccess.of(page, connection: sync.state, grants: grants)
     }
 
-    /// Why a write control of `page` is dimmed: the Marfa does not answer, or the sign-in does not allow it.
-    func writeTip(_ page: OwnerPage) -> Text {
-        Text(verbatim: access(page).line(for: page, serverName: instanceHost))
-    }
-
     /// Signs out as the app's own Sign Out does.
     func signOut() async {
         await signOutAction()
