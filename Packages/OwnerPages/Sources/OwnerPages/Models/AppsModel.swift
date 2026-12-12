@@ -18,8 +18,8 @@ final class AppsModel {
     private(set) var dataItems: [AppVendorDataItem] = []
     /// Where the next page starts, or `nil` when every item has been read.
     private(set) var dataNext: String?
-    /// What the last removal of an app's data left, so the owner can finish it.
-    private(set) var removal: AppDataRemoval?
+    /// What the last removal of an app's data deleted and left, over all its namespaces, so the owner can finish it.
+    private(set) var removal: AppDataRemovalTotal?
     /// The app whose data ``removal`` deleted.
     private(set) var removalRow: String?
     private(set) var vendorsStillInUse: [VendorStillInUse] = []
@@ -34,6 +34,9 @@ final class AppsModel {
 
     var allowance: OwnerAllowance { context.allowance(of: .grantsManage) }
     var canManage: Bool { allowance.isAllowed }
+
+    /// Whether `grant` is the one this app reaches the Marfa with, which the app neither narrows nor disconnects.
+    func isOwn(_ grant: AppGrant) -> Bool { grant.clientID == context.clientID }
 
     func reload() async {
         guard canManage else { return }
@@ -78,7 +81,7 @@ final class AppsModel {
     /// The scopes the owner saw are sent too, so a change made elsewhere meanwhile is refused and shown, not overwritten:
     /// the page reads the apps again, and the owner's next try starts from what the app holds now.
     func narrow(_ grant: AppGrant, to scopes: [String]) async {
-        guard canManage else { return }
+        guard canManage, !isOwn(grant) else { return }
         problem = nil
         problemRow = nil
         let seen = grant.scopes
@@ -117,7 +120,7 @@ final class AppsModel {
     /// outside its own data always stays.
     @discardableResult
     func disconnect(_ grant: AppGrant, revokingKeys: Bool, removingData: Bool) async -> Bool {
-        guard canManage, !removingData || removeDataAllowance.isAllowed else { return false }
+        guard canManage, !isOwn(grant), !removingData || removeDataAllowance.isAllowed else { return false }
         problem = nil
         problemRow = nil
         let data: AppDataOnDisconnect = removingData ? .remove(.ownerConfirmed) : .keep
@@ -146,20 +149,27 @@ final class AppsModel {
         removal = nil
         removalRow = grant.id
         let instance = context.instanceID
-        for vendor in grant.vendors {
+        var total = AppDataRemovalTotal()
+        defer { removal = total }
+        for (index, vendor) in grant.vendors.enumerated() {
+            // A namespace not reached because an earlier one stopped is counted as left, where its count is known.
+            let untried = grant.vendors.dropFirst(index + 1).compactMap { itemCounts[$0] }.reduce(0, +)
             switch await context.call({ server throws(MarfaError) in
                 try await server.removeAppData(vendor: vendor, .ownerConfirmed, expecting: instance)
             }) {
             case .success(let removed):
-                removal = removed
+                total.removedItems += removed.removedItems
+                total.remainingItems += removed.remainingItems
                 if dataVendor == vendor { await showData(of: vendor) }
                 if let stopped = removed.stoppedBy {
+                    total.remainingItems += untried
                     problem = OwnerFailure(stopped)
                     problemRow = grant.id
                     await readItemCounts()
                     return
                 }
             case .failure(let failure):
+                total.remainingItems += (itemCounts[vendor] ?? 0) + untried
                 await refuse(failure, about: grant.id)
                 await readItemCounts()
                 return
@@ -237,6 +247,12 @@ final class AppsModel {
         case .failure(let failure): problem = failure
         }
     }
+}
+
+/// What deleting an app's own data deleted and left, added up over each of its namespaces.
+struct AppDataRemovalTotal: Hashable, Sendable {
+    var removedItems = 0
+    var remainingItems = 0
 }
 
 extension AppGrant {

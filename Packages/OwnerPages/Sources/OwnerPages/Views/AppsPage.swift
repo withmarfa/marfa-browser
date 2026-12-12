@@ -72,6 +72,7 @@ struct AppsPage: View {
                 rows: apps.grants, selection: $selection, actionsWidth: PartSize.tableMore, showsActionsAlways: true,
                 nameMinimum: PartSize.shortNameMinimum,
                 title: { Text(verbatim: apps.appName(of: $0)) },
+                note: { apps.isOwn($0) ? Text(Words.signInsThisApp.string) : nil },
                 detail: { detail(of: $0) },
                 cell: { grant, index in cell(grant, column: index) },
                 actions: { grant in
@@ -141,12 +142,14 @@ struct AppsPage: View {
             .ownerWriteControl(needs: .grantsManage)
             .ownerWriteControl(needs: .itemsPurge)
             .ownerWriteControl(needs: .schemaWrite)
-        Divider()
-        Button(Words.actionGiveLessMenu.string) { sheet = .lessAccess(grant) }
-            .disabled(grant.scopes.count < 2)
-            .ownerWriteControl(needs: .grantsManage)
-        Button(Words.appsDisconnectMenu.string) { sheet = .disconnect(grant) }
-            .ownerWriteControl(needs: .grantsManage)
+        if !apps.isOwn(grant) {
+            Divider()
+            Button(Words.actionGiveLessMenu.string) { sheet = .lessAccess(grant) }
+                .disabled(grant.scopes.count < 2)
+                .ownerWriteControl(needs: .grantsManage)
+            Button(Words.appsDisconnectMenu.string) { sheet = .disconnect(grant) }
+                .ownerWriteControl(needs: .grantsManage)
+        }
     }
 
     /// Reads the apps, and the sign-ins where it may, which say how many keys each app made.
