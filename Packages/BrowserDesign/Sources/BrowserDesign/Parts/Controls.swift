@@ -319,8 +319,11 @@ public struct CommandButton<Label: View>: View {
             kind, role: nil, isSmall: isSmall, minimumWidth: minimumWidth, action: action, label: label)
     }
 
-    private init(
-        _ kind: CommandKind, role: ButtonRole?, isSmall: Bool, minimumWidth: CGFloat,
+    /// Creates a command with the system's button role, such as ``ButtonRole/destructive`` for a command that removes
+    /// something, which draws in the destructive red while it is enabled.
+    public init(
+        _ kind: CommandKind = .standard, role: ButtonRole?, isSmall: Bool = false,
+        minimumWidth: CGFloat = PartSize.textButtonMinimum,
         action: @escaping @MainActor () -> Void, @ViewBuilder label: () -> Label
     ) {
         self.kind = kind

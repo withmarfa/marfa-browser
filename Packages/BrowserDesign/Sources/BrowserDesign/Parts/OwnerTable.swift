@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// How a column's words are set: plain words, or figures and times, which take monospaced digits.
-enum OwnerColumnKind: Sendable {
+public enum OwnerColumnKind: Sendable {
     case text
     case numeric
 }
@@ -10,7 +10,7 @@ enum OwnerColumnKind: Sendable {
 ///
 /// Its width is fixed. In a narrow table it is dropped before the name column gets narrower than 320: the column with
 /// the lowest `priority` goes first, and of equals the one further right.
-struct OwnerColumn {
+public struct OwnerColumn {
     let title: Text
     let width: CGFloat
     let priority: Int
@@ -23,7 +23,7 @@ struct OwnerColumn {
     ///   - priority: How long the column is kept as the table narrows: a higher number is kept longer.
     ///   - kind: Whether its cells are words, figures or times.
     ///   - alignsTrailing: Whether its cells are set to the column's trailing edge.
-    init(
+    public init(
         _ title: Text, width: CGFloat, priority: Int, kind: OwnerColumnKind = .text, alignsTrailing: Bool = false
     ) {
         self.title = title
@@ -65,7 +65,7 @@ enum OwnerTableLayout {
 /// keyboard, takes the row fill and shows its own buttons at its end, which `Table` does not draw on macOS. The
 /// arrow keys move the selection. Columns drop as the table narrows (see ``OwnerColumn``), and the name column keeps
 /// at least 320.
-struct OwnerTable<Row: Identifiable, Actions: View>: View where Row.ID: Hashable {
+public struct OwnerTable<Row: Identifiable, Actions: View>: View where Row.ID: Hashable {
     @Binding private var selection: Row.ID?
     @State private var hovered: Row.ID?
     @State private var width: CGFloat?
@@ -87,7 +87,7 @@ struct OwnerTable<Row: Identifiable, Actions: View>: View where Row.ID: Hashable
     ///   - title: The row's name.
     ///   - cell: The words of a row's cell, by the column's index in `columns`.
     ///   - actions: The row's buttons, shown while the pointer is over the row or the keyboard has selected it.
-    init(
+    public init(
         nameTitle: Text, columns: [OwnerColumn], rows: [Row], selection: Binding<Row.ID?>,
         actionsWidth: CGFloat = 0, title: @escaping (Row) -> Text, cell: @escaping (Row, Int) -> Text,
         @ViewBuilder actions: @escaping (Row) -> Actions
@@ -113,7 +113,7 @@ struct OwnerTable<Row: Identifiable, Actions: View>: View where Row.ID: Hashable
             nameMinimum: PartSize.nameMinimum)
     }
 
-    var body: some View {
+    public var body: some View {
         let shown = shownColumns
         VStack(alignment: .leading, spacing: 0) {
             header(shown: shown)
