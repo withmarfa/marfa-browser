@@ -35,7 +35,7 @@ struct JobsPage: View {
         return MarfaHead(
             Text(Words.sectionJobs.string),
             count: count > 0 ? Text(verbatim: String(count)) : nil,
-            note: Text(Words.jobsDescription.string)
+            lead: Text(Words.jobsDescription.string)
         ) {
             EmptyView()
         }
@@ -54,7 +54,7 @@ struct JobsPage: View {
             ],
             rows: health.jobs,
             selection: $selection,
-            actionsWidth: PartSize.tableActions,
+            actionsWidth: PartSize.tableAction,
             title: { Text(verbatim: JobWords.title($0.name)) },
             cell: { job, index in
                 switch index {
@@ -77,7 +77,8 @@ struct JobsPage: View {
         let status = JobStatus(job)
         let words = Text(verbatim: status.words)
         guard status.isMarked else { return words }
-        let colour = status == .running ? DesignColor.current : DesignColor.needsYou
+        // Running takes the accent, the system's tint; anything that needs the owner takes its own colour.
+        let colour = status == .running ? Color.accentColor : DesignColor.needsYou
         let dot = Text(Image(systemName: Symbol.statusDot.rawValue)).foregroundStyle(colour)
         return Text("\(dot) \(words)")
     }
