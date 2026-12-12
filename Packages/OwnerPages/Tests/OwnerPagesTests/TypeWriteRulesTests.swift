@@ -4,16 +4,17 @@ import Testing
 
 @testable import OwnerPages
 
-/// The write controls of the type pages are held to `schema.write`, and the field draft and icon choices behave.
-@Suite struct TypePageControlsTests {
+/// The rules the type pages hold their writes to: the `schema.write` gate, the offline line, the field and icon choices,
+/// and the grammar a new type's name must follow.
+///
+/// These check the gate's decision for the permission the type controls name, not the controls themselves; a control's
+/// `ownerWriteControl(needs:)` is what applies it.
+@Suite struct TypeWriteRulesTests {
     private let withoutWrite = LentGrants(held: [.instanceRead], scopes: nil)
     private let withWrite = LentGrants(held: [.schemaWrite], scopes: nil)
 
-    /// Every type-page write control needs `schema.write`.
-    ///
-    /// The controls are New Type, the words, the icon, the fields and their add row, the feed window and Delete Type.
-    /// Without the permission each is held back with the not-allowed tip, and with it each may act.
-    @Test func everyTypeWriteControlNeedsSchemaWrite() {
+    /// Without `schema.write` the gate holds a type write back with the not-allowed tip, and with it the write may act.
+    @Test func aTypeWriteNeedsSchemaWrite() {
         let tip = Words.permissionNotAllowedTo(Words.allowedTo(.schemaWrite))
         #expect(OwnerWriteGate.blockedTip(for: .open, needs: .schemaWrite, grants: withoutWrite) == tip)
         #expect(OwnerWriteGate.blockedTip(for: .open, needs: .schemaWrite, grants: withWrite) == nil)
@@ -51,5 +52,34 @@ import Testing
         #expect(other.first == "simple-icons:github")
         #expect(other.count == TypeIconChoice.lucide.count + 1)
         #expect(TypeIconChoice.name(of: "simple-icons:github") == "github")
+    }
+
+    @Test func aNameAllowsHyphensAndUnderscoresInItsParts() {
+        #expect(NewTypeDraft.isValidName("my-type"))
+        #expect(NewTypeDraft.isValidName("my_type"))
+        #expect(NewTypeDraft.isValidName("plant.fern-leaf.stem_2"))
+    }
+
+    @Test func aPartStartsWithALetterAndADigitIsAllowedAfterIt() {
+        #expect(NewTypeDraft.isValidName("plant2"))
+        #expect(!NewTypeDraft.isValidName("1plant"))
+        #expect(!NewTypeDraft.isValidName("plant.2fern"))
+        #expect(!NewTypeDraft.isValidName("-plant"))
+        #expect(!NewTypeDraft.isValidName("_plant"))
+    }
+
+    @Test func aNameHasNoEmptyPartAndNoUpperCaseLetters() {
+        #expect(!NewTypeDraft.isValidName("plant..fern"))
+        #expect(!NewTypeDraft.isValidName("plant."))
+        #expect(!NewTypeDraft.isValidName("Plant"))
+        #expect(!NewTypeDraft.isValidName("plant/fern"))
+    }
+
+    /// The whole identifier is at most 128 characters, `user.` included, so a name is at most 123.
+    @Test func theWholeIdentifierIsAtMost128CharactersWithUserInFront() {
+        let longest = String(repeating: "a", count: 123)
+        #expect(NewTypeDraft(name: longest, label: "Long").isValid)
+        #expect(NewTypeDraft(name: longest, label: "Long").type.id.count == 128)
+        #expect(!NewTypeDraft(name: longest + "a", label: "Long").isValid)
     }
 }

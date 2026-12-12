@@ -90,7 +90,8 @@ struct NewStatusWord: Hashable, Sendable {
 
 /// A type the owner makes, under `user.`.
 struct NewType: Hashable, Sendable {
-    /// What follows `user.`, lower case with letters, digits and dots.
+    /// What follows `user.`: dot-separated parts, each starting with a lower case letter, then lower case letters, digits,
+    /// hyphens or underscores (see ``NewTypeDraft/isValidName(_:)``).
     var name: String
     var label: String
     /// Empty leaves it to the Marfa, which makes one from the label.
@@ -207,7 +208,10 @@ final class TypesModel: OwnerDraftHolding {
     /// How many items each type holds, by the type's ID, or `nil` where the Marfa did not say.
     private(set) var counts: [String: Int]?
     var drafts: [String: TypeTextDraft] = [:]
-    /// What the owner has typed in the New Type sheet, kept until the type is made or the owner leaves it empty.
+    /// What the owner has typed in the New Type sheet.
+    ///
+    /// Create makes the type from it; Cancel empties it. A type is never made from it any other way, so a quit does not
+    /// make one.
     var newType = NewTypeDraft()
     private(set) var isWorking = false
 
@@ -307,7 +311,7 @@ final class TypesModel: OwnerDraftHolding {
         return draft
     }
 
-    var hasUnsavedDraft: Bool { drafts.values.contains { $0.hasChanges } || newType.isStarted }
+    var hasUnsavedDraft: Bool { drafts.values.contains { $0.hasChanges } }
 
     func registerDrafts() { slot.register("Type words", holder: self, in: context) }
 
@@ -315,7 +319,8 @@ final class TypesModel: OwnerDraftHolding {
 
     /// Saves every changed word of every type.
     ///
-    /// A draft the owner did not change is never saved, and no sign-in is offered while the app quits.
+    /// A draft the owner did not change is never saved, and no sign-in is offered while the app quits. A type is never made
+    /// here: making one needs the owner's Create in the New Type sheet.
     ///
     /// The drafts of a refused save stay as typed.
     func saveDraft() async -> OwnerFailure? {
@@ -323,13 +328,12 @@ final class TypesModel: OwnerDraftHolding {
         for id in drafts.keys.sorted() where drafts[id]?.hasChanges == true {
             if let failure = await saveWords(of: id, asking: false), first == nil { first = failure }
         }
-        if newType.isStarted, let failure = await makeNewType(), first == nil { first = failure }
         return first
     }
 
-    /// Makes the type the New Type sheet holds, when it is valid.
+    /// Makes the type the New Type sheet holds, when it is valid, and empties the sheet once it is made.
     ///
-    /// An invalid one is not made and says why, so a quit asks about it rather than dropping it.
+    /// An invalid one is not made and says why, and the sheet keeps what was typed.
     @discardableResult
     func makeNewType() async -> OwnerFailure? {
         let draft = newType
@@ -338,6 +342,11 @@ final class TypesModel: OwnerDraftHolding {
         let failure = await make(draft.type)
         if failure == nil { newType = NewTypeDraft() }
         return failure
+    }
+
+    /// Cancel in the New Type sheet: the typed type is dropped, and nothing is made.
+    func cancelNewType() {
+        newType = NewTypeDraft()
     }
 
     /// Saves the words the owner changed in the draft for `id`, with the revision the draft started with.

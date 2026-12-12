@@ -1,9 +1,12 @@
 import BrowserDesign
+import Marfa
 import SwiftUI
 
 /// The sheet that makes a type.
 ///
-/// Create is off until the name and label are valid; Return creates and Escape cancels.
+/// The fields and Create need `schema.write`, which the sheet reads itself: it is presented from the list, outside the
+/// page's environment. Create is off until the name and label are valid; Return creates, and Cancel or Escape empties
+/// what was typed.
 struct NewTypeSheet: View {
     let surface: OwnerSurface
     @Binding var isPresented: Bool
@@ -18,17 +21,23 @@ struct NewTypeSheet: View {
                 Text(Words.typeNewName.string),
                 text: Binding(
                     get: { types.newType.name },
-                    set: { types.newType.name = $0 }))
+                    set: { types.newType.name = $0 })
+            )
+            .ownerWriteControl(needs: .schemaWrite)
             BoxedTextField(
                 Text(Words.typeNewLabel.string),
                 text: Binding(
                     get: { types.newType.label },
-                    set: { types.newType.label = $0 }))
+                    set: { types.newType.label = $0 })
+            )
+            .ownerWriteControl(needs: .schemaWrite)
             BoxedTextField(
                 Text(Words.typeNewPlural.string),
                 text: Binding(
                     get: { types.newType.plural },
-                    set: { types.newType.plural = $0 }))
+                    set: { types.newType.plural = $0 })
+            )
+            .ownerWriteControl(needs: .schemaWrite)
             if types.newType.isStarted {
                 Text(verbatim: "user.\(types.newType.name)")
                     .textStyle(.callout)
@@ -40,7 +49,7 @@ struct NewTypeSheet: View {
                     .foregroundStyle(DesignColor.needsYou)
             }
         } foot: {
-            CommandButton(.plain, action: { isPresented = false }) {
+            CommandButton(.plain, action: cancel) {
                 Text(Words.typeCancel.string)
             }
             .keyboardShortcut(.cancelAction)
@@ -48,8 +57,17 @@ struct NewTypeSheet: View {
                 Text(Words.typeNewCreate.string)
             }
             .disabled(!types.newType.isValid)
+            .ownerWriteControl(needs: .schemaWrite)
             .keyboardShortcut(.defaultAction)
         }
+        .environment(\.ownerAccess, surface.access(.types))
+        .environment(\.ownerGrants, surface.grants)
+    }
+
+    private func cancel() {
+        surface.models.types.cancelNewType()
+        failure = nil
+        isPresented = false
     }
 
     private func create() {
@@ -60,6 +78,7 @@ struct NewTypeSheet: View {
                 failure = problem.message
                 return
             }
+            failure = nil
             isPresented = false
             made(id)
         }

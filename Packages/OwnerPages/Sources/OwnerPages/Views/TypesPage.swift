@@ -46,8 +46,8 @@ struct TypesPage: View {
         return MarfaHead(
             Text(Words.sectionTypes.string), count: Text(verbatim: "\(types.rows.count)")
         ) {
+            // Opens with the draft kept from before; Cancel and a made type empty it.
             CommandButton(.standard) {
-                surface.models.types.newType = NewTypeDraft()
                 isCreating = true
             } label: {
                 Text(Words.typeNewButton.string)

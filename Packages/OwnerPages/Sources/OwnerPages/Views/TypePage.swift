@@ -101,6 +101,9 @@ struct TypePage: View {
     @ViewBuilder private func words(_ row: TypeRow, in types: TypesModel) -> some View {
         let editable = types.canChange && (row.group == .yours || row.group == .fromApps)
         SurfaceSection(grouped: true) {
+            if types.conflicts[id] != nil {
+                conflictRow(types)
+            }
             if editable {
                 wordRow(Words.typeName.string, \.label, row: row, types: types)
                 wordRow(Words.typePlural.string, \.plural, row: row, types: types)
@@ -145,7 +148,23 @@ struct TypePage: View {
             )
             .ownerWriteControl(needs: .schemaWrite)
             .onSubmit {
-                Task { await saveWords(types) }
+                Task { await types.saveWords(of: id) }
+            }
+        }
+    }
+
+    /// The row a conflict shows: what the owner typed stays as it is, and the owner takes the current type or keeps theirs.
+    private func conflictRow(_ types: TypesModel) -> some View {
+        SurfaceRow(Text(Words.typeConflict.string)) {
+            HStack(spacing: Spacing.step8) {
+                CommandButton(.plain, action: { types.useCurrent(id) }) {
+                    Text(Words.typeUseCurrent.string)
+                }
+                .ownerWriteControl(needs: .schemaWrite)
+                CommandButton(.main, action: { types.keepMine(id) }) {
+                    Text(Words.typeKeepMine.string)
+                }
+                .ownerWriteControl(needs: .schemaWrite)
             }
         }
     }
@@ -167,21 +186,12 @@ struct TypePage: View {
         }
     }
 
-    /// Saves the words and keeps the result the row shows.
+    /// The reason a change to the type was not made, under its row.
     ///
-    /// A refused save puts the control back to what the Marfa holds and leaves the reason under the row. A conflict
-    /// keeps what the owner typed, with the choice to use the current type or keep theirs.
-    private func saveWords(_ types: TypesModel) async {
-        _ = await types.saveWords(of: id)
-        if types.conflicts[id] == nil, types.problems[id] != nil {
-            types.drafts[id] = nil
-        }
-    }
-
+    /// The words stay as the owner typed them.
     private func problemText(_ types: TypesModel) -> Text? {
-        if types.conflicts[id] != nil {
-            return Text(Words.typeConflict.string)
-        }
+        // A conflict has its own row with the choices, so its reason is not repeated under each row.
+        if types.conflicts[id] != nil { return nil }
         if let failure = types.problems[id] {
             return Text(verbatim: failure.message)
         }
@@ -314,7 +324,7 @@ struct TypePage: View {
         SurfaceSection(
             Text(Words.typeFeed.string), caption: Text(Words.typeFeedKept.string), grouped: true
         ) {
-            SurfaceRow(Text(Words.typeFeedBin.string)) {
+            SurfaceRow(Text(Words.typeFeedBin.string), detail: problemText(types)) {
                 PopUp(Text(Words.typeFeedBin.string), selection: days) {
                     Text(Words.typeFeedNever.string).tag(Int?.none)
                     Text(Words.typeFeed7.string).tag(Int?.some(7))
