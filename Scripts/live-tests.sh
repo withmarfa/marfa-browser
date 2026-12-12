@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Runs the live tests of MarfaConnection and LiveScreens against a throwaway Marfa that exists only for the run.
+# Runs the live tests of MarfaConnection, OwnerPages and LiveScreens against a throwaway Marfa that exists only for
+# the run.
 #
 #   MARFA_SERVER_BIN=... MARFA_CLI=... MARFA_CORE_SCRIPTS=... Scripts/live-tests.sh <work folder>
 #
@@ -121,6 +122,7 @@ make_family 0
 run_package MarfaConnection "MarfaConnection-parent" --skip-build --filter "${parent_test}" || verdict=1
 
 # A plugin is installed and removed for good only where MARFA_LIVE_DELETES repeats MARFA_API_URL, set above.
+# A key is made and revoked only where MARFA_LIVE_DELETES repeats MARFA_API_URL, set above.
 run_package OwnerPages "OwnerPages" --filter 'OwnerPagesTests\.Live' || verdict=1
 
 exit "${verdict}"

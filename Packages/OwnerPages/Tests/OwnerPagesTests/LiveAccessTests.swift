@@ -14,11 +14,18 @@ private func liveServer() -> Server? {
     return try? Server(url: url, key: key)
 }
 
+/// Whether the environment allows the test that makes a key: it names a Marfa and `MARFA_LIVE_DELETES` repeats its
+/// address, so a Marfa a person keeps never gets one.
+private func liveMayWrite() -> Bool {
+    let environment = ProcessInfo.processInfo.environment
+    return liveServer() != nil && environment["MARFA_LIVE_DELETES"] == environment["MARFA_API_URL"]
+}
+
 /// The Keys and Sign-ins models against a test Marfa.
 ///
 /// They run only when `MARFA_API_URL` and `MARFA_API_KEY` name a test instance, with a key that holds every owner
-/// permission. They make one key, narrow it and revoke it, and read the sign-ins; they end no sign-in and change no
-/// password or passkey.
+/// permission, and read the sign-ins. The test that makes one key, narrows it and revokes it also needs
+/// `MARFA_LIVE_DELETES` equal to `MARFA_API_URL`. They end no sign-in and change no password or passkey.
 @MainActor
 @Suite(.enabled(if: liveServer() != nil), .serialized, .timeLimit(.minutes(2)))
 struct LiveAccessTests {
@@ -26,7 +33,8 @@ struct LiveAccessTests {
         OwnerContext(server: try #require(liveServer()), grants: FixedGrants.everything)
     }
 
-    @Test func aKeyIsMadeNarrowedAndRevoked() async throws {
+    @Test(.enabled(if: liveMayWrite())) func aKeyIsMadeNarrowedAndRevoked() async throws {
+        let server = try #require(liveServer())
         let keys = KeysModel(context: try context())
         await keys.reload()
         #expect(keys.problem == nil)
@@ -38,6 +46,8 @@ struct LiveAccessTests {
         keys.choices.links = .read
         #expect(keys.canCreate)
         let shown = try #require(await keys.create(), "The Marfa refused the key: \(String(describing: keys.problem))")
+        // Revoked however the checks end, so the test leaves no key behind.
+        defer { try? await server.revoke(key: shown.keyID) }
         #expect(keys.choices.isEmpty)
 
         await keys.reload()
@@ -56,8 +66,9 @@ struct LiveAccessTests {
         let narrowed = keys.keys.first { $0.id == made.id }
         #expect(narrowed.map { KeyNarrowing.most($0.edgePermissions) } == AccessLevel.none)
         #expect(narrowed?.typePermissions == made.typePermissions)
+        #expect(narrowed?.metadataPermissions == made.metadataPermissions)
+        #expect(made.metadataPermissions.values.allSatisfy { $0 == .none }, "Items access registers no types")
 
-        // Revoked whatever the narrowing did, so the test leaves no key behind.
         await keys.revoke(narrowed ?? made)
         #expect(keys.problem == nil)
         await keys.reload()
