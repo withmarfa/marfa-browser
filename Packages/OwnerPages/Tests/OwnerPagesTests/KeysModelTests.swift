@@ -23,7 +23,8 @@ private func keyJSON(
 
 @MainActor
 private func model(_ scripted: ScriptedMarfa, grants: any OwnerGrants = FixedGrants.everything) throws -> KeysModel {
-    KeysModel(context: OwnerContext(server: try scripted.server(), grants: grants, instanceID: instance))
+    KeysModel(
+        context: OwnerContext(server: try scripted.server(), grants: grants, instanceID: instance, clientID: "browser"))
 }
 
 @Suite(.timeLimit(.minutes(1)))
@@ -110,7 +111,7 @@ struct KeysModelTests {
         #expect(await keys.make() == nil)
         #expect(scripted.writes.isEmpty)
 
-        keys.draft.reach.metadata = ["user.note": .read]
+        keys.draft.reach.metadata = ["types": .read]
         #expect(keys.canSubmitDraft)
     }
 

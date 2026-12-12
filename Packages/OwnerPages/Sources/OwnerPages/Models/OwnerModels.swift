@@ -57,9 +57,9 @@ final class OwnerModels {
         context: OwnerContext, sources lent: OwnerSources, dismissals: any AttentionDismissals = MemoryDismissals()
     ) {
         overview = OverviewModel(context: context, dismissals: dismissals)
-        account = AccountModel(context: context)
-        apps = AppsModel(context: context)
         keys = KeysModel(context: context)
+        account = AccountModel(context: context, keys: keys)
+        apps = AppsModel(context: context, account: account)
         sources = SourcesModel(context: context)
         webhooks = WebhooksModel(context: context)
         types = TypesModel(

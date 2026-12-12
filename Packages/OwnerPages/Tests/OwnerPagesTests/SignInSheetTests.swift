@@ -33,7 +33,7 @@ struct SignInSheetTests {
         }
         let model = KeysModel(
             context: OwnerContext(
-                server: try scripted.server(), grants: grants,
+                server: try scripted.server(), grants: grants, clientID: "browser",
                 allowMore: { asked.add($0) }))
         await model.reload()
         return (model, scripted)

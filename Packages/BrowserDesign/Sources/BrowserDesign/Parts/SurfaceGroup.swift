@@ -39,31 +39,32 @@ public struct SurfaceGroup<Content: View>: View {
 /// A heading, a ``SurfaceGroup`` of rows, and at most one quiet line under the group: a section of a settings page.
 ///
 /// The heading's words and the caption start ``Spacing/textEdge`` in from the group's edge, where a row's words start.
-/// A section that is not grouped draws its content bare under the heading, as a usage meter is drawn.
-public struct SurfaceSection<Content: View>: View {
+/// A section that is not grouped draws its content bare under the heading, as a usage meter or a table is drawn. The
+/// heading can carry a count after its title, and a control at its end.
+public struct SurfaceSection<Content: View, Accessory: View>: View {
     private let title: Text?
+    private let count: Text?
     private let caption: Text?
-    private let action: Text?
-    private let onAction: (@MainActor () -> Void)?
     private let grouped: Bool
+    private let accessory: Accessory
     private let content: Content
 
     /// - Parameters:
     ///   - title: The section's name, in the headline style.
+    ///   - count: How many the section holds, in the quiet gray after the title.
     ///   - caption: One quiet line under the group, which wraps.
-    ///   - action: A plain button at the heading's end, such as Show Storage. Drawn only with a title and `onAction`.
-    ///   - onAction: What the heading's button does.
     ///   - grouped: Whether the content sits in a ``SurfaceGroup``. With `false`, it is drawn bare.
     ///   - content: The group's rows, or the bare content.
+    ///   - accessory: A control at the heading's end, such as a plain button. Drawn only with a title.
     public init(
-        _ title: Text? = nil, caption: Text? = nil, action: Text? = nil,
-        onAction: (@MainActor () -> Void)? = nil, grouped: Bool = true, @ViewBuilder content: () -> Content
+        _ title: Text? = nil, count: Text? = nil, caption: Text? = nil, grouped: Bool = true,
+        @ViewBuilder content: () -> Content, @ViewBuilder accessory: () -> Accessory
     ) {
         self.title = title
+        self.count = count
         self.caption = caption
-        self.action = action
-        self.onAction = onAction
         self.grouped = grouped
+        self.accessory = accessory()
         self.content = content()
     }
 
@@ -71,17 +72,24 @@ public struct SurfaceSection<Content: View>: View {
         VStack(alignment: .leading, spacing: Spacing.step8) {
             if let title {
                 HStack(alignment: .firstTextBaseline) {
-                    title
-                        .textStyle(.headline)
-                        .foregroundStyle(DesignColor.text)
-                        .accessibilityAddTraits(.isHeader)
-                    Spacer(minLength: Spacing.step8)
-                    if let action, let onAction {
-                        Button(action: onAction) { action }
-                            .buttonStyle(.plain)
-                            .textStyle(.callout)
-                            .foregroundStyle(DesignColor.textSecondary)
+                    HStack(alignment: .firstTextBaseline, spacing: Spacing.step8) {
+                        title
+                            .textStyle(.headline)
+                            .foregroundStyle(DesignColor.text)
+                        if let count {
+                            count
+                                .textStyle(.callout)
+                                .monospacedDigit()
+                                .foregroundStyle(DesignColor.textSecondary)
+                        }
                     }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityAddTraits(.isHeader)
+                    Spacer(minLength: Spacing.step8)
+                    accessory
+                        .buttonStyle(.plain)
+                        .textStyle(.callout)
+                        .foregroundStyle(DesignColor.textSecondary)
                 }
                 .padding(.horizontal, Spacing.textEdge)
             }
@@ -97,6 +105,37 @@ public struct SurfaceSection<Content: View>: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, Spacing.textEdge)
             }
+        }
+    }
+}
+
+extension SurfaceSection where Accessory == SurfaceSectionAction {
+    /// - Parameters:
+    ///   - title: The section's name, in the headline style.
+    ///   - count: How many the section holds, in the quiet gray after the title.
+    ///   - caption: One quiet line under the group, which wraps.
+    ///   - action: A plain button at the heading's end, such as Show Storage. Drawn only with a title and `onAction`.
+    ///   - onAction: What the heading's button does.
+    ///   - grouped: Whether the content sits in a ``SurfaceGroup``. With `false`, it is drawn bare.
+    ///   - content: The group's rows, or the bare content.
+    public init(
+        _ title: Text? = nil, count: Text? = nil, caption: Text? = nil, action: Text? = nil,
+        onAction: (@MainActor () -> Void)? = nil, grouped: Bool = true, @ViewBuilder content: () -> Content
+    ) {
+        self.init(
+            title, count: count, caption: caption, grouped: grouped, content: content,
+            accessory: { SurfaceSectionAction(action: action, onAction: onAction) })
+    }
+}
+
+/// The plain button at the end of the heading of a ``SurfaceSection``, or nothing.
+public struct SurfaceSectionAction: View {
+    let action: Text?
+    let onAction: (@MainActor () -> Void)?
+
+    public var body: some View {
+        if let action, let onAction {
+            Button(action: onAction) { action }
         }
     }
 }

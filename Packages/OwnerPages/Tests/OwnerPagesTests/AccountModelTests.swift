@@ -112,7 +112,7 @@ struct AccountModelTests {
         #expect(account.signInsAllowance.missing == .signInsManage)
         await account.reload()
         await account.remove(passkey: "p-1")
-        await account.end(signIn: "s-1")
+        await account.end(try await signIn("s-1", kind: "browser"))
         await account.endAll(of: .browser)
 
         #expect(account.profile?.name == "Ada")
@@ -181,4 +181,15 @@ struct AccountModelTests {
 private actor Asked {
     private(set) var all: [Set<InstancePermission>] = []
     func add(_ permissions: Set<InstancePermission>) { all.append(permissions) }
+}
+
+/// A sign-in as the Marfa lists it.
+private func signIn(_ id: String, kind: String) async throws -> SignIn {
+    let json = """
+        {"id":"\(id)","kind":"\(kind)","name":"\(id)","created_at":"2026-12-01T10:00:00.000Z","last_used_at":null,
+         "expires_at":null,"minted_by":null}
+        """
+    let scripted = try await ScriptedMarfa.start { _ in .ok("{\"data\":[\(json)]}") }
+    defer { scripted.stop() }
+    return try #require(try await scripted.server().signIns().first)
 }

@@ -411,6 +411,172 @@ enum Words: String, CaseIterable, Sendable {
     case keyCreated = "hosts.keyCreated"
     case keyNotYet = "hosts.keyNotYet"
     case draftHostNotMade = "draft.hostNotMade"
+    // MARK: commands of the access pages
+    case actionRename = "action.rename"
+    case actionRenameMenu = "action.renameMenu"
+    case actionRemove = "action.remove"
+    case actionRemoveMenu = "action.removeMenu"
+    case actionEnd = "action.end"
+    case actionEndMenu = "action.endMenu"
+    case actionCancel = "action.cancel"
+    case actionDone = "action.done"
+    case actionChange = "action.change"
+    case actionCopied = "action.copied"
+    case actionRevoke = "action.revoke"
+    case actionRevokeMenu = "action.revokeMenu"
+    case actionShowMore = "action.showMore"
+    case actionGiveLess = "action.giveLess"
+    case actionGiveLessMenu = "action.giveLessMenu"
+
+    // MARK: time
+    case timeNow = "time.now"
+    case timeNever = "time.never"
+    case timeToday = "time.today"
+    case timeTomorrow = "time.tomorrow"
+    case timeYesterday = "time.yesterday"
+    case timeTodayInSentence = "time.todayInSentence"
+    case timeYesterdayInSentence = "time.yesterdayInSentence"
+
+    // MARK: column
+    case columnName = "column.name"
+    case columnLastUsed = "column.lastUsed"
+    case columnSince = "column.since"
+    case columnExpires = "column.expires"
+    case columnApp = "column.app"
+    case columnKind = "column.kind"
+    case columnItems = "column.items"
+    case columnSettings = "column.settings"
+    case columnOwnData = "column.ownData"
+    case columnLabel = "column.label"
+    case columnSource = "column.source"
+    case columnAccess = "column.access"
+    case columnCreatedBy = "column.createdBy"
+
+    // MARK: access levels
+    case accessReadAndEdit = "access.readAndEdit"
+    case accessReadOnly = "access.readOnly"
+    case accessNone = "access.none"
+    case accessFull = "access.full"
+
+    // MARK: you
+    case youProfile = "you.profile"
+    case youName = "you.name"
+    case youUsername = "you.username"
+    case youUsernameDetail = "you.usernameDetail"
+    case youEmail = "you.email"
+    case youEmailDetail = "you.emailDetail"
+    case youPassword = "you.password"
+    case youPasswordDetail = "you.passwordDetail"
+    case youChangePassword = "you.changePassword"
+    case youCurrentPassword = "you.currentPassword"
+    case youNewPassword = "you.newPassword"
+    case youPasswordChanged = "you.passwordChanged"
+    case youPasskeys = "you.passkeys"
+    case youAddPasskey = "you.addPasskey"
+    case youNoPasskeys = "you.noPasskeys"
+    case youPasskeyUnnamed = "you.passkeyUnnamed"
+    case youRenamePasskey = "you.renamePasskey"
+    case youRemovePasskeyMessage = "you.removePasskeyMessage"
+
+    // MARK: sign-ins
+    case signInsLead = "signIns.lead"
+    case signInsBrowsers = "signIns.browsers"
+    case signInsApps = "signIns.apps"
+    case signInsKeys = "signIns.keys"
+    case signInsOthers = "signIns.others"
+    case signInsEndAllBrowsers = "signIns.endAllBrowsers"
+    case signInsEndAllApps = "signIns.endAllApps"
+    case signInsEndAllKeys = "signIns.endAllKeys"
+    case signInsEndAllOthers = "signIns.endAllOthers"
+    case signInsEndAllBrowsersTitle = "signIns.endAllBrowsersTitle"
+    case signInsEndAllAppsTitle = "signIns.endAllAppsTitle"
+    case signInsEndAllKeysTitle = "signIns.endAllKeysTitle"
+    case signInsEndAllOthersTitle = "signIns.endAllOthersTitle"
+    case signInsEndAllBrowsersMessage = "signIns.endAllBrowsersMessage"
+    case signInsEndAllAppsMessage = "signIns.endAllAppsMessage"
+    case signInsEndAllAppsButOwnMessage = "signIns.endAllAppsButOwnMessage"
+    case signInsEndAllKeysMessage = "signIns.endAllKeysMessage"
+    case signInsEndAllKeysButOwnMessage = "signIns.endAllKeysButOwnMessage"
+    case signInsEndAllOthersMessage = "signIns.endAllOthersMessage"
+    case signInsEndAll = "signIns.endAll"
+    case signInsEndAllAndRevoke = "signIns.endAllAndRevoke"
+    case signInsThisApp = "signIns.thisApp"
+    case signInsRename = "signIns.rename"
+    case signInsEndBrowserMessage = "signIns.endBrowserMessage"
+    case signInsEndAppMessage = "signIns.endAppMessage"
+    case signInsEndKeyMessage = "signIns.endKeyMessage"
+    case signInsEndOtherMessage = "signIns.endOtherMessage"
+    case signInsEndAndRevoke = "signIns.endAndRevoke"
+    case signInsKeyMadeOne = "signIns.keyMadeOne"
+    case signInsCantTellOwn = "signIns.cantTellOwn"
+    case signInsEmpty = "signIns.empty"
+
+    // MARK: apps
+    case appsLead = "apps.lead"
+    case appsCaption = "apps.caption"
+    case appsKindApp = "apps.kindApp"
+    case appsKindWeb = "apps.kindWeb"
+    case appsKindCommandLine = "apps.kindCommandLine"
+    case appsNoOwnData = "apps.noOwnData"
+    case appsItemOne = "apps.itemOne"
+    case appsShowData = "apps.showData"
+    case appsGiveDataMenu = "apps.giveDataMenu"
+    case appsDeleteDataMenu = "apps.deleteDataMenu"
+    case appsDisconnectMenu = "apps.disconnectMenu"
+    case appsDisconnect = "apps.disconnect"
+    case appsDisconnectMessage = "apps.disconnectMessage"
+    case appsRevokeKeys = "apps.revokeKeys"
+    case appsRevokeKeysNone = "apps.revokeKeysNone"
+    case appsRevokeKeysOne = "apps.revokeKeysOne"
+    case appsDeleteOwnData = "apps.deleteOwnData"
+    case appsDeleteOwnDataOverCap = "apps.deleteOwnDataOverCap"
+    case appsDataNone = "apps.dataNone"
+    case appsDeleteDataMessage = "apps.deleteDataMessage"
+    case appsDeletePermanently = "apps.deletePermanently"
+    case appsGiveDataTitle = "apps.giveDataTitle"
+    case appsGiveDataData = "apps.giveDataData"
+    case appsGiveDataTo = "apps.giveDataTo"
+    case appsGiveData = "apps.giveData"
+    case appsNoOtherApps = "apps.noOtherApps"
+    case appsLessAccessTitle = "apps.lessAccessTitle"
+    case appsEmpty = "apps.empty"
+
+    // MARK: keys
+    case keysNewKey = "keys.newKey"
+    case keysNewKeyMessage = "keys.newKeyMessage"
+    case keysOwnerKeyNeedsManage = "keys.ownerKeyNeedsManage"
+    case keysLabel = "keys.label"
+    case keysSource = "keys.source"
+    case keysSourceDetail = "keys.sourceDetail"
+    case keysItems = "keys.items"
+    case keysItemTypes = "keys.itemTypes"
+    case keysItemTypesDetail = "keys.itemTypesDetail"
+    case keysAllTypes = "keys.allTypes"
+    case keysLinks = "keys.links"
+    case keysProfile = "keys.profile"
+    case keysOwnerTasks = "keys.ownerTasks"
+    case keysOwnerTasksDetail = "keys.ownerTasksDetail"
+    case keysTasksNone = "keys.tasksNone"
+    case keysTasksBackups = "keys.tasksBackups"
+    case keysTasksSettings = "keys.tasksSettings"
+    case keysTasksWebhooks = "keys.tasksWebhooks"
+    case keysTasksActivity = "keys.tasksActivity"
+    case keysTasksAll = "keys.tasksAll"
+    case keysTasksKeep = "keys.tasksKeep"
+    case keysTaskOne = "keys.taskOne"
+    case keysExpires = "keys.expires"
+    case keysIn30Days = "keys.in30Days"
+    case keysIn90Days = "keys.in90Days"
+    case keysIn1Year = "keys.in1Year"
+    case keysCreateKey = "keys.createKey"
+    case keysCreatedTitle = "keys.createdTitle"
+    case keysCreatedMessage = "keys.createdMessage"
+    case keysYou = "keys.you"
+    case keysChangeExpiryMenu = "keys.changeExpiryMenu"
+    case keysChangeExpiry = "keys.changeExpiry"
+    case keysLessAccessTitle = "keys.lessAccessTitle"
+    case keysRevokeMessage = "keys.revokeMessage"
+    case keysEmpty = "keys.empty"
 
     /// The words as a string.
     var string: String { String(localized: String.LocalizationValue(rawValue), bundle: .module) }
@@ -420,10 +586,10 @@ extension Words {
     /// The package's resource bundle, which holds the String Catalog.
     static var catalog: Bundle { .module }
 
-    private static let bundle = LocalizedStringResource.BundleDescription.atURL(Bundle.module.bundleURL)
+    static let bundle = LocalizedStringResource.BundleDescription.atURL(Bundle.module.bundleURL)
 
     /// The catalog keys of the words below.
-    static let formattedKeys: Set<String> = [
+    static let formattedKeys: Set<String> = accessFormattedKeys.union([
         "failure.notCuredBySignIn",
         "permission.notAllowedNeeds",
         "permission.notAllowedTo",
@@ -491,7 +657,7 @@ extension Words {
         "hosts.moveRevokes",
         "hosts.moveRevokesNoHost",
         "hosts.runsOnFor",
-    ]
+    ])
 
     static func failureNotCuredBySignIn(_ scope: String) -> String {
         String(

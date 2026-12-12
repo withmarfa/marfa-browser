@@ -125,6 +125,20 @@ public enum ColumnWidth {
     public static let date: CGFloat = 112
     /// How many a row holds.
     public static let count: CGFloat = 72
+    /// When a sign-in was last used, which can be a day and a time.
+    public static let lastUsed: CGFloat = 160
+    /// When a sign-in ends, which can carry a status dot.
+    public static let expires: CGFloat = 140
+    /// A short value in a table of Your Marfa: a day, a kind, who made a key.
+    public static let shortValue: CGFloat = 120
+    /// A short value that may be two words, such as Created By or a day and a time on a narrow table.
+    public static let narrowValue: CGFloat = 110
+    /// An access word in a table of Your Marfa, such as Read and Edit, or a key's source.
+    public static let access: CGFloat = 130
+    /// An app's own data: a count over its namespace.
+    public static let ownData: CGFloat = 150
+    /// What a key reaches, in a few words.
+    public static let reach: CGFloat = 230
 }
 
 /// The heights and widths the parts are built to.
@@ -167,6 +181,9 @@ public enum PartSize {
     public static let tagPickerRows: CGFloat = 240
     /// The least width an item's name has in a list row before any column but the time is shown.
     public static let nameMinimum: CGFloat = 320
+    /// The least width of a table's name column where the name is short and the table has many columns, as a table of
+    /// apps or keys has.
+    public static let shortNameMinimum: CGFloat = 200
     /// The list, folded to a column beside an open item.
     public static let foldedList: CGFloat = 320
     /// The list of Your Marfa's sections, at the left of a page of Your Marfa, at the base text size.
@@ -358,6 +375,14 @@ public enum PartSize {
     public static let swatch: CGFloat = 8
     /// The room a table keeps at its end for a row's own buttons, when it has any.
     public static let tableActions: CGFloat = 180
+    /// The room a table keeps at its end for two small buttons, such as Rename and End.
+    public static let tableTwoActions: CGFloat = 150
+    /// The room a table keeps at its end for its More button alone.
+    public static let tableMore: CGFloat = 52
+    /// A wider dialog, which holds a key's settings or its value.
+    public static let wideDialog: CGFloat = 520
+    /// The tallest a list in a dialog grows before it scrolls, such as an app's items or its scopes.
+    public static let dialogList: CGFloat = 320
     /// The dot of a row's status.
     public static let statusDot: CGFloat = 7
 }

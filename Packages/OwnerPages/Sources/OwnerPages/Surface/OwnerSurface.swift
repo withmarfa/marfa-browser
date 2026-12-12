@@ -182,16 +182,20 @@ public final class OwnerSurface {
         switch section {
         case .overview: AnyView(OverviewPage(surface: self))
         case .storage: AnyView(StoragePage(surface: self))
+        case .you: AnyView(YouPage(surface: self))
         case .types: AnyView(TypesPage(surface: self))
         case .tags: AnyView(TagsPage(surface: self))
         case .plugins: AnyView(PluginsSection(surface: self))
         case .hosts: AnyView(HostsPage(surface: self))
+        case .signIns: AnyView(SignInsPage(surface: self))
+        case .apps: AnyView(AppsPage(surface: self))
+        case .keys: AnyView(KeysPage(surface: self))
         default: OwnerPages.placeholder(for: section)
         }
     }
 
-    /// The counts the list of Your Marfa shows at the end of its rows: how many types, tags, plugins and hosts there are,
-    /// once read.
+    /// The counts the list of Your Marfa shows at the end of its rows: how many types, tags, plugins, hosts, sign-ins, apps
+    /// and keys there are, once read, for each the signed-in owner may see.
     ///
     /// A count stays while the rows it counts are held, so a refresh that is under way does not blank it. A count of tags
     /// is left off while the copy is still filling, because the Marfa may hold more of them yet.
@@ -200,6 +204,18 @@ public final class OwnerSurface {
         if models.types.load == .loaded || !models.types.rows.isEmpty { counts[.types] = models.types.rows.count }
         if models.tags.load == .loaded || !models.tags.tags.isEmpty, !models.tags.isPartial {
             counts[.tags] = models.tags.tags.count
+        }
+        let account = models.account
+        if account.canManageSignIns, account.signInsFailure == nil,
+            account.load == .loaded || !account.signIns.isEmpty
+        {
+            counts[.signIns] = account.signIns.count
+        }
+        if models.apps.canManage, models.apps.load == .loaded || !models.apps.grants.isEmpty {
+            counts[.apps] = models.apps.grants.count
+        }
+        if models.keys.canRevoke, models.keys.load == .loaded || !models.keys.keys.isEmpty {
+            counts[.keys] = models.keys.keys.count
         }
         if models.plugins.load == .loaded || !models.plugins.installed.isEmpty {
             counts[.plugins] = models.plugins.installed.count
@@ -210,12 +226,16 @@ public final class OwnerSurface {
         return counts
     }
 
-    /// Reads what the section list counts, so the counts show before a page opens: the types and tags once the copy is
-    /// connected, and the installed plugins and the hosts, which the Marfa answers for itself.
+    /// Reads what the section list counts, so the counts show before a page opens: the sign-in, apps and keys where the
+    /// owner may see them, the types and tags once the copy is connected, and the installed plugins and the hosts, which
+    /// the Marfa answers for itself.
     ///
     /// The plugins and hosts are read again after a read that failed, so counts missed while offline show once the copy
     /// connects.
     func readSectionCounts() async {
+        await models.account.reload()
+        await models.apps.reload()
+        await models.keys.reload()
         if sync.state == .connected {
             await models.types.reload()
             await models.tags.reload()

@@ -39,6 +39,17 @@ struct KeyReach: Hashable, Sendable {
         [types, extensions, edges, metadata, profile].allSatisfy { family in family.values.allSatisfy { $0 == .none } }
     }
 
+    /// The reach as the Marfa takes it: only an item type is named with no access, and every other family leaves out
+    /// what it does not reach.
+    var asSent: KeyReach {
+        var sent = self
+        sent.extensions = extensions.filter { $0.value != .none }
+        sent.edges = edges.filter { $0.value != .none }
+        sent.metadata = metadata.filter { $0.value != .none }
+        sent.profile = profile.filter { $0.value != .none }
+        return sent
+    }
+
     /// Takes `current` for each family left as `base`, and keeps each family changed since.
     func rebased(from base: KeyReach, onto current: KeyReach) -> KeyReach {
         var rebased = self
@@ -95,6 +106,11 @@ final class KeysModel: OwnerDraftHolding {
     private(set) var keys: [APIKey] = []
     /// Why the last change was not made.
     private(set) var problem: OwnerFailure?
+    /// The key the last refusal was about, so the page says why under its row; `nil` for the New Key sheet.
+    private(set) var problemRow: String?
+    /// The key this app reaches the Marfa with, where it signs in with a key; `nil` for an app's sign-in, and while it
+    /// cannot be read.
+    private(set) var ownKey: APIKey?
     var draft = NewKeyDraft()
 
     private let context: OwnerContext
@@ -114,6 +130,29 @@ final class KeysModel: OwnerDraftHolding {
         context.allowance(of: .keysMint).isAllowed || context.allowance(of: .keysManage).isAllowed
     }
     var canRevoke: Bool { listAllowance.isAllowed }
+
+    /// Whether `key` is the one this app reaches the Marfa with.
+    func isOwn(_ key: APIKey) -> Bool { context.clientID == nil && key.id == ownKey?.id }
+
+    /// Whether `key` can be revoked or given less access without ending this app's own key.
+    ///
+    /// While the app signs in with a key it cannot read, it changes none.
+    func canChange(_ key: APIKey) -> Bool {
+        canRevoke && (context.clientID != nil || (ownKey != nil && !isOwn(key)))
+    }
+
+    /// Whether the Marfa refuses this sign-in a key that is the owner's: an app's sign-in, or a key an app made, that is
+    /// known not to hold `keys.manage`.
+    var ownerKeyRefused: Bool {
+        guard !context.allowance(of: .keysManage).isAllowed else { return false }
+        return context.clientID != nil || ownKey?.oauthClientID != nil
+    }
+
+    /// The permission a write control on this page is held to: `keys.manage` where the sign-in holds it, else
+    /// `keys.mint`, which makes keys and changes the ones within the app's own access.
+    var writeNeeds: InstancePermission {
+        context.allowance(of: .keysManage).isAllowed ? .keysManage : .keysMint
+    }
 
     /// The permissions a new key can be given: only what the owner's own sign-in holds, since a key never holds more.
     var grantablePermissions: [KeyPermission] {
@@ -136,13 +175,63 @@ final class KeysModel: OwnerDraftHolding {
             load = .loaded
         case .failure(let failure):
             load = .failed(failure)
+            return
+        }
+        guard context.clientID == nil else {
+            ownKey = nil
+            return
+        }
+        if case .success(let key) = await context.call({ server throws(MarfaError) in try await server.currentKey() }) {
+            ownKey = key
         }
     }
 
     // MARK: Making a key
 
     /// Whether the owner has chosen anything for a key that is not made yet.
-    var hasUnsavedDraft: Bool { !draft.isEmpty }
+    var hasUnsavedDraft: Bool { !draft.isEmpty || !choices.isEmpty }
+
+    /// What the owner chose in the New Key sheet.
+    var choices = NewKeyChoices()
+
+    /// Whether the sheet's choices make a key: a label, and something for the key to reach or do.
+    var canCreate: Bool {
+        guard canMake, !choices.trimmedLabel.isEmpty, !choices.source.isEmpty else { return false }
+        let draft = choices.draft(now: .now, grantable: grantablePermissions)
+        return !(draft.permissions.isEmpty && draft.reach.reachesNothing)
+    }
+
+    /// Creates the key the sheet's choices describe, and answers its value for the sheet to show once.
+    ///
+    /// The value is not kept here. A refusal keeps the choices as they were and says why.
+    func create(now: Date = .now) async -> ShownKeyValue? {
+        guard canCreate else { return nil }
+        let sent = choices
+        draft = sent.draft(now: now, grantable: grantablePermissions)
+        let shown = await make()
+        draft = NewKeyDraft()
+        // What the owner changed while the key was being made stays.
+        if shown != nil, choices == sent { choices = NewKeyChoices() }
+        return shown
+    }
+
+    /// Lets the sheet's choices go.
+    func discardChoices() {
+        choices = NewKeyChoices()
+        problem = nil
+    }
+
+    /// Who made the key: the owner, or the app named by `clientName`.
+    func maker(of key: APIKey, clientName: (String) -> String?) -> String? {
+        key.oauthClientID.map { clientName($0) ?? $0 }
+    }
+
+    /// Gives a key a new expiry, or none.
+    ///
+    /// Changing it needs `keys.manage` where it lengthens the key's life.
+    func setExpiry(of key: APIKey, to date: Date?) async {
+        await change(key, APIKeyChanges(expiresAt: date.map { .set($0) } ?? .clear))
+    }
 
     func registerDrafts() { slot.register("New key", holder: self, in: context) }
 
@@ -166,21 +255,25 @@ final class KeysModel: OwnerDraftHolding {
     /// Makes the key with exactly the permissions and reach the owner chose, and answers its value for the caller to show
     /// once.
     ///
+    /// The key is the owner's, not this app's, so disconnecting the app or giving it less access leaves the key working.
+    ///
     /// The value is not kept here. On a refusal the draft stays as typed and it answers `nil`.
     @discardableResult
     func make() async -> ShownKeyValue? {
         guard canSubmitDraft else { return nil }
         problem = nil
+        problemRow = nil
         let draft = draft
         let instance = context.instanceID
+        let reach = draft.reach.asSent
         // Every family is named, so the key holds what the owner chose and nothing the maker holds besides.
         let new = NewAPIKey(
             label: draft.label.trimmingCharacters(in: .whitespaces),
             source: draft.source.trimmingCharacters(in: .whitespaces),
             permissions: draft.permissions.sorted { $0.rawValue < $1.rawValue }, defaultTier: draft.tier,
-            typePermissions: draft.reach.types, extensionPermissions: draft.reach.extensions,
-            edgePermissions: draft.reach.edges, metadataPermissions: draft.reach.metadata,
-            profilePermissions: draft.reach.profile, expiresAt: draft.expiresAt)
+            typePermissions: reach.types, extensionPermissions: reach.extensions, edgePermissions: reach.edges,
+            metadataPermissions: reach.metadata, profilePermissions: reach.profile, expiresAt: draft.expiresAt,
+            ownerKey: true)
         switch await context.call({ server throws(MarfaError) in try await server.createKey(new, expecting: instance) })
         {
         case .success(let created):
@@ -199,16 +292,23 @@ final class KeysModel: OwnerDraftHolding {
 
     /// Takes permissions or reach away from a key, never adds any.
     ///
-    /// `permissions` and `reach` are what the key keeps; a family left `nil` stays as it is. Start `reach` from
-    /// ``KeyReach/init(_:)`` so each entry the key denies is carried forward, which the Marfa needs to count the change as
-    /// a narrowing. A change that would widen the key is refused and leaves it as it was.
+    /// `permissions` and `reach` are what the key keeps; a family left `nil`, or as the key holds it, is not sent and
+    /// stays as it is. Start `reach` from ``KeyReach/init(_:)`` so each entry the key denies is carried forward, which the
+    /// Marfa needs to count the change as a narrowing. A change that would widen the key is refused and leaves it as it
+    /// was. This app's own key is not changed.
     func narrow(_ key: APIKey, permissions: [KeyPermission]? = nil, reach: KeyReach? = nil) async {
+        guard canChange(key) else { return }
+        let held = KeyReach(key).asSent
+        let reach = reach?.asSent
+        func changed(_ family: KeyPath<KeyReach, [String: AccessLevel]>) -> [String: AccessLevel]? {
+            reach.flatMap { $0[keyPath: family] == held[keyPath: family] ? nil : $0[keyPath: family] }
+        }
         await change(
             key,
             APIKeyChanges(
-                permissions: permissions, typePermissions: reach?.types, extensionPermissions: reach?.extensions,
-                edgePermissions: reach?.edges, metadataPermissions: reach?.metadata, profilePermissions: reach?.profile,
-                narrowOnly: true),
+                permissions: permissions, typePermissions: changed(\.types),
+                extensionPermissions: changed(\.extensions), edgePermissions: changed(\.edges),
+                metadataPermissions: changed(\.metadata), profilePermissions: changed(\.profile), narrowOnly: true),
             narrowing: true)
     }
 
@@ -219,6 +319,7 @@ final class KeysModel: OwnerDraftHolding {
     private func change(_ key: APIKey, _ changes: APIKeyChanges, narrowing: Bool = false) async {
         guard canRevoke else { return }
         problem = nil
+        problemRow = key.id
         let instance = context.instanceID
         switch await context.call({ server throws(MarfaError) in
             try await server.update(key: key.id, changes, expecting: instance)
@@ -247,9 +348,11 @@ final class KeysModel: OwnerDraftHolding {
         }
     }
 
+    /// Revokes a key, never this app's own.
     func revoke(_ key: APIKey) async {
-        guard canRevoke else { return }
+        guard canChange(key) else { return }
         problem = nil
+        problemRow = key.id
         let instance = context.instanceID
         switch await context.call({ server throws(MarfaError) in
             try await server.revoke(key: key.id, expecting: instance)

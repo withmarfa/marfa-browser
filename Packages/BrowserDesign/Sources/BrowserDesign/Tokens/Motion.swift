@@ -22,6 +22,9 @@ public enum Motion {
     /// How long a part used all day, such as the palette or Quick Add, takes to fade in or out, with no movement.
     public static let fadeDuration: TimeInterval = 0.12
 
+    /// How long a button shows that it worked, such as Copy showing Copied, before it shows its own words again.
+    public static let confirmationHold: Duration = .seconds(2)
+
     /// The fade of a part used all day, or none with Reduce Motion on, so it comes and goes at once.
     public static func fade(reduceMotion: Bool) -> Animation? {
         reduceMotion ? nil : .easeOut(duration: fadeDuration)

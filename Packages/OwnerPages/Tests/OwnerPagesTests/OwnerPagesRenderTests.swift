@@ -3,6 +3,7 @@ import BrowserCore
 import BrowserDesign
 import Foundation
 import Marfa
+import MarfaAPI
 import MarfaTypes
 import Observation
 import SwiftUI
@@ -58,6 +59,62 @@ private let renderOrphans =
     "{\"data\":[{\"hash\":\"ab12cd\",\"mime_type\":\"image/jpeg\",\"size_bytes\":2048000,"
     + "\"reported_at\":\"2026-12-11T20:00:00Z\"}]}"
 
+private let renderProfile = #"{"name":"Ada Lovelace","username":"ada","email":"ada@example.com","avatar":null}"#
+
+private let renderPasskeys =
+    #"{"data":[{"id":"p-1","name":"MacBook Pro Touch ID","created_at":"2026-10-03T10:00:00Z","last_used_at":"2026-12-11T09:12:00Z"},"#
+    + #"{"id":"p-2","name":null,"created_at":"2026-11-20T10:00:00Z","last_used_at":null}]}"#
+
+private func renderSignIn(_ id: String, _ kind: String, _ name: String, mintedBy: String? = nil) -> String {
+    let minted = mintedBy.map { "\"\($0)\"" } ?? "null"
+    return "{\"id\":\"\(id)\",\"kind\":\"\(kind)\",\"name\":\"\(name)\",\"created_at\":\"2026-11-02T10:00:00Z\","
+        + "\"last_used_at\":\"2026-12-11T21:31:00Z\",\"expires_at\":\"2027-03-02T10:00:00Z\",\"minted_by\":\(minted)}"
+}
+
+private let renderSignIns =
+    "{\"data\":["
+    + [
+        renderSignIn("b-1", "browser", "Safari on MacBook Pro"), renderSignIn("b-2", "browser", "Firefox on Linux"),
+        renderSignIn("g-1", "app", "Claude"), renderSignIn("k-own", "key", "Marfa Browser"),
+        renderSignIn("k-2", "key", "Backup script", mintedBy: "g-1"),
+    ].joined(separator: ",") + "]}"
+
+private func renderKey(_ id: String, _ label: String, client: String?, types: String, held: String) -> String {
+    let client = client.map { "\"\($0)\"" } ?? "null"
+    return "{\"id\":\"\(id)\",\"label\":\"\(label)\",\"source\":\"\(id)\",\"sources\":[\"\(id)\"],"
+        + "\"permissions\":[\(held)],\"oauth_client_id\":\(client),\"default_tier\":\"library\","
+        + "\"type_permissions\":\(types),\"extension_permissions\":{},\"edge_permissions\":{\"*\":\"read\"},"
+        + "\"metadata_permissions\":\(types),\"profile_permissions\":{},\"enforcement_override\":null,"
+        + "\"created_at\":\"2026-11-02T10:00:00Z\",\"expires_at\":\"2027-02-01T10:00:00Z\","
+        + "\"last_used_at\":\"2026-12-11T09:12:00Z\"}"
+}
+
+private let renderOwnKey = renderKey(
+    "k-own", "Marfa Browser", client: nil, types: "{\"*\":\"write\"}", held: "\"instance.read\",\"keys.manage\"")
+
+private let renderKeys =
+    "{\"data\":["
+    + [
+        renderOwnKey,
+        renderKey(
+            "k-2", "Backup script", client: "client-9", types: "{\"user.note\":\"read\"}",
+            held: "\"backups.manage\""),
+        renderKey(
+            "k-3", "Reading list", client: nil, types: "{\"user.bookmark\":\"read\",\"user.note\":\"read\"}", held: ""),
+    ].joined(separator: ",") + "]}"
+
+private let renderGrants =
+    #"{"data":[{"id":"g-1","kind":"app","client_id":"client-9","client_name":"Claude","origins":[],"#
+    + #""scopes":["items:read","items:write","settings:read"],"vendors":["app.claude"],"status":"active","#
+    + #""granted_at":"2026-11-02T10:00:00Z","last_used_at":"2026-12-11T21:31:00Z"},"#
+    + #"{"id":"g-2","kind":"cli","client_id":"marfa-cli","client_name":"Marfa command line","origins":[],"#
+    + #""scopes":["items:read"],"vendors":[],"status":"active","#
+    + #""granted_at":"2026-10-01T10:00:00Z","last_used_at":null}]}"#
+
+private let renderAppData =
+    #"{"vendor":"app.claude","client_id":"client-9","types":[{"type":"app.claude.memory","active":6,"archived":0,"trashed":0}],"#
+    + #""data":[],"next_cursor":null}"#
+
 /// Draws the Your Marfa pages with a made-up Marfa to pictures, with no window on the screen, so a page can be put beside
 /// its design from the command line.
 ///
@@ -65,8 +122,8 @@ private let renderOrphans =
 ///
 ///     OWNER_PAGES_RENDER_DIR=/tmp/owner swift test --disable-keychain --filter OwnerPagesRenderTests
 ///
-/// The Overview and Storage draw with what the Marfa answers, from a script. Less access and offline draw the same pages
-/// with a sign-in that holds less, and with a Marfa that does not answer.
+/// Each page draws with what the Marfa answers, from a script. Less access and offline draw the Overview and Storage
+/// with a sign-in that holds less, and with a Marfa that does not answer. A sheet draws on its own, not over its page.
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["OWNER_PAGES_RENDER_DIR"] != nil))
 @MainActor struct OwnerPagesRenderTests {
     private static let size = NSSize(width: 1000, height: 1400)
@@ -205,6 +262,50 @@ private let renderOrphans =
             ])),
     ]
 
+    @Test(arguments: [ColorScheme.light, .dark])
+    func drawsYouSignInsAppsKeysAndTheirSheets(colorScheme: ColorScheme) async throws {
+        let folder = URL(
+            fileURLWithPath: try #require(ProcessInfo.processInfo.environment["OWNER_PAGES_RENDER_DIR"]))
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let name = colorScheme == .dark ? "dark" : "light"
+        let answering = try await ScriptedMarfa.start { request in
+            switch request.path {
+            case "/profile": .ok(renderProfile)
+            case "/owner/passkeys": .ok(renderPasskeys)
+            case "/owner/sign-ins": .ok(renderSignIns)
+            case "/keys/current": .ok(renderOwnKey)
+            case "/keys": .ok(renderKeys)
+            case "/grants": .ok(renderGrants)
+            case "/app-vendors/app.claude/data": .ok(renderAppData)
+            default: .refusal(404, "not_found")
+            }
+        }
+        defer { answering.stop() }
+
+        let live = try surface(answering, held: Set(InstancePermission.allCases), state: .connected)
+        await live.readSectionCounts()
+        #expect(live.sectionCounts == [.signIns: 5, .apps: 2, .keys: 3])
+
+        try draw(live.pane(for: .you), "Y5-You", folder, name, colorScheme)
+        try draw(live.pane(for: .signIns), "Y6-Sign-Ins", folder, name, colorScheme)
+        try draw(live.pane(for: .apps), "Y7-Apps", folder, name, colorScheme)
+        try draw(live.pane(for: .keys), "K20-Keys", folder, name, colorScheme)
+
+        let keys = live.models.keys
+        try draw(AnyView(NewKeySheet(keys: keys, types: [])), "K20-New-Key", folder, name, colorScheme, Self.sheet)
+        let shown = ShownKeyValue(keyID: "k-9", value: "mk_example_0000000000000000000000000000000000000000")
+        try draw(
+            AnyView(ShownKeySheet(shown: shown, done: {})), "K20-New-Key-Created", folder, name, colorScheme,
+            Self.sheet)
+        let apps = live.models.apps
+        let claude = try #require(apps.grants.first { $0.clientName == "Claude" })
+        try draw(
+            AnyView(DisconnectSheet(apps: apps, account: live.models.account, grant: claude)), "Y7-Disconnect", folder,
+            name, colorScheme, Self.sheet)
+    }
+
+    private static let sheet = NSSize(width: 700, height: 900)
+
     private func surface(
         _ scripted: ScriptedMarfa, held: Set<InstancePermission>, state: OwnerConnection,
         types: [ItemType] = [], counts: [String: Int] = [:], tags: [TagUse] = []
@@ -217,11 +318,12 @@ private let renderOrphans =
             signInAgain: { _ in })
     }
 
-    private func draw(_ view: AnyView, _ page: String, _ folder: URL, _ name: String, _ colorScheme: ColorScheme)
-        throws
-    {
+    private func draw(
+        _ view: AnyView, _ page: String, _ folder: URL, _ name: String, _ colorScheme: ColorScheme,
+        _ size: NSSize = size
+    ) throws {
         try OffscreenRender.writeAtEachTextSize(
-            to: folder.appending(path: "\(page)-\(name).png"), in: colorScheme, size: Self.size
+            to: folder.appending(path: "\(page)-\(name).png"), in: colorScheme, size: size
         ) { view.interfaceTextSize($0).background(DesignColor.sheet) }
     }
 
