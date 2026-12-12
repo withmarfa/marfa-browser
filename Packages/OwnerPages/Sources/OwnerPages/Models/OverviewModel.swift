@@ -41,9 +41,6 @@ final class OverviewModel {
     private(set) var attention: [AttentionItem] = []
     /// Why one part of the page could not be read, so the rest of the page still shows.
     private(set) var failures: [OverviewRead: OwnerFailure] = [:]
-    /// One line about how this Mac follows the Marfa, which the app sets from the data layer.
-    var syncLine: String?
-
     private let context: OwnerContext
     private let dismissals: any AttentionDismissals
     private var dismissedIDs: Set<String>
