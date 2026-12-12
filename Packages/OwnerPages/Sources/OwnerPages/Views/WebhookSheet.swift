@@ -35,7 +35,8 @@ struct WebhookSheet: View {
             Text(Words.webhookEvents.string)
                 .textStyle(.subheadline)
                 .foregroundStyle(DesignColor.textSecondary)
-            LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading)]) {
+            LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading)])
+            {
                 ForEach(WebhooksModel.events, id: \.rawValue) { event in
                     Toggle(isOn: chosen(event)) {
                         Text(verbatim: event.rawValue)

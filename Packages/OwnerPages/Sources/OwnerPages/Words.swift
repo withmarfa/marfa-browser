@@ -1343,14 +1343,14 @@ extension Words {
                 "hosts.runsOnFor", defaultValue: "Runs On for \(connector)", bundle: bundle))
     }
 
-    /// "Delete the webhook to hooks.example.com?"
+    /// "Delete the webhook to hooks.example.com?", where `host` is the address's host.
     static func webhookDeleteTitle(_ host: String) -> String {
         String(
             localized: LocalizedStringResource(
                 "webhooks.deleteTitle", defaultValue: "Delete the webhook to \(host)?", bundle: bundle))
     }
 
-    /// "Registered by Claude Code."
+    /// "Registered by Claude Code.", for a webhook another app or a key registered.
     static func webhookRegisteredBy(_ name: String) -> String {
         String(
             localized: LocalizedStringResource(
@@ -1362,7 +1362,7 @@ extension Words {
         String(localized: LocalizedStringResource("webhooks.typeOnly", defaultValue: "\(type) only.", bundle: bundle))
     }
 
-    /// "Deliveries to hooks.example.com"
+    /// "Deliveries to hooks.example.com", where `host` is the address's host.
     static func deliveriesTitle(_ host: String) -> String {
         String(
             localized: LocalizedStringResource(
@@ -1376,14 +1376,14 @@ extension Words {
                 "backups.restoreTitle", defaultValue: "Restore the backup from \(when)?", bundle: bundle))
     }
 
-    /// "Restore Marfa 2026-12-12.tar?"
+    /// "Restore Marfa 2026-12-12.tar?", where `name` is the archive's file name.
     static func archiveRestoreTitle(_ name: String) -> String {
         String(
             localized: LocalizedStringResource(
                 "backups.restoreArchiveTitleNamed", defaultValue: "Restore \(name)?", bundle: bundle))
     }
 
-    /// "Saved 212 MB to Marfa 2026-12-12.tar."
+    /// "Saved 212 MB to Marfa 2026-12-12.tar.", after an archive is exported.
     static func archiveExported(_ size: String, _ name: String) -> String {
         String(
             localized: LocalizedStringResource(
@@ -1397,10 +1397,11 @@ extension Words {
                 "backups.every", defaultValue: "Every \(interval), when anything changed", bundle: bundle))
     }
 
-    /// "Took a backup of 212 MB."
+    /// "Took a backup of 212 MB.", after Back Up Now.
     static func tookBackup(_ size: String) -> String {
         String(
-            localized: LocalizedStringResource("backups.tookBackup", defaultValue: "Took a backup of \(size).", bundle: bundle))
+            localized: LocalizedStringResource(
+                "backups.tookBackup", defaultValue: "Took a backup of \(size).", bundle: bundle))
     }
 
     /// What a permission lets the app do, to finish "You haven’t allowed ...".

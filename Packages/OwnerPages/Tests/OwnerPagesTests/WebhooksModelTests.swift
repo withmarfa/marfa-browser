@@ -590,10 +590,11 @@ struct WebhookActsTests {
 
         let outcomes = webhooks.deliveries.map(DeliveryOutcome.init)
         #expect(outcomes.map(\.mark) == [nil, .needsYou, .working, nil])
-        #expect(outcomes.map(\.words) == [
-            Words.deliverySucceeded.string, Words.deliveryFailed.string, Words.deliveryTryingAgain.string,
-            Words.deliveryNotSent.string,
-        ])
+        #expect(
+            outcomes.map(\.words) == [
+                Words.deliverySucceeded.string, Words.deliveryFailed.string, Words.deliveryTryingAgain.string,
+                Words.deliveryNotSent.string,
+            ])
     }
 
     @Test func withoutThePermissionNoWriteIsSentAndEachControlSaysWhy() async throws {

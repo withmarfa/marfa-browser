@@ -23,7 +23,8 @@ struct WebhooksPage: View {
     var body: some View {
         let webhooks = surface.models.webhooks
         OwnerPageView(
-            surface: surface, page: .webhooks, width: .yourMarfaWide, hasContent: webhooks.load == .loaded || !webhooks.webhooks.isEmpty,
+            surface: surface, page: .webhooks, width: .yourMarfaWide,
+            hasContent: webhooks.load == .loaded || !webhooks.webhooks.isEmpty,
             load: webhooks.load, reload: { await webhooks.reload() }
         ) {
             head
@@ -205,62 +206,62 @@ private struct WebhookDeliveries: View {
             Text(verbatim: Words.deliveriesTitle(WebhooksPage.host(of: webhook))),
             caption: Text(Words.deliveriesCaption.string),
             action: Text(Words.deliveriesHide.string), onAction: { webhooks.hideDeliveries() },
-            grouped: false
-        ) {
-            if webhooks.deliveries.isEmpty {
-                SurfaceGroup {
-                    SurfaceRow(Text(Words.deliveriesEmpty.string))
-                }
-            } else {
-                OwnerTable(
-                    nameTitle: Text(Words.deliveriesWhen.string),
-                    columns: [
-                        OwnerColumn(Text(Words.deliveriesEvent.string), width: 170, priority: 3),
-                        OwnerColumn(Text(Words.deliveriesOutcome.string), width: 140, priority: 4),
-                        OwnerColumn(
-                            Text(Words.deliveriesAnswer.string), width: 70, priority: 1, kind: .numeric,
-                            alignsTrailing: true),
-                        OwnerColumn(
-                            Text(Words.deliveriesTries.string), width: 60, priority: 2, kind: .numeric,
-                            alignsTrailing: true),
-                    ],
-                    rows: webhooks.deliveries, selection: $selection, actionsWidth: PartSize.tableActions,
-                    title: { Text(verbatim: Words.moment($0.createdAt)) },
-                    cell: { delivery, index in
-                        switch index {
-                        case 0: Text(verbatim: delivery.event.rawValue)
-                        case 1: outcome(delivery)
-                        case 2: Text(verbatim: delivery.statusCode.map { "\($0)" } ?? "")
-                        default: Text(verbatim: "\(delivery.attempt)")
-                        }
-                    },
-                    actions: { delivery in
-                        if delivery.status == .failed, webhooks.isOwn(webhook) {
-                            CommandButton(.standard, isSmall: true) {
-                                refused = nil
-                                Task {
-                                    await webhooks.redeliver(delivery, of: webhook)
-                                    refused = webhooks.problem?.message
-                                }
-                            } label: {
-                                Text(Words.deliveriesRedeliver.string)
+            grouped: false,
+            content: {
+                if webhooks.deliveries.isEmpty {
+                    SurfaceGroup {
+                        SurfaceRow(Text(Words.deliveriesEmpty.string))
+                    }
+                } else {
+                    OwnerTable(
+                        nameTitle: Text(Words.deliveriesWhen.string),
+                        columns: [
+                            OwnerColumn(Text(Words.deliveriesEvent.string), width: 170, priority: 3),
+                            OwnerColumn(Text(Words.deliveriesOutcome.string), width: 140, priority: 4),
+                            OwnerColumn(
+                                Text(Words.deliveriesAnswer.string), width: 70, priority: 1, kind: .numeric,
+                                alignsTrailing: true),
+                            OwnerColumn(
+                                Text(Words.deliveriesTries.string), width: 60, priority: 2, kind: .numeric,
+                                alignsTrailing: true),
+                        ],
+                        rows: webhooks.deliveries, selection: $selection, actionsWidth: PartSize.tableActions,
+                        title: { Text(verbatim: Words.moment($0.createdAt)) },
+                        cell: { delivery, index in
+                            switch index {
+                            case 0: Text(verbatim: delivery.event.rawValue)
+                            case 1: outcome(delivery)
+                            case 2: Text(verbatim: delivery.statusCode.map { "\($0)" } ?? "")
+                            default: Text(verbatim: "\(delivery.attempt)")
                             }
-                            .ownerWriteControl(needs: .webhooksManage)
+                        },
+                        actions: { delivery in
+                            if delivery.status == .failed, webhooks.isOwn(webhook) {
+                                CommandButton(.standard, isSmall: true) {
+                                    refused = nil
+                                    Task {
+                                        await webhooks.redeliver(delivery, of: webhook)
+                                        refused = webhooks.problem?.message
+                                    }
+                                } label: {
+                                    Text(Words.deliveriesRedeliver.string)
+                                }
+                                .ownerWriteControl(needs: .webhooksManage)
+                            }
+                        })
+                    if let refused {
+                        RowDetail(Text(verbatim: refused), tone: .needsYou)
+                            .padding(.horizontal, Spacing.textEdge)
+                    }
+                    if webhooks.deliveriesNext != nil {
+                        CommandButton(.plain) {
+                            Task { await webhooks.loadMoreDeliveries(of: webhook) }
+                        } label: {
+                            Text(Words.deliveriesShowMore.string)
                         }
-                    })
-                if let refused {
-                    RowDetail(Text(verbatim: refused), tone: .needsYou)
-                        .padding(.horizontal, Spacing.textEdge)
-                }
-                if webhooks.deliveriesNext != nil {
-                    CommandButton(.plain) {
-                        Task { await webhooks.loadMoreDeliveries(of: webhook) }
-                    } label: {
-                        Text(Words.deliveriesShowMore.string)
                     }
                 }
-            }
-        }
+            })
     }
 
     private func outcome(_ delivery: WebhookDelivery) -> RowStatus {

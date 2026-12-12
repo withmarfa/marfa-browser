@@ -19,7 +19,8 @@ struct BackupsPage: View {
     var body: some View {
         let backups = surface.models.backups
         OwnerPageView(
-            surface: surface, page: .backups, width: .yourMarfa, hasContent: backups.load == .loaded || !backups.backups.isEmpty,
+            surface: surface, page: .backups, width: .yourMarfa,
+            hasContent: backups.load == .loaded || !backups.backups.isEmpty,
             load: backups.load, reload: reload
         ) {
             head
