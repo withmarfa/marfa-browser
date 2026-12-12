@@ -85,8 +85,12 @@ struct PaletteCommandsTests {
     }
 
     @Test func aSectionOfYourMarfaThatAnotherPackageAddsCanBeReachedByName() throws {
-        let thisMac = YourMarfaSection(rawValue: "this-mac")
-        let rig = try Rig(panes: PaneProviders(yourMarfaPlaces: [YourMarfaPlace(thisMac, title: "This Mac")]))
+        let thisMac = YourMarfaSection.thisMac
+        let rig = try Rig(
+            panes: PaneProviders(yourMarfaPlaces: [
+                YourMarfaPlace(
+                    thisMac, title: "This Mac", group: .howItRuns, symbol: "desktopcomputer")
+            ]))
         rig.model.openPalette(.commands)
         rig.model.paletteHost.palette.type("this mac")
         #expect(rig.model.paletteHost.entries.first == .place(.yourMarfa(thisMac), title: "This Mac"))
@@ -100,8 +104,12 @@ struct PaletteCommandsTests {
         none.model.paletteHost.palette.type("your marfa")
         #expect(none.model.paletteHost.entries.isEmpty)
 
-        let thisMac = YourMarfaSection(rawValue: "this-mac")
-        let built = try Rig(panes: PaneProviders(yourMarfaPlaces: [YourMarfaPlace(thisMac, title: "This Mac")]))
+        let thisMac = YourMarfaSection.thisMac
+        let built = try Rig(
+            panes: PaneProviders(yourMarfaPlaces: [
+                YourMarfaPlace(
+                    thisMac, title: "This Mac", group: .howItRuns, symbol: "desktopcomputer")
+            ]))
         built.model.openPalette(.commands)
         let places = built.model.paletteHost.sections.first { $0.id == "go" }?.entries ?? []
         #expect(places.contains(.place(.yourMarfa(thisMac), title: "This Mac")))
@@ -114,8 +122,10 @@ struct PaletteCommandsTests {
         none.model.goToYourMarfa()
         #expect(none.model.place == .allItems)
 
-        let thisMac = YourMarfaSection(rawValue: "this-mac")
-        let places = [YourMarfaPlace(thisMac, title: "This Mac")]
+        let thisMac = YourMarfaSection.thisMac
+        let place = YourMarfaPlace(
+            thisMac, title: "This Mac", group: .howItRuns, symbol: "desktopcomputer")
+        let places = [place]
         let built = try Rig(place: .allItems, panes: PaneProviders(yourMarfaPlaces: places))
         built.model.goToYourMarfa()
         #expect(built.model.place == .yourMarfa(thisMac))

@@ -10,7 +10,10 @@ final class FileStoresModel {
     private(set) var stores: BlobStores?
     private(set) var orphans: [BlobOrphan] = []
     private(set) var usage: StorageUsage?
-    private(set) var problem: OwnerFailure?
+    /// Why the unused files could not be read, which the Unused Files section says.
+    private(set) var orphansProblem: OwnerFailure?
+    /// Why the usage could not be read, which the Usage section says.
+    private(set) var usageProblem: OwnerFailure?
 
     private let context: OwnerContext
 
@@ -23,7 +26,8 @@ final class FileStoresModel {
     var canManage: Bool { allowance.isAllowed }
 
     func reload() async {
-        problem = nil
+        orphansProblem = nil
+        usageProblem = nil
         guard canManage else { return }
         if stores == nil { load = .loading }
         switch await context.call({ server throws(MarfaError) in try await server.blobStores() }) {
@@ -33,14 +37,13 @@ final class FileStoresModel {
         case .failure(let failure):
             load = .failed(failure)
         }
-        if case .success(let read) = await context.call({ server throws(MarfaError) in
-            try await server.blobOrphans()
-        }) {
-            orphans = read
+        switch await context.call({ server throws(MarfaError) in try await server.blobOrphans() }) {
+        case .success(let read): orphans = read
+        case .failure(let failure): orphansProblem = failure
         }
         switch await context.call({ server throws(MarfaError) in try await server.storageUsage() }) {
         case .success(let read): usage = read
-        case .failure(let failure): problem = failure
+        case .failure(let failure): usageProblem = failure
         }
     }
 }

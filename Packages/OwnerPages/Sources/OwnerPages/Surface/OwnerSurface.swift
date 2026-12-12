@@ -1,0 +1,172 @@
+import AuthenticationServices
+import BrowserCore
+import Foundation
+import Marfa
+import MarfaAPI
+import MarfaTypes
+import Observation
+import SwiftUI
+
+/// What the app shows of its sync with the owner's Marfa, which the Overview's Sync part reads and changes.
+@MainActor
+public protocol OwnerSync: AnyObject, Observable {
+    /// Where the connection to the Marfa stands.
+    var state: OwnerConnection { get }
+    /// When the copy last caught up with the Marfa, or `nil` when it never has.
+    var lastCaughtUp: Date? { get }
+    /// How many changes have not been sent yet.
+    var unsentCount: Int { get }
+    /// Sends what is waiting, then asks the Marfa for what changed.
+    func catchUpNow() async
+}
+
+/// What the sign-in holds, as the connection reads it: `nil` where the sign-in does not say.
+struct LentGrants: OwnerGrants, Hashable {
+    let held: Set<InstancePermission>?
+    let scopes: Set<String>?
+
+    func grants(_ permission: InstancePermission) -> Bool? { held.map { $0.contains(permission) } }
+    func holds(scope: String) -> Bool? { scopes.map { $0.contains(scope) } }
+}
+
+/// The item types of the copy, read from it each time they are asked for.
+struct CopyTypes: OwnerTypeSource {
+    let read: @Sendable () async throws -> [ItemType]
+
+    func itemTypes() async throws -> [ItemType] { try await read() }
+}
+
+/// The plugins the published index lists.
+struct PublishedPlugins: PluginCatalog {
+    func index() async throws(PluginReleaseError) -> [PluginIndexEntry] {
+        try await PluginRelease().index()
+    }
+}
+
+/// The folders this Mac keeps in step with the Marfa.
+///
+/// The app keeps no list of them for the owner pages yet, so none are listed and none can be stopped here. The Folders
+/// page is not built, so nothing asks.
+struct NoSyncedFolders: OwnerFolders {
+    func list() async throws -> [ListedFolder] { [] }
+
+    func remove(_ directory: URL) async throws -> FolderRemoval {
+        throw MarfaError.invalid(message: "The folders page is not built yet.")
+    }
+
+    func revoke(folder id: String) async throws {
+        throw MarfaError.invalid(message: "The folders page is not built yet.")
+    }
+}
+
+/// The permissions a page asked for that the owner has not yet allowed.
+@MainActor @Observable
+final class PermissionAsks {
+    private(set) var permissions: Set<InstancePermission> = []
+
+    func ask(_ asked: Set<InstancePermission>) { permissions.formUnion(asked) }
+    func clear() { permissions = [] }
+}
+
+/// The Your Marfa pages of one open Marfa: their models, and the page each section shows.
+///
+/// The app makes one for each copy it opens and closes it when the copy goes, so a page keeps its drafts while the owner
+/// moves between pages. A section with no page yet shows its placeholder.
+@MainActor @Observable
+public final class OwnerSurface {
+    let models: OwnerModels
+    let sync: any OwnerSync
+    let navigation: NavigationHub
+    let asks: PermissionAsks
+    /// What the sign-in holds, which ``renew(server:held:scopes:)`` changes when the owner allows more.
+    private(set) var grants: LentGrants
+    @ObservationIgnored private let lease: OwnerLease
+    /// The host of the Marfa's address, which a page names in its words.
+    let instanceHost: String
+    @ObservationIgnored private let signOutAction: @MainActor () async -> Void
+    @ObservationIgnored private let signInAgainAction: @MainActor (WebAuthenticationSession) async -> Void
+
+    /// - Parameters:
+    ///   - server: The Marfa the pages call.
+    ///   - held: The owner permissions the sign-in holds, or `nil` when it does not say.
+    ///   - scopes: The access scopes the sign-in holds, or `nil` when it does not say.
+    ///   - instanceID: The Marfa the pages were shown for; a write is refused when another Marfa answers.
+    ///   - clientID: The OAuth client of the app's sign-in, or `nil` for a key.
+    ///   - instanceHost: The host of the Marfa's address.
+    ///   - unsaved: The app's list of text fields to save before it quits or signs out.
+    ///   - navigation: Where a page's button goes, such as Show Storage.
+    ///   - sync: How the copy's sync stands.
+    ///   - types: Reads the copy's item types.
+    ///   - signOut: Signs out as the app's Sign Out does, asking first about changes waiting to send.
+    ///   - signInAgain: Signs in again through the session, so the owner can allow more.
+    public init(
+        server: Server, held: Set<InstancePermission>?, scopes: Set<String>?, instanceID: String?, clientID: String?,
+        instanceHost: String, unsaved: UnsavedText?, navigation: NavigationHub, sync: any OwnerSync,
+        types: @escaping @Sendable () async throws -> [ItemType],
+        signOut: @escaping @MainActor () async -> Void,
+        signInAgain: @escaping @MainActor (WebAuthenticationSession) async -> Void
+    ) {
+        let asks = PermissionAsks()
+        let grants = LentGrants(held: held, scopes: scopes)
+        let lease = OwnerLease(server: server, grants: grants, clientID: clientID)
+        self.asks = asks
+        self.grants = grants
+        self.lease = lease
+        self.sync = sync
+        self.navigation = navigation
+        self.instanceHost = instanceHost
+        signOutAction = signOut
+        signInAgainAction = signInAgain
+        models = OwnerModels(
+            context: OwnerContext(
+                lease: lease, instanceID: instanceID,
+                allowMore: { permissions in asks.ask(permissions) }, unsaved: unsaved),
+            sources: OwnerSources(
+                types: CopyTypes(read: types), plugins: PublishedPlugins(), folders: NoSyncedFolders()))
+        models.registerDrafts()
+    }
+
+    /// Takes the pages' drafts off the app's list as the copy goes.
+    ///
+    /// Each draft is saved as it goes, and one that cannot be saved stays on the list and is reported.
+    @discardableResult
+    public func close() -> Task<Void, Never> {
+        models.unregisterDrafts()
+    }
+
+    /// The content of a section of Your Marfa: its page, or its placeholder while the page is not built.
+    public func pane(for section: YourMarfaSection) -> AnyView {
+        switch section {
+        case .overview: AnyView(OverviewPage(surface: self))
+        case .storage: AnyView(StoragePage(surface: self))
+        default: OwnerPages.placeholder(for: section)
+        }
+    }
+
+    /// Whether a page's access lets it show its content, and its write controls act now.
+    func access(_ page: OwnerPage) -> OwnerPageAccess {
+        OwnerPageAccess.of(page, connection: sync.state, grants: grants)
+    }
+
+    /// Signs out as the app's own Sign Out does.
+    func signOut() async {
+        await signOutAction()
+    }
+
+    /// Lends the pages the credential, client and grants of the sign-in the owner has just made.
+    ///
+    /// The pages read what the sign-in allows. A page whose grants change reads again (see ``OwnerPageView``).
+    public func renew(server: Server, held: Set<InstancePermission>?, scopes: Set<String>?, clientID: String?) {
+        let grants = LentGrants(held: held, scopes: scopes)
+        lease.server = server
+        lease.grants = grants
+        lease.clientID = clientID
+        self.grants = grants
+    }
+
+    /// Signs in again through `session`, so the owner can allow what the pages asked for, then clears the asks.
+    func signInAgain(using session: WebAuthenticationSession) async {
+        await signInAgainAction(session)
+        asks.clear()
+    }
+}

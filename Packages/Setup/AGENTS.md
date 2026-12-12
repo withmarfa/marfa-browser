@@ -5,7 +5,7 @@ file before you change signing in, setting up or claiming a Marfa, or `LocalProg
 
 - `SetupFlow` and `SetupView`: signing in, setting up a Marfa on this Mac and claiming one elsewhere.
 - `ThisMacPage`: the page of Your Marfa that looks after Marfa and the connector host on this Mac. It adds
-  `YourMarfaSection.thisMac`.
+  `YourMarfaSection.thisMac` (declared in `BrowserCore`).
 - `LocalPrograms`: the app-wide holder of those programs and of every install, update, stop and removal under way on
   them, over marfa-swift's `MarfaInstall`.
 - `AppRoot` gives the package the sign-in, the address check, the open Marfa and closing a Marfa (`SetupServices`,

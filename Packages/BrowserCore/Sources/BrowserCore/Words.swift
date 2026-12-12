@@ -20,6 +20,12 @@ public enum Words: String, CaseIterable, Sendable {
     // MARK: windows
     case windowNoMarfaOpen = "window.noMarfaOpen"
 
+    // MARK: Your Marfa's groups
+    case yourMarfaGroupWhatItHolds = "yourMarfa.group.whatItHolds"
+    case yourMarfaGroupWhatConnects = "yourMarfa.group.whatConnects"
+    case yourMarfaGroupWhoGetsIn = "yourMarfa.group.whoGetsIn"
+    case yourMarfaGroupHowItRuns = "yourMarfa.group.howItRuns"
+
     /// The words as a string.
     public var string: String { String(localized: String.LocalizationValue(rawValue), bundle: .module) }
 }

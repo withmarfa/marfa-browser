@@ -175,16 +175,17 @@ extension PageContainer {
     /// pushed up under the bar.
     ///
     /// - Parameters:
+    ///   - width: The kind of page, which sets the column's greatest width.
     ///   - spacing: The space between the header and the message.
     ///   - header: What tops the page, as on the full page.
     ///   - message: What stands in place of the content. It is offered all the room left, so it can centre itself.
     ///   - foot: What stays at the bottom of the sheet, under the scroll view.
     public init<Header: View, Message: View>(
-        spacing: CGFloat = 0, @ViewBuilder header: () -> Header, @ViewBuilder message: () -> Message,
-        @ViewBuilder foot: () -> Foot
+        _ width: PageWidth = .list, spacing: CGFloat = 0, @ViewBuilder header: () -> Header,
+        @ViewBuilder message: () -> Message, @ViewBuilder foot: () -> Foot
     ) where Content == PageMessage<Header, Message> {
         let page = PageMessage(spacing: spacing, header: header(), message: message())
-        self.init(content: { page }, foot: foot)
+        self.init(width, content: { page }, foot: foot)
     }
 }
 
@@ -192,12 +193,13 @@ extension PageContainer where Foot == EmptyView {
     /// Creates a page that holds a message in place of its content, with nothing at its foot.
     ///
     /// - Parameters:
+    ///   - width: The kind of page, which sets the column's greatest width.
     ///   - header: What tops the page, as on the full page.
     ///   - message: What stands in place of the content.
     public init<Header: View, Message: View>(
-        @ViewBuilder header: () -> Header, @ViewBuilder message: () -> Message
+        _ width: PageWidth = .list, @ViewBuilder header: () -> Header, @ViewBuilder message: () -> Message
     ) where Content == PageMessage<Header, Message> {
-        self.init(header: header, message: message, foot: { EmptyView() })
+        self.init(width, header: header, message: message, foot: { EmptyView() })
     }
 }
 

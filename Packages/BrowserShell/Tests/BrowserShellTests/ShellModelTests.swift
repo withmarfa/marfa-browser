@@ -549,9 +549,10 @@ struct StartPlaceTests {
     }
 
     @Test func aPageOfYourMarfaThatIsBuiltIsOpened() async throws {
-        let thisMac = YourMarfaSection(rawValue: "this-mac")
-        let rig = try Rig(
-            place: .home, panes: PaneProviders(yourMarfaPlaces: [YourMarfaPlace(thisMac, title: "This Mac")]))
+        let thisMac = YourMarfaSection.thisMac
+        let place = YourMarfaPlace(
+            thisMac, title: "This Mac", group: .howItRuns, symbol: "desktopcomputer")
+        let rig = try Rig(place: .home, panes: PaneProviders(yourMarfaPlaces: [place]))
         rig.preferences.startingPlace = .whereYouLeftOff
         rig.preferences.setLastPlace(.yourMarfa(thisMac), in: "instance-a")
         await rig.model.openStartPlace()

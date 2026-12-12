@@ -6,10 +6,27 @@ import Marfa
 /// for more.
 ///
 /// A model reaches nothing else, so a test scripts all of it.
+/// The Marfa and the grants every model of one copy reads. The app renews them when the owner signs in again, so the models
+/// that were lent the context read the new credential without being made again.
+@MainActor
+final class OwnerLease {
+    var server: Server
+    var grants: any OwnerGrants
+    /// The OAuth client of the app's sign-in, or `nil` for a key; a renewal may change it.
+    var clientID: String?
+
+    init(server: Server, grants: any OwnerGrants, clientID: String? = nil) {
+        self.server = server
+        self.grants = grants
+        self.clientID = clientID
+    }
+}
+
 @MainActor
 struct OwnerContext {
-    let server: Server
-    let grants: any OwnerGrants
+    let lease: OwnerLease
+    var server: Server { lease.server }
+    var grants: any OwnerGrants { lease.grants }
     /// The Marfa the page was shown for.
     ///
     /// A write sent with it is refused when another Marfa answers at the address.
@@ -17,7 +34,7 @@ struct OwnerContext {
     /// The OAuth client ID of the app's own sign-in, or `nil` when the Marfa is reached with a key.
     ///
     /// It tells the webhooks this app made from the ones other apps and keys made.
-    let clientID: String?
+    var clientID: String? { lease.clientID }
     /// Asks the owner to sign in again and allow `permissions`.
     ///
     /// It answers when the owner has decided.
@@ -36,10 +53,19 @@ struct OwnerContext {
         unsaved: UnsavedText? = nil,
         confirm: (@MainActor (UInt64) async throws(MarfaError) -> Void)? = nil
     ) {
-        self.server = server
-        self.grants = grants
+        self.init(
+            lease: OwnerLease(server: server, grants: grants, clientID: clientID), instanceID: instanceID,
+            allowMore: allowMore, unsaved: unsaved, confirm: confirm)
+    }
+
+    init(
+        lease: OwnerLease, instanceID: String? = nil,
+        allowMore: @escaping @MainActor (Set<InstancePermission>) async -> Void = { _ in },
+        unsaved: UnsavedText? = nil,
+        confirm: (@MainActor (UInt64) async throws(MarfaError) -> Void)? = nil
+    ) {
+        self.lease = lease
         self.instanceID = instanceID
-        self.clientID = clientID
         self.allowMore = allowMore
         self.unsaved = unsaved
         self.confirm = confirm

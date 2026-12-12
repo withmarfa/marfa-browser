@@ -86,6 +86,9 @@ public final class Connection {
     ///
     /// Unknown for a key.
     public private(set) var permissions = OwnerPermissions.unknown
+    /// The OAuth client of the browser sign-in the Marfa is reached with, which records the Marfa makes carry as their
+    /// maker. `nil` for a key, which has no client.
+    public private(set) var clientID: String?
     /// The release the open Marfa runs, or `nil` until it has said.
     public private(set) var version: String?
     /// Whether Allow More is under way, from when its browser opens until the copy has the new sign-in.
@@ -143,6 +146,7 @@ public final class Connection {
             switch method {
             case .key(let key):
                 permissions = .unknown
+                clientID = nil
                 try await openCopy(with: try Server(url: address, key: key))
             case .browser:
                 guard let credential = try authorization()?.credential() else {
@@ -150,6 +154,7 @@ public final class Connection {
                     return
                 }
                 permissions = OwnerPermissions(credential: credential)
+                clientID = credential.clientID
                 try await openCopy(with: try Server(url: address, credential: credential))
             }
         } catch {
@@ -195,6 +200,7 @@ public final class Connection {
         do {
             let credential = try await signIn(authorization)
             permissions = OwnerPermissions(credential: credential)
+            clientID = credential.clientID
             try await openCopy(with: try Server(url: address, credential: credential))
             return .opened
         } catch SignInError.canceled {
@@ -243,8 +249,6 @@ public final class Connection {
             return
         }
         guard case .open(_, let driver) = state else { return }
-        // The browser kept the new sign-in, so it is what the Marfa is reached with from now on.
-        permissions = OwnerPermissions(credential: credential)
         let server = try Server(url: address, credential: credential)
         // No one reads this report, so it tells no field that the person has heard of its text.
         _ = await text.flushAll(reportShown: false)
@@ -255,6 +259,9 @@ public final class Connection {
             throw error
         }
         guard case .open(_, let current) = state, current === driver else { return }
+        // The permissions and the client change with the server, so a failed switch keeps the sign-in it had.
+        permissions = OwnerPermissions(credential: credential)
+        clientID = credential.clientID
         self.server = server
     }
 
@@ -512,7 +519,10 @@ public final class Connection {
                     let connection = update.connection
                     if connection == .closed { return }
                     defer { last = connection }
-                    guard connection != last, MarfaAccount.reach(connection) == .reachable else { continue }
+                    // A copy with no server to follow gives no sign that the Marfa answers, so it does not prompt a second ask.
+                    guard connection != last, connection != .local, MarfaAccount.reach(connection) == .reachable else {
+                        continue
+                    }
                     description = try? await describe(server)
                     if description != nil { break }
                 }

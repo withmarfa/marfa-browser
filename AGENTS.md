@@ -108,7 +108,7 @@ same file. **A package never depends on the app**, and it reaches another packag
 | `Packages/ItemEditor/` | The editor for an item's title and text, and the page (`Page/`) it hosts. |
 | `Packages/ItemLinks/` | `marfa://` links and where they open. |
 | `Packages/AppSettings/` | The settings window. |
-| `Packages/OwnerPages/` | The models for looking after the owner's Marfa, and a placeholder view for each section whose page is not built. |
+| `Packages/OwnerPages/` | Your Marfa: the models for looking after the owner's Marfa, its pages (`Views/`, each in `OwnerPageView`), and a placeholder for each section whose page is not built. |
 | `Packages/Setup/` | The setup window, This Mac and `LocalPrograms`. |
 | `Packages/LiveScreens/` | Test-only: draws the real screens offscreen from a test Marfa's data. |
 | `Packages/Updates/` | The updater: Sparkle, made only for a build that carries a feed and a key. |

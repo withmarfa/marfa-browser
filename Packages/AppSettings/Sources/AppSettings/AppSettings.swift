@@ -49,7 +49,7 @@ enum SettingsPane: String, CaseIterable, Hashable {
 /// The settings window, opened with Command-comma.
 ///
 /// It holds the app's own settings, and Account, the one pane about the Marfa the app is signed in to. Its sidebar is
-/// the system's list, ``Metrics/sidebar`` wide, with no button to hide it and its icons in one quiet color. The window
+/// a ``SectionList`` ``Metrics/sidebar`` wide, with no button to hide it and its icons in one quiet color. The window
 /// is ``Metrics/windowWidth`` by ``Metrics/windowHeight`` in all, with no title bar of its own: each pane's head carries
 /// its name. It keeps one size for every pane, so a long pane scrolls. The window and its list grow with the interface's
 /// text size, up to the room the screen has. The window reopens on the pane last used.
@@ -91,22 +91,16 @@ public struct AppSettingsView: View {
     public var body: some View {
         let sidebar = TextScale.points(Metrics.sidebar, textSize: textSize)
         NavigationSplitView(columnVisibility: .constant(.all)) {
-            List(SettingsPane.allCases, id: \.self, selection: $pane) { pane in
-                Label {
-                    Text(pane.title)
-                } icon: {
-                    Image(symbol: pane.symbol)
-                }
-                // The system's list sets its own font and row height, so a size other than the base one sets both.
-                .controlFont()
-                .labelStyle(SidebarLabelStyle(textSize: textSize))
-                .frame(
-                    minHeight: textSize == TextStyle.baseSize
-                        ? nil : TextScale.points(RowHeight.sidebar, textSize: textSize)
-                )
-                // The icons are quiet, as the design draws them, where the system would tint each in the accent.
-                .listItemTint(.monochrome)
-            }
+            SectionList(
+                groups: [
+                    .init(
+                        heading: nil,
+                        rows: SettingsPane.allCases.map { pane in
+                            .init(value: pane, title: pane.title, icon: .symbol(pane.symbol.systemName))
+                        })
+                ],
+                selection: $pane
+            )
             .navigationSplitViewColumnWidth(min: sidebar, ideal: sidebar, max: sidebar)
             .background(SidebarWidth(width: sidebar))
             .toolbar(removing: .sidebarToggle)
@@ -132,24 +126,6 @@ public struct AppSettingsView: View {
         case .editor: EditorPane(preferences: preferences)
         case .search: SearchPane(preferences: preferences, recentlyOpened: recentlyOpened)
         case .shortcuts: ShortcutsPane(store: shortcuts)
-        }
-    }
-}
-
-/// A pane's row in the list: the icon, a gap that follows the text size, and the name.
-///
-/// At the base size it is the system's own label.
-private struct SidebarLabelStyle: LabelStyle {
-    let textSize: CGFloat
-
-    func makeBody(configuration: Configuration) -> some View {
-        if textSize == TextStyle.baseSize {
-            Label(configuration)
-        } else {
-            HStack(spacing: TextScale.points(Spacing.step8, textSize: textSize)) {
-                configuration.icon
-                configuration.title
-            }
         }
     }
 }

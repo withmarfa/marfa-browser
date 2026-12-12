@@ -1,0 +1,126 @@
+import BrowserCore
+import Foundation
+import Marfa
+import MarfaAPI
+import Observation
+import Testing
+
+@testable import OwnerPages
+
+/// The storage usage the Marfa answers with, so a read of it succeeds in a test.
+private let usageBody =
+    "{\"blobs\":{\"count\":0,\"total_bytes\":0,\"by_kind\":{\"image\":{\"count\":0,\"total_bytes\":0},"
+    + "\"pdf\":{\"count\":0,\"total_bytes\":0},\"audio_video\":{\"count\":0,\"total_bytes\":0},"
+    + "\"other\":{\"count\":0,\"total_bytes\":0}}},\"storage\":{}}"
+
+/// A copy that is following its Marfa.
+@MainActor @Observable
+private final class FollowingSync: OwnerSync {
+    var state: OwnerConnection = .connected
+    var lastCaughtUp: Date?
+    var unsentCount = 0
+
+    func catchUpNow() async {}
+}
+
+@Suite(.timeLimit(.minutes(1)))
+@MainActor
+struct OwnerPageRenewTests {
+    @Test func allowingMoreTakesAPageOutOfItsReadingStateAndReadsIt() async throws {
+        let scripted = try await ScriptedMarfa.start { request in
+            switch request.path {
+            case "/blobs/stores": .ok("{\"data\":[],\"min_copies\":1}")
+            case "/blobs/orphans": .ok("{\"data\":[]}")
+            default: .ok(usageBody)
+            }
+        }
+        defer { scripted.stop() }
+        let surface = OwnerSurface(
+            server: try scripted.server(), held: [], scopes: nil, instanceID: nil, clientID: nil,
+            instanceHost: "marfa.test", unsaved: nil, navigation: NavigationHub(), sync: FollowingSync(),
+            types: { [] }, signOut: {}, signInAgain: { _ in })
+        let files = surface.models.fileStores
+
+        #expect(surface.access(.fileStorage) == .needsPermission(.instanceRead))
+        #expect(files.load == .notLoaded)
+
+        surface.renew(server: try scripted.server(), held: [.instanceRead], scopes: nil, clientID: nil)
+        let access = surface.access(.fileStorage)
+        #expect(access == .open)
+        // Before the renewal's read the page has nothing to show, so it is reading.
+        #expect(OwnerPageShows.of(access: access, load: files.load, hasContent: files.stores != nil) == .reading)
+
+        // The page reads again when its grants change, which is this call.
+        await files.reload()
+
+        #expect(files.load == .loaded)
+        #expect(OwnerPageShows.of(access: access, load: files.load, hasContent: files.stores != nil) == .content)
+    }
+}
+
+@Suite(.timeLimit(.minutes(1)))
+@MainActor
+struct UnusedFilesReadTests {
+    @Test func aFailedUnusedFilesReadSaysWhyWhileTheUsageStillLoads() async throws {
+        let scripted = try await ScriptedMarfa.start { request in
+            switch request.path {
+            case "/blobs/stores": .ok("{\"data\":[],\"min_copies\":1}")
+            case "/blobs/orphans": .refusal(500, "internal_error", "the orphan scan failed")
+            default: .ok(usageBody)
+            }
+        }
+        defer { scripted.stop() }
+        let stores = FileStoresModel(
+            context: OwnerContext(server: try scripted.server(), grants: FixedGrants([.instanceRead])))
+
+        await stores.reload()
+
+        #expect(stores.load == .loaded)
+        #expect(stores.usage != nil)
+        #expect(stores.orphans.isEmpty)
+        #expect(stores.orphansProblem != nil)
+        #expect(stores.usageProblem == nil)
+    }
+}
+
+@Suite
+struct OwnerWriteGateTests {
+    private let configWords = Words.permissionNotAllowedTo(Words.allowedTo(.configManage))
+
+    @Test func aControlWithNoPermissionActsOnceTheMarfaAnswers() {
+        #expect(OwnerWriteGate.blockedTip(for: .open, needs: nil, grants: FixedGrants([])) == nil)
+    }
+
+    @Test func anUnansweringMarfaDisablesEveryControlWithTheOfflineLine() {
+        let everything = FixedGrants.everything
+        let offline: [OwnerPageAccess] = [.notAnswering(lastAnswered: nil), .opening, .noMarfa, .signedOut]
+        for access in offline {
+            let tipWithPermission = OwnerWriteGate.blockedTip(for: access, needs: .configManage, grants: everything)
+            let tipWithoutPermission = OwnerWriteGate.blockedTip(for: access, needs: nil, grants: everything)
+            #expect(tipWithPermission == Words.failureOffline.string)
+            #expect(tipWithoutPermission == Words.failureOffline.string)
+        }
+    }
+
+    /// The Storage page is gated by `instance.read`, but its switch needs `config.manage`, so only its own permission counts.
+    @Test func aControlIsHeldToItsOwnPermissionNotThePagesPermission() {
+        let configOnly = LentGrants(held: [.configManage], scopes: nil)
+        let access = OwnerPageAccess.needsPermission(.instanceRead)
+        #expect(OwnerWriteGate.blockedTip(for: access, needs: .configManage, grants: configOnly) == nil)
+        let readOnly = LentGrants(held: [.instanceRead], scopes: nil)
+        #expect(OwnerWriteGate.blockedTip(for: .open, needs: .configManage, grants: readOnly) == configWords)
+    }
+
+    @Test func aControlWithItsPermissionHeldIsEnabledAndOneWithoutItSaysWhy() {
+        let held = LentGrants(held: [.instanceMaintain], scopes: nil)
+        #expect(OwnerWriteGate.blockedTip(for: .open, needs: .instanceMaintain, grants: held) == nil)
+        let lacking = Words.permissionNotAllowedTo(Words.allowedTo(.instanceRead))
+        #expect(OwnerWriteGate.blockedTip(for: .open, needs: .instanceRead, grants: held) == lacking)
+    }
+
+    /// A sign-in that does not say what it holds allows the control: only a permission it is known to lack disables it.
+    @Test func anUnknownGrantDoesNotDisableAControl() {
+        let unknown = LentGrants(held: nil, scopes: nil)
+        #expect(OwnerWriteGate.blockedTip(for: .open, needs: .configManage, grants: unknown) == nil)
+    }
+}

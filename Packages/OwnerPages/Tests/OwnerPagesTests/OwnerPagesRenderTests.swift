@@ -1,0 +1,151 @@
+import AppKit
+import BrowserCore
+import BrowserDesign
+import Foundation
+import Marfa
+import MarfaTypes
+import Observation
+import SwiftUI
+import TestSupport
+import Testing
+
+@testable import OwnerPages
+
+private let renderInstanceID = "01a1011b-b5e5-7be6-8f3b-77492475b5a4"
+
+private let renderOverview =
+    "{\"instance\":{\"name\":\"Mine\",\"version\":\"0.0.133\"},\"credential\":{\"kind\":\"owner\",\"permissions\":[\"instance.read\"]},\"total\":3}"
+
+private let renderAttention =
+    "{\"data\":[{\"kind\":\"backup\",\"reference\":\"backup-run\",\"title\":\"The last backup failed\","
+    + "\"description\":\"The backup folder did not answer on 11 Dec.\"}]}"
+
+private let renderUpdate =
+    "{\"release\":\"0.0.133\",\"check_enabled\":true,\"checked_at\":\"2026-12-12T09:16:00Z\",\"check_error\":null,"
+    + "\"latest\":{\"release\":\"0.0.134\",\"published_at\":\"2026-12-10T10:00:00Z\"},\"available\":true,"
+    + "\"method\":\"automatic\",\"step\":null,\"progress\":{\"state\":\"idle\",\"release\":null},\"last\":null}"
+
+private let renderMetrics =
+    "{\"items\":{\"total\":1284,\"by_state\":{\"active\":1200,\"trash\":84}},"
+    + "\"types\":{\"core\":4,\"registered\":9,\"plugin\":2},\"keys\":{\"total\":3},\"webhooks\":{\"total\":2},"
+    + "\"uptime_seconds\":864000,"
+    + "\"process\":{\"version\":\"0.0.133\",\"memory_rss_bytes\":183500000,\"memory_rss_peak_bytes\":220000000,"
+    + "\"cpu_user_seconds\":412.5,\"cpu_system_seconds\":38.2},"
+    + "\"blobs\":{\"count\":642,\"total_bytes\":3221225472,\"by_kind\":{"
+    + "\"image\":{\"count\":510,\"total_bytes\":1610612736},\"pdf\":{\"count\":88,\"total_bytes\":805306368},"
+    + "\"audio_video\":{\"count\":30,\"total_bytes\":644245094},\"other\":{\"count\":14,\"total_bytes\":161061273}}},"
+    + "\"storage\":{\"database_bytes\":96468992,\"wal_bytes\":4194304,"
+    + "\"blob_volume_free_bytes\":214748364800,\"blob_volume_size_bytes\":500107862016,"
+    + "\"rows\":{\"items\":1284,\"versions\":5210,\"event_log\":9120,\"audit_log\":400}}}"
+
+private let renderHealth =
+    "{\"status\":\"ok\",\"claimed\":true,\"version\":\"0.0.133\","
+    + "\"components\":{\"database\":{\"status\":\"ok\",\"latency_ms\":2},"
+    + "\"database_write\":{\"status\":\"ok\",\"latency_ms\":4},\"disk\":{\"status\":\"ok\"},"
+    + "\"blob_storage\":{\"status\":\"ok\"}},"
+    + "\"backups\":{\"status\":\"ok\",\"reason\":null,\"destination\":\"Backup folder\","
+    + "\"last_backup\":\"backup-2026-12-12\",\"last_backup_at\":\"2026-12-12T03:00:00Z\",\"failures\":0}}"
+
+private let renderBackups =
+    "{\"data\":[{\"name\":\"backup-2026-12-12\",\"instance_id\":\"\(renderInstanceID)\","
+    + "\"created_at\":\"2026-12-12T03:00:00Z\",\"size_bytes\":52428800}]}"
+
+private let renderStores =
+    "{\"data\":[{\"id\":\"s1\",\"kind\":\"disk\",\"locator\":\"/Volumes/Marfa Files\","
+    + "\"attached_at\":\"2026-11-01T10:00:00Z\",\"detached_at\":null,\"error\":null}],\"min_copies\":2}"
+
+private let renderOrphans =
+    "{\"data\":[{\"hash\":\"ab12cd\",\"mime_type\":\"image/jpeg\",\"size_bytes\":2048000,"
+    + "\"reported_at\":\"2026-12-11T20:00:00Z\"}]}"
+
+/// Draws the Your Marfa pages with a made-up Marfa to pictures, with no window on the screen, so a page can be put beside
+/// its design from the command line.
+///
+/// It runs only when `OWNER_PAGES_RENDER_DIR` names a folder to write to:
+///
+///     OWNER_PAGES_RENDER_DIR=/tmp/owner swift test --disable-keychain --filter OwnerPagesRenderTests
+///
+/// The Overview and Storage draw with what the Marfa answers, from a script. Less access and offline draw the same pages
+/// with a sign-in that holds less, and with a Marfa that does not answer.
+@Suite(.enabled(if: ProcessInfo.processInfo.environment["OWNER_PAGES_RENDER_DIR"] != nil))
+@MainActor struct OwnerPagesRenderTests {
+    private static let size = NSSize(width: 1000, height: 1400)
+
+    @Test(arguments: [ColorScheme.light, .dark])
+    func drawsTheOverviewStorageAndTheLessAccessAndOfflinePages(colorScheme: ColorScheme) async throws {
+        let folder = URL(
+            fileURLWithPath: try #require(ProcessInfo.processInfo.environment["OWNER_PAGES_RENDER_DIR"]))
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let name = colorScheme == .dark ? "dark" : "light"
+
+        let answering = try await ScriptedMarfa.start { request in
+            switch request.path {
+            case "/overview": .ok(renderOverview)
+            case "/attention": .ok(renderAttention)
+            case "/update": .ok(renderUpdate)
+            case "/metrics": .ok(renderMetrics)
+            case "/health": .ok(renderHealth)
+            case "/backups": .ok(renderBackups)
+            case "/blobs/stores": .ok(renderStores)
+            case "/blobs/orphans": .ok(renderOrphans)
+            default: .refusal(404, "not_found")
+            }
+        }
+        defer { answering.stop() }
+
+        let all: Set<InstancePermission> = [.instanceRead, .instanceMaintain, .backupsManage, .blobsManage]
+        let live = try surface(answering, held: all, state: .connected)
+        await live.models.overview.reload()
+        await live.models.health.reload()
+        await live.models.backups.reload()
+        await live.models.fileStores.reload()
+
+        try draw(live.pane(for: .overview), "K17-Overview", folder, name, colorScheme)
+        try draw(live.pane(for: .storage), "Y8-Storage", folder, name, colorScheme)
+
+        let readOnly = try surface(answering, held: [.instanceRead], state: .connected)
+        await readOnly.models.overview.reload()
+        await readOnly.models.health.reload()
+        await readOnly.models.backups.reload()
+        try draw(readOnly.pane(for: .overview), "N4-Overview-Less-Access", folder, name, colorScheme)
+
+        let noRead = try surface(answering, held: [], state: .connected)
+        try draw(noRead.pane(for: .storage), "N4-Storage-Less-Access", folder, name, colorScheme)
+
+        let offline = try surface(
+            answering, held: all, state: .notAnswering(lastAnswered: Date(timeIntervalSince1970: 1_765_530_000)))
+        await offline.models.overview.reload()
+        await offline.models.health.reload()
+        await offline.models.backups.reload()
+        try draw(offline.pane(for: .overview), "N6-Overview-Offline", folder, name, colorScheme)
+    }
+
+    private func surface(_ scripted: ScriptedMarfa, held: Set<InstancePermission>, state: OwnerConnection) throws
+        -> OwnerSurface
+    {
+        OwnerSurface(
+            server: try scripted.server(), held: held, scopes: nil, instanceID: renderInstanceID, clientID: nil,
+            instanceHost: "mine.test.marfa.so", unsaved: nil, navigation: NavigationHub(),
+            sync: RenderSync(state: state), types: { [] }, signOut: {}, signInAgain: { _ in })
+    }
+
+    private func draw(_ view: AnyView, _ page: String, _ folder: URL, _ name: String, _ colorScheme: ColorScheme)
+        throws
+    {
+        try OffscreenRender.writeAtEachTextSize(
+            to: folder.appending(path: "\(page)-\(name).png"), in: colorScheme, size: Self.size
+        ) { view.interfaceTextSize($0).background(DesignColor.sheet) }
+    }
+}
+
+/// A copy's sync as the render shows it, fixed in the state the picture needs.
+@MainActor @Observable
+private final class RenderSync: OwnerSync {
+    var state: OwnerConnection
+    var lastCaughtUp: Date? = Date(timeIntervalSince1970: 1_765_530_000)
+    var unsentCount = 0
+
+    init(state: OwnerConnection) { self.state = state }
+
+    func catchUpNow() async {}
+}

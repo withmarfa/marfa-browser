@@ -833,7 +833,7 @@ struct SigningInTests {
         await connection.close()
     }
 
-    @Test func allowingMoreThatTheCopyRefusesSaysWhyKeepsTheCopyOpenAndShowsTheNewSignIn() async throws {
+    @Test func allowingMoreThatTheCopyRefusesSaysWhyKeepsTheCopyOpenAndKeepsItsSignIn() async throws {
         let keychain = MemoryKeychain()
         _ = try keychain.signIn(to: Self.loopback, service: Self.service, scopes: OwnerAccess.scopes)
         let connection = allowingConnection(
@@ -846,7 +846,9 @@ struct SigningInTests {
         }
 
         #expect(connection.opened != nil, "The copy is still open, so it is shown open.")
-        #expect(!connection.permissions.isShort, "The browser kept the new sign-in, so it is what the app now holds.")
+        #expect(
+            connection.permissions.isShort, "The copy did not take the new sign-in, so the app still holds the old one."
+        )
         await connection.close()
     }
 
@@ -869,7 +871,9 @@ struct SigningInTests {
             return
         }
         #expect(reason == Words.accountAllowMoreClosed.string)
-        #expect(!connection.permissions.isShort)
+        #expect(
+            connection.permissions.isShort,
+            "The copy closed before it took the new sign-in, so the app keeps the old one.")
     }
 
     @Test func aCopyThatClosedWhileTheBrowserWasOpenKeepsTheNewSignIn() async throws {

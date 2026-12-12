@@ -133,13 +133,84 @@ enum Words: String, CaseIterable, Sendable {
     // MARK: section
     case sectionOverview = "section.overview"
     case sectionTypes = "section.types"
-    case sectionSignIns = "section.signIns"
-    case sectionAppsAndKeys = "section.appsAndKeys"
+    case sectionTags = "section.tags"
     case sectionPlugins = "section.plugins"
-    case sectionHealth = "section.health"
+    case sectionHosts = "section.hosts"
     case sectionFolders = "section.folders"
+    case sectionWebhooks = "section.webhooks"
+    case sectionYou = "section.you"
+    case sectionSignIns = "section.signIns"
+    case sectionApps = "section.apps"
+    case sectionKeys = "section.keys"
+    case sectionBackups = "section.backups"
+    case sectionStorage = "section.storage"
+    case sectionSettings = "section.settings"
+    case sectionActivity = "section.activity"
+    case sectionJobs = "section.jobs"
+    case sectionThisMac = "section.thisMac"
     case sectionOther = "section.other"
     case sectionUnbuilt = "section.unbuilt"
+
+    // MARK: state reading
+    case stateReading = "state.reading"
+
+    // MARK: notice
+    case noticeCantConnect = "notice.cantConnect"
+    case noticeNotAllowed = "notice.notAllowed"
+
+    // MARK: action
+    case actionTryAgain = "action.tryAgain"
+    case actionSignInAgain = "action.signInAgain"
+    case actionShow = "action.show"
+    case actionDismiss = "action.dismiss"
+    case actionSignOut = "action.signOut"
+    case actionCheckForUpdates = "action.checkForUpdates"
+    case actionUpdate = "action.update"
+    case actionSyncNow = "action.syncNow"
+    case actionShowStorage = "action.showStorage"
+    case actionShowBackups = "action.showBackups"
+
+    // MARK: overview
+    case overviewNeedsYou = "overview.needsYou"
+    case overviewMarfa = "overview.marfa"
+    case overviewNotChecked = "overview.notChecked"
+    case overviewCheckFailed = "overview.checkFailed"
+    case overviewUpdating = "overview.updating"
+    case overviewSync = "overview.sync"
+    case overviewNothingWaiting = "overview.nothingWaiting"
+    case overviewWaitingOne = "overview.waitingOne"
+    case overviewNeverSynced = "overview.neverSynced"
+    case overviewNothingNeeds = "overview.nothingNeeds"
+    case overviewBackups = "overview.backups"
+    case overviewNoBackups = "overview.noBackups"
+
+    // MARK: usage
+    case usageTitle = "usage.title"
+    case usageItems = "usage.items"
+    case usageFiles = "usage.files"
+    case usageFileOne = "usage.fileOne"
+    case usageFreeSpace = "usage.freeSpace"
+    case usageDatabase = "usage.database"
+    case usageMemory = "usage.memory"
+    case usagePictures = "usage.pictures"
+    case usageAudioVideo = "usage.audioVideo"
+    case usagePDFs = "usage.pdfs"
+    case usageOther = "usage.other"
+
+    // MARK: storage
+    case storageWhereKept = "storage.whereKept"
+    case storageCopyCaption = "storage.copyCaption"
+    case storageRemoveUnused = "storage.removeUnused"
+    case storageKeepUnusedFor = "storage.keepUnusedFor"
+    case storageDayOne = "storage.dayOne"
+    case storageUnderOneDay = "storage.underOneDay"
+    case storageKindDisk = "storage.kind.disk"
+    case storageKindFolder = "storage.kind.folder"
+    case storageKindBucket = "storage.kind.bucket"
+    case storageMinCopies = "storage.minCopies"
+    case storageCopyOne = "storage.copyOne"
+    case storageUnused = "storage.unused"
+    case storageNoneUnused = "storage.noneUnused"
 
     /// The words as a string.
     var string: String { String(localized: String.LocalizationValue(rawValue), bundle: .module) }
@@ -161,6 +232,24 @@ extension Words {
         "state.lastAnswered",
         "state.lastAnsweredToday",
         "state.signedOut",
+        "overview.release",
+        "overview.updateAvailable",
+        "overview.lastUpdated",
+        "overview.checked",
+        "overview.waiting",
+        "overview.updated",
+        "overview.lastBackup",
+        "usage.fileCount",
+        "usage.ofTotal",
+        "storage.inUseSince",
+        "storage.removed",
+        "storage.copies",
+        "storage.days",
+        "storage.unusedSummary",
+        "storage.unusedOne",
+        "storage.found",
+        "time.todayAt",
+        "time.dayAt",
     ]
 
     static func failureNotCuredBySignIn(_ scope: String) -> String {
@@ -221,6 +310,137 @@ extension Words {
             localized: LocalizedStringResource(
                 "state.lastAnswered", defaultValue: "Last answered \(when). The app keeps trying.",
                 bundle: bundle))
+    }
+
+    /// "Marfa 0.0.133", the release the Marfa runs.
+    static func release(_ release: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "overview.release", defaultValue: "Marfa \(release)", bundle: bundle))
+    }
+
+    /// "Version 0.0.134 is available.", for a newer release than the one the Marfa runs.
+    static func updateAvailable(_ release: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "overview.updateAvailable", defaultValue: "Version \(release) is available.", bundle: bundle))
+    }
+
+    /// "Last updated on 28 November.", where `day` is a date from ``longDay(_:)``.
+    static func lastUpdated(_ day: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "overview.lastUpdated", defaultValue: "Last updated on \(day).", bundle: bundle))
+    }
+
+    /// "28 November", a day with the month spelt out.
+    static func longDay(_ date: Date) -> String {
+        date.formatted(.dateTime.day().month(.wide))
+    }
+
+    /// "3 days", for any count but one.
+    static func days(_ count: Int) -> String {
+        String(localized: LocalizedStringResource("storage.days", defaultValue: "\(count) days", bundle: bundle))
+    }
+
+    /// "Checked today at 09:16.", where `when` is a phrase from ``when(_:now:calendar:)``.
+    static func checked(_ when: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "overview.checked", defaultValue: "Checked \(when).", bundle: bundle))
+    }
+
+    /// "3 changes waiting to send.", for any count but one.
+    static func waiting(_ count: Int) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "overview.waiting", defaultValue: "\(count) changes waiting to send.", bundle: bundle))
+    }
+
+    /// "Updated today at 09:16.", where `when` is a phrase from ``when(_:now:calendar:)``.
+    static func updated(_ when: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "overview.updated", defaultValue: "Updated \(when).", bundle: bundle))
+    }
+
+    /// "Last backup today at 03:00.", where `when` is a phrase from ``when(_:now:calendar:)``.
+    static func lastBackup(_ when: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "overview.lastBackup", defaultValue: "Last backup \(when).", bundle: bundle))
+    }
+
+    /// "2,946 files", for any count but one.
+    static func fileCount(_ count: Int) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "usage.fileCount", defaultValue: "\(count.formatted()) files", bundle: bundle))
+    }
+
+    /// "of 460 GB", the disk's whole size after the free space.
+    static func ofTotal(_ size: String) -> String {
+        String(localized: LocalizedStringResource("usage.ofTotal", defaultValue: "of \(size)", bundle: bundle))
+    }
+
+    /// "In use since 3 Oct", where `day` is a date from ``day(_:)``.
+    static func inUseSince(_ day: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "storage.inUseSince", defaultValue: "In use since \(day)", bundle: bundle))
+    }
+
+    /// "Removed 3 Oct", where `day` is a date from ``day(_:)``.
+    static func removed(_ day: String) -> String {
+        String(localized: LocalizedStringResource("storage.removed", defaultValue: "Removed \(day)", bundle: bundle))
+    }
+
+    /// "2 copies", for any count but one.
+    static func copies(_ count: Int) -> String {
+        String(localized: LocalizedStringResource("storage.copies", defaultValue: "\(count) copies", bundle: bundle))
+    }
+
+    /// "3 unused files, 14 MB", for any count but one.
+    static func unusedSummary(_ count: Int, _ size: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "storage.unusedSummary", defaultValue: "\(count.formatted()) unused files, \(size)", bundle: bundle))
+    }
+
+    /// "1 unused file, 14 MB".
+    static func unusedOne(_ size: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "storage.unusedOne", defaultValue: "1 unused file, \(size)", bundle: bundle))
+    }
+
+    /// "Found today at 04:00.", where `when` is a phrase from ``when(_:now:calendar:)``.
+    static func found(_ when: String) -> String {
+        String(localized: LocalizedStringResource("storage.found", defaultValue: "Found \(when).", bundle: bundle))
+    }
+
+    /// "today at 09:16", for a time today.
+    static func todayAt(_ time: String) -> String {
+        String(localized: LocalizedStringResource("time.todayAt", defaultValue: "today at \(time)", bundle: bundle))
+    }
+
+    /// "on 3 Oct at 09:16", for a time on an earlier day.
+    static func dayAt(_ day: String, _ time: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "time.dayAt", defaultValue: "on \(day) at \(time)", bundle: bundle))
+    }
+
+    /// "today at 09:16" or "on 3 Oct at 09:16", for a moment the page names, in the owner's time zone.
+    static func when(_ date: Date, now: Date = .now, calendar: Calendar = .current) -> String {
+        let time = date.formatted(.dateTime.hour().minute())
+        if calendar.isDate(date, inSameDayAs: now) { return todayAt(time) }
+        return dayAt(day(date), time)
+    }
+
+    /// "3 Oct", a day the page names.
+    static func day(_ date: Date) -> String {
+        date.formatted(.dateTime.day().month(.abbreviated))
     }
 
     /// What a permission lets the app do, to finish "You haven’t allowed ...".

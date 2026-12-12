@@ -27,7 +27,8 @@ The root `AGENTS.md` governs; read this file before you change a screen or add a
   controls), `BottomBar` (the formatting bar, the players and the selection bar are built on it), `SelectionBar`,
   `FindBar` (one find for a note and a PDF: `PDFView` has no find bar on the Mac, `WKWebView` is not a documented
   `NSTextFinderClient`, and InkKit's find searches only the note's text and opens folded parts), `ListRow`,
-  `Panel`, the notices (`Notice`, `FloatingNotice`, `Advice`), `SurfaceGroup`, `SurfaceSection`, `SurfaceRow` and
+  `SectionList` (the system list of sections in groups, for Settings and Your Marfa), `Panel`, the notices (`Notice`,
+  `FloatingNotice`, `Advice`), `SurfaceGroup`, `SurfaceSection`, `SurfaceRow` and
   `ChoiceRow` (the settings rows), `ItemBar` and `ItemHeading`, the palette parts, `QuickAdd`, `PlainTextArea` (a new
   item's text, held byte for byte before the item exists), and the setup window's parts (`SetupWindow`, `LabelField`,
   `WaitLine`, `Steps`). The `GalleryRenderTests` gallery lists every part.
@@ -83,6 +84,7 @@ Render tests draw screens without a window, in light and dark. Set the folder va
 | `BROWSER_SHELL_RENDER_DIR` | `ShellRenderTests`, `SheetRenderTests`, `StatusRenderTests`, `NewItemRenderTests` (`BrowserShell`) | The window's pages and sheets, with made-up items |
 | `BROWSER_SHELL_ITEM_RENDER_DIR` | `ItemRenderTests`, `ItemWindowRenderTests` (`BrowserShell`) | An item's page and its window |
 | `SETUP_RENDER_DIR`, `THIS_MAC_RENDER_DIR` | `SetupRenderTests`, `ThisMacRenderTests` (`Setup`) | Every setup step, every state of This Mac |
+| `OWNER_PAGES_RENDER_DIR` | `OwnerPagesRenderTests` (`OwnerPages`) | The Overview and Storage pages with a made-up Marfa, and their less-access and offline states |
 | `BROWSER_LIVE_RENDER_DIR` | `LiveScreens` | The same screens with a test Marfa's items (see Live tests in the root file) |
 
 The window's own buttons and the Native bar are the system's and not drawn; `WindowButtonsTests` and

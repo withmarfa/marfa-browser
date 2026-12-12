@@ -162,14 +162,32 @@ public final class MarfaAccount: AccountControl {
         }
     }
 
-    /// How the copy's connection stands for the account: following its Marfa or filling from it is reachable, and a
-    /// refused sign-in is its own state, which signing in again mends.
-    static func reach(_ connection: CopyConnection) -> AccountReach {
+    /// Where the Your Marfa pages read the Marfa's answer from the copy's connection, which the Overview and the account
+    /// both show.
+    ///
+    /// The owner pages call the server directly and report their own failures, so a copy with no server to follow
+    /// (`.local`, which includes a reader) is connected too. A copy that needs hydrating before the first fill has
+    /// finished is still opening; one that needs it after a fill failed for a reason other than the connection (such as
+    /// an expired copy) has reached its Marfa, so the Marfa answers.
+    public static func ownerConnection(_ connection: CopyConnection, lastCaughtUp: Date?) -> OwnerConnection {
         switch connection {
-        case .following, .needsHydration: .reachable
-        case .connecting: .connecting
-        case .keyRefused: .signInRefused
-        case .local, .offline, .stopped, .closed: .unreachable
+        case .following, .local: .connected
+        case .connecting, .needsHydration(nil): .opening
+        case .needsHydration: .connected
+        case .keyRefused: .signedOut
+        case .offline, .stopped: .notAnswering(lastAnswered: lastCaughtUp)
+        case .closed: .notConnected
+        }
+    }
+
+    /// How the copy's connection stands for the account, read from ``ownerConnection(_:lastCaughtUp:)``, so the account and
+    /// the pages agree.
+    static func reach(_ connection: CopyConnection) -> AccountReach {
+        switch ownerConnection(connection, lastCaughtUp: nil) {
+        case .connected: .reachable
+        case .opening: .connecting
+        case .signedOut: .signInRefused
+        case .notAnswering, .notConnected: .unreachable
         }
     }
 

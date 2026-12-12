@@ -27,9 +27,6 @@ public struct ThisMacPage: View {
         self.context = context
     }
 
-    /// The page's name, as the palette finds it.
-    public static var title: String { Words.pageTitle.string }
-
     public var body: some View {
         ThisMacContent(programs: programs, context: context, question: $question)
             .task { await programs.readThisMac(open: context.control) }
@@ -90,7 +87,7 @@ struct ThisMacContent: View {
 
     var body: some View {
         let rows = ThisMacRows(programs: programs, context: context)
-        PageContainer(.settings, spacing: Spacing.pageSection) {
+        PageContainer(.yourMarfa, spacing: Spacing.pageSection) {
             PageTitle(Text(verbatim: Words.pageTitle.string), detail: Text(verbatim: Words.pageLead(context.appName)))
             if let marfa = rows.marfa {
                 SurfaceSection(
