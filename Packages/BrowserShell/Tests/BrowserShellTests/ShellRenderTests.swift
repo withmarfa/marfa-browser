@@ -217,6 +217,36 @@ import enum Marfa.Tier
             "F10-Bar-Your-Marfa", at: .yourMarfa(.overview), folder: folder, name: name, colorScheme: colorScheme)
     }
 
+    /// Your Marfa with its list at the left and a section's page beside it, in light and dark.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func drawsYourMarfaWithItsList(colorScheme: ColorScheme) async throws {
+        let folder = URL(
+            fileURLWithPath: try #require(ProcessInfo.processInfo.environment["BROWSER_SHELL_RENDER_DIR"]))
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let name = colorScheme == .dark ? "dark" : "light"
+        let places = [
+            YourMarfaPlace(.overview, title: "Overview", group: .overview, symbol: nil),
+            YourMarfaPlace(.types, title: "Types", group: .whatItHolds, symbol: "cube"),
+            YourMarfaPlace(.tags, title: "Tags", group: .whatItHolds, symbol: "tag"),
+            YourMarfaPlace(.hosts, title: "Hosts", group: .whatConnects, symbol: "server.rack"),
+            YourMarfaPlace(.keys, title: "Keys", group: .whoGetsIn, symbol: "key"),
+            YourMarfaPlace(.backups, title: "Backups", group: .howItRuns, symbol: "externaldrive"),
+        ]
+        let panes = PaneProviders(
+            yourMarfa: { section in
+                AnyView(
+                    PageContainer(.yourMarfa) {
+                        EmptyView()
+                    } message: {
+                        EmptyState(Text(verbatim: section.rawValue), detail: Text(verbatim: "Nothing here yet."))
+                    })
+            },
+            yourMarfaPlaces: places)
+        try await draw(
+            "K20-Your-Marfa-List", at: .yourMarfa(.types), folder: folder, name: name, colorScheme: colorScheme,
+            panes: panes)
+    }
+
     /// The window before its Marfa opens: opening (an empty sheet until the spinner's delay passes), no Marfa open and
     /// out of reach, on the desk with the bar dimmed.
     @Test(arguments: [ColorScheme.light, .dark])
@@ -332,9 +362,10 @@ import enum Marfa.Tier
     private func draw(
         _ page: String, at place: Place, world: [ItemRow] = RenderWorld.rows, folder: URL, name: String,
         colorScheme: ColorScheme, size: NSSize = ShellRenderTests.size, tint: WindowTint = .sky,
-        readsView: Bool = true, views: [NamedItem] = RenderBackend.views, change: (ShellModel) -> Void = { _ in }
+        readsView: Bool = true, views: [NamedItem] = RenderBackend.views, panes: PaneProviders = PaneProviders(),
+        change: (ShellModel) -> Void = { _ in }
     ) async throws {
-        let rig = try RenderRig(world: world, place: place, readsViews: readsView, views: views)
+        let rig = try RenderRig(world: world, place: place, readsViews: readsView, views: views, panes: panes)
         await rig.marfa.catalog.read()
         rig.model.sync()
         // A view's query is read after the place opens, so the picture waits for it as the window does.
@@ -593,13 +624,13 @@ struct RenderRig {
 
     init(
         world: [ItemRow], place: Place, changes: any ChangeReading = NoChanges(), host: String? = nil,
-        readsViews: Bool = true, views: [NamedItem] = RenderBackend.views
+        readsViews: Bool = true, views: [NamedItem] = RenderBackend.views, panes: PaneProviders = PaneProviders()
     ) throws {
         let defaults = try ScratchDefaults.make("shell-render")
         let services = BrowserServices(
             listings: RenderSource(world: world), unsavedText: UnsavedText(),
             navigation: NavigationHub(place: place), preferences: AppPreferences(defaults: defaults),
-            commands: CommandCatalog(BrowserCommand.foundation, BrowserShell.commands), panes: PaneProviders(),
+            commands: CommandCatalog(BrowserCommand.foundation, BrowserShell.commands), panes: panes,
             changes: changes, instanceHost: host, shortcut: { $0.defaultShortcut })
         marfa = MarfaModel(
             services: services, backend: RenderBackend(readsViews: readsViews, views: views), defaults: defaults)
