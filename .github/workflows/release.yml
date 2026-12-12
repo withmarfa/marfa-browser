@@ -232,7 +232,7 @@ jobs:
 
       # The macOS-only tests, which sign and read real bundles. They run after the archive so that Sparkle's own
       # `sign_update`, which the archive fetched, is there for the test that compares its signature with ours.
-      # `ci.yml` runs them only for a change that reads what the release signs.
+      # `ci.yml` runs them only for a change that can break a Release build (`Scripts/ci-changes.sh`).
       - name: Test the release scripts
         run: python3 Scripts/release/test_release.py
 
