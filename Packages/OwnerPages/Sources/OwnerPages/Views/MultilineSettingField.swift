@@ -1,28 +1,27 @@
 import BrowserDesign
 import SwiftUI
 
-/// The field of a connector setting that spans several lines, such as a private key.
+/// The field of a plain connector setting that spans several lines, such as a list of notes.
 ///
-/// It is the system's text editor, so Return adds a line and a paste keeps its line breaks. The text is the draft of the
-/// connector's model, which registers with the app's list of text fields to save. A plain setting is sent when the field
-/// loses focus (`onLeave`); a secret has a Save button beside it and passes `nil`.
+/// Return adds a line and a paste keeps its line breaks. The text is held byte for byte as typed, with no smart quotes,
+/// dashes, text replacement or spelling marks, since a setting's value is read by a program. It is the draft of the
+/// connector's model, which registers with the app's list of text fields to save, and it is sent when the field loses the
+/// keyboard. A secret that spans lines never comes here: it is not drawn at all.
 struct MultilineSettingField: View {
     let label: String
     @Binding var text: String
-    let onLeave: (() -> Void)?
-    @FocusState private var focused: Bool
+    let onLeave: () -> Void
+    @Environment(\.interfaceTextSize) private var textSize
 
     var body: some View {
-        TextEditor(text: $text)
-            .textStyle(.body)
-            .autocorrectionDisabled()
-            .focused($focused)
-            .onChange(of: focused) { _, now in if !now { onLeave?() } }
-            .scrollContentBackground(.hidden)
-            .padding(Spacing.step4)
-            .background(DesignColor.sheet, in: .rect(cornerRadius: Radius.input))
-            .overlay { RoundedRectangle(cornerRadius: Radius.input).strokeBorder(DesignColor.line) }
-            .scaledFrame(width: ControlWidth.text, height: RowHeight.settings * 2)
-            .accessibilityLabel(Text(verbatim: label))
+        PlainTextArea(
+            text: $text, label: label, fontSize: TextStyle.body.pointSize(textSize: textSize), usesSmartQuotes: false,
+            checksSpelling: false, onEndEditing: onLeave
+        )
+        .padding(.horizontal, Spacing.step8)
+        .padding(.vertical, Spacing.step4)
+        .background(DesignColor.sheet, in: .rect(cornerRadius: Radius.input))
+        .overlay { RoundedRectangle(cornerRadius: Radius.input).strokeBorder(DesignColor.line) }
+        .scaledFrame(width: ControlWidth.text, height: RowHeight.settings * 2)
     }
 }

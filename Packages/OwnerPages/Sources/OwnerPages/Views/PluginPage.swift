@@ -314,7 +314,8 @@ struct PluginPage: View {
             if let reason = connector.settingProblems[setting.name] {
                 RowDetail(Text(verbatim: reason), tone: .needsYou)
             } else if connector.secretsToEnterAgain.contains(setting.name) {
-                RowDetail(Text(Words.secretTypeAgain.string), tone: .needsYou)
+                let again = setting.isMultiline ? Words.secretPasteAgain : Words.secretTypeAgain
+                RowDetail(Text(again.string), tone: .needsYou)
             } else if connector.missing.contains(setting.name) {
                 RowDetail(Text(Words.settingRequired.string), tone: .needsYou)
             }
@@ -326,20 +327,20 @@ struct PluginPage: View {
 
     @ViewBuilder private func settingControl(_ setting: ConnectorSetting, _ connector: ConnectorModel) -> some View {
         switch setting.state {
+        case .secret(let state) where setting.isMultiline:
+            MultilineSecretControls(setting: setting, state: state, connector: connector)
         case .secret(let state):
             HStack(spacing: Spacing.step8) {
                 if replacing.contains(setting.name) {
-                    let typed = Binding(
-                        get: { connector.draft.secrets[setting.name] ?? "" },
-                        set: { connector.draft.secrets[setting.name] = $0 })
-                    if setting.isMultiline {
-                        MultilineSettingField(label: setting.label, text: typed, onLeave: nil)
-                    } else {
-                        SecureField(Words.secretPrompt.string, text: typed)
-                            .textFieldStyle(.roundedBorder)
-                            .scaledFrame(width: ControlWidth.text)
-                            .onSubmit { Task { await saveSecret(setting, connector) } }
-                    }
+                    SecureField(
+                        Words.secretPrompt.string,
+                        text: Binding(
+                            get: { connector.draft.secrets[setting.name] ?? "" },
+                            set: { connector.draft.secrets[setting.name] = $0 })
+                    )
+                    .textFieldStyle(.roundedBorder)
+                    .scaledFrame(width: ControlWidth.text)
+                    .onSubmit { Task { await saveSecret(setting, connector) } }
                     CommandButton(
                         isSmall: true, minimumWidth: 0, action: { Task { await saveSecret(setting, connector) } }
                     ) {
@@ -391,7 +392,7 @@ struct PluginPage: View {
                 text: Binding(
                     get: { connector.draft.values[setting.name] ?? Self.text(value) },
                     set: { connector.draft.values[setting.name] = $0 }),
-                onLeave: { Task { await connector.saveSettings() } })
+                onLeave: { Task { await connector.saveSetting(setting.name) } })
         case .text, .number, .other:
             TextField(
                 Self.text(value),

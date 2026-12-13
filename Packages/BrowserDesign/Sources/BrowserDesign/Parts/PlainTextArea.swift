@@ -15,6 +15,7 @@ public struct PlainTextArea: NSViewRepresentable {
     private let usesSmartQuotes: Bool
     private let checksSpelling: Bool
     private let keyboardRequest: Int?
+    private let onEndEditing: (() -> Void)?
 
     /// Creates the field.
     ///
@@ -26,9 +27,10 @@ public struct PlainTextArea: NSViewRepresentable {
     ///   - checksSpelling: Whether misspelt words are marked as they are typed. None is corrected.
     ///   - keyboardRequest: Gives the field the keyboard once for each new value, as
     ///     ``SwiftUICore/View/takesKeyboard(once:selectsText:)`` does for a text field.
+    ///   - onEndEditing: Called when the field gives up the keyboard.
     public init(
         text: Binding<String>, label: String, fontSize: CGFloat, usesSmartQuotes: Bool, checksSpelling: Bool,
-        keyboardRequest: Int? = nil
+        keyboardRequest: Int? = nil, onEndEditing: (() -> Void)? = nil
     ) {
         _text = text
         self.label = label
@@ -36,6 +38,7 @@ public struct PlainTextArea: NSViewRepresentable {
         self.usesSmartQuotes = usesSmartQuotes
         self.checksSpelling = checksSpelling
         self.keyboardRequest = keyboardRequest
+        self.onEndEditing = onEndEditing
     }
 
     public func makeNSView(context: Context) -> Host {
@@ -67,7 +70,11 @@ public struct PlainTextArea: NSViewRepresentable {
         context.coordinator.parent = self
         let view = host.textView
         // Setting the text while an input method composes commits the composition early.
-        if !view.hasMarkedText(), !view.string.utf8.elementsEqual(text.utf8) { view.string = text }
+        if !view.hasMarkedText(), !view.string.utf8.elementsEqual(text.utf8) {
+            view.string = text
+            // Undo would otherwise act on a range of the text that is gone, which AppKit raises as an exception.
+            context.coordinator.undoManager.removeAllActions()
+        }
         update(host, isEnabled: context.environment.isEnabled)
         host.request = keyboardRequest
         host.take()
@@ -98,10 +105,16 @@ public struct PlainTextArea: NSViewRepresentable {
     @MainActor
     public final class Coordinator: NSObject, NSTextViewDelegate {
         var parent: PlainTextArea
+        /// The field's own, so clearing it as the text is replaced leaves the window's other fields their undo.
+        let undoManager = UndoManager()
 
         init(parent: PlainTextArea) {
             self.parent = parent
         }
+
+        public func undoManager(for view: NSTextView) -> UndoManager? { undoManager }
+
+        public func textDidEndEditing(_ notification: Notification) { parent.onEndEditing?() }
 
         public func textDidChange(_ notification: Notification) {
             guard let view = notification.object as? NSTextView, !view.hasMarkedText() else { return }
