@@ -241,7 +241,8 @@ struct SignOutPromptTests {
         prompt.finished(.signedOut(kept: 1, discarded: 0))
         #expect(record.told.map(\.title) == ["Signed Out"])
         #expect(
-            record.told.first?.message == "One change stays on this Mac and sends when you sign in to this Marfa again."
+            record.told.first?.message
+                == "One change stays on this Mac. If it can still be sent, it goes when you sign in to this Marfa again."
         )
     }
 
@@ -250,7 +251,9 @@ struct SignOutPromptTests {
         let prompt = SignOutPrompt(standalone: record.standalone)
         prompt.finished(.signedOut(kept: 3, discarded: 0))
         #expect(
-            record.told.first?.message == "3 changes stay on this Mac and send when you sign in to this Marfa again.")
+            record.told.first?.message
+                == "3 changes stay on this Mac. The ones that can still be sent go when you sign in to this Marfa again."
+        )
     }
 
     @Test func keptChangesAndAnUnconfirmedSignInAreToldTogetherInOneNotice() {
@@ -260,7 +263,7 @@ struct SignOutPromptTests {
         #expect(record.told.count == 1)
         #expect(
             record.told.first?.message
-                == "2 changes stay on this Mac and send when you sign in to this Marfa again.\n\nYour Marfa did not confirm that it ended this sign-in, so it may still list it. To remove it, sign in again, then open Sign-Ins in Your Marfa."
+                == "2 changes stay on this Mac. The ones that can still be sent go when you sign in to this Marfa again.\n\nYour Marfa did not confirm that it ended this sign-in, so it may still list it. To remove it, sign in again, then open Sign-Ins in Your Marfa."
         )
     }
 

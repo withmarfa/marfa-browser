@@ -1443,13 +1443,13 @@
                   "one": {
                     "stringUnit": {
                       "state": "translated",
-                      "value": "One change stays on this Mac and sends when you sign in to this Marfa again."
+                      "value": "One change stays on this Mac. If it can still be sent, it goes when you sign in to this Marfa again."
                     }
                   },
                   "other": {
                     "stringUnit": {
                       "state": "translated",
-                      "value": "%lld changes stay on this Mac and send when you sign in to this Marfa again."
+                      "value": "%lld changes stay on this Mac. The ones that can still be sent go when you sign in to this Marfa again."
                     }
                   }
                 }

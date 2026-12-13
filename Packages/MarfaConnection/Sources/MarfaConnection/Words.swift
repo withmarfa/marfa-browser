@@ -380,7 +380,8 @@ extension Words {
         String(
             localized: LocalizedStringResource(
                 "signOut.kept",
-                defaultValue: "\(count) changes stay on this Mac and send when you sign in to this Marfa again.",
+                defaultValue:
+                    "\(count) changes stay on this Mac. The ones that can still be sent go when you sign in to this Marfa again.",
                 bundle: bundle))
     }
 
