@@ -108,8 +108,8 @@ struct PartLedger: Hashable, Sendable {
 
     /// The Marfa did not keep `text`, for `reason`: it held it or refused it, or the save failed.
     ///
-    /// A settlement while the part holds failed text newer than every text waiting for an answer is for older text,
-    /// which the person has since changed, so it takes nothing from the failed text.
+    /// A settlement for other text while the part holds failed text newer than every text waiting for an answer is
+    /// for older text, which the person has since changed, so it takes nothing from the failed text.
     ///
     /// - Parameter directly: Whether the save itself answered, rather than a settlement. Its text is the newest the
     ///   part sent, as is a settlement's for the part's queued text.
@@ -118,7 +118,7 @@ struct PartLedger: Hashable, Sendable {
     mutating func notKept(_ text: String, reason: String, directly: Bool) -> Bool {
         let isQueued = same(queued, text)
         if isQueued { queued = nil }
-        if !directly, failed != nil, failedIsNewest { return false }
+        if !directly, failedIsNewest, let failed, !same(failed, text) { return false }
         failed = text
         self.reason = reason
         failedIsNewest = directly || isQueued

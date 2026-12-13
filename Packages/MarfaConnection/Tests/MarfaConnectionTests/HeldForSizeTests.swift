@@ -2,6 +2,7 @@ import BrowserCore
 import Foundation
 import Marfa
 import MarfaTesting
+import Synchronization
 import Testing
 
 @testable import MarfaConnection
@@ -143,11 +144,163 @@ struct HeldForSizeTests {
         #expect(try await updates(fake).isEmpty)
     }
 
-    @Test func aHeldWriteIsReplacedOnlyByATextThatWritesEveryPartItCarried() {
+    /// A save reported as queued, then a newer save held for its size, then the older save's answer: held too.
+    ///
+    /// The ledger is the document's own, heard as the settlements hear it, so the older answer comes exactly after the
+    /// newer save's.
+    @Test func anOlderSaveHeldAfterANewerOneNeverTakesTheNewerTextOutOfTheQueue() async throws {
+        let fake = Fixtures.fake([Fixtures.item("a", body: "")])
+        fake.verdict = { _ in nil }
         let ledger = SettlementLedger()
-        ledger.holdForSize("w1", edit: DocumentEdit(body: "older"))
-        #expect(ledger.supersededBy(DocumentEdit(title: "title only")) == [])
-        #expect(ledger.supersededBy(DocumentEdit(body: "newer")) == ["w1"])
-        #expect(ledger.supersededBy(DocumentEdit(body: "newer")) == [], "A write is superseded once.")
+        ledger.listen()
+        let keeper = driver(fake)
+        let document = MarfaDocument(
+            id: "a", copy: fake.copy, keeper: keeper, patience: .seconds(5), keyChangePause: .milliseconds(5),
+            ledger: ledger)
+        let first = DocumentEdit(body: String(repeating: "\u{E9}", count: 800))
+        let second = DocumentEdit(body: first.body.map { $0 + "more" })
+        #expect(try await document.save(first, readAt: 1) == .queued)
+
+        fake.verdict = Self.serverTaking
+        _ = try heldWords(try await document.save(second, readAt: 1), second)
+        let settled = await MarfaDocument.answered(copy: fake.copy, keeper: keeper, item: "a", ledger: ledger)
+        #expect(settled.map(\.edit) == [first])
+
+        let held = try await updates(fake)
+        #expect(held.count == 1, "Only the newest held text stays in the queue.")
+        #expect(string(of: held.first?.body["properties"]?.object?["body"]) == second.body)
     }
+
+    @Test func twoHeldSavesAnsweredTogetherLeaveOnlyTheNewestInTheQueue() async throws {
+        let fake = Fixtures.fake([Fixtures.item("a", body: "")])
+        fake.verdict = { _ in nil }
+        let ledger = SettlementLedger()
+        ledger.listen()
+        let keeper = driver(fake)
+        let document = MarfaDocument(
+            id: "a", copy: fake.copy, keeper: keeper, patience: .seconds(5), keyChangePause: .milliseconds(5),
+            ledger: ledger)
+        let first = DocumentEdit(body: String(repeating: "\u{E9}", count: 800))
+        let second = DocumentEdit(body: first.body.map { $0 + "more" })
+        #expect(try await document.save(first, readAt: 1) == .queued)
+        #expect(try await document.save(second, readAt: 1) == .queued)
+
+        fake.verdict = Self.serverTaking
+        _ = try await fake.copy.queue.drain()
+        let settled = await MarfaDocument.answered(copy: fake.copy, keeper: keeper, item: "a", ledger: ledger)
+        #expect(Set(settled.map(\.edit)) == [first, second])
+
+        let held = try await updates(fake)
+        #expect(held.count == 1, "Only the newest held text stays in the queue.")
+        #expect(string(of: held.first?.body["properties"]?.object?["body"]) == second.body)
+    }
+
+    @Test func aSaveTheCopyRefusesForItsSizeTakesTheOlderHeldTextOutOfTheQueue() async throws {
+        let fake = Fixtures.fake([Fixtures.item("a", body: "")])
+        fake.verdict = Self.serverTaking
+        let keeper = ScriptedKeeper(driver(fake))
+        let document = MarfaDocuments(
+            copy: fake.copy, keeper: keeper, patience: .seconds(5), keyChangePause: .milliseconds(5)
+        ).document(for: "a")
+        let first = DocumentEdit(body: String(repeating: "\u{E9}", count: 800))
+        _ = try heldWords(try await document.save(first, readAt: 1), first)
+        #expect(try await updates(fake).count == 1)
+
+        keeper.refusesNextQueue = true
+        let second = DocumentEdit(body: first.body.map { $0 + "more" })
+        let reason = try heldWords(try await document.save(second, readAt: 1), second)
+        #expect(reason.contains("isn’t saved to your Marfa"))
+        #expect(try await updates(fake).isEmpty, "No older text waits in the queue; the newest is with the editor.")
+    }
+
+    @Test func aHeldWriteTheCopyDidNotDiscardIsTriedAgainOnTheNextSave() async throws {
+        let fake = Fixtures.fake([Fixtures.item("a", body: "")])
+        fake.verdict = Self.serverTaking
+        let keeper = ScriptedKeeper(driver(fake))
+        let document = MarfaDocuments(
+            copy: fake.copy, keeper: keeper, patience: .seconds(5), keyChangePause: .milliseconds(5)
+        ).document(for: "a")
+        let long = DocumentEdit(body: String(repeating: "\u{E9}", count: 800))
+        _ = try heldWords(try await document.save(long, readAt: 1), long)
+
+        keeper.failingWrites = 1
+        #expect(try await document.save(DocumentEdit(body: "short"), readAt: 1) == .saved(version: 2))
+        #expect(try await updates(fake).count == 1, "The discard failed, so the held write is still there.")
+
+        #expect(try await document.save(DocumentEdit(body: "shorter"), readAt: 2) == .saved(version: 3))
+        #expect(try await updates(fake).isEmpty, "The next save took it out.")
+    }
+
+    @Test func aHeldWriteIsReplacedOnlyByANewerTextOfEveryPartItCarried() {
+        let ledger = SettlementLedger()
+        ledger.holdForSize("w2", edit: DocumentEdit(body: "held"), order: 2)
+        #expect(ledger.supersede(by: DocumentEdit(body: "older"), order: 1) == [])
+        #expect(ledger.supersede(by: DocumentEdit(title: "title only"), order: 3) == [])
+        #expect(ledger.supersede(by: DocumentEdit(body: "newer"), order: 3) == ["w2"])
+        #expect(ledger.supersede(by: DocumentEdit(body: "newer"), order: 4) == ["w2"], "Until it is discarded.")
+        ledger.discarded("w2")
+        #expect(ledger.supersede(by: DocumentEdit(body: "newer"), order: 5) == [])
+
+        ledger.holdForSize("w1", edit: DocumentEdit(body: "held before"), order: 1)
+        #expect(ledger.supersede(by: DocumentEdit(), order: 0) == ["w1"], "A newer text already took its place.")
+    }
+}
+
+/// A keeper over a driver that can refuse the next save as the copy refuses one over the request limit, and fail
+/// writes such as a discard.
+private final class ScriptedKeeper: CopyKeeping {
+    private struct State {
+        var refusesNextQueue = false
+        var failingWrites = 0
+    }
+
+    private let driver: CopyDriver
+    private let state = Mutex(State())
+
+    init(_ driver: CopyDriver) { self.driver = driver }
+
+    var refusesNextQueue: Bool {
+        get { state.withLock { $0.refusesNextQueue } }
+        set { state.withLock { $0.refusesNextQueue = newValue } }
+    }
+
+    var failingWrites: Int {
+        get { state.withLock { $0.failingWrites } }
+        set { state.withLock { $0.failingWrites = newValue } }
+    }
+
+    @concurrent func write<T: Sendable>(_ body: @concurrent @Sendable (WorkingCopy) async throws -> T) async throws -> T
+    {
+        let fails = state.withLock { state in
+            defer { state.failingWrites = max(0, state.failingWrites - 1) }
+            return state.failingWrites > 0
+        }
+        if fails { throw MarfaError.closed(message: "The copy is closing.") }
+        return try await driver.write(body)
+    }
+
+    @concurrent func writeKeepingAnswer(_ body: @concurrent @Sendable (WorkingCopy) async throws -> QueuedWrite)
+        async throws -> QueuedWrite
+    {
+        let refuses = state.withLock { state in
+            defer { state.refusesNextQueue = false }
+            return state.refusesNextQueue
+        }
+        if refuses {
+            throw MarfaError.validation(
+                code: SaveWords.overRequestLimit,
+                message: "This write is 1,604 bytes as a request, and this server takes 1,000.", details: nil,
+                server: nil)
+        }
+        return try await driver.writeKeepingAnswer(body)
+    }
+
+    @concurrent func stopKeepingAnswers(for ids: some Sequence<String>) async {
+        await driver.stopKeepingAnswers(for: ids)
+    }
+
+    @concurrent func sendNow() async -> SyncCounts { await driver.sendNow() }
+    var counts: SyncCounts { driver.counts }
+    func countChanges() -> AsyncStream<SyncCounts> { driver.countChanges() }
+    @concurrent func catchUpNow() async -> Date? { await driver.catchUpNow() }
 }

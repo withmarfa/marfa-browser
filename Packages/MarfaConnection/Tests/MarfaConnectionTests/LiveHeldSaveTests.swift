@@ -50,14 +50,13 @@ struct LiveHeldSaveTests {
         #expect(try await updates(of: copy).count == 1, "The text stays in the queue.")
 
         let more = DocumentEdit(body: (long.body ?? "") + "more")
-        guard case .held = try await document.save(more, readAt: version) else {
+        guard case .held(let newest) = try await document.save(more, readAt: version) else {
             Issue.record("A longer body over the request limit was not held.")
             return
         }
-        // Once the copy knows the limit it refuses the save as it is made, so the newest text waits with the editor.
-        let held = try await updates(of: copy)
-        #expect(held.allSatisfy { $0.body["properties"]?.object?["body"] == .string(more.body ?? "") })
-        #expect(held.count <= 1, "No older held text stays beside the newest.")
+        #expect(newest.edit == more, "The newest text is returned to the editor, which keeps it in a file.")
+        // The copy knows the limit now, so it refuses the newest save as it is made, and the older held write goes.
+        #expect(try await updates(of: copy).isEmpty, "No held text waits in the queue, the older least of all.")
 
         // The limit counts the bytes of the request, so as many characters of one byte each are sent.
         let short = DocumentEdit(body: String(repeating: "e", count: 540_000))

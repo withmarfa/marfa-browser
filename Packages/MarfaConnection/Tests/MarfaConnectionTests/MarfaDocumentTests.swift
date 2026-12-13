@@ -499,7 +499,7 @@ struct MarfaDocumentTests {
         let edit = DocumentEdit(body: "typed")
         let write = try await fake.copy.items.updateAsRead(
             "a", Edit(properties: ["body": .string("typed")], baseVersion: 1))
-        ledger.record(write: write.id, edit: edit, readAt: 1, fields: PartFields(), key: write.idempotencyKey)
+        ledger.record(write: write.id, edit: edit, readAt: 1, fields: PartFields(), order: 1, key: write.idempotencyKey)
         #expect(ledger.tellQueued(write.id) == .told)
 
         fake.verdict = { _ in .dead }
@@ -519,7 +519,7 @@ struct MarfaDocumentTests {
     @Test func anAnswerSeenBeforeTheSaveSaidQueuedIsGivenToTheSaveNotLost() throws {
         let ledger = SettlementLedger()
         let edit = DocumentEdit(body: "typed")
-        ledger.record(write: "w1", edit: edit, readAt: 1, fields: PartFields(), key: "k")
+        ledger.record(write: "w1", edit: edit, readAt: 1, fields: PartFields(), order: 1, key: "k")
         let write = Self.answered(id: "w1", item: "a", verdict: .accepted, version: 2)
         ledger.noteAnswered(write)
         #expect(ledger.tellQueued("w1") == .answered(write))
