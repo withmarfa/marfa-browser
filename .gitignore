@@ -11,6 +11,9 @@ __pycache__/
 # Local build settings: the team, the keychain access group and the update feed. Never committed.
 Config/Local.xcconfig
 
+# Scripts/local-marfa-swift: the link to a local marfa-swift checkout, and the files it backs up
+/.local/
+
 # Claude Code local-only (do not commit)
 .claude/settings.local.json
 .claude/plans/
