@@ -40,4 +40,11 @@ import Testing
         #expect(reason.first?.isUppercase == true)
         #expect(!reason.contains("127.0.0.1"))
     }
+
+    @Test func aCopyThatIsFillingIsToldInTheCatalogsWordsNeverTheCores() {
+        let raw = "the working copy is not whole: wait for the hydration under way to complete, or hydrate again"
+        let reason = Connection.reason(for: MarfaError.hydrationIncomplete(message: raw))
+        #expect(reason == Words.copyUpdating.string)
+        #expect(!reason.contains("hydrat"))
+    }
 }

@@ -35,6 +35,7 @@ enum Words: String, CaseIterable, Sendable {
 
     // MARK: copy
     case copyClosed = "copy.closed"
+    case copyUpdating = "copy.updating"
 
     // MARK: data
     case dataBinNeedsMarfa = "data.binNeedsMarfa"

@@ -13,8 +13,13 @@ public protocol ItemListing: AnyObject, Observable {
     /// What the listing selects and how it orders it.
     var query: ItemQuery { get }
 
-    /// How many items the query selects.
+    /// How many items the listing holds: all of them for a list the copy answers, and the items read so far for a list
+    /// read a page at a time.
     var count: Int { get }
+
+    /// How many items the query selects, or `nil` while that is not known: a list read a page at a time has no total
+    /// until it has read its last page, and shows no number before then, never a partial one.
+    var total: Int? { get }
 
     /// Whether the copy was whole when the IDs were read: `.partial` before the first read and while the copy fills,
     /// and `.stale` when the server's log no longer reaches it.
@@ -44,7 +49,7 @@ public protocol ItemListing: AnyObject, Observable {
     func version(at index: Int) -> Int64?
 
     /// Whether the list has more items than it has read: a list read a page at a time that has not reached its last
-    /// page. ``count`` then counts only the items read so far.
+    /// page. ``count`` then counts only the items read so far, and ``total`` is `nil`.
     var hasMore: Bool { get }
 
     /// Tells the listing which indices are on screen, so it reads their rows ahead of the view asking.
@@ -55,6 +60,11 @@ public protocol ItemListing: AnyObject, Observable {
 
     /// Reads now, and returns after a read that began after this call.
     func refresh() async
+}
+
+extension ItemListing {
+    /// ``count`` for a list that holds every item, and `nil` for one with more to read.
+    public var total: Int? { hasMore ? nil : count }
 }
 
 /// Where the shell gets its listings from.

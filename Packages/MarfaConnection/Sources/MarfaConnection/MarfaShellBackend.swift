@@ -14,6 +14,11 @@ protocol ServerItems {
     func purge(_ id: String, version: Int64?) async throws
     func previewTrash(ids: [String]) async throws -> DeletePlan
     func trash(_ plan: DeletePlan) async throws
+    /// Waits until the copy is whole, or `limit` passes, and says whether it is.
+    ///
+    /// A copy that is filling, or is filling again, refuses a trash with `hydrationIncomplete`. Cancelling the task
+    /// ends the wait.
+    func untilWhole(within limit: Duration) async -> Bool
     /// The version the server holds each of `ids` in the Bin at, with no entry for one it does not hold there.
     ///
     /// The server answers for the items named, so the Bin is not paged through and a copy that lags does not matter.
@@ -28,8 +33,13 @@ protocol ServerItems {
 
 /// The server-only calls of a working copy.
 struct CopyServerItems: ServerItems {
-    let items: Items
+    let copy: WorkingCopy
     let server: Server?
+
+    private var items: Items { copy.items }
+
+    /// How often a wait for the copy to fill looks at it.
+    static let looksEvery = Duration.milliseconds(250)
 
     /// The most values the server's filter takes in one `in` condition.
     static let mostNamed = 50
@@ -47,6 +57,27 @@ struct CopyServerItems: ServerItems {
             throw MarfaError.invalid(message: Words.shellTrashInvalid.string)
         }
         _ = try await items.trash(preview)
+    }
+
+    func untilWhole(within limit: Duration) async -> Bool {
+        await Self.waiting(within: limit, looking: Self.looksEvery) { [copy] in
+            (try? await copy.status().hydration) == .complete
+        }
+    }
+
+    /// Looks at `isWhole` until it says yes, `limit` passes or the task is cancelled, and says whether it said yes.
+    ///
+    /// It looks once even when `limit` has passed.
+    static func waiting(
+        within limit: Duration, looking interval: Duration, until isWhole: () async -> Bool
+    ) async -> Bool {
+        let deadline = ContinuousClock.now + limit
+        while !(await isWhole()) {
+            let left = deadline - .now
+            guard left > .zero, !Task.isCancelled else { return false }
+            do { try await Task.sleep(for: min(interval, left)) } catch { return false }
+        }
+        return true
     }
 
     func binVersions(of ids: [String]) async throws -> [String: Int64] {
@@ -127,6 +158,8 @@ public final class MarfaShellBackend: ShellBackend {
     private let details: RowDetails
     let server: any ServerItems
     let reads: any CopyReads
+    /// The longest a delete waits, in all, for a copy that is filling to be whole.
+    var fillPatience = Duration.seconds(30)
     /// Reads the pages people save as bookmarks, with no cookies and no cache.
     let pages: URLSession
 
@@ -148,7 +181,7 @@ public final class MarfaShellBackend: ShellBackend {
         copy = data.copy
         keeper = data.keeper
         details = data.details
-        self.server = server ?? CopyServerItems(items: data.copy.items, server: data.server)
+        self.server = server ?? CopyServerItems(copy: data.copy, server: data.server)
         self.reads = reads ?? CopyReadCalls(copy: data.copy)
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = Self.pagePatience
@@ -373,6 +406,8 @@ public final class MarfaShellBackend: ShellBackend {
         /// What the delete has moved to the Bin, as far as the server listed it.
         var binned: Set<String> = []
         var failures: [BatchResult.Failure] = []
+        /// When the delete stops waiting for the copy to fill, once a trash has been refused for it.
+        var fillDeadline: ContinuousClock.Instant?
 
         init(shown: DeletePreview) {
             shownIDs = shown.takenIsWhole ? shown.shownIDs : nil
@@ -385,13 +420,25 @@ public final class MarfaShellBackend: ShellBackend {
 
     /// How many times a group is previewed again before its items are said to have changed.
     private static let attempts = 4
+    /// How many times a group waits for a copy that fills again before it is told to try again.
+    private static let mostFills = 5
+
+    /// Waits for the copy to be whole, within the delete's one bound, and says whether it is.
+    private func copyIsWhole(_ run: inout DeleteRun) async -> Bool {
+        let deadline = run.fillDeadline ?? ContinuousClock.now + fillPatience
+        run.fillDeadline = deadline
+        return await server.untilWhole(within: max(deadline - .now, .zero))
+    }
 
     private func trash(_ group: DeletePlan, in run: inout DeleteRun) async {
         var names = group.named.filter { !run.binned.contains($0) }
         let untouched = names.count == group.entries.count && !group.takes.contains { run.binned.contains($0.id) }
         var plan = untouched ? group : nil
         var sent = false
-        for _ in 0..<Self.attempts {
+        var tries = 0
+        var fills = 0
+        while tries < Self.attempts {
+            tries += 1
             guard !names.isEmpty else { return }
             // Each request below is one the person can still stop, so Cancel is read before every one of them.
             if Task.isCancelled {
@@ -420,6 +467,15 @@ public final class MarfaShellBackend: ShellBackend {
                 return
             } catch MarfaError.trashPlanChanged {
                 plan = nil
+            } catch MarfaError.hydrationIncomplete {
+                // The copy is filling, or fills again. The refusal is no change in the items, so it costs no try.
+                fills += 1
+                guard fills <= Self.mostFills, await copyIsWhole(&run) else {
+                    run.fail(names, Task.isCancelled ? Self.stoppedReason : Self.updatingReason)
+                    return
+                }
+                plan = current
+                tries -= 1
             } catch MarfaError.validation(code: "writes_waiting", _, _, _) where !sent {
                 sent = true
                 plan = nil
@@ -516,6 +572,10 @@ public final class MarfaShellBackend: ShellBackend {
         return plan.entries.filter { entry in
             items.contains(entry.id) || entry.takes.contains { items.contains($0.id) }
         }.map(\.id)
+    }
+
+    private static var updatingReason: String {
+        Words.copyUpdating.string
     }
 
     private static var waitingReason: String {

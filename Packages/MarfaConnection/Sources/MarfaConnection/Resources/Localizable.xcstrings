@@ -265,6 +265,17 @@
         }
       }
     },
+    "copy.updating": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marfa is updating on this Mac. Try again in a moment."
+          }
+        }
+      }
+    },
     "data.binNeedsMarfa": {
       "extractionState": "manual",
       "localizations": {

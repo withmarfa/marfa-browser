@@ -15,7 +15,8 @@ struct ItemPage: Sendable {
 /// list the copy cannot answer, which the Marfa does.
 ///
 /// It knows only the pages it has read, and reads the next one when a view gets near the end of them, so what it
-/// costs follows how far the person has scrolled. ``count`` is the items read so far, and grows as pages arrive.
+/// costs follows how far the person has scrolled. ``count`` is the items read so far, and grows as pages arrive. The
+/// Marfa's page answer carries no total, so ``total`` is the count once the last page is read and `nil` before.
 @MainActor
 @Observable
 final class PagedListing: ItemListing {
@@ -41,9 +42,12 @@ final class PagedListing: ItemListing {
 
     var count: Int { items.count }
     var hasMore: Bool { next != nil }
+    var total: Int? { hasRead && next == nil ? items.count : nil }
 
     private var items: [Item] = []
     private var next: String?
+    /// Whether a read from the first page has landed, so an empty list that has not been read has no total.
+    private var hasRead = false
     @ObservationIgnored private var generation = 0
     /// The generation a read of the next page was started for, while it waits, so only that read clears it.
     @ObservationIgnored private var paging: Int?
@@ -268,6 +272,7 @@ final class PagedListing: ItemListing {
             return
         }
         error = nil
+        hasRead = true
         items = read
         next = cursor
         self.completeness = completeness

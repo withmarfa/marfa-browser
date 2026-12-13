@@ -208,7 +208,8 @@ struct ListHeader: View {
 
     private var showsFilters: Bool { Self.showsFilters(model: model, filtersShown: filtersShown) }
 
-    private var count: Text { Text(listing.count, format: .number) }
+    /// The items the place holds, or `nil` while the list has not read to its end, which shows no number.
+    private var count: Text? { listing.total.map { Text($0, format: .number) } }
 
     /// The Bin's rule, under its title, once the Marfa has said how long it keeps an item and that items expire.
     private var binRule: Text? {
@@ -313,7 +314,7 @@ struct ListHeader: View {
 /// A collection and a type also carry their icon and a chevron that goes up; a list with no parent has only its name.
 private struct FoldedHeading: View {
     let title: Text
-    let count: Text
+    let count: Text?
     let type: String
     let names: TypeNames
     let filterIsOn: Bool
@@ -323,7 +324,9 @@ private struct FoldedHeading: View {
 
     @ViewBuilder private var name: some View {
         title.textStyle(.headline).lineLimit(1).truncationMode(.tail)
-        count.textStyle(.body).monospacedDigit().foregroundStyle(DesignColor.textSecondary).fixedSize()
+        if let count {
+            count.textStyle(.body).monospacedDigit().foregroundStyle(DesignColor.textSecondary).fixedSize()
+        }
     }
 
     var body: some View {
@@ -438,7 +441,7 @@ private struct ViewRow: View {
     var body: some View {
         let views = model.marfa.catalog.savedViews
         let tabs = views.map {
-            TypeTab(id: $0.id, name: $0.title, count: selection.wrappedValue == $0.id ? listing?.count : nil)
+            TypeTab(id: $0.id, name: $0.title, count: selection.wrappedValue == $0.id ? listing?.total : nil)
         }
         TypeTabs(tabs, selection: selection, moreName: .moreViews)
     }
