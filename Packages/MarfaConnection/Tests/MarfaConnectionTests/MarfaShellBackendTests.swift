@@ -734,6 +734,21 @@ struct DeleteWhileFillingTests {
         #expect(result.failures.map(\.id) == ["a"])
         #expect(result.failures.first?.reason == Words.deleteStopped.string)
     }
+
+    @Test func aLookThatIsCancelledWhileQueuedEndsTheWaitWithTheStoppedWordsNotTheCores() async throws {
+        let rig = try Rig()
+        rig.server.fillingFor = ["a", "b"]
+        rig.server.waitFailure = .canceled(message: "the call was canceled")
+        let preview = try await rig.backend.deletePreview(of: ["a", "b"]) { _ in }
+        let task = Task { @MainActor in
+            rig.server.onWait = { withUnsafeCurrentTask { $0?.cancel() } }
+            return await rig.backend.delete(preview) { _ in }
+        }
+        let result = await task.value
+        #expect(Set(result.failures.map(\.id)) == ["a", "b"])
+        #expect(result.failures.allSatisfy { $0.reason == Words.deleteStopped.string })
+        #expect(rig.server.inBin.isEmpty)
+    }
 }
 
 /// A wait for the copy to be whole.
@@ -798,12 +813,12 @@ struct WaitForWholeTests {
         }
     }
 
-    @Test func onlyAFillThatIsUnderWayIsWaitedFor() {
+    @Test func aFillUnderWayOrYetToBeginIsWaitedForAndAnEndedCopyIsNot() {
         #expect(CopyServerItems.fill(of: .complete) == .whole)
         #expect(CopyServerItems.fill(of: .inProgress) == .filling)
         #expect(CopyServerItems.fill(of: .stale) == .filling)
-        #expect(CopyServerItems.fill(of: .never) == .idle)
-        #expect(CopyServerItems.fill(of: .expired) == .idle)
+        #expect(CopyServerItems.fill(of: .never) == .filling, "Just after sign-in the copy has not begun to fill.")
+        #expect(CopyServerItems.fill(of: .expired) == .idle, "An ended copy is not refilled by itself.")
     }
 }
 

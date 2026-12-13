@@ -45,6 +45,17 @@
         }
       }
     },
+    "error.stopped" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You stopped this before it finished."
+          }
+        }
+      }
+    },
     "menu.checkForUpdates" : {
       "extractionState" : "manual",
       "localizations" : {

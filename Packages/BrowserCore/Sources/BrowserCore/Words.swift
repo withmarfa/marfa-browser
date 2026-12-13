@@ -24,6 +24,7 @@ public enum Words: String, CaseIterable, Sendable {
     case errorCopyClosed = "error.copyClosed"
     case errorCopyUpdating = "error.copyUpdating"
     case errorNetworkUnreachable = "error.networkUnreachable"
+    case errorStopped = "error.stopped"
 
     // MARK: Your Marfa's groups
     case yourMarfaGroupWhatItHolds = "yourMarfa.group.whatItHolds"

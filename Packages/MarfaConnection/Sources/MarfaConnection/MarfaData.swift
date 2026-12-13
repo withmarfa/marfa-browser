@@ -106,19 +106,19 @@ public final class MarfaData: ItemListingSource {
     /// What the Marfa counts to give the Bin's total in one request, or `nil` where there is no Marfa to ask.
     private nonisolated static func binCounter(on server: Server?) -> PagedListing.Counter? {
         server.map { server in
-            { @Sendable query in
-                let groups = try await server.itemStats(by: .type, filters: binStats(for: query))
+            { @Sendable _ in
+                let groups = try await server.itemStats(by: .type, filters: binStats)
                 return groups.reduce(0) { $0 + Int(clamping: $1.count) }
             }
         }
     }
 
-    /// The count that matches what the Bin lists: every trashed item, narrowed to the type the person chose.
+    /// The count that matches what the Bin lists: every trashed item.
     ///
     /// The Bin lists trashed items of hidden types too, such as an app's own, which a count leaves out unless it is
     /// told to include them.
-    nonisolated static func binStats(for query: ItemQuery) -> ItemStatsFilters {
-        ItemStatsFilters(types: query.filters.types?.first.map { [$0] }, states: [.trashed], includeHidden: true)
+    nonisolated static var binStats: ItemStatsFilters {
+        ItemStatsFilters(states: [.trashed], includeHidden: true)
     }
 
     private nonisolated static func page(

@@ -152,6 +152,54 @@ struct ListingTotalTests {
         await until { list.total == 60 }
     }
 
+    @Test func aCountThatHangsDoesNotHoldTheRowsBack() async throws {
+        let pages = ScriptedPages([ScriptedPages.items(0..<30), ScriptedPages.items(30..<60)])
+        let list = listing(pages, fake: Fixtures.fake([])) { _ in
+            try await Task.sleep(for: .seconds(600))
+            return 60
+        }
+        await until { list.count == 30 && !list.isLoading }
+        #expect(list.total == nil, "The number waits for the count; the rows do not.")
+        #expect(list.row(at: 0) != nil)
+    }
+
+    @Test func aCountThatLandsAfterTheRowsGivesTheNumber() async throws {
+        let gate = Gate()
+        let pages = ScriptedPages([ScriptedPages.items(0..<30), ScriptedPages.items(30..<60)])
+        let list = listing(pages, fake: Fixtures.fake([])) { _ in
+            await gate.wait()
+            return 60
+        }
+        await until { list.count == 30 && !list.isLoading }
+        #expect(list.total == nil)
+        gate.open()
+        await until { list.total == 60 }
+    }
+
+    @Test func aCountFromAReadThatWasReadAgainIsDropped() async throws {
+        let gate = Gate()
+        let fake = Fixtures.fake([])
+        let asked = Mutex(0)
+        let pages = ScriptedPages([ScriptedPages.items(0..<30), ScriptedPages.items(30..<60)])
+        let list = listing(pages, fake: fake) { _ in
+            let which = asked.withLock { n -> Int in
+                n += 1
+                return n
+            }
+            if which == 1 {
+                await gate.wait()
+                return 10
+            }
+            return 60
+        }
+        await until { list.count == 30 && !list.isLoading }
+        fake.sendUpdate(CopyUpdate(reread: .everything, connection: .following))
+        await until { list.total == 60 }
+        gate.open()
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(list.total == 60, "The first read's count answers late and must not replace the newer one.")
+    }
+
     @Test func aCountThatFailsGivesNoNumberNotTheRowsReadSoFar() async throws {
         let pages = ScriptedPages([ScriptedPages.items(0..<30), ScriptedPages.items(30..<60)])
         let list = listing(pages, fake: Fixtures.fake([])) { _ in throw MarfaError.noConnection(message: "offline") }
@@ -204,14 +252,9 @@ struct ListingTotalTests {
 /// What the Bin asks the Marfa to count, which must be what the Bin lists.
 struct BinCountTests {
     @Test func theCountTakesEveryTrashedItemHiddenTypesToo() {
-        let filters = MarfaData.binStats(for: ItemQuery())
+        let filters = MarfaData.binStats
         #expect(filters.states == [.trashed])
         #expect(filters.includeHidden, "The Bin lists a trashed app item, which a count leaves out by default.")
         #expect(filters.types == nil)
-    }
-
-    @Test func aTypeChosenInTheBinNarrowsTheCountToo() {
-        let query = ItemQuery(filters: ListFilters(types: ["core.note"]))
-        #expect(MarfaData.binStats(for: query).types == ["core.note"])
     }
 }

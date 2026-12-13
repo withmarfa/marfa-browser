@@ -21,6 +21,13 @@ struct ErrorWordsTests {
         #expect(offline.hasPrefix("This Mac could not reach the Marfa"))
     }
 
+    @Test func aStoppedLookIsToldInOurWordsNeverTheCores() {
+        let core = MarfaError.canceled(message: "the operation was canceled")
+        let reason = ErrorWords.reason(for: core)
+        #expect(reason == ErrorWords.stopped)
+        #expect(!reason.contains(core.localizedDescription))
+    }
+
     @Test func anErrorThatWordsItselfKeepsItsWords() {
         struct Worded: LocalizedError { var errorDescription: String? { "Its own words." } }
         #expect(ErrorWords.reason(for: Worded()) == "Its own words.")

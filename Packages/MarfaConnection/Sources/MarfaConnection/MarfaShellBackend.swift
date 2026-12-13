@@ -16,9 +16,9 @@ protocol ServerItems {
     func trash(_ plan: DeletePlan) async throws
     /// Waits until the copy is whole, or `limit` passes, and says whether it is.
     ///
-    /// A copy that is filling, or is filling again, refuses a trash with `hydrationIncomplete`. Cancelling the task
-    /// ends the wait. A copy that is not filling at all, such as one never filled or one that has ended, ends it at
-    /// once, saying it is not whole. A copy that cannot say, such as one closed meanwhile, throws.
+    /// A copy that is filling, is filling again, or has not begun to fill, as just after sign-in, refuses a trash with
+    /// `hydrationIncomplete`. Cancelling the task ends the wait. A copy that nothing fills, as one that has ended, ends
+    /// it at once, saying it is not whole. A copy that cannot say, such as one closed meanwhile, throws.
     func untilWhole(within limit: Duration) async throws -> Bool
     /// The version the server holds each of `ids` in the Bin at, with no entry for one it does not hold there.
     ///
@@ -69,17 +69,17 @@ struct CopyServerItems: ServerItems {
     /// What a copy is doing about being whole.
     enum Fill: Equatable {
         case whole
-        /// A fill is under way, or the copy fills itself again.
+        /// A fill is under way, or is about to begin, or the copy fills itself again.
         case filling
-        /// Nothing fills it: it was never filled, or it has ended.
+        /// Nothing fills it: it has ended.
         case idle
     }
 
     nonisolated static func fill(of hydration: Hydration) -> Fill {
         switch hydration {
         case .complete: .whole
-        case .inProgress, .stale: .filling
-        case .never, .expired: .idle
+        case .never, .inProgress, .stale: .filling
+        case .expired: .idle
         }
     }
 
@@ -504,7 +504,7 @@ public final class MarfaShellBackend: ShellBackend {
                     }
                 } catch {
                     // A copy that cannot say how it is, such as one closed meanwhile, ends the wait with why.
-                    run.fail(names, Self.reason(error))
+                    run.fail(names, Task.isCancelled ? Self.stoppedReason : Self.reason(error))
                     return
                 }
                 plan = current

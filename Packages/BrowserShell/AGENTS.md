@@ -8,25 +8,26 @@ adds how lists and the panel's properties behave, so a change to them keeps thes
 - **`PageModel` holds what a window shows of its place.** Each window's `ShellModel` has its own (`page`), beside the
   `MarfaModel` and never inside it: the listing and how it is narrowed, laid out and selected, the viewport and the
   spots, the open item's watcher, and the lists of Home and of a collection. It reads the window only through
-  `PageModel.Window` (whether the place is hidden, and the notices); `sync()` gives back what changed.
+  `PageModel.Window` (whether the place is hidden, and the notices), and `sync()` gives back what changed, so the window
+  closes what belonged to the old place.
 - **A title counts `listing.total`, not `count`, and shows no number for `nil`.** A list has none while its copy fills
   or before its last page is read; the Bin asks the Marfa for its count, and a failed count gives none.
 - **The list is hand-built and keyed by item.** Rows are keyed by the item, with the index range the listing is asked
   for. A list holds IDs and reads only the rows on screen and a margin around them, through `ItemListing`.
 - **A list keeps its place.** `PageView` always draws the place's list sheet first. Beside an item it is folded, and
-  while an item fills the page it is hidden but kept, so the scroll position and the filter row survive. Folding
-  changes the height above the rows, so the selected row is scrolled back to where it was on screen
-  (`keepsSelectedRowAsListFolds`); a list at its top stays at its top.
+  while an item fills the page it is hidden but kept, so the scroll position and the filter row survive an item
+  opening and closing. Folding changes the height above the rows, so the selected row is scrolled back to where it
+  was on screen (`keepsSelectedRowAsListFolds`); a list at its top stays at its top.
 - **A place's top is the top of its page.** A place entered first, or left at its first row, goes to `ListTop`, above
-  its header, not to its first row.
+  its header, not to its first row, which would hide the header.
 - **Each place has a spot (`ListSpot`).** It is the item at the list's top, or the row an item opened from, with that
-  item's index. Returning to the place puts the list back at its spot: `PageModel` looks for the item only near that
-  index, never by reading the whole list.
+  item's index. `PageModel` restores it by looking for the item only near that index, never by reading the whole list.
+  Returning to the place puts the list back at its spot.
 - **`ListKeys` answers the keys.** It takes a `ListGrid`: one column for a list, `PartSize.galleryColumns` for the
   gallery. Page Up and Page Down take their size from `ListViewport`. `ListKeys.act` is the one path for a key, from
-  the list or Quick Look, and has the list reveal the row moved to (`PageModel.reveal`).
+  the list or from Quick Look, and has the list bring the row moved to into view (`PageModel.reveal`).
 - **Escape keeps the keys' place.** It clears the selection and nothing else (`clear(keepingPlace:)`), so the next
-  arrow moves on from the row the selection was at.
+  arrow moves on from the row the selection was at, not from an end of the list.
 
 ## VoiceOver
 
@@ -37,7 +38,8 @@ adds how lists and the panel's properties behave, so a change to them keeps thes
 ## Selection and the bar
 
 - **A selected row stays clear of the selection bar.** After the list is put back, `RowScroll.clearSelected` scrolls a
-  selected row drawn partly under the bar clear of it. Clearing the selection from the bar goes through the same room.
+  selected row drawn partly under the bar clear of it, from the places the selected rows report. Clearing the selection
+  from the bar goes through the same room.
 
 ## Deleting
 
@@ -45,16 +47,18 @@ adds how lists and the panel's properties behave, so a change to them keeps thes
   reads what it needs of the window through `DeleteFlow.Window` at the moment it needs it (the Bin's listing, the open
   item, saving before the Bin, the notice). A request holds the window's model (`owner`) until its delete ends, and so
   does a confirmed answer, so what the delete saves, says and closes still reaches the window.
-- **A delete never goes to the Bin unsaved.** `unsavedBeforeBinning` is the one step before every request to the Bin.
-  When the window's model has gone, it gives a reason, so the delete fails for each item it named.
+- **A delete never goes to the Bin unsaved.** `unsavedBeforeBinning` is the one step before every request `DeleteFlow`
+  sends to the Bin. When the window's model has gone, it gives a reason instead of `nil`, so the delete fails for each
+  item it named.
 - **One delete at a time.** Every request checks `DeleteFlow.isDeleting` and `isAsking`, and every delete sets its kind
   (`DeleteFlow.deleting`) until the server answers, so a second Delete does nothing.
-- **A delete is judged by its own result.** `delete(_:)` gives its `BatchResult`; a collection's page closes only when
-  it has no failures. Never read `notice` to decide what a delete did: anything can post one meanwhile.
+- **A delete is judged by its own result.** `delete(_:)` gives its `BatchResult`, and a collection's page closes only
+  when that has no failures. Never read `notice` to decide what a delete did: anything can post one meanwhile.
 - **A delete waits up to 30 seconds for a filling copy** (`ErrorWords.copyUpdating`), on the progress sheet with Cancel
   (`DeleteStep.waitingForCopy`), and ends at once for a copy that is closed or that nothing fills.
 - **A quit waits for the running delete.** While `isDeleting` is set, the delete is work registered with `UnsavedText`
-  and named by its kind; its first failure, or that it still runs, is the reason the quit's alert gives.
+  and named by its kind, and its first failure, why it could not start, or that it is still running is the reason the
+  quit's alert gives.
 - **Cancel stops the running delete** through `stopDelete`, which each delete that Cancel can stop sets as it starts:
   reading a delete's preview, and making a delete through `deleteStoppably(_:)`.
 
@@ -90,9 +94,9 @@ adds how lists and the panel's properties behave, so a change to them keeps thes
 - **`AppRoot` stops it when the copy closes** (`MarfaModel.stop()`). After it `isFavourite` answers `false` and makes no
   probe, and a window or panel that still holds it draws what it last had.
 - **Recent items keep 50 in one store** (`MarfaModel.recent`). The palette shows the first `PaletteHost.recentShown` (20),
-  so no path cuts the list: every open records into it, the panel's too.
+  so no path can cut the list: every open records into it, the panel's too.
 - **Setting a favourite is quiet.** The page and every row menu use `ShellModel.setFavourite(_:of:)`, and the palette
-  `PaletteHost.setFavourite`; each says only a failure. A menu fixes its targets before the task starts.
+  `PaletteHost.setFavourite`, which it calls; each says only a failure. A menu fixes its targets before the task starts.
 
 ## The catalog
 
@@ -114,8 +118,8 @@ adds how lists and the panel's properties behave, so a change to them keeps thes
   `run(_:)`) reach the host through `PaletteHost.Window`, so the panel's palette has none: its mode button hands the
   commands to a browser window (`searchCommands`), its Actions offer no Move to Bin (no `moveToBin`), and Quick Add offers
   no Add Text (no `addText`).
-- **Only one of them shows.** Quick Add holding words stays and the palette does not open; an empty one gives way, and
-  Quick Add opening closes the palette.
+- **Only one of them shows.** Quick Add holding words stays and the palette does not open; an empty Quick Add gives way.
+  Quick Add opening closes the palette at once.
 - **The Return that finds nothing keeps the words.** In both, `PaletteHost.makeItem` registers the words as typed with
   `UnsavedText` until the item exists, and a failed make reports them. Quick Add's text rules, Tab and Shift-Tab
   inside it and its Esc are the `QuickAddModel`'s, so they hold in the panel too.
@@ -124,7 +128,7 @@ adds how lists and the panel's properties behave, so a change to them keeps thes
 
 - **The palette and Quick Add give the keyboard back.** Each notes what held the keyboard as it opens and returns it as
   it closes, through `ShellModel.overlayClosed()` in a browser window, and in the panel `FloatingPanel` returns it to the
-  app the person was in. They never take it from a text field or the editor.
+  app the person was in. They never take the keyboard from a text field or the editor.
 
 ## The panel's properties
 
@@ -181,9 +185,10 @@ adds how lists and the panel's properties behave, so a change to them keeps thes
   While text holds the keyboard they forward `undo:` and `redo:` down the responder chain; otherwise they act on the
   model's manager. Text is an editable `NSTextView` or a view in a `TypingSurface` (`BrowserCore`), which the item
   editor's web view is; a viewer's web view is not.
-- **Not undoable here:** tier moves (the model lacks the earlier tier of items it never read), Change Type (it can drop
-  fields), tags and Delete for good.
-- **The panel over another app has no undo manager,** no notice, and no palette action that can be undone.
+- **Not undoable here:** tier moves, Change Type, tags and Delete for good. A tier move needs each item's earlier tier,
+  which the model does not hold for items it never read, and a type change can drop fields.
+- **The panel over another app has no undo manager.** It shows no notice, and its palette offers no action that can be
+  undone.
 
 ## The menu bar
 

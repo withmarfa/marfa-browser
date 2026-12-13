@@ -71,6 +71,10 @@ final class PagedListing: ItemListing {
     @ObservationIgnored private var rereading: Int?
     @ObservationIgnored private var follow: Task<Void, Never>?
     @ObservationIgnored private var loading: Task<Void, Never>?
+    /// The count asked of the Marfa for the read in progress, which a reread or a change of query stops asking for.
+    @ObservationIgnored private var counting: Task<Int?, Never>?
+    /// The read from the first page whose count may still be set: a count that answers late for an older read is dropped.
+    @ObservationIgnored private var countable = 0
     @ObservationIgnored private var settling: Task<Void, Never>?
     /// Whether the queue held a trash, delete or restore when last looked at, so the change that sends it reads again.
     @ObservationIgnored private var binWritesWaiting = false
@@ -118,6 +122,7 @@ final class PagedListing: ItemListing {
     isolated deinit {
         follow?.cancel()
         loading?.cancel()
+        counting?.cancel()
         settling?.cancel()
     }
 
@@ -142,6 +147,7 @@ final class PagedListing: ItemListing {
     func change(to query: ItemQuery) {
         guard query != self.query else { return }
         self.query = query
+        counted = nil
         reread(keeping: 0)
     }
 
@@ -249,10 +255,12 @@ final class PagedListing: ItemListing {
         rereading = number
         isLoading = true
         loading?.cancel()
+        counting?.cancel()
         let query = query
-        loading = Task { [reader, counter, showing] in
-            // The count goes with the first page, so the title has its number as the list appears.
-            async let counted = try? await counter?(query)
+        // The count is asked beside the pages, and the rows never wait for it.
+        let count = Task { [counter] in try? await counter?(query) }
+        counting = count
+        loading = Task { [reader, showing] in
             var read: [Item] = []
             var cursor: String?
             var completeness = Completeness.complete
@@ -265,19 +273,25 @@ final class PagedListing: ItemListing {
                     completeness = page.completeness
                 } while cursor != nil && (read.count < kept || read.isEmpty)
             } catch is CancellationError {
+                count.cancel()
                 return
             } catch {
                 failure = showing(error)
             }
-            let count = await counted
-            self.finish(
-                number, items: read, next: cursor, completeness: completeness, counted: count, failure: failure)
+            self.finish(number, items: read, next: cursor, completeness: completeness, failure: failure)
+            // The title's number follows the rows, once the count lands, if no newer read has been made since.
+            let counted = await count.value
+            if failure == nil, !Task.isCancelled { self.setCount(counted, forRead: number) }
         }
     }
 
+    private func setCount(_ counted: Int?, forRead number: Int) {
+        guard number == countable else { return }
+        self.counted = counted
+    }
+
     private func finish(
-        _ number: Int, items read: [Item], next cursor: String?, completeness: Completeness, counted: Int?,
-        failure: (any Error)?
+        _ number: Int, items read: [Item], next cursor: String?, completeness: Completeness, failure: (any Error)?
     ) {
         guard number == generation else { return }
         rereading = nil
@@ -292,7 +306,7 @@ final class PagedListing: ItemListing {
         }
         error = nil
         hasRead = true
-        self.counted = counted
+        countable = number
         items = read
         next = cursor
         self.completeness = completeness
