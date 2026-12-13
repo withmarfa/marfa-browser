@@ -13,7 +13,7 @@ struct AddFilesSheet: View {
     var body: some View {
         @Bindable var model = model
         AddFilesDialog(
-            title: Text(verbatim: Words.addFilesTitle(model.rows.count, to: model.destination?.name)),
+            title: Text(verbatim: Words.addFilesTitle(model.toAdd.count, to: model.destination?.name)),
             detail: detail, rows: model.rows,
             face: { row in
                 .init(
