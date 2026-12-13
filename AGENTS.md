@@ -19,7 +19,7 @@ you change it: a tool starting here does not load it.
 
 ## Build and test
 
-Run builds with no signing and no `Local.xcconfig`, which is what CI and a stranger's clone do:
+Build with no signing and no `Local.xcconfig`, as CI does:
 
 ```sh
 Scripts/lint.sh
@@ -28,7 +28,7 @@ xcodebuild test -workspace MarfaBrowser.xcworkspace -scheme 'MarfaBrowser Tests'
 Scripts/check-build.sh "path/to/derived/Build/Products/Debug/Marfa Browser.app"
 ```
 
-That one command builds the app and every package's tests and runs them, as CI does. `swift test --disable-keychain
+That builds the app and every package's tests and runs them. `swift test --disable-keychain
 --package-path Packages/BrowserCore` (or another package) is a quick run of one package.
 
 - **Every `swift build`, `swift test` and `swift package` call takes `--disable-keychain`.** Without it, SwiftPM reads
@@ -113,7 +113,7 @@ same file. **A package never depends on the app**, and it reaches another packag
 | `Packages/LiveScreens/` | Test-only: draws the real screens offscreen from a test Marfa's data. |
 | `Packages/Updates/` | The updater: Sparkle, made only for a build that carries a feed and a key. |
 | `Packages/TestSupport/` | Test-only: the waits, gates, scratch settings and off-screen drawing (`OffscreenRender`) every test target shares. No product target uses it. |
-| `Config/`, `Scripts/` | Build settings (`Config/Local.xcconfig` is git-ignored), and the checks, CI scripts and `release/`. |
+| `Config/`, `Scripts/` | Build settings (`Config/Local.xcconfig` is git-ignored), the checks, CI scripts, `release/` and `local-marfa-swift` (`Scripts/AGENTS.md`). |
 | `MarfaBrowser.xcworkspace` | The project and every package. Its shared scheme `MarfaBrowser Tests` builds the app and runs every package's tests; run and archive the project's `MarfaBrowser` scheme. |
 
 Dependencies are fixed in each `Package.swift`: `MarfaConnection`, `BrowserShell`, `ItemEditor`, `ItemLinks`,

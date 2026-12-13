@@ -1,0 +1,105 @@
+#!/usr/bin/env bash
+# Builds this worktree's app against a local marfa-swift checkout instead of the pinned release, and puts the pin
+# back. Use it while a change to marfa-swift (or to the Marfa core under it) is not released yet.
+#
+#   Scripts/local-marfa-swift <marfa-swift checkout>   # build against that checkout
+#   Scripts/local-marfa-swift --undo                   # build against the pinned release again
+#
+# The checkout is added to MarfaBrowser.xcworkspace, and Xcode then uses it for every package that names marfa-swift,
+# in the app and in each package under Packages/. SwiftPM names a local package after its folder, so the checkout is
+# linked in as .local/marfa-swift, which Git ignores. The override applies only when the build goes through the
+# workspace, as the commands in AGENTS.md do; `swift test --package-path` still resolves the pinned release.
+#
+# Xcode rewrites the two committed Package.resolved files while the override is on. The script keeps the workspace file
+# and both Package.resolved files as they were in .local/backup, and --undo puts them back. Scripts/check-pins.sh fails
+# while the override is on, so it never reaches a pull request.
+set -euo pipefail
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+local_dir="${root}/.local"
+link="${local_dir}/marfa-swift"
+backup="${local_dir}/backup"
+workspace="MarfaBrowser.xcworkspace/contents.xcworkspacedata"
+tracked=("${workspace}"
+  "MarfaBrowser.xcworkspace/xcshareddata/swiftpm/Package.resolved"
+  "MarfaBrowser.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved")
+entry=$'   <FileRef\n      location = "group:.local/marfa-swift">\n   </FileRef>'
+
+fail() {
+  echo "local-marfa-swift: $1" >&2
+  exit 1
+}
+
+warn_if_xcode_is_open() {
+  if pgrep -x Xcode >/dev/null 2>&1; then
+    echo "Xcode is running. If it has MarfaBrowser.xcworkspace open, close that window and open the workspace again, so it reads the change. The script does not close Xcode."
+  fi
+}
+
+undo() {
+  cd "${root}"
+  if [[ ! -d "${backup}" && ! -e "${link}" && ! -L "${link}" ]] && ! grep -qF 'group:.local/marfa-swift' "${workspace}"; then
+    return 0
+  fi
+  if [[ -d "${backup}" ]]; then
+    local file
+    for file in "${tracked[@]}"; do
+      [[ -f "${backup}/${file}" ]] && cp "${backup}/${file}" "${root}/${file}"
+    done
+    rm -rf "${backup}"
+  elif grep -qF 'group:.local/marfa-swift' "${workspace}" 2>/dev/null; then
+    # No backup to go back to: take only our entry out.
+    sed '/<FileRef/{N;N;/group:\.local\/marfa-swift/d;}' "${workspace}" >"${workspace}.new" && mv "${workspace}.new" "${workspace}"
+  fi
+  rm -f "${link}"
+  rmdir "${local_dir}" 2>/dev/null || true
+  if grep -qF 'group:.local/marfa-swift' "${workspace}"; then
+    fail "${workspace} still lists the local marfa-swift. Remove its FileRef by hand, or run: git checkout -- ${workspace}"
+  fi
+  echo "Back on the pinned marfa-swift."
+  warn_if_xcode_is_open
+}
+
+case "${1:-}" in
+  --undo)
+    [[ $# -eq 1 ]] || fail "usage: Scripts/local-marfa-swift <marfa-swift checkout> | --undo"
+    undo
+    exit 0
+    ;;
+  "" | -*)
+    fail "usage: Scripts/local-marfa-swift <marfa-swift checkout> | --undo"
+    ;;
+esac
+[[ $# -eq 1 ]] || fail "usage: Scripts/local-marfa-swift <marfa-swift checkout> | --undo"
+
+checkout="$(cd "$1" 2>/dev/null && pwd -P)" || fail "$1 is not a folder."
+if [[ ! -f "${checkout}/Package.swift" || ! -f "${checkout}/core.pin" || ! -f "${checkout}/scripts/core.sh" ]] ||
+  ! grep -qF '.binaryTarget(name: "MarfaCoreFFI"' "${checkout}/Package.swift"; then
+  fail "${checkout} is not a marfa-swift checkout (no Package.swift with MarfaCoreFFI, core.pin and scripts/core.sh)."
+fi
+if [[ ! -d "${checkout}/Frameworks/MarfaCoreFFI.xcframework" ]]; then
+  fail "${checkout} has no Frameworks/MarfaCoreFFI.xcframework yet. Run scripts/core.sh there first, or, to build against a Marfa checkout that is not released, MARFA_CORE_LOCAL=<marfa checkout> scripts/core.sh."
+fi
+[[ "${checkout}" != "${root}" ]] || fail "${checkout} is this app, not marfa-swift."
+
+cd "${root}"
+if [[ ! -d "${backup}" ]]; then
+  # Back up before the first change only, so a second run never keeps an already changed file.
+  grep -qF 'group:.local/marfa-swift' "${workspace}" && fail "${workspace} already lists a local marfa-swift that this script did not add. Run: git checkout -- ${workspace}"
+  for file in "${tracked[@]}"; do
+    mkdir -p "$(dirname "${backup}/${file}")"
+    cp "${file}" "${backup}/${file}"
+  done
+fi
+
+mkdir -p "${local_dir}"
+ln -sfn "${checkout}" "${link}"
+
+if ! grep -qF 'group:.local/marfa-swift' "${workspace}"; then
+  ENTRY="${entry}" awk '/<\/Workspace>/ { print ENVIRON["ENTRY"] } { print }' "${workspace}" >"${workspace}.new"
+  mv "${workspace}.new" "${workspace}"
+fi
+
+echo "Building against ${checkout}."
+echo "Build through the workspace. Run Scripts/local-marfa-swift --undo before a pull request."
+warn_if_xcode_is_open

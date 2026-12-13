@@ -27,6 +27,9 @@ with an API key instead, duplicate the `MarfaBrowser` scheme, clear **Shared** f
 committed. A Debug build installs Marfa on this Mac only into a test folder that `MARFA_INSTALL_TEST_ROOT`,
 `MARFA_INSTALL_TEST_NAME` and `MARFA_INSTALL_TEST_PORT` name.
 
+To build against a marfa-swift change that is not released, run `Scripts/local-marfa-swift <marfa-swift checkout>`. Run
+`Scripts/local-marfa-swift --undo` to go back to the pinned release.
+
 A Debug build shows as Marfa Browser Debug and has its own bundle identifier, so it keeps its settings and local copies
 apart from an installed Marfa Browser.
 

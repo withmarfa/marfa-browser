@@ -2,12 +2,17 @@
 # Holds the dependency pins to one version each. Every local package that depends on marfa-swift, the Xcode project
 # (which the app target imports Marfa through) and both committed Package.resolved files (the project's, and the
 # workspace's, which the tests are built from) must name the same marfa-swift, and the update package and both files
-# the same Sparkle.
+# the same Sparkle. It also fails while the workspace builds against a local marfa-swift
+# (Scripts/local-marfa-swift), so the override never reaches a pull request.
 #
 #   Scripts/check-pins.sh
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
+if grep -q 'marfa-swift' ./*.xcworkspace/contents.xcworkspacedata; then
+  echo "check-pins.sh: the workspace builds against a local marfa-swift. Run Scripts/local-marfa-swift --undo before you push." >&2
+  exit 1
+fi
 resolved_files=("$(ls ./*.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved)" "$(ls ./*.xcworkspace/xcshareddata/swiftpm/Package.resolved)")
 project="$(ls ./*.xcodeproj/project.pbxproj)"
 problems=()
