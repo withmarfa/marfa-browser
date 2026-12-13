@@ -79,6 +79,10 @@ private let raindropSettings =
     "{\"plugin\":\"raindrop\",\"missing\":[],\"settings\":["
     + "{\"name\":\"token\",\"label\":\"Raindrop token\",\"kind\":\"text\",\"required\":true,\"secret\":true,"
     + "\"set\":true,\"value\":null,\"default\":null},"
+    + "{\"name\":\"signing_key\",\"label\":\"Signing key\",\"kind\":\"text\",\"required\":false,\"secret\":true,"
+    + "\"multiline\":true,\"set\":false,\"value\":null,\"default\":null},"
+    + "{\"name\":\"notes\",\"label\":\"Notes\",\"kind\":\"text\",\"required\":false,\"secret\":false,"
+    + "\"multiline\":true,\"set\":true,\"value\":\"First line\\nSecond line\\nThird line\",\"default\":null},"
     + "{\"name\":\"read_only\",\"label\":\"Read only\",\"description\":\"Never change anything in Raindrop.io.\","
     + "\"kind\":\"boolean\",\"required\":false,\"secret\":false,\"set\":false,\"value\":false,\"default\":false}]}"
 

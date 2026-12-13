@@ -329,15 +329,17 @@ struct PluginPage: View {
         case .secret(let state):
             HStack(spacing: Spacing.step8) {
                 if replacing.contains(setting.name) {
-                    SecureField(
-                        Words.secretPrompt.string,
-                        text: Binding(
-                            get: { connector.draft.secrets[setting.name] ?? "" },
-                            set: { connector.draft.secrets[setting.name] = $0 })
-                    )
-                    .textFieldStyle(.roundedBorder)
-                    .scaledFrame(width: ControlWidth.text)
-                    .onSubmit { Task { await saveSecret(setting, connector) } }
+                    let typed = Binding(
+                        get: { connector.draft.secrets[setting.name] ?? "" },
+                        set: { connector.draft.secrets[setting.name] = $0 })
+                    if setting.isMultiline {
+                        MultilineSettingField(label: setting.label, text: typed, onLeave: nil)
+                    } else {
+                        SecureField(Words.secretPrompt.string, text: typed)
+                            .textFieldStyle(.roundedBorder)
+                            .scaledFrame(width: ControlWidth.text)
+                            .onSubmit { Task { await saveSecret(setting, connector) } }
+                    }
                     CommandButton(
                         isSmall: true, minimumWidth: 0, action: { Task { await saveSecret(setting, connector) } }
                     ) {
@@ -383,6 +385,13 @@ struct PluginPage: View {
             ) {
                 ForEach(choices, id: \.self) { choice in Text(verbatim: choice).tag(choice) }
             }
+        case .text where setting.isMultiline:
+            MultilineSettingField(
+                label: setting.label,
+                text: Binding(
+                    get: { connector.draft.values[setting.name] ?? Self.text(value) },
+                    set: { connector.draft.values[setting.name] = $0 }),
+                onLeave: { Task { await connector.saveSettings() } })
         case .text, .number, .other:
             TextField(
                 Self.text(value),
