@@ -1,3 +1,4 @@
+import BrowserCore
 import Foundation
 import Marfa
 import MarfaTesting
@@ -77,6 +78,6 @@ struct LinkReadingTests {
     @Test func aCopyThatCannotBeReadSaysWhy() async {
         let fake = Fixtures.fake([Fixtures.item("a")])
         await fake.copy.close()
-        #expect(await CopyHolding.of("a", in: fake.copy) == .unreadable(reason: Words.copyClosed.string))
+        #expect(await CopyHolding.of("a", in: fake.copy) == .unreadable(reason: ErrorWords.copyClosed))
     }
 }

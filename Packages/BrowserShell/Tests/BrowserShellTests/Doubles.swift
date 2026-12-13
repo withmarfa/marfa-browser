@@ -317,8 +317,16 @@ final class FakeBackend: ShellBackend {
             refused: ids.compactMap { id in refusedOnPreview[id].map { .init(id: id, reason: $0) } })
     }
 
-    func delete(_ preview: DeletePreview, progress: (Int) -> Void) async -> BatchResult {
+    /// Whether a delete waits for a copy that never fills, until its task is cancelled.
+    var waitsForCopy = false
+
+    func delete(_ preview: DeletePreview, progress: (DeleteStep) -> Void) async -> BatchResult {
         deleted.append(preview)
+        if waitsForCopy {
+            progress(.waitingForCopy)
+            while !Task.isCancelled { try? await Task.sleep(for: .milliseconds(5)) }
+            return BatchResult(failures: preview.named.map { .init(id: $0, reason: "Stopped.") })
+        }
         var failures: [BatchResult.Failure] = []
         var done = 0
         for (index, group) in groups(preview.named).enumerated() {
@@ -328,7 +336,7 @@ final class FakeBackend: ShellBackend {
             }
             failures += group.filter(failing.contains).map { .init(id: $0, reason: "No.") }
             done += group.count
-            progress(done)
+            progress(.dealtWith(done))
             if index == 0, let groupGate { for await _ in groupGate { break } }
         }
         return BatchResult(failures: failures)

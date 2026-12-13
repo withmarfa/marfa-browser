@@ -436,18 +436,13 @@ public final class Connection {
     /// The words to show the person for `error`: the package's own for its errors, which a bare `localizedDescription`
     /// would hide behind a generic phrase.
     public nonisolated static func reason(for error: any Error) -> String {
-        if case MarfaError.closed = error { return Words.copyClosed.string }
-        if case MarfaError.network = error { return Words.networkUnreachable.string }
-        if case MarfaError.hydrationIncomplete = error { return Words.copyUpdating.string }
-        if let error = error as? any LocalizedError, let text = error.errorDescription { return text }
         switch error {
         case let error as SignInError: return error.description
         case let error as Server.EnvironmentError: return error.description
         case let error as Server.AddressError: return error.description
         case let error as StoreLocation.Failure: return error.description
-        default: break
+        default: return ErrorWords.reason(for: error)
         }
-        return error.localizedDescription
     }
 
     private func closeCopy() async {

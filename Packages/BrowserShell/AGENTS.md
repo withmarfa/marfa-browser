@@ -8,23 +8,23 @@ adds how lists and the panel's properties behave, so a change to them keeps thes
 - **`PageModel` holds what a window shows of its place.** Each window's `ShellModel` has its own (`page`), beside the
   `MarfaModel` and never inside it: the listing and how it is narrowed, laid out and selected, the viewport and the
   spots, the open item's watcher, and the lists of Home and of a collection. It reads the window only through
-  `PageModel.Window` (whether the place is hidden, and the notices), and `sync()` gives back what changed, so the window
-  closes what belonged to the old place.
-- **A title counts `listing.total`, not `count`.** A paged list has none until its last page is read.
+  `PageModel.Window` (whether the place is hidden, and the notices); `sync()` gives back what changed.
+- **A title counts `listing.total`, not `count`, and shows no number for `nil`.** A list has none while its copy fills
+  or before its last page is read; the Bin asks the Marfa for its count, and a failed count gives none.
 - **The list is hand-built and keyed by item.** Rows are keyed by the item, with the index range the listing is asked
   for. A list holds IDs and reads only the rows on screen and a margin around them, through `ItemListing`.
 - **A list keeps its place.** `PageView` always draws the place's list sheet first. Beside an item it is folded, and
-  while an item fills the page it is hidden but kept, so the scroll position and the filter row survive an item
-  opening and closing. Folding changes the height above the rows, so the selected row is scrolled back to where it
-  was on screen (`keepsSelectedRowAsListFolds`); a list at its top stays at its top.
+  while an item fills the page it is hidden but kept, so the scroll position and the filter row survive. Folding
+  changes the height above the rows, so the selected row is scrolled back to where it was on screen
+  (`keepsSelectedRowAsListFolds`); a list at its top stays at its top.
 - **A place's top is the top of its page.** A place entered first, or left at its first row, goes to `ListTop`, above
   its header, not to its first row.
 - **Each place has a spot (`ListSpot`).** It is the item at the list's top, or the row an item opened from, with that
-  item's index. `PageModel` restores it by looking for the item only near that index, never by reading the whole list.
-  Returning to the place puts the list back at its spot.
+  item's index. Returning to the place puts the list back at its spot: `PageModel` looks for the item only near that
+  index, never by reading the whole list.
 - **`ListKeys` answers the keys.** It takes a `ListGrid`: one column for a list, `PartSize.galleryColumns` for the
   gallery. Page Up and Page Down take their size from `ListViewport`. `ListKeys.act` is the one path for a key, from
-  the list or from Quick Look, and has the list bring the row moved to into view (`PageModel.reveal`).
+  the list or Quick Look, and has the list reveal the row moved to (`PageModel.reveal`).
 - **Escape keeps the keys' place.** It clears the selection and nothing else (`clear(keepingPlace:)`), so the next
   arrow moves on from the row the selection was at.
 
@@ -37,8 +37,7 @@ adds how lists and the panel's properties behave, so a change to them keeps thes
 ## Selection and the bar
 
 - **A selected row stays clear of the selection bar.** After the list is put back, `RowScroll.clearSelected` scrolls a
-  selected row drawn partly under the bar clear of it, from the places the selected rows report. Clearing the selection
-  from the bar goes through the same room.
+  selected row drawn partly under the bar clear of it. Clearing the selection from the bar goes through the same room.
 
 ## Deleting
 
@@ -46,17 +45,16 @@ adds how lists and the panel's properties behave, so a change to them keeps thes
   reads what it needs of the window through `DeleteFlow.Window` at the moment it needs it (the Bin's listing, the open
   item, saving before the Bin, the notice). A request holds the window's model (`owner`) until its delete ends, and so
   does a confirmed answer, so what the delete saves, says and closes still reaches the window.
-- **A delete never goes to the Bin unsaved.** `unsavedBeforeBinning` is the one step before every request `DeleteFlow`
-  sends to the Bin. When the window's model has gone, it gives a reason instead of `nil`, so the delete fails for each
-  item it named.
+- **A delete never goes to the Bin unsaved.** `unsavedBeforeBinning` is the one step before every request to the Bin.
+  When the window's model has gone, it gives a reason, so the delete fails for each item it named.
 - **One delete at a time.** Every request checks `DeleteFlow.isDeleting` and `isAsking`, and every delete sets its kind
   (`DeleteFlow.deleting`) until the server answers, so a second Delete does nothing.
-- **A delete is judged by its own result.** `delete(_:)` gives its `BatchResult`, and a collection's page closes only
-  when that has no failures. Never read `notice` to decide what a delete did: anything can post one meanwhile.
-- **A delete waits up to 30 seconds for a filling copy,** then says Marfa is updating (`Words.copyUpdating`).
+- **A delete is judged by its own result.** `delete(_:)` gives its `BatchResult`; a collection's page closes only when
+  it has no failures. Never read `notice` to decide what a delete did: anything can post one meanwhile.
+- **A delete waits up to 30 seconds for a filling copy** (`ErrorWords.copyUpdating`), on the progress sheet with Cancel
+  (`DeleteStep.waitingForCopy`), and ends at once for a copy that is closed or that nothing fills.
 - **A quit waits for the running delete.** While `isDeleting` is set, the delete is work registered with `UnsavedText`
-  and named by its kind, and its first failure, why it could not start, or that it is still running is the reason the
-  quit's alert gives.
+  and named by its kind; its first failure, or that it still runs, is the reason the quit's alert gives.
 - **Cancel stops the running delete** through `stopDelete`, which each delete that Cancel can stop sets as it starts:
   reading a delete's preview, and making a delete through `deleteStoppably(_:)`.
 

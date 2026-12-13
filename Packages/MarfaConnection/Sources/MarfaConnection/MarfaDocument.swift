@@ -343,7 +343,7 @@ struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
         } catch let error as MarfaError where error.isHydrationNeeded {
             return .notHereYet
         } catch {
-            return .unavailable(reason: error.localizedDescription)
+            return .unavailable(reason: Connection.reason(for: error))
         }
     }
 

@@ -97,9 +97,13 @@ final class ScriptedServer: ServerItems {
     /// Called as a wait for the copy begins.
     var onWait: (() -> Void)?
 
-    func untilWhole(within limit: Duration) async -> Bool {
+    /// What a wait for the copy throws, such as the copy closing meanwhile, where set.
+    var waitFailure: MarfaError?
+
+    func untilWhole(within limit: Duration) async throws -> Bool {
         waitedFor.append(limit)
         onWait?()
+        if let waitFailure { throw waitFailure }
         guard fillEnds else { return false }
         if fillsAgain > 0 {
             fillsAgain -= 1
@@ -487,9 +491,9 @@ struct LongDeleteTests {
     @Test func deletingSaysHowManyItemsAreDoneAfterEachRequest() async throws {
         let rig = try Rig()
         let preview = try await rig.backend.deletePreview(of: ids) { _ in }
-        var told: [Int] = []
+        var told: [DeleteStep] = []
         #expect(await rig.backend.delete(preview) { told.append($0) }.failures.isEmpty)
-        #expect(told == [20, 40, 45])
+        #expect(told == [.dealtWith(20), .dealtWith(40), .dealtWith(45)])
     }
 
     @Test func aCancelledDeleteStopsBetweenRequestsAndNamesWhatItDidNotReach() async throws {
@@ -654,7 +658,7 @@ struct DeleteWhileFillingTests {
         rig.server.fillsAgain = .max
         let result = try await deleted(rig, ["a"])
         #expect(result.failures.map(\.id) == ["a"])
-        #expect(result.failures.first?.reason == Words.copyUpdating.string)
+        #expect(result.failures.first?.reason == ErrorWords.copyUpdating)
         #expect(rig.server.inBin.isEmpty)
     }
 
@@ -665,7 +669,7 @@ struct DeleteWhileFillingTests {
         let result = try await deleted(rig, ["a", "b"])
         #expect(Set(result.failures.map(\.id)) == ["a", "b"])
         for failure in result.failures {
-            #expect(failure.reason == Words.copyUpdating.string)
+            #expect(failure.reason == ErrorWords.copyUpdating)
             #expect(!failure.reason.contains("hydrat"))
         }
     }
@@ -678,7 +682,7 @@ struct DeleteWhileFillingTests {
         let result = try await deleted(rig, ids)
         #expect(Set(result.failures.map(\.id)) == Set(ids[20...]))
         #expect(rig.server.inBin == Set(ids[..<20]))
-        #expect(result.failures.allSatisfy { $0.reason == Words.copyUpdating.string })
+        #expect(result.failures.allSatisfy { $0.reason == ErrorWords.copyUpdating })
     }
 
     @Test func theWaitHasOneBoundForTheWholeDeleteNotOneForEachGroup() async throws {
@@ -693,6 +697,27 @@ struct DeleteWhileFillingTests {
         #expect(limits.count == 3)
         #expect(limits.allSatisfy { $0 <= .seconds(30) })
         #expect(limits[2] <= limits[0])
+    }
+
+    @Test func aWaitForTheCopyIsToldAsItBeginsAndAsItEnds() async throws {
+        let rig = try Rig()
+        rig.server.fillingFor = ["a"]
+        let preview = try await rig.backend.deletePreview(of: ["a"]) { _ in }
+        var told: [DeleteStep] = []
+        let result = await rig.backend.delete(preview) { told.append($0) }
+        #expect(result.failures == [])
+        #expect(told == [.waitingForCopy, .copyReady, .dealtWith(1)])
+    }
+
+    @Test func aCopyClosedDuringTheWaitEndsItAtOnceWithTheClosedWords() async throws {
+        let rig = try Rig()
+        rig.server.fillingFor = ["a", "b"]
+        rig.server.waitFailure = .closed(message: "the working copy is closed")
+        let result = try await deleted(rig, ["a", "b"])
+        #expect(Set(result.failures.map(\.id)) == ["a", "b"])
+        #expect(result.failures.allSatisfy { $0.reason == ErrorWords.copyClosed })
+        #expect(rig.server.waitedFor.count == 1)
+        #expect(rig.server.inBin.isEmpty)
     }
 
     @Test func aCancelEndsTheWaitWithTheStoppedWords() async throws {
@@ -715,40 +740,70 @@ struct DeleteWhileFillingTests {
 struct WaitForWholeTests {
     @Test func itEndsAsSoonAsTheCopyIsWhole() async {
         let looks = Mutex(0)
-        let whole = await CopyServerItems.waiting(within: .seconds(30), looking: .milliseconds(5)) {
+        let whole = try? await CopyServerItems.waiting(within: .seconds(30), looking: .milliseconds(5)) {
             looks.withLock {
                 $0 += 1
-                return $0 == 3
+                return $0 == 3 ? .whole : .filling
             }
         }
-        #expect(whole)
+        #expect(whole == true)
         #expect(looks.withLock { $0 } == 3)
     }
 
     @Test(.timeLimit(.minutes(1)))
     func aCopyThatNeverFillsEndsTheWaitAtItsLimit() async {
         let start = ContinuousClock.now
-        let whole = await CopyServerItems.waiting(within: .milliseconds(100), looking: .milliseconds(10)) { false }
-        #expect(!whole)
+        let whole = try? await CopyServerItems.waiting(within: .milliseconds(100), looking: .milliseconds(10)) {
+            .filling
+        }
+        #expect(whole == false)
         #expect(ContinuousClock.now - start < .seconds(5))
     }
 
     @Test func aWaitWithNoTimeLeftStillLooksOnce() async {
         let looks = Mutex(0)
-        let whole = await CopyServerItems.waiting(within: .zero, looking: .milliseconds(5)) {
+        let whole = try? await CopyServerItems.waiting(within: .zero, looking: .milliseconds(5)) {
             looks.withLock { $0 += 1 }
-            return true
+            return .whole
         }
-        #expect(whole)
+        #expect(whole == true)
         #expect(looks.withLock { $0 } == 1)
     }
 
-    @Test func aCancelEndsTheWait() async {
+    @Test func aCancelEndsTheWait() async throws {
         let task = Task {
-            await CopyServerItems.waiting(within: .seconds(60), looking: .milliseconds(5)) { false }
+            try await CopyServerItems.waiting(within: .seconds(60), looking: .milliseconds(5)) { .filling }
         }
         task.cancel()
-        #expect(await task.value == false)
+        #expect(try await task.value == false)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aCopyThatIsNotFillingEndsTheWaitAtOnce() async throws {
+        let looks = Mutex(0)
+        let whole = try await CopyServerItems.waiting(within: .seconds(60), looking: .milliseconds(5)) {
+            looks.withLock { $0 += 1 }
+            return .idle
+        }
+        #expect(!whole)
+        #expect(looks.withLock { $0 } == 1)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aCopyThatCannotSayHowItIsEndsTheWaitWithTheError() async {
+        await #expect(throws: MarfaError.self) {
+            try await CopyServerItems.waiting(within: .seconds(60), looking: .milliseconds(5)) {
+                throw MarfaError.closed(message: "the working copy is closed")
+            }
+        }
+    }
+
+    @Test func onlyAFillThatIsUnderWayIsWaitedFor() {
+        #expect(CopyServerItems.fill(of: .complete) == .whole)
+        #expect(CopyServerItems.fill(of: .inProgress) == .filling)
+        #expect(CopyServerItems.fill(of: .stale) == .filling)
+        #expect(CopyServerItems.fill(of: .never) == .idle)
+        #expect(CopyServerItems.fill(of: .expired) == .idle)
     }
 }
 
@@ -985,7 +1040,7 @@ struct ShellWriteSendingTests {
         await driver.close()
         let result = await backend.apply(.archive, to: ["a", "b"])
         #expect(result.failures.map(\.id) == ["a", "b"])
-        #expect(result.failures.allSatisfy { $0.reason == Words.copyClosed.string })
+        #expect(result.failures.allSatisfy { $0.reason == ErrorWords.copyClosed })
         #expect(fake.writes.isEmpty)
     }
 

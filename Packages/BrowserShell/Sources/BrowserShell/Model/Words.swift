@@ -239,6 +239,7 @@ enum Words: String, CaseIterable, Sendable {
     // MARK: Deleting
     case deleteProgressReading = "delete.progressReading"
     case deleteProgressDeleting = "delete.progressDeleting"
+    case deleteProgressWaiting = "delete.progressWaiting"
     /// Names a delete under way where a quit says it did not finish.
     case deleteWorkMoveToBin = "delete.workMoveToBin"
     case deleteWorkPurge = "delete.workPurge"

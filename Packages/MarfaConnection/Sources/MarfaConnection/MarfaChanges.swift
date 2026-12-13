@@ -103,7 +103,7 @@ public final class MarfaChanges: ChangeReading {
                 }
             }
         } catch MarfaError.closed {
-            return Words.copyClosed.string
+            return ErrorWords.copyClosed
         } catch {}
         return nil
     }

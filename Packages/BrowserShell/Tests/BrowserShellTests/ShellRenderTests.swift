@@ -569,7 +569,7 @@ final class RenderBackend: ShellBackend {
     func deletePreview(of ids: [String], progress: (Int) -> Void) async throws -> DeletePreview {
         try await base.deletePreview(of: ids, progress: progress)
     }
-    func delete(_ preview: DeletePreview, progress: (Int) -> Void) async -> BatchResult { BatchResult() }
+    func delete(_ preview: DeletePreview, progress: (DeleteStep) -> Void) async -> BatchResult { BatchResult() }
     func purgePlan(of shown: [PurgePlan.Item]) async -> PurgePlan { await base.purgePlan(of: shown) }
     func purge(_ plan: PurgePlan) async -> BatchResult { BatchResult() }
     func form(for type: String) async throws -> NewItemForm { NewItemForm() }

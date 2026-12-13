@@ -20,6 +20,11 @@ public enum Words: String, CaseIterable, Sendable {
     // MARK: windows
     case windowNoMarfaOpen = "window.noMarfaOpen"
 
+    // MARK: failures
+    case errorCopyClosed = "error.copyClosed"
+    case errorCopyUpdating = "error.copyUpdating"
+    case errorNetworkUnreachable = "error.networkUnreachable"
+
     // MARK: Your Marfa's groups
     case yourMarfaGroupWhatItHolds = "yourMarfa.group.whatItHolds"
     case yourMarfaGroupWhatConnects = "yourMarfa.group.whatConnects"

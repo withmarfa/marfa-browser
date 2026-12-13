@@ -1,6 +1,7 @@
 import Foundation
 import Marfa
 import Testing
+import enum BrowserCore.ErrorWords
 
 @testable import MarfaConnection
 
@@ -36,7 +37,7 @@ import Testing
     @Test func aNetworkFailureIsToldInTheCatalogsWordsNeverThePackagesOwn() {
         let raw = "request to http://127.0.0.1:1 failed: the connection was refused"
         let reason = Connection.reason(for: MarfaError.network(message: raw))
-        #expect(reason == Words.networkUnreachable.string)
+        #expect(reason == ErrorWords.reason(for: MarfaError.network(message: "offline")))
         #expect(reason.first?.isUppercase == true)
         #expect(!reason.contains("127.0.0.1"))
     }
@@ -44,7 +45,7 @@ import Testing
     @Test func aCopyThatIsFillingIsToldInTheCatalogsWordsNeverTheCores() {
         let raw = "the working copy is not whole: wait for the hydration under way to complete, or hydrate again"
         let reason = Connection.reason(for: MarfaError.hydrationIncomplete(message: raw))
-        #expect(reason == Words.copyUpdating.string)
+        #expect(reason == ErrorWords.copyUpdating)
         #expect(!reason.contains("hydrat"))
     }
 }

@@ -17,8 +17,9 @@ protocol ServerItems {
     /// Waits until the copy is whole, or `limit` passes, and says whether it is.
     ///
     /// A copy that is filling, or is filling again, refuses a trash with `hydrationIncomplete`. Cancelling the task
-    /// ends the wait.
-    func untilWhole(within limit: Duration) async -> Bool
+    /// ends the wait. A copy that is not filling at all, such as one never filled or one that has ended, ends it at
+    /// once, saying it is not whole. A copy that cannot say, such as one closed meanwhile, throws.
+    func untilWhole(within limit: Duration) async throws -> Bool
     /// The version the server holds each of `ids` in the Bin at, with no entry for one it does not hold there.
     ///
     /// The server answers for the items named, so the Bin is not paged through and a copy that lags does not matter.
@@ -59,25 +60,47 @@ struct CopyServerItems: ServerItems {
         _ = try await items.trash(preview)
     }
 
-    func untilWhole(within limit: Duration) async -> Bool {
-        await Self.waiting(within: limit, looking: Self.looksEvery) { [copy] in
-            (try? await copy.status().hydration) == .complete
+    func untilWhole(within limit: Duration) async throws -> Bool {
+        try await Self.waiting(within: limit, looking: Self.looksEvery) { [copy] in
+            Self.fill(of: try await copy.status().hydration)
         }
     }
 
-    /// Looks at `isWhole` until it says yes, `limit` passes or the task is cancelled, and says whether it said yes.
+    /// What a copy is doing about being whole.
+    enum Fill: Equatable {
+        case whole
+        /// A fill is under way, or the copy fills itself again.
+        case filling
+        /// Nothing fills it: it was never filled, or it has ended.
+        case idle
+    }
+
+    nonisolated static func fill(of hydration: Hydration) -> Fill {
+        switch hydration {
+        case .complete: .whole
+        case .inProgress, .stale: .filling
+        case .never, .expired: .idle
+        }
+    }
+
+    /// Looks at the copy until the wait ends, and says whether the copy is whole.
     ///
-    /// It looks once even when `limit` has passed.
+    /// The wait ends when the copy is whole, `limit` passes, nothing is filling the copy or the task is cancelled. A
+    /// look that throws ends it with that error. It looks once even when `limit` has passed.
     static func waiting(
-        within limit: Duration, looking interval: Duration, until isWhole: () async -> Bool
-    ) async -> Bool {
+        within limit: Duration, looking interval: Duration, until look: () async throws -> Fill
+    ) async throws -> Bool {
         let deadline = ContinuousClock.now + limit
-        while !(await isWhole()) {
+        while true {
+            switch try await look() {
+            case .whole: return true
+            case .idle: return false
+            case .filling: break
+            }
             let left = deadline - .now
             guard left > .zero, !Task.isCancelled else { return false }
             do { try await Task.sleep(for: min(interval, left)) } catch { return false }
         }
-        return true
     }
 
     func binVersions(of ids: [String]) async throws -> [String: Int64] {
@@ -383,7 +406,7 @@ public final class MarfaShellBackend: ShellBackend {
     /// within what the person was shown. The package refuses a trash while a write to one of its items waits to be sent,
     /// such as an edit made a moment ago, so the keeper is asked once to send them and the group is previewed again. An
     /// item that fails never holds back the others.
-    public func delete(_ preview: DeletePreview, progress: (Int) -> Void) async -> BatchResult {
+    public func delete(_ preview: DeletePreview, progress: (DeleteStep) -> Void) async -> BatchResult {
         var run = DeleteRun(shown: preview)
         var done = 0
         for group in preview.plans {
@@ -391,9 +414,9 @@ public final class MarfaShellBackend: ShellBackend {
                 run.fail(group.named.filter { !run.binned.contains($0) }, Self.stoppedReason)
                 continue
             }
-            await trash(group, in: &run)
+            await trash(group, in: &run, progress: progress)
             done += group.entries.count
-            progress(done)
+            progress(.dealtWith(done))
         }
         return BatchResult(failures: run.failures)
     }
@@ -424,13 +447,17 @@ public final class MarfaShellBackend: ShellBackend {
     private static let mostFills = 5
 
     /// Waits for the copy to be whole, within the delete's one bound, and says whether it is.
-    private func copyIsWhole(_ run: inout DeleteRun) async -> Bool {
+    ///
+    /// It tells `progress` the delete is waiting, so the person can see it and stop it, and when the wait is over.
+    private func copyIsWhole(_ run: inout DeleteRun, progress: (DeleteStep) -> Void) async throws -> Bool {
         let deadline = run.fillDeadline ?? ContinuousClock.now + fillPatience
         run.fillDeadline = deadline
-        return await server.untilWhole(within: max(deadline - .now, .zero))
+        progress(.waitingForCopy)
+        defer { progress(.copyReady) }
+        return try await server.untilWhole(within: max(deadline - .now, .zero))
     }
 
-    private func trash(_ group: DeletePlan, in run: inout DeleteRun) async {
+    private func trash(_ group: DeletePlan, in run: inout DeleteRun, progress: (DeleteStep) -> Void) async {
         var names = group.named.filter { !run.binned.contains($0) }
         let untouched = names.count == group.entries.count && !group.takes.contains { run.binned.contains($0.id) }
         var plan = untouched ? group : nil
@@ -470,8 +497,14 @@ public final class MarfaShellBackend: ShellBackend {
             } catch MarfaError.hydrationIncomplete {
                 // The copy is filling, or fills again. The refusal is no change in the items, so it costs no try.
                 fills += 1
-                guard fills <= Self.mostFills, await copyIsWhole(&run) else {
-                    run.fail(names, Task.isCancelled ? Self.stoppedReason : Self.updatingReason)
+                do {
+                    guard fills <= Self.mostFills, try await copyIsWhole(&run, progress: progress) else {
+                        run.fail(names, Task.isCancelled ? Self.stoppedReason : Self.updatingReason)
+                        return
+                    }
+                } catch {
+                    // A copy that cannot say how it is, such as one closed meanwhile, ends the wait with why.
+                    run.fail(names, Self.reason(error))
                     return
                 }
                 plan = current
@@ -575,7 +608,7 @@ public final class MarfaShellBackend: ShellBackend {
     }
 
     private static var updatingReason: String {
-        Words.copyUpdating.string
+        ErrorWords.copyUpdating
     }
 
     private static var waitingReason: String {
