@@ -113,7 +113,7 @@ same file. **A package never depends on the app**, and it reaches another packag
 | `Packages/LiveScreens/` | Test-only: draws the real screens offscreen from a test Marfa's data. |
 | `Packages/Updates/` | The updater: Sparkle, made only for a build that carries a feed and a key. |
 | `Packages/TestSupport/` | Test-only: the waits, gates, scratch settings and off-screen drawing (`OffscreenRender`) every test target shares. No product target uses it. |
-| `Config/`, `Scripts/` | Build settings (`Config/Local.xcconfig` is git-ignored), the checks, CI scripts, `release/` and `local-marfa-swift`, which builds against an unreleased marfa-swift (`Scripts/AGENTS.md`). |
+| `Config/`, `Scripts/` | Build settings (`Config/Local.xcconfig` is git-ignored), the checks, CI scripts, `release/` and `local-marfa-swift` (`Scripts/AGENTS.md`). |
 | `MarfaBrowser.xcworkspace` | The project and every package. Its shared scheme `MarfaBrowser Tests` builds the app and runs every package's tests; run and archive the project's `MarfaBrowser` scheme. |
 
 Dependencies are fixed in each `Package.swift`: `MarfaConnection`, `BrowserShell`, `ItemEditor`, `ItemLinks`,
@@ -125,7 +125,7 @@ target never does. Add no other dependency between two feature packages (`check-
 
 ## Data rules
 
-Every change is held to these.
+These protect a person's text. Every change is held to them.
 
 - **Never drop or silently overwrite text.** A write that cannot be kept where it was meant goes where the person can get
   it back, and the person is told. A save that fails returns the text to its caller; it never discards it. The one
