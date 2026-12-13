@@ -19,7 +19,7 @@ you change it: a tool starting here does not load it.
 
 ## Build and test
 
-Run builds with no signing and no `Local.xcconfig`, which is what CI and a stranger's clone do:
+Build with no signing and no `Local.xcconfig`, as CI does:
 
 ```sh
 Scripts/lint.sh
@@ -28,7 +28,7 @@ xcodebuild test -workspace MarfaBrowser.xcworkspace -scheme 'MarfaBrowser Tests'
 Scripts/check-build.sh "path/to/derived/Build/Products/Debug/Marfa Browser.app"
 ```
 
-That one command builds the app and every package's tests and runs them, as CI does. `swift test --disable-keychain
+That builds the app and every package's tests and runs them. `swift test --disable-keychain
 --package-path Packages/BrowserCore` (or another package) is a quick run of one package.
 
 - **Every `swift build`, `swift test` and `swift package` call takes `--disable-keychain`.** Without it, SwiftPM reads
@@ -43,17 +43,6 @@ That one command builds the app and every package's tests and runs them, as CI d
 - **A test waits for a result with `TestSupport`'s `eventually` or `reach`** (or its `settle` for a window), never a
   fixed delay, so a wait that times out fails with a message. A test's scratch settings store is
   `ScratchDefaults.make(_:)`, which removes itself; never `UserDefaults.standard` or a store that is left behind.
-
-### Building against an unreleased marfa-swift
-
-`Scripts/local-marfa-swift <marfa-swift checkout>` builds this worktree against a marfa-swift change that is not
-released. The checkout needs its `Frameworks/MarfaCoreFFI.xcframework`, which `scripts/core.sh` makes there (with
-`MARFA_CORE_LOCAL=<marfa checkout>` for a core that is not released either). The script adds the checkout to
-`MarfaBrowser.xcworkspace`, linked in as the git-ignored `.local/marfa-swift`, so the app and every package build against
-it. Only a build through the workspace sees the override; `swift test --package-path` still resolves the pinned
-release. It changes this worktree only. `Scripts/local-marfa-swift --undo` puts back the workspace and both
-`Package.resolved` files, and `Scripts/check-pins.sh` fails until you have run it, so the override never reaches a pull
-request. The pull request pins the released marfa-swift.
 
 ### Live tests
 
@@ -124,7 +113,7 @@ same file. **A package never depends on the app**, and it reaches another packag
 | `Packages/LiveScreens/` | Test-only: draws the real screens offscreen from a test Marfa's data. |
 | `Packages/Updates/` | The updater: Sparkle, made only for a build that carries a feed and a key. |
 | `Packages/TestSupport/` | Test-only: the waits, gates, scratch settings and off-screen drawing (`OffscreenRender`) every test target shares. No product target uses it. |
-| `Config/`, `Scripts/` | Build settings (`Config/Local.xcconfig` is git-ignored), and the checks, CI scripts and `release/`. |
+| `Config/`, `Scripts/` | Build settings (`Config/Local.xcconfig` is git-ignored), the checks, CI scripts, `release/` and `local-marfa-swift`, which builds against an unreleased marfa-swift (`Scripts/AGENTS.md`). |
 | `MarfaBrowser.xcworkspace` | The project and every package. Its shared scheme `MarfaBrowser Tests` builds the app and runs every package's tests; run and archive the project's `MarfaBrowser` scheme. |
 
 Dependencies are fixed in each `Package.swift`: `MarfaConnection`, `BrowserShell`, `ItemEditor`, `ItemLinks`,
@@ -136,7 +125,7 @@ target never does. Add no other dependency between two feature packages (`check-
 
 ## Data rules
 
-These protect a person's text. Every change is held to them.
+Every change is held to these.
 
 - **Never drop or silently overwrite text.** A write that cannot be kept where it was meant goes where the person can get
   it back, and the person is told. A save that fails returns the text to its caller; it never discards it. The one
