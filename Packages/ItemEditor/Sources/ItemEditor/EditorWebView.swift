@@ -35,25 +35,21 @@ final class EditorWebKitView: WKWebView, TypingSurface {
 
     /// The menu's items that turn on what changes typed words, which the editor keeps off (`keepTypedWordsAsTyped`).
     ///
-    /// WebKit names its items with these identifiers, and has none for Correct Spelling Automatically, which is found
-    /// by its action.
+    /// WebKit names most of its menu items with one of these identifiers.
     private static let wordChangingIdentifiers: Set<String> = [
         "WKMenuItemIdentifierSubstitutionsMenu", "WKMenuItemIdentifierSmartQuotes",
         "WKMenuItemIdentifierSmartDashes", "WKMenuItemIdentifierTextReplacement",
     ]
-    private static let wordChangingActions: Set<Selector> = [
-        #selector(NSTextView.toggleAutomaticSpellingCorrection(_:)),
-        #selector(NSTextView.toggleAutomaticQuoteSubstitution(_:)),
-        #selector(NSTextView.toggleAutomaticDashSubstitution(_:)),
-        #selector(NSTextView.toggleAutomaticTextReplacement(_:)),
-    ]
+    /// WebKit gives Correct Spelling Automatically no identifier, only the tag of its own menu action
+    /// (`ContextMenuItemTagCorrectSpellingAutomatically`).
+    private static let correctSpellingAutomaticallyTag = 62
 
     /// Takes out of `menu`, and the menus inside it, the items that turn text replacement, automatic spelling
     /// correction and smart quotes and dashes back on for this editor.
     static func removeWordChangingItems(from menu: NSMenu) {
         for item in menu.items.reversed() {
             if item.identifier.map({ wordChangingIdentifiers.contains($0.rawValue) }) == true
-                || item.action.map(wordChangingActions.contains) == true
+                || item.tag == correctSpellingAutomaticallyTag
             {
                 menu.removeItem(item)
             } else if let submenu = item.submenu {
