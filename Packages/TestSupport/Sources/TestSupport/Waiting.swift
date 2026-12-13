@@ -52,7 +52,8 @@ public func until(_ condition: @MainActor () -> Bool) async {
 /// Expects `elapsed` to be under `limit`, but only when `BROWSER_SPEED_LIMITS` is set.
 ///
 /// CI never sets it, so a busy runner can never fail a test on time: the test's own checks of the answer still run
-/// there. `swift test` passes the variable on as it is; `xcodebuild` passes it on only as `TEST_RUNNER_BROWSER_SPEED_LIMITS`.
+/// there. `swift test` passes the variable on as it is; `xcodebuild` passes it on only as
+/// `TEST_RUNNER_BROWSER_SPEED_LIMITS`.
 public func expectWithinSpeedLimit(
     _ elapsed: Duration, _ limit: Duration, _ comment: Comment? = nil,
     sourceLocation: SourceLocation = #_sourceLocation

@@ -6,8 +6,8 @@ import Observation
 ///
 /// While text holds the keyboard they are the text's own: they go down the responder chain and read the title and
 /// state from the first responder's undo manager, except in a surface that keeps a history of its own, such as the
-/// item editor's text, which they follow instead (`TypingSurface.typingHistory`). Otherwise they run the steps of item actions, which the model keeps
-/// on a manager of its own, apart from the window's, so typing's Redo is never touched.
+/// item editor's text, which they follow instead (`TypingSurface.typingHistory`). Otherwise they run the steps of item
+/// actions, which the model keeps on a manager of its own, apart from the window's, so typing's Redo is never touched.
 @MainActor
 struct UndoRouting {
     private let textManager: UndoManager?
