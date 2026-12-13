@@ -15,8 +15,6 @@ window closing, a quit).
 - **A save sends each changed part on the version it was read at,** or on a later version an update shows the part
   unchanged at. Two parts go in one edit only when they are on one version. Every `SaveOutcome` has a visible result:
   held or refused text stays in the editor and in a file (`TextRescue`), where the person can copy it or try again.
-  A save the Marfa holds for its size (`over_request_limit`) counts UTF-8 bytes, not characters. `MarfaDocument` takes
-  an older held write out of the queue once newer text of the same parts is answered, so a stale copy never waits there.
 - **Every state change of `EditorSession` runs as one job on its serial queue** (`serially`). Typing never waits, and a
   job never awaits another job, which deadlocks (`serially` asserts so). The jobs keep each part's saves in a
   `PartLedger` and what the person was told and answered in a `TellingLedger`.
