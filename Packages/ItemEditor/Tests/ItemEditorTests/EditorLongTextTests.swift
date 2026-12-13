@@ -30,7 +30,9 @@ struct EditorLongTextTests {
 
     /// The time of each `bodyEdited` call that types one more character at the end of `body`, the slowest first, and
     /// the text typed.
-    private func timings(_ editor: EditorSession, after body: String, keystrokes: Int) -> (times: [Duration], typed: String) {
+    private func timings(
+        _ editor: EditorSession, after body: String, keystrokes: Int
+    ) -> (times: [Duration], typed: String) {
         let clock = ContinuousClock()
         var text = body
         var times: [Duration] = []
