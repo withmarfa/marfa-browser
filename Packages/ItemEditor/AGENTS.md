@@ -19,10 +19,9 @@ window closing, a quit).
   job never awaits another job, which deadlocks (`serially` asserts so). The jobs keep each part's saves in a
   `PartLedger` and what the person was told and answered in a `TellingLedger`.
 - **A change made elsewhere to the open item never replaces unsaved typing,** and one item open in two windows saves
-  through the Marfa's own merge, never over the other window's text.
+  through the Marfa's merge, never over the other's text.
 - **A link is read by the core where it stands** (`AuthoredLink.contexts(of:in:)`), because `\|` in a table cell is the
-  table's bar. Reading where the links stand runs off the main actor, because a long body takes long enough to stall the
-  window.
+  table's bar. Reading where the links stand runs off the main actor, since a long body stalls the window.
 - **Each report from the page, and the text it hands over when asked, carries the number of the showing it was typed
   into.** The session remembers the version each recent showing was based on. Text from a showing the page has since
   replaced is saved on that showing's version, so the Marfa merges it or keeps it as a copy and never writes it over
@@ -30,24 +29,24 @@ window closing, a quit).
 - **The page reports a change to the body, never the whole body, as typing goes** (`spliced`), which the app applies
   to its copy of that showing (`PageText`). A report out of turn, or one that does not fit the copy, never guesses:
   the app takes no report of that showing until the page sends its whole text (`resendText`). A flush hands the whole
-  text over whenever the app does not hold the page's last report.
+  text over when the app does not hold the page's last report.
 - **`SaveOutcome.saved(version:)` is the version the write itself made.** The editor raises the version it bases its
   next save on only to that one, and takes up a later change it heard of meanwhile from `ItemDocument.updates()`. When
   the answer carries no version, the data layer gives the version the save was based on; the editor then reads the item,
   and takes the version the copy holds when the copy holds exactly the saved text, so its next save is not taken for a
-  conflict. A settlement for text other than the part's queued text answers older text, so it only raises the version.
-  Version never decides it, because an answer with no version gives the base version.
+  conflict. A settlement for text other than the part's queued text answers older text, so it only raises the version;
+  version never decides it, since an answer with no version gives the base version.
 - **`SaveOutcome.merged(version:fields:)`** means the Marfa settled a collision on a field the save sent by the type's
   merge policy, under which the item keeps the text the save sent, at a version that can be more than one past the
   version the save read. The editor treats it as `.saved` and does not read the answer's fields, which are the item
   type's names.
 - **A save the data layer has not heard back on within its patience is `.queued`,** online too, and its answer comes as
   a `SaveSettlement`. Queued text counts as kept, and its answer is kept until the editor has it or closes. An answer
-  that comes after the item's editor closed reaches no editor: a refusal then is left in the working copy's queue, and
-  the status popover lists it (`ChangeReading`).
+  after the editor closed reaches no editor: a refusal then stays in the working copy's queue, and the status popover
+  lists it (`ChangeReading`).
 - **Text typed while an earlier save of it waits in the queue goes to the queue too,** on the version both were read
-  at: the core moves it onto the version the earlier save makes. It never waits only in memory. Each field goes in an
-  edit of its own then, because the core moves an edit onto a copy the earlier save becomes only when the edit changes
+  at: the core moves it onto the version the earlier save makes, so it never waits only in memory. Each field then goes
+  in an edit of its own, because the core moves an edit onto a copy the earlier save becomes only when the edit changes
   nothing but the fields the copy keeps.
 - **After a save is kept as a copy, text typed since in each part that went to the copy goes to a file,** never to the
   item on the version the copy was made from, until the person opens the copy or shows the item's text. The answer says
@@ -59,9 +58,9 @@ window closing, a quit).
 ## Where the item stands
 
 - **The editor learns from a document that reports where its item stands** (`DocumentPresenceReporting`) when the item
-  has not reached this Mac yet, so a read that fails then shows "Not on This Mac Yet", and when it is moved to the Bin
-  or deleted while open.
-- **An item in the Bin has nothing to edit,** so the item page shows no editor for an item opened there
+  has not reached this Mac yet, so a failed read shows "Not on This Mac Yet", and when it is moved to the Bin or
+  deleted while open.
+- **An item in the Bin has nothing to edit,** so the item page shows no editor for one opened there
   (`ItemPageView.showsEditor`). An item moved to the Bin while its editor is open keeps that editor, which sends
   nothing, keeps what is typed in a file and says it saves on restore; then it does, and the file and notice go.
 - **An item deleted elsewhere replaces the editor** with the page's empty state, which names the file that holds any
@@ -83,27 +82,26 @@ window closing, a quit).
   counts as having told the person, so a session that stops afterwards does not report the same text again, but it is
   not an acknowledgement.
 - **Every text written to a file is a new file of its own.** A newer draft of the same field from the same editor
-  replaces that editor's earlier file for the field, and that file is removed once the field's text is saved, if it
-  still holds, byte for byte, what the app wrote. One the person changed, or one the app cannot read, stays where it
+  replaces that editor's earlier file for the field, which is removed once the field's text is saved, if it still
+  holds, byte for byte, what the app wrote. One the person changed, or one the app cannot read, stays where it
   is, and once its text is saved a notice that named it still does. Otherwise a notice names the file that holds its
   text now, never one that was removed.
 
 ## Leaving an item and closing a window
 
-- **Leaving an item locks the editor first, then saves again until nothing typed meanwhile is unsent,** then reports at
-  once what it could not save, as a window close does. The pane going calls `EditorSlot.clear()`, which closes the
-  editor. Each item's page makes its own editor (`.id(itemID)` in `ItemPageView`), so leaving an item is its pane going.
+- **Leaving an item locks the editor first, then saves again until nothing typed meanwhile is unsent,** then reports
+  what it could not save, as a window close does. The pane going calls `EditorSlot.clear()`, which closes the
+  editor; each item's page makes its own (`.id(itemID)` in `ItemPageView`), so leaving an item is its pane going.
 - **Flushing one field never cancels the other's pending save.** A page that cannot hand its text over is asked once,
   and the body the session already holds is still saved. A page that has not taken in the text yet, such as one still
-  loading for the first time, has shown nothing to type in, so it is not asked, and a close then waits for no page.
-  The page has taken in the text once its `load` call answers, or fails in the page; a page that loads again after its
-  process ended is still asked.
+  loading for the first time, has shown nothing to type in, so it is not asked, and a close waits for no page. It has
+  taken the text in once its `load` call answers, or fails in the page; a page that loads again after its process
+  ended is still asked.
 - **A field whose text the person has neither acknowledged nor been told of stays registered with `UnsavedText` after
   its editor goes,** until a flush whose report the person sees names it. So does text that leaving puts in a file,
-  such as text held for a copy or a late report the Marfa refuses, since the notice that names the file closes with the
-  editor.
-- **A stopped session sends nothing.** It no longer hears of newer versions, so a save from it could write over text
-  saved since. A pane that goes before its editor is made makes none.
+  such as text held for a copy or a late report the Marfa refuses, since its notice closes with the editor.
+- **A stopped session sends nothing:** it no longer hears of newer versions, so a save could write over text saved
+  since. A pane that goes before its editor is made sends none.
 - **Every window close goes ahead and never waits for a save.** The editor saves as it does when leaving an item
   (`EditorModel.close()`), and the save finishes after the window has gone. Text that cannot be saved goes to a file,
   and the person is told at once: `EditorSession.reportAfterClosing()` flushes the fields it left registered as a
@@ -117,8 +115,8 @@ window closing, a quit).
   not ask again; text that could not go to a file never counts as kept.
 - **A window whose editor holds text not acknowledged asks before it closes,** with SwiftUI's
   `dismissalConfirmationDialog` (`EditorPane`). Its message (`EditorSession.closeMessage`) names no file, since SwiftUI
-  does not redraw a dialog's message while it shows, and a file can be written meanwhile. So Close acknowledges
-  nothing: the window closes, and the report after it names each file. Cancel keeps the window open. `shouldPresent` is
+  does not redraw a message while it shows, and a file can be written meanwhile. So Close acknowledges nothing: the
+  window closes, and the report after it names each file. Cancel keeps the window open. `shouldPresent` is
   a plain `Bool` from the view's last render; when it is stale, such as text refused after that render, the close goes
   ahead and the report after the close tells the person. It asks nothing while `UnsavedText.quitting` is set, since the
   quit's alert asks instead.
@@ -131,15 +129,15 @@ window closing, a quit).
   the page copies none by hand. `EditorSession` still holds the title and registers it with `UnsavedText`; the page
   only tells it of each change, at once (`titleChanged`).
 - **The page keeps the title byte for byte.** A `<textarea>` gives a CR and a CRLF back as an LF, so the page takes
-  only what the person changed from the field and keeps the rest of the title as the item holds it (`applyEdit`), and
-  it says nothing of a title nobody changed. Text an input method is composing is not the title until it is committed.
+  only what the person changed from the field and keeps the rest as the item holds it (`applyEdit`), and says
+  nothing of a title nobody changed. Text an input method is composing is not the title until it is committed.
 - **The session never sets the page's title over a change on its way.** A flush asks the page for the title first
   (`handOverTitle`), and a title changed elsewhere is offered (`offerTitle(_:replacing:)`), which the page takes only
   while its field holds the title the session has or the offered one, or nothing typed since the session last showed a
   title there. An offer the page does not answer in time is made again, and a page that has never shown a title is
   asked for none. Only the first showing and Show the Item's Text set the title outright.
-- **The title shows where the keyboard is** with its caret and no ring: InkKit's ring round the whole text is turned
-  off with its own token (`--inkkit-surface-focus-width`), and a control in the text keeps its ring. WebKit's
+- **The title shows where the keyboard is** with its caret and no ring: InkKit's ring round the whole text is off
+  (`--inkkit-surface-focus-width`), and a control in the text keeps its ring. WebKit's
   substitutions are off for the title as for the text, and InkKit's act only on the text.
 - **An item whose type has no title field shows no title and never saves one** (`ItemText.hasTitleField`, `true`
   until the type is known). The page hides the title's field and gives its keyboard to the text. A title typed before
@@ -153,18 +151,18 @@ window closing, a quit).
 
 The page is TypeScript over `@withmarfa/inkkit`, pinned exactly, in `Page/`. Its built file is committed in
 `Sources/ItemEditor/Editor/`, so a build of the app needs no Node. After a change to the page, run
-`pnpm install --frozen-lockfile && pnpm test && pnpm build` in `Page/` and commit the built file: CI builds it again
-and fails when the committed file differs. `Page/bridge-messages.json` is the one list of what the page and the app
+`pnpm install --frozen-lockfile && pnpm test && pnpm build` in `Page/` and commit the built file: CI fails when its own
+build differs. `Page/bridge-messages.json` is the one list of what the page and the app
 say to each other, and both sides test against it.
 
 - **Find only selects and highlights, through InkKit's find session,** so it never changes the text or marks it
   unsaved (`EditorFind`).
 - **The panel's outline is the page's own** (`outline`, `PageOutline`): InkKit's headings, sent only when they change,
-  never per keystroke, with the heading in view (`headingInView`). The app forgets both as the page locks or ends. A
-  click names the heading by its place and its text (`goToHeading`).
+  with the heading in view (`headingInView`). The app forgets both as the page locks or ends. A click names the heading
+  by place and text (`goToHeading`).
 - **The open item follows the Editor settings, live** (`EditorTextSettings`, sent with the page's `setSettings`). The
-  fonts, the size and the column's width are InkKit's styling tokens on the page's root, and change only how the text
-  is drawn. So does the highlight's color from Appearance, the page's own `--marfa-highlight` on the root, because
+  fonts, the size and the column's width are InkKit's styling tokens on the page's root and change only how the text is
+  drawn. So does the highlight's color from Appearance, the page's own `--marfa-highlight` on the root, because
   InkKit has no token for it.
 - **Smart Quotes and Dashes, and Continue Lists, act only on what the person types as they type it,** never on text
   loaded, pasted or already in the item. Check Spelling sets InkKit's `spellcheck` and WebKit's continuous spell
@@ -172,16 +170,19 @@ say to each other, and both sides test against it.
 - **WebKit's own text checking that changes typed words stays off** before each page loads (smart quotes and dashes,
   text replacement, automatic spelling correction), because it follows the Mac's keyboard settings and knows nothing of
   Markdown. `EditorSettingsTests` fails when WebKit stops offering the setters. The choices hold for every web view in
-  the app and are saved in the app's defaults.
+  the app, saved in its defaults.
+- **Edit > Undo and Redo follow InkKit's history while the text holds the keyboard** (`TypingSurface.typingHistory`), so
+  a script edit such as a picture is undone as by Command-Z; the title's field (`titleFocus`) keeps WebKit's undo.
+- **The right-click menu offers no way to turn WebKit's word changes back on** (`willOpenMenu`).
 
 ## Pictures in the text
 
 - **A picture pasted or dropped on the text is a file item attached to the item** (`PictureAttaching`), queued in the
-  copy with its `attached-to` edge before the page writes the embed, so it works offline. Each paste makes a new item.
-  The embed names it by its title, which Marfa looks up among the item's attachments first.
+  copy with its `attached-to` edge before the page writes the embed, so it works offline. Each paste makes a new item,
+  and the embed names it by its title, which Marfa looks up among the item's attachments first.
 - **The editor refuses with why, before it attaches anything,** a file that is not a picture, a paste into a code
-  block or the Markdown source, an item whose document takes no pictures, and text not saved to the item.
+  block or the Markdown source, an item whose document takes no pictures, and unsaved text.
 - **A picture attached but left out of the text is told of with the embed to paste** (`UnkeptTextReport`), whether a
   paste ended without it (`picturesNotPlaced`) or the editor left first.
 - **A drop of files puts pictures in the text only while the text takes them** (`EditorWebKitView.fileDrop`); any
-  other goes to the window's Add Files (`DroppedFilesAction`), which an item's own window does not have.
+  other goes to the window's Add Files (`DroppedFilesAction`), which an item's own window lacks.

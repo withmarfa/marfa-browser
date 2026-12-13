@@ -76,6 +76,8 @@ enum EditorMessage: Equatable, Sendable {
     case titleChanged(String)
     /// The title scrolled out of the page's view, or back into it.
     case titleVisibility(Bool)
+    /// The title's field took the keyboard, or gave it up.
+    case titleFocus(Bool)
     /// What find has found, after each find and after each change to the text while find is open.
     case findState(FoundText)
     /// The text's headings as InkKit reads them, in order.
@@ -137,6 +139,9 @@ enum EditorMessage: Equatable, Sendable {
         case "titleVisibility":
             guard let visible = dictionary["visible"] as? Bool else { return nil }
             self = .titleVisibility(visible)
+        case "titleFocus":
+            guard let focused = dictionary["focused"] as? Bool else { return nil }
+            self = .titleFocus(focused)
         case "findState":
             guard let query = dictionary["query"] as? String, let current = dictionary["current"] as? Int,
                 let total = dictionary["total"] as? Int, let totalIsAtLeast = dictionary["totalIsAtLeast"] as? Bool

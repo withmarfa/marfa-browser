@@ -132,6 +132,8 @@ export class ItemHeading {
       if (this.composing || (event as InputEvent).isComposing) return
       this.report()
     })
+    this.field.addEventListener('focus', () => postToHost({ type: 'titleFocus', focused: true }))
+    this.field.addEventListener('blur', () => postToHost({ type: 'titleFocus', focused: false }))
     this.field.addEventListener('keydown', (event) => {
       // WebKit ends a composition before the Return that commits it, and gives that Return the key code 229.
       if (event.key !== 'Enter' || event.isComposing || this.composing || event.keyCode === 229)

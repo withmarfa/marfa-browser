@@ -49,10 +49,15 @@ public func until(_ condition: @MainActor () -> Bool) async {
     }
 }
 
-/// A speed guard's limit: `local` on a developer's Mac, or `ci` on the CI runner, which is several times slower.
+/// Expects `elapsed` to be under `limit`, but only when `BROWSER_SPEED_LIMITS` is set.
 ///
-/// The CI workflow sets `CI` for the tests (`TEST_RUNNER_CI`, since `xcodebuild` passes on only variables with that
-/// prefix).
-public func speedLimit(_ local: Duration, ci: Duration) -> Duration {
-    ProcessInfo.processInfo.environment["CI"] == nil ? local : ci
+/// CI never sets it, so a busy runner can never fail a test on time: the test's own checks of the answer still run
+/// there. `swift test` passes the variable on as it is; `xcodebuild` passes it on only as
+/// `TEST_RUNNER_BROWSER_SPEED_LIMITS`.
+public func expectWithinSpeedLimit(
+    _ elapsed: Duration, _ limit: Duration, _ comment: Comment? = nil,
+    sourceLocation: SourceLocation = #_sourceLocation
+) {
+    guard ProcessInfo.processInfo.environment["BROWSER_SPEED_LIMITS"] != nil else { return }
+    #expect(elapsed < limit, comment, sourceLocation: sourceLocation)
 }

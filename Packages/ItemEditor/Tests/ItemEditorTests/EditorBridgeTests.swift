@@ -23,7 +23,7 @@ struct EditorBridgeTests {
 
     @Test func everyMessageOfThePageDecodes() throws {
         let host = try entries("host")
-        #expect(host.count == 17)
+        #expect(host.count == 18)
         for (type, fields) in host {
             let body = fields.merging(["type": type]) { _, new in new }
             #expect(EditorMessage(body: body) != nil, "The message \(type) did not decode.")
@@ -49,6 +49,7 @@ struct EditorBridgeTests {
         #expect(try message("copy") == .copy("x"))
         #expect(try message("titleChanged") == .titleChanged("x"))
         #expect(try message("titleVisibility") == .titleVisibility(true))
+        #expect(try message("titleFocus") == .titleFocus(true))
         #expect(
             try message("findState") == .findState(FoundText(query: "x", current: 1, total: 1, totalIsAtLeast: true)))
         #expect(try message("outline") == .outline([MarkdownHeading(level: 1, text: "x")]))
@@ -121,6 +122,7 @@ struct EditorBridgeTests {
         #expect(EditorMessage(body: ["type": "spliced", "generation": 1, "sequence": 1, "start": 0]) == nil)
         #expect(EditorMessage(body: ["type": "titleChanged"]) == nil)
         #expect(EditorMessage(body: ["type": "titleVisibility", "visible": "yes"]) == nil)
+        #expect(EditorMessage(body: ["type": "titleFocus", "focused": "yes"]) == nil)
         // A heading left out would move every one after it, so the outline is taken whole or not at all.
         let outline: [[String: Any]] = [["level": 1, "text": "x"], ["level": 7, "text": "y"]]
         #expect(EditorMessage(body: ["type": "outline", "headings": outline]) == nil)

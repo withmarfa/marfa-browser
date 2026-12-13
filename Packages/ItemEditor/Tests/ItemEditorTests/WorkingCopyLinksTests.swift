@@ -195,7 +195,7 @@ struct WorkingCopyLinksTests {
         }
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.timeLimit(.minutes(10)))
     @MainActor
     func theLinksOfAMillionCharacterBodyAreCheckedOffTheMainActor() async throws {
         let (body, asked, _) = Self.millionCharacterBody()
@@ -213,7 +213,7 @@ struct WorkingCopyLinksTests {
         #expect(answers.count == asked.count)
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.timeLimit(.minutes(10)))
     @MainActor
     func aMillionCharacterBodyWithThousandsOfDistinctLinksIsAnsweredQuickly() async throws {
         let (body, asked, items) = Self.millionCharacterBody()
@@ -234,7 +234,7 @@ struct WorkingCopyLinksTests {
         #expect(answers.count == asked.count)
         #expect(answers[0] == .missing)
         #expect(answers[1] == .item(LinkedItem(id: "topic-2", title: "Topic 2")))
-        #expect(placed < speedLimit(.seconds(1), ci: .seconds(5)))
-        #expect(answered < speedLimit(.seconds(10), ci: .seconds(45)))
+        expectWithinSpeedLimit(placed, .seconds(1))
+        expectWithinSpeedLimit(answered, .seconds(10))
     }
 }

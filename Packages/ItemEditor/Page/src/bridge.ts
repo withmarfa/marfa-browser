@@ -24,6 +24,9 @@ export type EditorMessage =
   | { type: 'titleChanged'; text: string }
   /** The title scrolled out of the page's view, or back into it. */
   | { type: 'titleVisibility'; visible: boolean }
+  /** The title's field took the keyboard, or gave it up, so the app knows whether Edit > Undo is the text's or the
+   *  field's own. */
+  | { type: 'titleFocus'; focused: boolean }
   /** What find has found, after each find and after each change to the text while find is open. */
   | ({ type: 'findState' } & FoundText)
   /** The text's headings as InkKit reads them, in order; the panel's outline lists these and goes to one by its index. */

@@ -220,6 +220,50 @@ struct UndoTests {
         #expect(typing.holdsText && !list.holdsText)
     }
 
+    /// A surface that keeps a history of its own, as the item editor's text does.
+    private final class OwnHistory: WKWebView, TypingSurface {
+        var history: TypingHistory?
+        var typingHistory: TypingHistory? { history }
+    }
+
+    @Test func aSurfaceWithItsOwnHistoryIsFollowedInsteadOfTheViewsUndoManager() async throws {
+        let (rig, items) = try rig()
+        await rig.model.apply(.moveToBin, to: ["a"])
+        let surface = OwnHistory(frame: .zero, configuration: WKWebViewConfiguration())
+        var steps: [String] = []
+        surface.history = TypingHistory(
+            canUndo: true, canRedo: false, undo: { steps.append("undo") }, redo: { steps.append("redo") })
+
+        let routing = UndoRouting(firstResponder: surface, items: items)
+        #expect(routing.holdsText)
+        #expect(routing.canUndo, "The page's history has something to undo.")
+        #expect(!routing.canRedo, "Neither the view's undo manager nor the item stack says what Redo does.")
+        #expect(routing.undoTitle == "Undo", "The item's Move to Bin is not what Undo does here.")
+        routing.undo()
+        routing.redo()
+        #expect(steps == ["undo", "redo"])
+        #expect(rig.backend.applied.count == 1, "The item stack was left alone.")
+
+        let inner = NSView()
+        surface.addSubview(inner)
+        #expect(UndoRouting(firstResponder: inner, items: items).canUndo, "What the page draws in is still the page.")
+
+        surface.history = TypingHistory(canUndo: false, canRedo: true, undo: {}, redo: {})
+        let after = UndoRouting(firstResponder: surface, items: items)
+        #expect(!after.canUndo)
+        #expect(after.canRedo)
+    }
+
+    @Test func aSurfaceWithNoHistoryOfItsOwnStaysWithTheViewsUndoManager() async throws {
+        let (rig, items) = try rig()
+        await rig.model.apply(.moveToBin, to: ["a"])
+        let surface = OwnHistory(frame: .zero, configuration: WKWebViewConfiguration())
+
+        let routing = UndoRouting(firstResponder: surface, items: items)
+        #expect(routing.holdsText)
+        #expect(!routing.canUndo, "The view's own manager has nothing, as for a text field that was not typed in.")
+    }
+
     @Test func aWindowWithNoModelHasNothingToUndoOutsideText() {
         let routing = UndoRouting(firstResponder: nil, items: nil)
         #expect(!routing.canUndo)

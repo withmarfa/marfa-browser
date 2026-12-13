@@ -43,6 +43,8 @@ public final class EditorPageController: NSObject, EditorPageDriving, HeadingNav
     let caret = EditorCaret()
     let found = EditorFound()
     let headingPlace = EditorHeadingPlace()
+    /// Whether the title's field holds the keyboard, which has an undo of its own in the page.
+    private(set) var titleHoldsKeyboard = false
     public let outline = PageOutline()
     var handlers = EditorPageHandlers()
 
@@ -113,6 +115,7 @@ public final class EditorPageController: NSObject, EditorPageDriving, HeadingNav
         configuration.setURLSchemeHandler(PictureSchemeHandler(picture: picture), forURLScheme: EditorPictures.scheme)
         webView = EditorWebKitView(frame: .zero, configuration: configuration)
         super.init()
+        webView.history = { [weak self] in self?.typingHistory }
         // The script handlers hold the router until `teardown()` removes them.
         let router = Router(controller: self)
         configuration.userContentController.add(router, name: "host")
@@ -286,6 +289,19 @@ public final class EditorPageController: NSObject, EditorPageDriving, HeadingNav
     func redo() {
         guard takesInput else { return }
         call(.redo, generation)
+    }
+
+    /// The text's own history, which Edit > Undo and Redo follow, or `nil` while the title's field holds the keyboard.
+    var typingHistory: TypingHistory? {
+        guard takesInput, !titleHoldsKeyboard else { return nil }
+        return TypingHistory(
+            canUndo: caret.state.canUndo, canRedo: caret.state.canRedo, undo: { [weak self] in self?.undo() },
+            redo: { [weak self] in self?.redo() })
+    }
+
+    /// Tells Edit > Undo and Redo to read the history again.
+    private func historyChanged() {
+        NotificationCenter.default.post(name: .typingHistoryDidChange, object: webView)
     }
 
     func focus() {
@@ -667,6 +683,9 @@ public final class EditorPageController: NSObject, EditorPageDriving, HeadingNav
             handlers.titleChanged(text)
         case .titleVisibility(let visible):
             headingPlace.titleIsVisible = visible
+        case .titleFocus(let focused):
+            titleHoldsKeyboard = focused
+            historyChanged()
         case .findState(let text):
             // A find the page ran before find closed reports after it.
             if findQuery != nil { found.text = text }
@@ -678,6 +697,7 @@ public final class EditorPageController: NSObject, EditorPageDriving, HeadingNav
             outline.current = index
         case .state(let state):
             caret.state = state
+            historyChanged()
         case .openLink(let href):
             Self.openExternally(href)
         case .openItemLink(let item, let link):
@@ -721,6 +741,7 @@ public final class EditorPageController: NSObject, EditorPageDriving, HeadingNav
         titleIsShown = false
         headingPlace.isDrawn = false
         headingPlace.titleIsVisible = true
+        titleHoldsKeyboard = false
         findIsRunning = false
         found.text = nil
         forgetOutline()

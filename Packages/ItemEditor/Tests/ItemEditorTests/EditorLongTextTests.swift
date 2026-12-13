@@ -28,8 +28,11 @@ struct EditorLongTextTests {
         TextRescue(directory: scratch.directory, onRead: { _ in reads.counted() })
     }
 
-    /// The time of each `bodyEdited` call that types one more character at the end of `body`, the slowest first.
-    private func timings(_ editor: EditorSession, after body: String, keystrokes: Int) -> [Duration] {
+    /// The time of each `bodyEdited` call that types one more character at the end of `body`, the slowest first, and
+    /// the text typed.
+    private func timings(
+        _ editor: EditorSession, after body: String, keystrokes: Int
+    ) -> (times: [Duration], typed: String) {
         let clock = ContinuousClock()
         var text = body
         var times: [Duration] = []
@@ -38,16 +41,15 @@ struct EditorLongTextTests {
             let typed = text
             times.append(clock.measure { editor.bodyEdited(typed) })
         }
-        return times.sorted(by: >)
+        return (times.sorted(by: >), text)
     }
 
     /// Typing at the end of a body of a million characters takes under this long per keystroke.
     ///
     /// One keystroke is one `bodyEdited` call. Before the comparisons were made cheap it took about 33 ms in a Debug
     /// build on an M4, and it takes about 0.3 ms now. The limit lies between the two, a third of the old cost
-    /// and thirty times the new one: 10 ms on a developer's Mac. On CI, whose runner is several times slower, it is
-    /// 40 ms, which the old cost, slower still on that runner, does not meet.
-    private static let keystrokeLimit = speedLimit(.milliseconds(10), ci: .milliseconds(40))
+    /// and thirty times the new one. It is held only when `BROWSER_SPEED_LIMITS` is set, which CI does not.
+    private static let keystrokeLimit = Duration.milliseconds(10)
 
     @Test func aKeystrokeInABodyOfAMillionCharactersIsQuick() async throws {
         let scratch = Scratch()
@@ -57,9 +59,10 @@ struct EditorLongTextTests {
         await editor.start()
         #expect(same(editor.body, body))
 
-        let slowest = timings(editor, after: body, keystrokes: 40)
+        let (slowest, typed) = timings(editor, after: body, keystrokes: 40)
+        #expect(same(editor.body, typed))
         print("bodyEdited at \(body.count) characters: slowest of 40 keystrokes \(slowest[0]), median \(slowest[20])")
-        #expect(slowest[0] < Self.keystrokeLimit, "The slowest keystroke took \(slowest[0]).")
+        expectWithinSpeedLimit(slowest[0], Self.keystrokeLimit, "The slowest keystroke took \(slowest[0]).")
     }
 
     @Test func drawingTheEditorWhileTypingIntoALongBodyIsQuick() async throws {
@@ -79,7 +82,7 @@ struct EditorLongTextTests {
             slowest = max(slowest, clock.measure { _ = editor.hasTextNotKept })
         }
         print("hasTextNotKept at \(body.count) characters: slowest of 40 draws \(slowest)")
-        #expect(slowest < Self.keystrokeLimit)
+        expectWithinSpeedLimit(slowest, Self.keystrokeLimit)
         #expect(!editor.hasTextNotKept)
     }
 

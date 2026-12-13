@@ -117,7 +117,7 @@ test('a title that is shown and left alone posts nothing and hands nothing over'
   heading.set(plain)
   field.dispatchEvent(new InputEvent('input'))
   field.dispatchEvent(new Event('blur'))
-  expect(posted).toEqual([])
+  expect(posted).toEqual([{ type: 'titleFocus', focused: false }])
   expect(heading.flush()).toBeNull()
 })
 
@@ -330,4 +330,13 @@ test('the title is out of view only once the heading is drawn and scrolled away'
   } finally {
     vi.unstubAllGlobals()
   }
+})
+
+test('the app is told when the title’s field takes the keyboard and when it gives it up', () => {
+  field.dispatchEvent(new Event('focus'))
+  field.dispatchEvent(new Event('blur'))
+  expect(posted).toEqual([
+    { type: 'titleFocus', focused: true },
+    { type: 'titleFocus', focused: false },
+  ])
 })
