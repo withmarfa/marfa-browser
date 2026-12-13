@@ -17,8 +17,9 @@ public protocol ItemListing: AnyObject, Observable {
     /// read a page at a time.
     var count: Int { get }
 
-    /// How many items the query selects, or `nil` while that is not known: a list read a page at a time has no total
-    /// until it has read its last page, and shows no number before then, never a partial one.
+    /// How many items the query selects, or `nil` while that is not known, so a title shows no number rather than a
+    /// partial one: a list read a page at a time that has not reached its last page, and a list the copy answers
+    /// while the copy is still filling.
     var total: Int? { get }
 
     /// Whether the copy was whole when the IDs were read: `.partial` before the first read and while the copy fills,
@@ -63,8 +64,9 @@ public protocol ItemListing: AnyObject, Observable {
 }
 
 extension ItemListing {
-    /// ``count`` for a list that holds every item, and `nil` for one with more to read.
-    public var total: Int? { hasMore ? nil : count }
+    /// ``count`` for a list that holds every item of a whole copy, and `nil` for one with more to read or read from a
+    /// copy that is filling, whose count can fall as well as rise.
+    public var total: Int? { hasMore || completeness == .partial ? nil : count }
 }
 
 /// Where the shell gets its listings from.

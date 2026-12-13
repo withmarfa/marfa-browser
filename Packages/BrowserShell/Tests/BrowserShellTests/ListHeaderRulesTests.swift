@@ -1,5 +1,6 @@
 import BrowserCore
 import Foundation
+import Marfa
 import Testing
 
 @testable import BrowserShell
@@ -46,5 +47,49 @@ struct ListHeaderRulesTests {
         #expect(ListHeaderRules.parent(of: .type("core.note")) == .allItems)
         #expect(ListHeaderRules.parent(of: .type(BarPlace.collectionType)) == nil)
         #expect(ListHeaderRules.parent(of: .allItems) == nil)
+    }
+
+    // MARK: What a title counts
+
+    @MainActor private func listing(
+        rows count: Int, hasMore: Bool = false, completeness: Completeness = .complete
+    ) -> FakeListing {
+        let listing = FakeListing(rows: (0..<count).map { .make("i\($0)") })
+        listing.hasMore = hasMore
+        listing.completeness = completeness
+        return listing
+    }
+
+    @MainActor @Test func aListThatIsStillFillingHasNoTotal() {
+        #expect(listing(rows: 40, completeness: .partial).total == nil)
+        #expect(listing(rows: 40, completeness: .complete).total == 40)
+    }
+
+    @MainActor @Test func aListWithMoreToReadHasNoTotal() {
+        #expect(listing(rows: 30, hasMore: true).total == nil)
+    }
+
+    @MainActor @Test func theAllTabCountsOnlyWhatIsKnown() {
+        let paged = listing(rows: 30, hasMore: true)
+        #expect(ListHeaderRules.allCount(counted: nil, chosen: nil, total: paged.total) == nil)
+        #expect(ListHeaderRules.allCount(counted: 90, chosen: nil, total: paged.total) == 90)
+        let whole = listing(rows: 30)
+        #expect(ListHeaderRules.allCount(counted: nil, chosen: nil, total: whole.total) == 30)
+        #expect(ListHeaderRules.allCount(counted: nil, chosen: "core.note", total: whole.total) == nil)
+    }
+
+    @MainActor @Test func theChosenTypeTabCountsOnlyWhatIsKnown() {
+        let paged = listing(rows: 30, hasMore: true)
+        #expect(ListHeaderRules.typeCount(of: "core.note", counts: nil, chosen: "core.note", total: paged.total) == nil)
+        let whole = listing(rows: 30)
+        #expect(ListHeaderRules.typeCount(of: "core.note", counts: nil, chosen: "core.note", total: whole.total) == 30)
+        #expect(ListHeaderRules.typeCount(of: "core.task", counts: nil, chosen: "core.note", total: whole.total) == nil)
+        #expect(ListHeaderRules.typeCount(of: "core.task", counts: ["core.note": 4], chosen: nil, total: nil) == 0)
+    }
+
+    @MainActor @Test func aCollectionNamesItsItemsOnlyWhenTheListKnowsHowManyThereAre() {
+        #expect(ListHeaderRules.collectionCount(total: listing(rows: 30, hasMore: true).total) == nil)
+        #expect(ListHeaderRules.collectionCount(total: listing(rows: 40, completeness: .partial).total) == nil)
+        #expect(ListHeaderRules.collectionCount(total: listing(rows: 30).total) == Words.itemCount(30))
     }
 }

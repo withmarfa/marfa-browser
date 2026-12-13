@@ -282,7 +282,7 @@ struct ListHeader: View {
         case .collection(let id):
             CollectionHeading(
                 Text(verbatim: model.page.placeItem?.row(at: 0).map(RowText.name) ?? ""),
-                count: Text(verbatim: Words.itemCount(listing.count)),
+                count: ListHeaderRules.collectionCount(total: listing.total).map { Text(verbatim: $0) },
                 description: model.page.placeItem?.row(at: 0)?.preview.map { Text(verbatim: $0) },
                 isFavourite: model.marfa.isFavourite(id), filterIsOn: showsFilters,
                 onOpenParent: { model.go(to: .type(BarPlace.collectionType)) },
@@ -371,13 +371,15 @@ private struct TypeRow: View {
             types, itemCount: listing.count, isNarrowed: model.page.narrowing.isNarrowed, counts: counts,
             chosen: chosen)
         // While the Marfa cannot count, the tab shown still has the count of the list the copy holds.
-        let allCount = model.page.tabCounts.total ?? (chosen == nil ? listing.count : nil)
+        let allCount = ListHeaderRules.allCount(
+            counted: model.page.tabCounts.total, chosen: chosen, total: listing.total)
         let tabs =
             [TypeTab(id: Self.all, name: DesignWords.allTab.string, count: allCount)]
             + tabTypes.map { type in
                 TypeTab(
                     id: type.id, name: type.plural,
-                    count: counts.map { $0[type.id] ?? 0 } ?? (chosen == type.id ? listing.count : nil))
+                    count: ListHeaderRules.typeCount(
+                        of: type.id, counts: counts, chosen: chosen, total: listing.total))
             }
         TypeTabs(tabs, selection: selection, filterIsOn: filterIsOn, onFilter: onFilter)
             .task(id: CountKey(query: model.page.typeCountQuery, items: model.marfa.overview.count)) {

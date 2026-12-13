@@ -77,7 +77,8 @@ public final class MarfaData: ItemListingSource {
                     try await Self.page(ofView: id, from: cursor, in: copy)
                 }
             case .bin:
-                return paged(query, following: .bin, showing: Self.binError) { [copy] query, cursor in
+                return paged(query, following: .bin, counting: Self.binCounter(on: server), showing: Self.binError) {
+                    [copy] query, cursor in
                     let page = try await copy.items.bin(type: query.filters.types?.first, after: cursor)
                     return ItemPage(items: page.items, next: page.nextCursor)
                 }
@@ -93,13 +94,31 @@ public final class MarfaData: ItemListingSource {
     nonisolated static let pageSize = 100
 
     private func paged(
-        _ query: ItemQuery, following: PagedListing.Following,
+        _ query: ItemQuery, following: PagedListing.Following, counting: PagedListing.Counter? = nil,
         showing: @escaping @Sendable (any Error) -> any Error = { DataError.shown($0) },
         reader: @escaping PagedListing.Reader
     ) -> PagedListing {
         PagedListing(
-            copy: copy, query: query, details: details, following: following, showing: showing,
+            copy: copy, query: query, details: details, following: following, counting: counting, showing: showing,
             reader: reader)
+    }
+
+    /// What the Marfa counts to give the Bin's total in one request, or `nil` where there is no Marfa to ask.
+    private nonisolated static func binCounter(on server: Server?) -> PagedListing.Counter? {
+        server.map { server in
+            { @Sendable query in
+                let groups = try await server.itemStats(by: .type, filters: binStats(for: query))
+                return groups.reduce(0) { $0 + Int(clamping: $1.count) }
+            }
+        }
+    }
+
+    /// The count that matches what the Bin lists: every trashed item, narrowed to the type the person chose.
+    ///
+    /// The Bin lists trashed items of hidden types too, such as an app's own, which a count leaves out unless it is
+    /// told to include them.
+    nonisolated static func binStats(for query: ItemQuery) -> ItemStatsFilters {
+        ItemStatsFilters(types: query.filters.types?.first.map { [$0] }, states: [.trashed], includeHidden: true)
     }
 
     private nonisolated static func page(

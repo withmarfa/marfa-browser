@@ -16,11 +16,16 @@ struct ItemPage: Sendable {
 ///
 /// It knows only the pages it has read, and reads the next one when a view gets near the end of them, so what it
 /// costs follows how far the person has scrolled. ``count`` is the items read so far, and grows as pages arrive. The
-/// Marfa's page answer carries no total, so ``total`` is the count once the last page is read and `nil` before.
+/// Marfa's page answer carries no total, so ``total`` is the count once the last page is read and `nil` before, unless
+/// the listing is given a way to count (the Bin), which it asks again each time it reads from the first page.
+///
+/// While the pages are read from a copy that is still filling, there is no total, as the copy's own list gives none.
 @MainActor
 @Observable
 final class PagedListing: ItemListing {
     typealias Reader = @Sendable (_ query: ItemQuery, _ cursor: String?) async throws -> ItemPage
+    /// How many items `query` selects in all, asked of the Marfa in one request.
+    typealias Counter = @Sendable (_ query: ItemQuery) async throws -> Int
 
     /// Which changes in the copy read the pages again.
     enum Following: Sendable {
@@ -42,9 +47,16 @@ final class PagedListing: ItemListing {
 
     var count: Int { items.count }
     var hasMore: Bool { next != nil }
-    var total: Int? { hasRead && next == nil ? items.count : nil }
+    /// The items the listing holds once it has read its last page, else what the Marfa counted when the pages were
+    /// last read from the first, else `nil`: a failed count gives no number, never the rows read so far.
+    var total: Int? {
+        guard hasRead, completeness != .partial else { return nil }
+        return next == nil ? items.count : counted
+    }
 
     private var items: [Item] = []
+    /// What the Marfa counted when the pages were last read from the first, or `nil` where it could not.
+    private var counted: Int?
     private var next: String?
     /// Whether a read from the first page has landed, so an empty list that has not been read has no total.
     private var hasRead = false
@@ -64,6 +76,7 @@ final class PagedListing: ItemListing {
     @ObservationIgnored private var binWritesWaiting = false
     private let copy: WorkingCopy
     private let reader: Reader
+    private let counter: Counter?
     private let details: RowDetails
     private let showing: @Sendable (any Error) -> any Error
     private let following: Following
@@ -77,13 +90,15 @@ final class PagedListing: ItemListing {
     /// - Parameters:
     ///   - following: Which changes in the copy read the pages again.
     ///   - settle: How long it waits for more changes before it reads again.
+    ///   - counting: How to count what the query selects in all, or `nil` where only reading the last page can say.
     ///   - showing: What a failed read is shown as.
     init(
         copy: WorkingCopy, query: ItemQuery, details: RowDetails, following: Following,
-        settle: Duration = PagedListing.settle,
+        settle: Duration = PagedListing.settle, counting counter: Counter? = nil,
         showing: @escaping @Sendable (any Error) -> any Error = { DataError.shown($0) }, reader: @escaping Reader
     ) {
         settleFor = settle
+        self.counter = counter
         self.query = query
         self.copy = copy
         self.details = details
@@ -235,7 +250,9 @@ final class PagedListing: ItemListing {
         isLoading = true
         loading?.cancel()
         let query = query
-        loading = Task { [reader, showing] in
+        loading = Task { [reader, counter, showing] in
+            // The count goes with the first page, so the title has its number as the list appears.
+            async let counted = try? await counter?(query)
             var read: [Item] = []
             var cursor: String?
             var completeness = Completeness.complete
@@ -252,12 +269,14 @@ final class PagedListing: ItemListing {
             } catch {
                 failure = showing(error)
             }
-            self.finish(number, items: read, next: cursor, completeness: completeness, failure: failure)
+            let count = await counted
+            self.finish(
+                number, items: read, next: cursor, completeness: completeness, counted: count, failure: failure)
         }
     }
 
     private func finish(
-        _ number: Int, items read: [Item], next cursor: String?, completeness: Completeness,
+        _ number: Int, items read: [Item], next cursor: String?, completeness: Completeness, counted: Int?,
         failure: (any Error)?
     ) {
         guard number == generation else { return }
@@ -273,6 +292,7 @@ final class PagedListing: ItemListing {
         }
         error = nil
         hasRead = true
+        self.counted = counted
         items = read
         next = cursor
         self.completeness = completeness
