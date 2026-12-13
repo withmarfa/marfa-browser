@@ -37,7 +37,7 @@ struct SignOutTests {
     /// A stand-in copy has no store on disk, and the driver counts the writes kept in the store once the copy has
     /// closed, so `kept` is 0 here; ``keptWritesAreCountedInTheStoreOnDisk()`` checks `kept` with a real store.
     private func discarded(_ result: SignOutResult) -> Int? {
-        if case .signedOut(_, let discarded, _) = result { discarded } else { nil }
+        if case .signedOut(_, let discarded, _, _) = result { discarded } else { nil }
     }
 
     private func unsentFake() async throws -> FakeCopy {
@@ -762,6 +762,21 @@ struct SignOutTests {
         #expect(!isOpen(connection))
     }
 
+    @Test func aMarfaThatDidNotConfirmEndingTheSignInIsReportedInTheResult() async throws {
+        let ending = EndingSignIn(outcome: .notConfirmed)
+        let connection = try await ending.connection(copy: Fixtures.fake([Fixtures.item("a")]).copy)
+        let result = await connection.signOut(flushing: UnsavedText()) { _ in .stay }
+        #expect(result == .signedOut(kept: 0, discarded: 0, endedAtMarfa: false))
+        #expect(!isOpen(connection))
+    }
+
+    @Test func aMarfaThatConfirmedEndingTheSignInIsReportedAsEnded() async throws {
+        let ending = EndingSignIn(outcome: .endedAtServer)
+        let connection = try await ending.connection(copy: Fixtures.fake([Fixtures.item("a")]).copy)
+        let result = await connection.signOut(flushing: UnsavedText()) { _ in .stay }
+        #expect(result == .signedOut(kept: 0, discarded: 0, endedAtMarfa: true))
+    }
+
     /// The copy has closed by the time the sign-in ends at the Marfa, so a failure there leaves no open copy behind.
     @Test func aSignInThatCannotEndAfterTheCopyClosedLeavesNoOpenCopy() async throws {
         let ending = EndingSignIn(failing: true)
@@ -1102,11 +1117,13 @@ private final class EndingSignIn {
     private(set) var openWhileEnding: Bool?
     private let failing: Bool
     private let holding: Gate?
+    private let outcome: SignOutOutcome
     private weak var watched: Connection?
 
-    init(failing: Bool = false, holding: Gate? = nil) {
+    init(failing: Bool = false, holding: Gate? = nil, outcome: SignOutOutcome = .endedAtServer) {
         self.failing = failing
         self.holding = holding
+        self.outcome = outcome
     }
 
     func connection(copy: WorkingCopy) async throws -> Connection {
@@ -1126,16 +1143,17 @@ private final class EndingSignIn {
                         name: "Home", version: "0.0.1", instanceId: instance, contract: 1, features: [])
                 },
                 openCopy: { _, _ in copy },
-                endSignIn: { [weak self] _ in try await self?.ended() }))
+                endSignIn: { [weak self] _ in try await self?.ended() ?? .endedAtServer }))
         watched = connection
         await connection.open()
         return connection
     }
 
-    private func ended() async throws {
+    private func ended() async throws -> SignOutOutcome {
         calls += 1
         if case .open? = watched?.state { openWhileEnding = true } else { openWhileEnding = false }
         await holding?.wait()
         if failing { throw SignInError.heldElsewhere }
+        return outcome
     }
 }

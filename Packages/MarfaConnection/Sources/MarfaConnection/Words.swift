@@ -116,7 +116,8 @@ enum Words: String, CaseIterable, Sendable {
     case signOutAllowingMore = "signOut.allowingMore"
     case signOutCopyClosed = "signOut.copyClosed"
     case signOutNoticeTitle = "signOut.noticeTitle"
-    case signOutReachedTitle = "signOut.reachedTitle"
+    case signOutNotConfirmed = "signOut.notConfirmed"
+    case signOutSignedOutTitle = "signOut.signedOutTitle"
     case signOutUnsentChanged = "signOut.unsentChanged"
     case signOutUntitled = "signOut.untitled"
     case signOutWindowClosed = "signOut.windowClosed"
@@ -143,7 +144,7 @@ extension Words {
         "held.refused", "held.setAside", "held.behind", "organise.fieldNotText", "organise.needsField",
         "save.blockedGrant",
         "save.refusedField", "save.refusedGrant", "save.refusedWhy", "save.refusedError",
-        "save.tooLargeBy", "signOut.failureLine", "signOut.reached",
+        "save.tooLargeBy", "signOut.failureLine", "signOut.kept", "signOut.reached",
         "signOut.stillSignedIn", "signOut.textNotKept",
     ]
 
@@ -366,6 +367,16 @@ extension Words {
         String(
             localized: LocalizedStringResource(
                 "signOut.failureLine", defaultValue: "\(name): \(reason)", bundle: bundle))
+    }
+
+    /// How many changes stay on this Mac after signing out, for one or several.
+    static func signOutKept(_ count: Int) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "signOut.kept",
+                defaultValue:
+                    "\(count) changes stay on this Mac. The ones that can still be sent go when you sign in to this Marfa again.",
+                bundle: bundle))
     }
 
     /// Names the discarded items that had already reached the Marfa, an untitled one as Untitled.

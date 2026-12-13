@@ -286,7 +286,8 @@ final class AppRoot {
     ///
     /// The connection decides what to ask about changes the Marfa has not taken, and ``signOutPrompt`` shows it, takes
     /// the person's choice and, when the app stays signed in for a reason the person did not choose, says why under
-    /// Not Signed Out. When it signs out but a discarded new item stays on the Marfa, it names the item under Signed Out.
+    /// Not Signed Out. When it signs out and leaves something behind (changes kept on this Mac, a discarded new item on
+    /// the Marfa, or a sign-in the Marfa did not confirm ending), it says so under Signed Out.
     func signOut() async {
         guard let connection else { return }
         if case .signedOut? = await signOuts.signOut(connection, flushing: unsavedText) {

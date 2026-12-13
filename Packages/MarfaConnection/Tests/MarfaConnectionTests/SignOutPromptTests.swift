@@ -198,11 +198,10 @@ struct SignOutPromptTests {
                 == "Some text could not be saved, so you are still signed in.\nNote: The disk is full.")
     }
 
-    @Test func choosingToStayOrSigningOutSaysNothing() {
+    @Test func choosingToStaySaysNothing() {
         let record = StandaloneRecord()
         let prompt = SignOutPrompt(standalone: record.standalone)
         prompt.finished(.stayedSignedIn(.chose))
-        prompt.finished(.signedOut(kept: 1, discarded: 0))
         prompt.windows.appeared(UUID(), active: true)
         prompt.finished(.stayedSignedIn(.chose))
         #expect(record.told.isEmpty)
@@ -216,6 +215,66 @@ struct SignOutPromptTests {
         #expect(record.told.count == 1)
         #expect(record.told.first?.message.contains("\u{201C}Groceries\u{201D}") == true)
         #expect(record.told.first?.message.contains("reached your Marfa") == true)
+    }
+
+    @Test func aSignOutThatConfirmedWithNothingKeptSaysNothing() {
+        let record = StandaloneRecord()
+        let prompt = SignOutPrompt(standalone: record.standalone)
+        prompt.finished(.signedOut(kept: 0, discarded: 0, endedAtMarfa: true))
+        #expect(record.told.isEmpty)
+    }
+
+    @Test func aSignOutTheMarfaDidNotConfirmSaysWhereToRemoveTheSignIn() {
+        let record = StandaloneRecord()
+        let prompt = SignOutPrompt(standalone: record.standalone)
+        prompt.finished(.signedOut(kept: 0, discarded: 0, endedAtMarfa: false))
+        #expect(record.told.map(\.title) == ["Signed Out"])
+        #expect(
+            record.told.first?.message
+                == "Your Marfa did not confirm that it ended this sign-in, so it may still list it. To remove it, sign in again, then open Sign-Ins in Your Marfa."
+        )
+    }
+
+    @Test func oneKeptChangeSaysItSendsWhenYouSignInAgain() {
+        let record = StandaloneRecord()
+        let prompt = SignOutPrompt(standalone: record.standalone)
+        prompt.finished(.signedOut(kept: 1, discarded: 0))
+        #expect(record.told.map(\.title) == ["Signed Out"])
+        #expect(
+            record.told.first?.message
+                == "One change stays on this Mac. If it can still be sent, it goes when you sign in to this Marfa again."
+        )
+    }
+
+    @Test func severalKeptChangesAreCounted() {
+        let record = StandaloneRecord()
+        let prompt = SignOutPrompt(standalone: record.standalone)
+        prompt.finished(.signedOut(kept: 3, discarded: 0))
+        #expect(
+            record.told.first?.message
+                == "3 changes stay on this Mac. The ones that can still be sent go when you sign in to this Marfa again."
+        )
+    }
+
+    @Test func keptChangesAndAnUnconfirmedSignInAreToldTogetherInOneNotice() {
+        let record = StandaloneRecord()
+        let prompt = SignOutPrompt(standalone: record.standalone)
+        prompt.finished(.signedOut(kept: 2, discarded: 0, endedAtMarfa: false))
+        #expect(record.told.count == 1)
+        #expect(
+            record.told.first?.message
+                == "2 changes stay on this Mac. The ones that can still be sent go when you sign in to this Marfa again.\n\nYour Marfa did not confirm that it ended this sign-in, so it may still list it. To remove it, sign in again, then open Sign-Ins in Your Marfa."
+        )
+    }
+
+    @Test func aKeptChangeAndAReachedItemAreToldTogether() {
+        let record = StandaloneRecord()
+        let prompt = SignOutPrompt(standalone: record.standalone)
+        prompt.finished(.signedOut(kept: 1, discarded: 1, reached: [ReachedItem(title: "Groceries")]))
+        let lines = record.told.first?.message.components(separatedBy: "\n\n") ?? []
+        #expect(lines.count == 2)
+        #expect(lines.first?.hasPrefix("One change stays") == true)
+        #expect(lines.last?.contains("\u{201C}Groceries\u{201D}") == true)
     }
 
     @Test func eachKindOfNoticeCarriesItsOwnTitle() {

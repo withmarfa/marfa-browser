@@ -40,8 +40,8 @@ public final class Connection {
         public var openCopy: @Sendable (_ store: URL, _ server: Server) async throws -> WorkingCopy
         /// Sets the budget of the copy's cache of fetched files.
         public var setBudget: @Sendable (WorkingCopy, FileBudget) async throws -> Void
-        /// Ends a sign-in at the Marfa and in the keychain.
-        public var endSignIn: @Sendable (Authorization) async throws -> Void
+        /// Ends a sign-in at the Marfa and in the keychain, and says whether the Marfa confirmed it.
+        public var endSignIn: @Sendable (Authorization) async throws -> SignOutOutcome
         /// Gives the open copy's driver a new sign-in.
         public var useServer: @Sendable (CopyDriver, Server) async throws -> Void
 
@@ -51,7 +51,7 @@ public final class Connection {
             setBudget: @escaping @Sendable (WorkingCopy, FileBudget) async throws -> Void = { copy, budget in
                 _ = try await copy.blobs.setBudget(budget)
             },
-            endSignIn: @escaping @Sendable (Authorization) async throws -> Void = { _ = try await $0.signOut() },
+            endSignIn: @escaping @Sendable (Authorization) async throws -> SignOutOutcome = { try await $0.signOut() },
             useServer: @escaping @Sendable (CopyDriver, Server) async throws -> Void = { try await $0.use($1) }
         ) {
             self.describe = describe
@@ -345,19 +345,21 @@ public final class Connection {
     private func endSignIn(kept: Int, discarded: Int, reached: [ReachedItem] = []) async -> SignOutResult {
         state = .connecting
         do {
-            if let authorization = try authorization() { try await services.endSignIn(authorization) }
-            return finishSignOut(kept: kept, discarded: discarded, reached: reached)
+            var outcome = SignOutOutcome.endedAtServer
+            if let authorization = try authorization() { outcome = try await services.endSignIn(authorization) }
+            return finishSignOut(
+                kept: kept, discarded: discarded, reached: reached, endedAtMarfa: outcome != .notConfirmed)
         } catch {
             fail(error)
             return .stayedSignedIn(.failed(Self.reason(for: error)))
         }
     }
 
-    private func finishSignOut(kept: Int, discarded: Int, reached: [ReachedItem]) -> SignOutResult {
+    private func finishSignOut(kept: Int, discarded: Int, reached: [ReachedItem], endedAtMarfa: Bool) -> SignOutResult {
         permissions = .unknown
         version = nil
         state = self.kept == nil ? .idle : .needsSignIn
-        return .signedOut(kept: kept, discarded: discarded, reached: reached)
+        return .signedOut(kept: kept, discarded: discarded, reached: reached, endedAtMarfa: endedAtMarfa)
     }
 
     /// Whether `copy` has closed: a sign-out that fails once it has closed the copy leaves it closed.
