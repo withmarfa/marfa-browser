@@ -6,8 +6,9 @@ import UniformTypeIdentifiers
 /// The files a person chose or dropped, before they are added: each with its size at once, and whether the Marfa holds
 /// its bytes already as the Marfa answers.
 ///
-/// A folder, a package and a file that cannot be read stay in the list as rows that cannot be added, with why, and are
-/// never added. With Skip on, a file the Marfa holds already is not added again. Once the Marfa cannot be reached,
+/// A symbolic link or alias stands for the file it names, so a row is that file. A folder, a package, anything else
+/// that is not a regular file (a pipe or a device) and a file that cannot be read stay in the list as rows that cannot
+/// be added, with why, and are never added. With Skip on, a file the Marfa holds already is not added again. Once the Marfa cannot be reached,
 /// nothing more can be checked, so every file is added, even one it said it holds before. In a collection, each file
 /// added joins it. While files are being added, the list takes no more and the dialog cannot be cancelled. A file that
 /// could not be added stays in the list with its reason, and Add tries it again.
@@ -45,7 +46,7 @@ final class AddFilesModel: Identifiable {
 
     /// Why a row cannot be added, whatever is tried.
     enum Refusal: Equatable {
-        /// A folder or a package.
+        /// A folder, a package, or anything else that is not a regular file.
         case notAFile
         case unreadable
 
@@ -119,8 +120,8 @@ final class AddFilesModel: Identifiable {
     @discardableResult
     func append(_ files: [URL]) -> Bool {
         guard !isAdding else { return false }
-        var seen = Set(rows.map(\.file.standardizedFileURL))
-        let new = files.filter { $0.isFileURL && seen.insert($0.standardizedFileURL).inserted }
+        var seen = Set(rows.map(\.file))
+        let new = files.filter(\.isFileURL).map { $0.resolvingSymlinksInPath() }.filter { seen.insert($0).inserted }
         guard !new.isEmpty else { return true }
         let added = new.map {
             Row(file: $0, size: Self.size(of: $0), type: Self.type(of: $0), seen: Self.refusal(of: $0))
@@ -218,10 +219,16 @@ final class AddFilesModel: Identifiable {
         afterTry(result)
     }
 
-    /// Why a row cannot be added, from what the file is, or `nil` for a file that can be tried.
+    /// Why a row cannot be added, from what the file is, or `nil` for a regular file that can be tried.
+    ///
+    /// `file` is already resolved, so a link that is still one points at nothing, and is as unreadable as a file that
+    /// is not there.
     private static func refusal(of file: URL) -> Refusal? {
-        guard let values = try? file.resourceValues(forKeys: [.isDirectoryKey, .isReadableKey]) else { return nil }
-        if values.isDirectory == true { return .notAFile }
+        let keys: Set<URLResourceKey> = [.isRegularFileKey, .isSymbolicLinkKey, .isReadableKey]
+        guard let values = try? file.resourceValues(forKeys: keys), let isRegular = values.isRegularFile,
+            values.isSymbolicLink != true
+        else { return .unreadable }
+        if !isRegular { return .notAFile }
         return values.isReadable == false ? .unreadable : nil
     }
 

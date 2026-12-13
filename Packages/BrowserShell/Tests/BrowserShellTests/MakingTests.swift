@@ -641,9 +641,31 @@ struct QuickAddUnsavedTextTests {
 
 // MARK: Adding files
 
+/// Real files in a folder of their own, for what the dialog reads from disk.
+struct ScratchFiles: Sendable {
+    let directory = FileManager.default.temporaryDirectory.appending(path: "files-\(UUID().uuidString)")
+
+    init() { try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true) }
+
+    /// Makes a small file for each name, and gives where each is.
+    func files(_ names: [String]) -> [URL] {
+        names.map { name in
+            let url = directory.appending(path: name)
+            try? Data(name.utf8).write(to: url)
+            return url
+        }
+    }
+
+    func remove() { try? FileManager.default.removeItem(at: directory) }
+}
+
 @MainActor
-struct AddFilesModelTests {
-    private func files(_ names: String...) -> [URL] { names.map { URL(filePath: "/tmp/\($0)") } }
+final class AddFilesModelTests {
+    private let scratch = ScratchFiles()
+
+    deinit { scratch.remove() }
+
+    private func files(_ names: String...) -> [URL] { scratch.files(names) }
 
     private func model(
         _ backend: FakeBackend, _ files: [URL], destination: AddFilesModel.Destination? = nil,
@@ -673,7 +695,7 @@ struct AddFilesModelTests {
 
     @Test func manyFilesAreCheckedAFewAtATime() async throws {
         let backend = FakeBackend()
-        let many = (0..<20).map { URL(filePath: "/tmp/f\($0).txt") }
+        let many = scratch.files((0..<20).map { "f\($0).txt" })
         let model = model(backend, many)
         model.start()
         try await reach { model.check == .done }
@@ -840,6 +862,81 @@ struct AddFilesModelTests {
         #expect(model.toAdd.map(\.name) == ["azulejos.jpg"])
     }
 
+    @Test(arguments: [false, true])
+    func aSymbolicLinkToAFileIsAddedAsTheFileItNames(offline: Bool) async throws {
+        let target = try #require(files("azulejos.jpg").first)
+        let link = scratch.directory.appending(path: "Holiday tiles")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: target)
+        let resolved = target.resolvingSymlinksInPath()
+        let backend = FakeBackend()
+        backend.copiesOffline = offline
+        let model = model(backend, [link])
+        #expect(model.rows.map(\.file) == [resolved])
+        #expect(model.rows.map(\.refusal) == [nil])
+        #expect(model.rows.map(\.type) == ["core.image"])
+        model.start()
+        try await reach { model.check == (offline ? .unavailable : .done) }
+        #expect(backend.copiesAsked == [[resolved]])
+        await model.add()
+        #expect(backend.added == [resolved])
+    }
+
+    @Test func aSymbolicLinkAndTheFileItNamesJoinTheListOnce() async throws {
+        let target = try #require(files("azulejos.jpg").first)
+        let link = scratch.directory.appending(path: "Holiday tiles")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: target)
+        let model = model(FakeBackend(), [target, link])
+        #expect(model.rows.map(\.file) == [target.resolvingSymlinksInPath()])
+    }
+
+    @Test(arguments: [false, true])
+    func aSymbolicLinkToAFolderIsARowThatCannotBeAdded(offline: Bool) async throws {
+        let entries = try Entries()
+        defer { try? entries.remove() }
+        let link = entries.directory.appending(path: "Shortcut")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: entries.folder)
+        let backend = FakeBackend()
+        backend.copiesOffline = offline
+        let model = model(backend, [link, entries.file])
+        #expect(model.rows.map(\.refusal) == [.notAFile, nil])
+        model.start()
+        try await reach { model.check == (offline ? .unavailable : .done) }
+        await model.add()
+        #expect(backend.copiesAsked == [[entries.file.resolvingSymlinksInPath()]])
+        #expect(backend.added == [entries.file.resolvingSymlinksInPath()])
+    }
+
+    @Test(arguments: [false, true])
+    func aPipeIsARowThatCannotBeAddedAndIsNeverOpened(offline: Bool) async throws {
+        let pipe = scratch.directory.appending(path: "pipe")
+        try #require(mkfifo(pipe.path, 0o644) == 0)
+        let backend = FakeBackend()
+        backend.copiesOffline = offline
+        let model = model(backend, [pipe])
+        #expect(model.rows.map(\.refusal) == [.notAFile])
+        #expect(model.toAdd.isEmpty)
+        model.start()
+        await model.add()
+        #expect(backend.copiesAsked.isEmpty)
+        #expect(backend.added.isEmpty)
+    }
+
+    @Test(arguments: [false, true])
+    func aSymbolicLinkToNothingIsARowThatCannotBeAddedAndIsNeverSent(offline: Bool) async throws {
+        let link = scratch.directory.appending(path: "Gone")
+        try FileManager.default.createSymbolicLink(
+            at: link, withDestinationURL: scratch.directory.appending(path: "no such file"))
+        let backend = FakeBackend()
+        backend.copiesOffline = offline
+        let model = model(backend, [link])
+        #expect(model.rows.map(\.refusal) == [.unreadable])
+        #expect(model.toAdd.isEmpty)
+        model.start()
+        await model.add()
+        #expect(backend.copiesAsked.isEmpty)
+        #expect(backend.added.isEmpty)
+    }
+
     @Test func filesDroppedOnTheDialogJoinItOnceAndAreChecked() async throws {
         let backend = FakeBackend()
         let model = model(backend, files("a.txt"))
@@ -855,7 +952,7 @@ struct AddFilesModelTests {
         backend.fileCopies = ["f0.txt": .held(count: 1)]
         backend.copiesAnswerFirst = 1
         var result: AddFilesResult?
-        let many = (0..<10).map { URL(filePath: "/tmp/f\($0).txt") }
+        let many = scratch.files((0..<10).map { "f\($0).txt" })
         let model = model(backend, many, afterTry: { result = $0 })
         model.start()
         try await reach { model.check == .unavailable }
@@ -895,7 +992,13 @@ struct AddFilesModelTests {
 // MARK: The window's part
 
 @MainActor
-struct ShellMakingTests {
+final class ShellMakingTests {
+    private let scratch = ScratchFiles()
+
+    deinit { scratch.remove() }
+
+    private func files(_ names: String...) -> [URL] { scratch.files(names) }
+
     @Test func quickAddClosesThePaletteAtOnce() async throws {
         let rig = try Rig()
         await rig.marfa.catalog.read()
@@ -969,11 +1072,11 @@ struct ShellMakingTests {
 
     @Test func droppedFilesOpenTheDialogAndAddInTheCollectionShown() async throws {
         let rig = try Rig(place: .collection("c"))
-        await rig.model.sheets.addFiles([URL(filePath: "/tmp/a.txt"), URL(filePath: "/tmp/b.txt")])
+        await rig.model.sheets.addFiles(files("a.txt", "b.txt"))
         let dialog = try #require(rig.model.sheets.addingFiles)
         #expect(dialog.destination?.id == "c")
         #expect(rig.backend.added.isEmpty)
-        await rig.model.sheets.addFiles([URL(filePath: "/tmp/c.txt")])
+        await rig.model.sheets.addFiles(files("c.txt"))
         #expect(dialog.rows.count == 3)
         await dialog.add()
         #expect(rig.model.sheets.addingFiles == nil)
@@ -983,7 +1086,7 @@ struct ShellMakingTests {
 
     @Test func cancellingTheDialogAddsNothing() async throws {
         let rig = try Rig()
-        await rig.model.sheets.addFiles([URL(filePath: "/tmp/a.txt")])
+        await rig.model.sheets.addFiles(files("a.txt"))
         rig.model.sheets.cancelAddingFiles()
         #expect(rig.model.sheets.addingFiles == nil)
         #expect(rig.backend.added.isEmpty)
@@ -993,7 +1096,7 @@ struct ShellMakingTests {
         let rig = try Rig()
         let (gate, open) = AsyncStream<Void>.makeStream()
         rig.backend.holdNextAddFile = gate
-        await rig.model.sheets.addFiles([URL(filePath: "/tmp/a.txt"), URL(filePath: "/tmp/b.txt")])
+        await rig.model.sheets.addFiles(files("a.txt", "b.txt"))
         let dialog = try #require(rig.model.sheets.addingFiles)
         let adding = Task { await dialog.add() }
         try await reach { dialog.isAdding }
@@ -1009,7 +1112,7 @@ struct ShellMakingTests {
     @Test func aQuitStopsWithWhyWhileChosenFilesAreNotAddedAndWaitsForFilesBeingAdded() async throws {
         let rig = try Rig()
         let unsaved = rig.model.services.unsavedText
-        await rig.model.sheets.addFiles([URL(filePath: "/tmp/a.txt"), URL(filePath: "/tmp/b.txt")])
+        await rig.model.sheets.addFiles(files("a.txt", "b.txt"))
         let dialog = try #require(rig.model.sheets.addingFiles)
         #expect(
             await unsaved.finishWork() == [.init(name: "Add Files", reason: "2 files you chose haven’t been added.")])
@@ -1031,13 +1134,13 @@ struct ShellMakingTests {
         let rig = try Rig()
         let (gate, open) = AsyncStream<Void>.makeStream()
         rig.backend.holdNextAddFile = gate
-        await rig.model.sheets.addFiles([URL(filePath: "/tmp/a.txt")])
+        await rig.model.sheets.addFiles(files("a.txt"))
         let dialog = try #require(rig.model.sheets.addingFiles)
         #expect(rig.model.sheets.takesDroppedFiles)
         let adding = Task { await dialog.add() }
         try await reach { dialog.isAdding }
         #expect(!rig.model.sheets.takesDroppedFiles)
-        #expect(!(await rig.model.sheets.addFiles([URL(filePath: "/tmp/b.txt")])))
+        #expect(!(await rig.model.sheets.addFiles(files("b.txt"))))
         #expect(dialog.rows.count == 1)
         open.yield()
         await adding.value
@@ -1047,9 +1150,7 @@ struct ShellMakingTests {
     @Test func theNoticeAfterAddingSaysHowManyWereSkipped() async throws {
         let rig = try Rig()
         rig.backend.fileCopies = ["a.txt": .held(count: 1)]
-        await rig.model.sheets.addFiles([
-            URL(filePath: "/tmp/a.txt"), URL(filePath: "/tmp/b.txt"), URL(filePath: "/tmp/c.txt"),
-        ])
+        await rig.model.sheets.addFiles(files("a.txt", "b.txt", "c.txt"))
         let dialog = try #require(rig.model.sheets.addingFiles)
         dialog.start()
         try await reach { dialog.check == .done }
@@ -1062,10 +1163,7 @@ struct ShellMakingTests {
         let rig = try Rig(place: .collection("c"))
         rig.backend.fileCopies = ["a.txt": .held(count: 1), "b.txt": .held(count: 1)]
         rig.backend.failingFiles = ["c.txt"]
-        await rig.model.sheets.addFiles([
-            URL(filePath: "/tmp/a.txt"), URL(filePath: "/tmp/b.txt"), URL(filePath: "/tmp/c.txt"),
-            URL(filePath: "/tmp/d.txt"),
-        ])
+        await rig.model.sheets.addFiles(files("a.txt", "b.txt", "c.txt", "d.txt"))
         let dialog = try #require(rig.model.sheets.addingFiles)
         dialog.start()
         try await reach { dialog.check == .done }
@@ -1083,7 +1181,7 @@ struct ShellMakingTests {
     @Test func aRetryThatSucceedsClosesTheDialogWithOneNotice() async throws {
         let rig = try Rig()
         rig.backend.failingFiles = ["a.txt"]
-        await rig.model.sheets.addFiles([URL(filePath: "/tmp/a.txt"), URL(filePath: "/tmp/b.txt")])
+        await rig.model.sheets.addFiles(files("a.txt", "b.txt"))
         let dialog = try #require(rig.model.sheets.addingFiles)
         await dialog.add()
         rig.backend.failingFiles = []
@@ -1095,7 +1193,7 @@ struct ShellMakingTests {
     @Test func cancellingAfterEveryFileFailedSaysNothingMore() async throws {
         let rig = try Rig()
         rig.backend.failingFiles = ["a.txt"]
-        await rig.model.sheets.addFiles([URL(filePath: "/tmp/a.txt")])
+        await rig.model.sheets.addFiles(files("a.txt"))
         let dialog = try #require(rig.model.sheets.addingFiles)
         await dialog.add()
         rig.model.sheets.cancelAddingFiles()
