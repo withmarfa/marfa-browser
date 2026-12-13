@@ -130,6 +130,59 @@ struct EditorHeldForSizeTests {
         #expect(document.current?.body == "")
     }
 
+    /// A save queued past the patience, a newer save held at once, then the older save's answer: held too.
+    @Test func anOlderSaveHeldAfterANewerOneNeverReplacesTheNewerTextInItsFile() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = sized()
+        document.answer = .queued
+        let editor = session(document, rescue: scratch.rescue)
+        await editor.start()
+
+        editor.bodyEdited(twoByteOver)
+        await editor.save()
+        document.answer = .server
+        let newer = twoByteOver + " and more"
+        editor.bodyEdited(newer)
+        await editor.save()
+        #expect(sameBytes(scratch.texts.first, newer))
+
+        let older = DocumentEdit(body: twoByteOver)
+        document.settle(SaveSettlement(edit: older, outcome: .held(UnsentEdit(edit: older, reason: why))))
+        #expect(await eventually { document.handledSettlements == 1 })
+        #expect(scratch.texts.count == 1)
+        #expect(sameBytes(scratch.texts.first, newer), "The file holds the newest text, never the older one.")
+        #expect(editor.notices.count == 1)
+        #expect(editor.notices.first.map { sameBytes($0.unsent?.body, newer) } == true)
+        #expect(sameBytes(editor.body, newer))
+    }
+
+    @Test func twoHeldAnswersInTurnLeaveTheNewestTextInItsFile() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = sized()
+        document.answer = .queued
+        let editor = session(document, rescue: scratch.rescue)
+        await editor.start()
+
+        let newer = twoByteOver + " and more"
+        editor.bodyEdited(twoByteOver)
+        await editor.save()
+        editor.bodyEdited(newer)
+        await editor.save()
+
+        // The newer answer arrives first, then the older one.
+        for body in [newer, twoByteOver] {
+            let edit = DocumentEdit(body: body)
+            document.settle(SaveSettlement(edit: edit, outcome: .held(UnsentEdit(edit: edit, reason: why))))
+        }
+        #expect(await eventually { document.handledSettlements == 2 })
+        #expect(editor.notices.map(\.kind) == [.held])
+        #expect(scratch.texts.count == 1)
+        #expect(sameBytes(scratch.texts.first, newer), "The older answer does not replace the newer text's file.")
+        #expect(editor.notices.first.map { sameBytes($0.unsent?.body, newer) } == true)
+    }
+
     @Test func goingOfflineWithAQueuedSaveThatTheCopyThenHoldsKeepsTheTextAndSaysWhy() async throws {
         let scratch = Scratch()
         defer { scratch.remove() }

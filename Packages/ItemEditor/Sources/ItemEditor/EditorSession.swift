@@ -971,7 +971,9 @@ final class EditorSession {
         }
         for (part, _) in parts(of: edit) { states[part, default: PartLedger()].returned() }
         if let outcome { await handle(outcome, for: edit, directly: true) }
-        if let failure { keepUnsent(edit, kind: .couldNotKeep, reason: .failed(Self.words(for: failure))) }
+        if let failure {
+            keepUnsent(edit, kind: .couldNotKeep, reason: .failed(Self.words(for: failure)), directly: true)
+        }
     }
 
     /// The version to base `edit` on when earlier text of its parts waits in the queue.
@@ -1058,9 +1060,13 @@ final class EditorSession {
             }
             noticeCopy(copyID)
         case .held(let unsent):
-            keepUnsent(unsent.edit.isEmpty ? edit : unsent.edit, kind: .held, reason: .stated(unsent.reason))
+            keepUnsent(
+                unsent.edit.isEmpty ? edit : unsent.edit, kind: .held, reason: .stated(unsent.reason),
+                directly: directly)
         case .refused(let unsent):
-            keepUnsent(unsent.edit.isEmpty ? edit : unsent.edit, kind: .refused, reason: .stated(unsent.reason))
+            keepUnsent(
+                unsent.edit.isEmpty ? edit : unsent.edit, kind: .refused, reason: .stated(unsent.reason),
+                directly: directly)
         }
         // A title answered after the session learned its type has no title field can be filed only now.
         fileTitleWithoutField()
@@ -1190,9 +1196,14 @@ final class EditorSession {
     }
 
     /// Text that was not kept: it stays in the editor and in a file, and the person is told why.
-    private func keepUnsent(_ edit: DocumentEdit, kind: Notice.Kind, reason: Notice.Reason) {
+    ///
+    /// A settlement for text older than the part's newest text not kept changes nothing, so the file and notice of the
+    /// newer text stay.
+    private func keepUnsent(_ edit: DocumentEdit, kind: Notice.Kind, reason: Notice.Reason, directly: Bool) {
         for (part, text) in parts(of: edit) {
-            states[part, default: PartLedger()].notKept(text, reason: reason.words)
+            guard states[part, default: PartLedger()].notKept(text, reason: reason.words, directly: directly) else {
+                continue
+            }
             let place = rescue(part, text: text)
             replaceNotices(
                 of: part,

@@ -111,7 +111,7 @@ struct PartLedgerTests {
 
     @Test func aFailureStaysWhileTheEditorHoldsExactlyTheTextThatFailed() throws {
         var ledger = PartLedger(held: "Old", version: 1)
-        ledger.notKept("Failed", reason: "Refused.")
+        ledger.notKept("Failed", reason: "Refused.", directly: true)
         let answer = ledger.accepted("Other", version: 2, draft: "Failed", directly: true)
         let acceptance = try #require(answer)
         #expect(acceptance.endedFailure == nil)
@@ -121,7 +121,7 @@ struct PartLedgerTests {
 
     @Test func aFailureEndsWhenNewerTextIsSaved() throws {
         var ledger = PartLedger(held: "Old", version: 1)
-        ledger.notKept("Failed", reason: "Refused.")
+        ledger.notKept("Failed", reason: "Refused.", directly: true)
         let answer = ledger.accepted("Newer", version: 2, draft: "Newer", directly: true)
         let acceptance = try #require(answer)
         #expect(acceptance.endedFailure == "Failed")
@@ -131,7 +131,7 @@ struct PartLedgerTests {
 
     @Test func aFailureOfTheSavedTextEnds() throws {
         var ledger = PartLedger(held: "Old", version: 1)
-        ledger.notKept("Failed", reason: "Refused.")
+        ledger.notKept("Failed", reason: "Refused.", directly: true)
         let answer = ledger.accepted("Failed", version: 2, draft: "Failed", directly: true)
         let acceptance = try #require(answer)
         #expect(acceptance.endedFailure == nil)
@@ -141,10 +141,28 @@ struct PartLedgerTests {
     @Test func textNotKeptLeavesTheQueue() {
         var ledger = PartLedger(held: "Old", version: 1)
         ledger.enqueued("A")
-        ledger.notKept("A", reason: "Held.")
+        ledger.notKept("A", reason: "Held.", directly: false)
         #expect(ledger.queued == nil)
         #expect(ledger.failed == "A")
         #expect(ledger.reason == "Held.")
+    }
+
+    @Test func anAnswerForOlderTextNeverTakesThePlaceOfNewerFailedText() {
+        var ledger = PartLedger(held: "Old", version: 1)
+        ledger.enqueued("A")
+        let newer = ledger.notKept("B", reason: "Held.", directly: true)
+        let older = ledger.notKept("A", reason: "Held.", directly: false)
+        #expect(newer)
+        #expect(!older, "A was sent before B.")
+        #expect(ledger.failed == "B")
+        #expect(ledger.queued == nil, "A no longer waits.")
+
+        ledger.enqueued("C")
+        let later = ledger.notKept("C", reason: "Refused.", directly: false)
+        let earlier = ledger.notKept("B", reason: "Held.", directly: false)
+        #expect(later, "C was sent after B.")
+        #expect(!earlier)
+        #expect(ledger.failed == "C")
     }
 
     @Test func aSaveOnTheItemEndsTheCopyItsTextWasHeldFor() throws {
@@ -161,7 +179,7 @@ struct PartLedgerTests {
 
     @Test func textKeptAsACopyLeavesTheQueueAndEndsItsFailure() {
         var ledger = PartLedger(held: "Old", version: 1)
-        ledger.notKept("Mine", reason: "Refused.")
+        ledger.notKept("Mine", reason: "Refused.", directly: true)
         ledger.enqueued("Mine")
         ledger.keptAsCopy("Mine")
         #expect(ledger.queued == nil)
@@ -185,7 +203,7 @@ struct PartLedgerTests {
 
     @Test func showingTheItemsTextStartsAfreshButKeepsLateText() {
         var ledger = PartLedger(held: "Old", version: 1)
-        ledger.notKept("Mine", reason: "Refused.")
+        ledger.notKept("Mine", reason: "Refused.", directly: true)
         ledger.holdForCopy("copy-1")
         ledger.reportedLate("Late", version: 1)
         ledger.lateEnqueued("Waiting")
@@ -200,11 +218,11 @@ struct PartLedgerTests {
 
     @Test func aChangeElsewhereThatTheEditorHoldsEndsItsFailure() {
         var ledger = PartLedger(held: "Old", version: 1)
-        ledger.notKept("Same", reason: "Refused.")
+        ledger.notKept("Same", reason: "Refused.", directly: true)
         ledger.changedElsewhere("Same", version: 2, isDraft: true)
         #expect(ledger.failed == nil)
         #expect(ledger.version == 2)
-        ledger.notKept("Mine", reason: "Refused.")
+        ledger.notKept("Mine", reason: "Refused.", directly: true)
         ledger.changedElsewhere("Theirs", version: 3, isDraft: false)
         #expect(ledger.failed == "Mine")
         #expect(sameBytes(ledger.held, "Theirs"))
@@ -257,7 +275,7 @@ struct PartLedgerTests {
     @Test func anUpdateHoldingThePartsTextRaisesAPartWithTypingOrAFailure() {
         var ledger = PartLedger(held: "Old", version: 1)
         #expect(ledger.isUnsaved("New"))
-        ledger.notKept("New", reason: "The connection dropped.")
+        ledger.notKept("New", reason: "The connection dropped.", directly: true)
         ledger.confirmed("Old", version: 2)
         #expect(ledger.version == 2)
         #expect(ledger.failed == "New")
