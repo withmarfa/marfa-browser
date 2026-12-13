@@ -128,7 +128,7 @@ public struct PlainTextArea: NSViewRepresentable {
             }
         }
 
-        @objc private func undoOrRedoChangedText(_ notification: Notification) {
+        @objc private func undoOrRedoChangedText() {
             guard let textView else { return }
             sendText(of: textView)
         }
