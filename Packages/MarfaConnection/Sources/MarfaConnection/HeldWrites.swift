@@ -338,7 +338,9 @@ public enum SignOutResult: Sendable, Hashable {
     /// A create the copy set aside whose earlier send reached the Marfa leaves the copy as accepted when discarded, and
     /// is counted in `discarded` although the Marfa keeps it. `reached` names each such item, so the person can be told
     /// it stays on their Marfa.
-    case signedOut(kept: Int, discarded: Int, reached: [ReachedItem] = [])
+    ///
+    /// `endedAtMarfa` is `false` when the Marfa did not confirm that it ended the sign-in, so it may still list it.
+    case signedOut(kept: Int, discarded: Int, reached: [ReachedItem] = [], endedAtMarfa: Bool = true)
     /// Still signed in.
     case stayedSignedIn(StayReason)
 }

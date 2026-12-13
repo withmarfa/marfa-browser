@@ -1426,6 +1426,50 @@
         }
       }
     },
+    "signOut.kept": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%#@count@"
+          },
+          "substitutions": {
+            "count": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "One change stays on this Mac and sends when you sign in to this Marfa again."
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%lld changes stay on this Mac and send when you sign in to this Marfa again."
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "signOut.notConfirmed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your Marfa did not confirm that it ended this sign-in, so it may still list it. To remove it, sign in again, then open Sign-Ins in Your Marfa."
+          }
+        }
+      }
+    },
     "signOut.noticeTitle": {
       "extractionState": "manual",
       "localizations": {
@@ -1470,7 +1514,7 @@
         }
       }
     },
-    "signOut.reachedTitle": {
+    "signOut.signedOutTitle": {
       "extractionState": "manual",
       "localizations": {
         "en": {

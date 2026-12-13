@@ -9,7 +9,8 @@ import Observation
 /// it, as Cancel does. With no window open, the question is asked in an alert of its own. Whenever a sign-out ends
 /// without signing out for a reason the person did not choose, ``notice`` says so, titled Not Signed Out, in the window
 /// active last, or an alert of its own says so when no window is open, so a sign-out never stops without a word. A
-/// sign-out that signs out but leaves a discarded new item on the Marfa says so the same way, titled Signed Out.
+/// sign-out that signs out says what the person still needs to know, titled Signed Out: how many changes stay on this
+/// Mac, which discarded new items stay on the Marfa, and that the Marfa did not confirm ending the sign-in.
 @MainActor
 @Observable
 public final class SignOutPrompt {
@@ -125,18 +126,20 @@ public final class SignOutPrompt {
         answer(.stay)
     }
 
-    /// Tells the person why a sign-out that ended as `result` left them signed in, unless they chose to stay, or that a
-    /// discarded new item stays on their Marfa.
+    /// Tells the person why a sign-out that ended as `result` left them signed in, unless they chose to stay, or what
+    /// a sign-out leaves behind: changes kept on this Mac, a discarded new item on their Marfa, or a sign-in the Marfa
+    /// may still list.
     public func finished(_ result: SignOutResult) {
         switch result {
         case .stayedSignedIn(let reason):
             if let words = Self.words(for: reason) { tell(.stayed(words)) }
-        case .signedOut(_, _, let reached):
-            if !reached.isEmpty {
-                tell(
-                    Notice(
-                        title: Words.signOutReachedTitle.string,
-                        message: Words.signOutReached(reached.map(\.title))))
+        case .signedOut(let kept, _, let reached, let endedAtMarfa):
+            var lines: [String] = []
+            if kept > 0 { lines.append(Words.signOutKept(kept)) }
+            if !reached.isEmpty { lines.append(Words.signOutReached(reached.map(\.title))) }
+            if !endedAtMarfa { lines.append(Words.signOutNotConfirmed.string) }
+            if !lines.isEmpty {
+                tell(Notice(title: Words.signOutSignedOutTitle.string, message: lines.joined(separator: "\n\n")))
             }
         }
     }

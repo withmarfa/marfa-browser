@@ -726,7 +726,7 @@ struct SigningInTests {
         if let endedSignIns {
             services.endSignIn = { authorization in
                 endedSignIns.add()
-                _ = try await authorization.signOut()
+                return try await authorization.signOut()
             }
         }
         return Connection(
