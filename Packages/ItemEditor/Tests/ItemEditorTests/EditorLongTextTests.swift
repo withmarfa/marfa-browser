@@ -28,8 +28,9 @@ struct EditorLongTextTests {
         TextRescue(directory: scratch.directory, onRead: { _ in reads.counted() })
     }
 
-    /// The time of each `bodyEdited` call that types one more character at the end of `body`, the slowest first.
-    private func timings(_ editor: EditorSession, after body: String, keystrokes: Int) -> [Duration] {
+    /// The time of each `bodyEdited` call that types one more character at the end of `body`, the slowest first, and
+    /// the text typed.
+    private func timings(_ editor: EditorSession, after body: String, keystrokes: Int) -> (times: [Duration], typed: String) {
         let clock = ContinuousClock()
         var text = body
         var times: [Duration] = []
@@ -38,7 +39,7 @@ struct EditorLongTextTests {
             let typed = text
             times.append(clock.measure { editor.bodyEdited(typed) })
         }
-        return times.sorted(by: >)
+        return (times.sorted(by: >), text)
     }
 
     /// Typing at the end of a body of a million characters takes under this long per keystroke.
@@ -56,7 +57,8 @@ struct EditorLongTextTests {
         await editor.start()
         #expect(same(editor.body, body))
 
-        let slowest = timings(editor, after: body, keystrokes: 40)
+        let (slowest, typed) = timings(editor, after: body, keystrokes: 40)
+        #expect(same(editor.body, typed))
         print("bodyEdited at \(body.count) characters: slowest of 40 keystrokes \(slowest[0]), median \(slowest[20])")
         expectWithinSpeedLimit(slowest[0], Self.keystrokeLimit, "The slowest keystroke took \(slowest[0]).")
     }

@@ -37,8 +37,9 @@ window closing, a quit).
   conflict. A settlement for text other than the part's queued text answers older text, so it only raises the version;
   version never decides it, since an answer with no version gives the base version.
 - **`SaveOutcome.merged(version:fields:)`** means the Marfa settled a collision on a field the save sent by the type's
-  merge policy, under which the item keeps the text the save sent. The editor treats it as `.saved` and does not
-  read the answer's fields, which are the item type's names.
+  merge policy, under which the item keeps the text the save sent, at a version that can be more than one past the
+  version the save read. The editor treats it as `.saved` and does not read the answer's fields, which are the item
+  type's names.
 - **A save the data layer has not heard back on within its patience is `.queued`,** online too, and its answer comes as
   a `SaveSettlement`. Queued text counts as kept, and its answer is kept until the editor has it or closes. An answer
   after the editor closed reaches no editor: a refusal then stays in the working copy's queue, and the status popover
