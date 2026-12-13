@@ -181,7 +181,7 @@ enum Words: String, CaseIterable, Sendable {
     case alreadyInMarfa = "addFiles.alreadyInMarfa"
     case skipFilesInMarfa = "addFiles.skipFilesInMarfa"
     case copiesUnchecked = "addFiles.copiesUnchecked"
-    case fileIsFolder = "addFiles.fileIsFolder"
+    case fileNotAFile = "addFiles.fileNotAFile"
     case fileUnreadable = "addFiles.fileUnreadable"
     /// Names the Add Files dialog where a quit says what it holds.
     case addFilesWork = "addFiles.work"

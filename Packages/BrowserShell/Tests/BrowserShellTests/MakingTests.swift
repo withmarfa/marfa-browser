@@ -663,11 +663,12 @@ struct AddFilesModelTests {
         try await reach { model.check == .done }
         #expect(model.rows.map(\.copies) == [.held(count: 1), .notHeld, .unreadable])
         #expect(model.heldCount == 1)
-        #expect(model.toAdd.map(\.name) == ["ferry-times.pdf", "locked.heic"])
+        #expect(model.toAdd.map(\.name) == ["ferry-times.pdf"])
         #expect(model.isSkipped(model.rows[0]))
         model.skipHeld = false
-        #expect(model.toAdd.count == 3)
+        #expect(model.toAdd.map(\.name) == ["azulejos.jpg", "ferry-times.pdf"])
         #expect(!model.isSkipped(model.rows[0]))
+        #expect(model.isSkipped(model.rows[2]))
     }
 
     @Test func manyFilesAreCheckedAFewAtATime() async throws {
@@ -733,17 +734,110 @@ struct AddFilesModelTests {
         #expect(model.rows.isEmpty)
     }
 
-    @Test func aFolderAndAnUnreadableFileSayWhyTheyWereNotAdded() async throws {
+    /// A folder, a package and a file with no permissions on disk, beside a file that can be added.
+    private struct Entries {
+        let directory: URL
+        let folder: URL
+        let package: URL
+        let locked: URL
+        let file: URL
+
+        init() throws {
+            let manager = FileManager.default
+            directory = manager.temporaryDirectory.appending(path: "entries-\(UUID().uuidString)")
+            folder = directory.appending(path: "Ferry timetables")
+            package = directory.appending(path: "Ferry.app")
+            locked = directory.appending(path: "locked.heic")
+            file = directory.appending(path: "azulejos.jpg")
+            try manager.createDirectory(at: folder, withIntermediateDirectories: true)
+            try manager.createDirectory(at: package.appending(path: "Contents"), withIntermediateDirectories: true)
+            try Data("tiles".utf8).write(to: file)
+            try Data("locked".utf8).write(to: locked)
+            try manager.setAttributes([.posixPermissions: 0], ofItemAtPath: locked.path)
+        }
+
+        func remove() throws {
+            try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: locked.path)
+            try FileManager.default.removeItem(at: directory)
+        }
+    }
+
+    @Test func aFolderAPackageAndAnUnreadableFileAreRowsThatCannotBeAddedAtOnce() async throws {
+        let entries = try Entries()
+        defer { try? entries.remove() }
         let backend = FakeBackend()
-        let folder = FileManager.default.temporaryDirectory
-        backend.failingFiles = [folder.lastPathComponent, "locked.heic"]
-        backend.fileCopies = ["locked.heic": .unreadable]
-        let model = model(backend, [folder, URL(filePath: "/tmp/locked.heic"), URL(filePath: "/tmp/b.txt")])
+        var result: AddFilesResult?
+        let model = model(
+            backend, [entries.folder, entries.package, entries.locked, entries.file], afterTry: { result = $0 })
+        #expect(model.rows.map(\.refusal) == [.notAFile, .notAFile, .unreadable, nil])
+        #expect(
+            model.rows.map(\.problem) == [
+                ShellWords.fileNotAFile.string, ShellWords.fileNotAFile.string, ShellWords.fileUnreadable.string, nil,
+            ])
+        #expect(model.rows.map { model.isSkipped($0) } == [true, true, true, false])
+        #expect(model.toAdd.map(\.name) == ["azulejos.jpg"])
+        #expect(model.addableCount == 1)
         model.start()
         try await reach { model.check == .done }
+        #expect(backend.copiesAsked == [[entries.file]])
         await model.add()
-        #expect(
-            model.result.failures.map(\.reason) == [ShellWords.fileIsFolder.string, ShellWords.fileUnreadable.string])
+        #expect(backend.added == [entries.file])
+        #expect(result?.skipped == 0)
+        #expect(result?.failures.isEmpty == true)
+    }
+
+    @Test func anEntryTheMarfaAnswersCannotBeAddedIsLeftOutOfTheCountAndNeverSent() async throws {
+        let backend = FakeBackend()
+        backend.fileCopies = ["odd": .notAFile, "locked.heic": .unreadable, "azulejos.jpg": .held(count: 1)]
+        var result: AddFilesResult?
+        let model = model(
+            backend, files("odd", "locked.heic", "azulejos.jpg", "ferry-times.pdf"), afterTry: { result = $0 })
+        model.start()
+        try await reach { model.check == .done }
+        #expect(model.rows.map(\.refusal) == [.notAFile, .unreadable, nil, nil])
+        #expect(model.addableCount == 2)
+        #expect(model.heldCount == 1)
+        #expect(model.toAdd.map(\.name) == ["ferry-times.pdf"])
+        await model.add()
+        #expect(backend.added.map(\.lastPathComponent) == ["ferry-times.pdf"])
+        #expect(result?.skipped == 1)
+    }
+
+    @Test func whenEveryEntryCannotBeAddedNothingIsToAdd() async throws {
+        let entries = try Entries()
+        defer { try? entries.remove() }
+        let backend = FakeBackend()
+        let model = model(backend, [entries.folder, entries.package, entries.locked])
+        #expect(model.toAdd.isEmpty)
+        #expect(model.addableCount == 0)
+        await model.add()
+        #expect(backend.added.isEmpty)
+        #expect(await model.finished() == .kept)
+    }
+
+    @Test func aFolderDroppedOnTheDialogJoinsAsARowThatCannotBeAdded() async throws {
+        let entries = try Entries()
+        defer { try? entries.remove() }
+        let backend = FakeBackend()
+        let model = model(backend, [entries.file])
+        model.start()
+        try await reach { model.check == .done }
+        #expect(model.append([entries.folder, entries.package]))
+        #expect(model.rows.map(\.refusal) == [nil, .notAFile, .notAFile])
+        try await reach { model.check == .done }
+        #expect(model.toAdd.map(\.name) == ["azulejos.jpg"])
+        #expect(backend.copiesAsked == [[entries.file]])
+    }
+
+    @Test func offlineAFolderStillCannotBeAdded() async throws {
+        let entries = try Entries()
+        defer { try? entries.remove() }
+        let backend = FakeBackend()
+        backend.copiesOffline = true
+        let model = model(backend, [entries.folder, entries.file])
+        model.start()
+        try await reach { model.check == .unavailable }
+        #expect(model.toAdd.map(\.name) == ["azulejos.jpg"])
     }
 
     @Test func filesDroppedOnTheDialogJoinItOnceAndAreChecked() async throws {

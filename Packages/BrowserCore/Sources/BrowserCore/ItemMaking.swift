@@ -207,8 +207,10 @@ public enum FileCopies: Hashable, Sendable {
     /// Items hold the same bytes. `count` is how many, at most the first page the Marfa lists.
     case held(count: Int)
     case notHeld
-    /// The file could not be read, or is not a regular file, so it was not checked.
+    /// The file could not be read, so it was not checked.
     case unreadable
+    /// The path is a folder or a package, not a regular file, so it was not checked.
+    case notAFile
 }
 
 /// Makes new items and adds files.

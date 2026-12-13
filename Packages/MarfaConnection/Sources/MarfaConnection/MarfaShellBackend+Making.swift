@@ -97,7 +97,8 @@ extension MarfaShellBackend {
         try await server.itemsHoldingBytes(of: files).map { match in
             switch match {
             case .held(_, let items, _): items.isEmpty ? .notHeld : .held(count: items.count)
-            case .unreadable, .notAFile: .unreadable
+            case .unreadable: .unreadable
+            case .notAFile: .notAFile
             }
         }
     }

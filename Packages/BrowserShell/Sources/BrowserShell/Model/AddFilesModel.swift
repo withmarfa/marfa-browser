@@ -6,10 +6,11 @@ import UniformTypeIdentifiers
 /// The files a person chose or dropped, before they are added: each with its size at once, and whether the Marfa holds
 /// its bytes already as the Marfa answers.
 ///
-/// With Skip on, a file the Marfa holds already is not added again. Once the Marfa cannot be reached, nothing more can be
-/// checked, so every file is added, even one it said it holds before. In a collection, each file added joins it. While
-/// files are being added, the list takes no more and the dialog cannot be cancelled. A file that could not be added stays
-/// in the list with its reason, and Add tries it again.
+/// A folder, a package and a file that cannot be read stay in the list as rows that cannot be added, with why, and are
+/// never added. With Skip on, a file the Marfa holds already is not added again. Once the Marfa cannot be reached,
+/// nothing more can be checked, so every file is added, even one it said it holds before. In a collection, each file
+/// added joins it. While files are being added, the list takes no more and the dialog cannot be cancelled. A file that
+/// could not be added stays in the list with its reason, and Add tries it again.
 @MainActor
 @Observable
 final class AddFilesModel: Identifiable {
@@ -25,8 +26,30 @@ final class AddFilesModel: Identifiable {
         var copies: FileCopies?
         /// Why the last try to add it failed, in words to show.
         var failure: String?
+        /// Why it cannot be added, from what this Mac reads of the file.
+        let seen: Refusal?
+
+        /// Why it cannot be added at all, whatever is tried: what this Mac read of the file, or the Marfa's answer.
+        var refusal: Refusal? {
+            switch copies {
+            case .unreadable: .unreadable
+            case .notAFile: .notAFile
+            case .held, .notHeld, nil: seen
+            }
+        }
 
         var isHeld: Bool { if case .held = copies { true } else { false } }
+        /// What the row says under its name, in words to show.
+        var problem: String? { failure ?? refusal?.words.string }
+    }
+
+    /// Why a row cannot be added, whatever is tried.
+    enum Refusal: Equatable {
+        /// A folder or a package.
+        case notAFile
+        case unreadable
+
+        var words: Words { self == .notAFile ? .fileNotAFile : .fileUnreadable }
     }
 
     /// Where the check of the Marfa's copies stands.
@@ -72,17 +95,23 @@ final class AddFilesModel: Identifiable {
         append(files)
     }
 
-    /// The files Add adds: every one, less those the Marfa holds when Skip is on and the check could be made.
-    var toAdd: [Row] { skipsHeld ? rows.filter { !$0.isHeld } : rows }
+    /// The files Add adds: every one that can be added, less those the Marfa holds when Skip is on and the check could
+    /// be made.
+    var toAdd: [Row] { rows.filter { $0.refusal == nil && !isSkippedAsHeld($0) } }
+
+    /// How many rows can be added, whether or not Skip leaves them out.
+    var addableCount: Int { rows.count { $0.refusal == nil } }
 
     /// Whether files the Marfa holds are skipped: never once the check cannot be made, as the dialog then says.
     private var skipsHeld: Bool { skipHeld && check != .unavailable }
 
     /// How many files the Marfa holds already, as far as it has answered.
-    var heldCount: Int { rows.filter(\.isHeld).count }
+    var heldCount: Int { rows.count { $0.refusal == nil && $0.isHeld } }
 
-    /// Whether the row is drawn as skipped.
-    func isSkipped(_ row: Row) -> Bool { skipsHeld && row.isHeld }
+    /// Whether the row is drawn as skipped: it cannot be added, or the Marfa holds it and Skip is on.
+    func isSkipped(_ row: Row) -> Bool { row.refusal != nil || isSkippedAsHeld(row) }
+
+    private func isSkippedAsHeld(_ row: Row) -> Bool { skipsHeld && row.isHeld }
 
     /// Adds more files to the list, such as files dropped on the dialog, each once, and checks them.
     ///
@@ -93,8 +122,11 @@ final class AddFilesModel: Identifiable {
         var seen = Set(rows.map(\.file.standardizedFileURL))
         let new = files.filter { $0.isFileURL && seen.insert($0.standardizedFileURL).inserted }
         guard !new.isEmpty else { return true }
-        rows += new.map { Row(file: $0, size: Self.size(of: $0), type: Self.type(of: $0)) }
-        if started { startChecking(new) }
+        let added = new.map {
+            Row(file: $0, size: Self.size(of: $0), type: Self.type(of: $0), seen: Self.refusal(of: $0))
+        }
+        rows += added
+        if started { startChecking(added.filter { $0.refusal == nil }.map(\.file)) }
         return true
     }
 
@@ -102,7 +134,7 @@ final class AddFilesModel: Identifiable {
     func start() {
         guard !started else { return }
         started = true
-        startChecking(rows.map(\.file))
+        startChecking(rows.filter { $0.refusal == nil }.map(\.file))
     }
 
     /// The dialog went without Add: nothing is added.
@@ -165,7 +197,7 @@ final class AddFilesModel: Identifiable {
         guard !isAdding, !adding.isEmpty else { return }
         isAdding = true
         checking?.cancel()
-        result.skipped = rows.count - adding.count
+        result.skipped = rows.count { isSkippedAsHeld($0) }
         var failures: [URL: String] = [:]
         var added: Set<URL> = []
         for row in adding {
@@ -175,7 +207,7 @@ final class AddFilesModel: Identifiable {
                 added.insert(row.file)
                 if file.collectionRefusal != nil { result.notJoined += 1 }
             } catch {
-                failures[row.file] = Self.reason(for: row, error)
+                failures[row.file] = Words.makingProblem(error)
             }
         }
         rows.removeAll { added.contains($0.file) }
@@ -186,12 +218,11 @@ final class AddFilesModel: Identifiable {
         afterTry(result)
     }
 
-    private static func reason(for row: Row, _ error: any Error) -> String {
-        if (try? row.file.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true {
-            return Words.fileIsFolder.string
-        }
-        if row.copies == .unreadable { return Words.fileUnreadable.string }
-        return Words.makingProblem(error)
+    /// Why a row cannot be added, from what the file is, or `nil` for a file that can be tried.
+    private static func refusal(of file: URL) -> Refusal? {
+        guard let values = try? file.resourceValues(forKeys: [.isDirectoryKey, .isReadableKey]) else { return nil }
+        if values.isDirectory == true { return .notAFile }
+        return values.isReadable == false ? .unreadable : nil
     }
 
     private static func size(of file: URL) -> Int64? {

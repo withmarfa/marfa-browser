@@ -205,7 +205,7 @@ struct AddFilesDialogGallery: View {
                 [
                     File(
                         name: "ferry-times.pdf", size: "212 KB", problem: "The Marfa can’t be reached right now."),
-                    File(name: "Ferry timetables", size: "", problem: "Folders can’t be added."),
+                    File(name: "Ferry timetables", size: "", problem: "Only files can be added."),
                 ],
                 detail: Text(verbatim: "Added 1 file. 2 files couldn’t be added. Choose Add to try again."),
                 isTargeted: false)
