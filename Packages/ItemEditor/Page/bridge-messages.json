@@ -53,6 +53,9 @@
     "titleVisibility": {
       "visible": true
     },
+    "titleFocus": {
+      "focused": true
+    },
     "findState": {
       "query": "x",
       "current": 1,

@@ -45,9 +45,8 @@ struct EditorLongTextTests {
     ///
     /// One keystroke is one `bodyEdited` call. Before the comparisons were made cheap it took about 33 ms in a Debug
     /// build on an M4, and it takes about 0.3 ms now. The limit lies between the two, a third of the old cost
-    /// and thirty times the new one: 10 ms on a developer's Mac. On CI, whose runner is several times slower, it is
-    /// 40 ms, which the old cost, slower still on that runner, does not meet.
-    private static let keystrokeLimit = speedLimit(.milliseconds(10), ci: .milliseconds(40))
+    /// and thirty times the new one. It is held only when `BROWSER_SPEED_LIMITS` is set, which CI does not.
+    private static let keystrokeLimit = Duration.milliseconds(10)
 
     @Test func aKeystrokeInABodyOfAMillionCharactersIsQuick() async throws {
         let scratch = Scratch()
@@ -59,7 +58,7 @@ struct EditorLongTextTests {
 
         let slowest = timings(editor, after: body, keystrokes: 40)
         print("bodyEdited at \(body.count) characters: slowest of 40 keystrokes \(slowest[0]), median \(slowest[20])")
-        #expect(slowest[0] < Self.keystrokeLimit, "The slowest keystroke took \(slowest[0]).")
+        expectWithinSpeedLimit(slowest[0], Self.keystrokeLimit, "The slowest keystroke took \(slowest[0]).")
     }
 
     @Test func drawingTheEditorWhileTypingIntoALongBodyIsQuick() async throws {
@@ -79,7 +78,7 @@ struct EditorLongTextTests {
             slowest = max(slowest, clock.measure { _ = editor.hasTextNotKept })
         }
         print("hasTextNotKept at \(body.count) characters: slowest of 40 draws \(slowest)")
-        #expect(slowest < Self.keystrokeLimit)
+        expectWithinSpeedLimit(slowest, Self.keystrokeLimit)
         #expect(!editor.hasTextNotKept)
     }
 

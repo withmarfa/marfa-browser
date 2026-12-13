@@ -5,6 +5,10 @@ import WebKit
 /// The page's web view, which takes no keyboard, click or drop once it is locked.
 final class EditorWebKitView: WKWebView, TypingSurface {
     private(set) var locked = false
+    /// The text's own history, which the controller sets.
+    var history: @MainActor () -> TypingHistory? = { nil }
+
+    var typingHistory: TypingHistory? { history() }
 
     /// Takes the page out of the person's reach while the editor saves before it goes.
     func lock() {
@@ -25,6 +29,42 @@ final class EditorWebKitView: WKWebView, TypingSurface {
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         !locked && super.performKeyEquivalent(with: event)
+    }
+
+    // MARK: The right-click menu
+
+    /// The menu's items that turn on what changes typed words, which the editor keeps off (`keepTypedWordsAsTyped`).
+    ///
+    /// WebKit names its items with these identifiers, and has none for Correct Spelling Automatically, which is found
+    /// by its action.
+    private static let wordChangingIdentifiers: Set<String> = [
+        "WKMenuItemIdentifierSubstitutionsMenu", "WKMenuItemIdentifierSmartQuotes",
+        "WKMenuItemIdentifierSmartDashes", "WKMenuItemIdentifierTextReplacement",
+    ]
+    private static let wordChangingActions: Set<Selector> = [
+        #selector(NSTextView.toggleAutomaticSpellingCorrection(_:)),
+        #selector(NSTextView.toggleAutomaticQuoteSubstitution(_:)),
+        #selector(NSTextView.toggleAutomaticDashSubstitution(_:)),
+        #selector(NSTextView.toggleAutomaticTextReplacement(_:)),
+    ]
+
+    /// Takes out of `menu`, and the menus inside it, the items that turn text replacement, automatic spelling
+    /// correction and smart quotes and dashes back on for this editor.
+    static func removeWordChangingItems(from menu: NSMenu) {
+        for item in menu.items.reversed() {
+            if item.identifier.map({ wordChangingIdentifiers.contains($0.rawValue) }) == true
+                || item.action.map(wordChangingActions.contains) == true
+            {
+                menu.removeItem(item)
+            } else if let submenu = item.submenu {
+                removeWordChangingItems(from: submenu)
+            }
+        }
+    }
+
+    override func willOpenMenu(_ menu: NSMenu, with event: NSEvent) {
+        Self.removeWordChangingItems(from: menu)
+        super.willOpenMenu(menu, with: event)
     }
 
     // MARK: Files dropped on the text

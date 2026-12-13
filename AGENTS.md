@@ -28,13 +28,13 @@ xcodebuild test -workspace MarfaBrowser.xcworkspace -scheme 'MarfaBrowser Tests'
 Scripts/check-build.sh "path/to/derived/Build/Products/Debug/Marfa Browser.app"
 ```
 
-That builds the app and every package's tests and runs them. `swift test --disable-keychain
---package-path Packages/BrowserCore` (or another package) is a quick run of one package.
+That builds the app and every package's tests and runs them; `swift test --disable-keychain
+--package-path Packages/BrowserCore` runs one package.
 
 - **Every `swift build`, `swift test` and `swift package` call takes `--disable-keychain`.** Without it, SwiftPM reads
-  credentials from the login keychain and raises a dialog on the Mac's screen. `xcodebuild` builds unsigned and never
-  uses it.
-- **`Scripts/check-dead-code.sh path/to/derived`** runs Periphery on the index that the `xcodebuild test` above leaves in
+  credentials from the login keychain and raises a dialog on the Mac's screen; `xcodebuild` builds unsigned and never
+  does.
+- **`Scripts/check-dead-code.sh path/to/derived`** runs Periphery on the index the `xcodebuild test` above leaves in
   its derived data path, and builds nothing. CI runs it after the tests. It sees only what a Debug build compiles: mark a
   declaration that only a Release build uses with `// periphery:ignore - <why>`.
 - **Do not launch the app from an agent session:** it opens a window.
@@ -43,6 +43,8 @@ That builds the app and every package's tests and runs them. `swift test --disab
 - **A test waits for a result with `TestSupport`'s `eventually` or `reach`** (or its `settle` for a window), never a
   fixed delay, so a wait that times out fails with a message. A test's scratch settings store is
   `ScratchDefaults.make(_:)`, which removes itself; never `UserDefaults.standard` or a store that is left behind.
+- **A time limit goes through `expectWithinSpeedLimit`,** which holds only when `BROWSER_SPEED_LIMITS` is set; CI
+  never sets it.
 
 ### Live tests
 
@@ -95,12 +97,11 @@ A violation is a defect, not a preference. Each rule's home is named, and so is 
 ## Layout and ownership
 
 The app target is the composition root. Each area is one local Swift package, so work on two areas never changes the
-same file. **A package never depends on the app**, and it reaches another package only through the types in
-`BrowserCore`.
+same file. **A package never depends on the app**, and reaches another only through the types in `BrowserCore`.
 
 | Path | What it holds |
 | --- | --- |
-| `App/` | The app target: `AppMain`, `AppRoot` (makes the connection and `BrowserServices`, and gives each package what it needs), `Info.plist` and `Entitlements/`. Keep it thin. |
+| `App/` | The app target: `AppMain`, `AppRoot` (makes the connection and `BrowserServices` and gives each package what it needs), `Info.plist`, `Entitlements/`. Keep it thin. |
 | `Packages/BrowserCore/` | The types and protocols every package shares. It does no networking. |
 | `Packages/BrowserDesign/` | The design system. It depends on nothing. |
 | `Packages/MarfaConnection/` | The data layer over the package's `LiveList` and `WorkingCopy`. Its `Live*Tests` prove writes against a test Marfa. |
@@ -108,11 +109,11 @@ same file. **A package never depends on the app**, and it reaches another packag
 | `Packages/ItemEditor/` | The editor for an item's title and text, and the page (`Page/`) it hosts. |
 | `Packages/ItemLinks/` | `marfa://` links and where they open. |
 | `Packages/AppSettings/` | The settings window. |
-| `Packages/OwnerPages/` | Your Marfa: the models for looking after the owner's Marfa, its pages (`Views/`, each in `OwnerPageView`), and a placeholder for each section whose page is not built. |
+| `Packages/OwnerPages/` | Your Marfa: the models for looking after the owner's Marfa, its pages (`Views/`, each in `OwnerPageView`), and a placeholder for each unbuilt section. |
 | `Packages/Setup/` | The setup window, This Mac and `LocalPrograms`. |
 | `Packages/LiveScreens/` | Test-only: draws the real screens offscreen from a test Marfa's data. |
 | `Packages/Updates/` | The updater: Sparkle, made only for a build that carries a feed and a key. |
-| `Packages/TestSupport/` | Test-only: the waits, gates, scratch settings and off-screen drawing (`OffscreenRender`) every test target shares. No product target uses it. |
+| `Packages/TestSupport/` | Test-only: the waits, gates, scratch settings and off-screen drawing (`OffscreenRender`) every test target shares. |
 | `Config/`, `Scripts/` | Build settings (`Config/Local.xcconfig` is git-ignored), the checks, CI scripts, `release/` and `local-marfa-swift` (`Scripts/AGENTS.md`). |
 | `MarfaBrowser.xcworkspace` | The project and every package. Its shared scheme `MarfaBrowser Tests` builds the app and runs every package's tests; run and archive the project's `MarfaBrowser` scheme. |
 

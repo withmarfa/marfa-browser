@@ -5,12 +5,14 @@ import Observation
 /// What Edit > Undo and Redo do and say.
 ///
 /// While text holds the keyboard they are the text's own: they go down the responder chain and read the title and
-/// state from the first responder's undo manager. Otherwise they run the steps of item actions, which the model keeps
+/// state from the first responder's undo manager, except in a surface that keeps a history of its own, such as the
+/// item editor's text, which they follow instead (`TypingSurface.typingHistory`). Otherwise they run the steps of item actions, which the model keeps
 /// on a manager of its own, apart from the window's, so typing's Redo is never touched.
 @MainActor
 struct UndoRouting {
     private let textManager: UndoManager?
     private let itemManager: UndoManager?
+    private let ownHistory: TypingHistory?
     let holdsText: Bool
 
     /// - Parameters:
@@ -18,6 +20,7 @@ struct UndoRouting {
     ///   - items: The model's undo manager, or `nil` when the key window has no model.
     init(firstResponder: NSResponder?, items: UndoManager?) {
         holdsText = Self.holdsText(firstResponder)
+        ownHistory = holdsText ? Self.surface(of: firstResponder)?.typingHistory : nil
         textManager = holdsText ? firstResponder?.undoManager : nil
         itemManager = items
     }
@@ -27,23 +30,30 @@ struct UndoRouting {
     /// A web view that only shows a page is not text: only the item editor's is (`TypingSurface`).
     static func holdsText(_ responder: NSResponder?) -> Bool {
         if let text = responder as? NSTextView { return text.isEditable }
+        return surface(of: responder) != nil
+    }
+
+    /// The typing surface that is `responder` or that `responder` is part of.
+    private static func surface(of responder: NSResponder?) -> (any TypingSurface)? {
         var view = responder as? NSView
         while let current = view {
-            if current is TypingSurface { return true }
+            if let surface = current as? any TypingSurface { return surface }
             view = current.superview
         }
-        return false
+        return nil
     }
 
     private var manager: UndoManager? { holdsText ? textManager : itemManager }
 
-    var undoTitle: String { manager?.undoMenuItemTitle ?? Self.plainUndo }
-    var redoTitle: String { manager?.redoMenuItemTitle ?? Self.plainRedo }
-    var canUndo: Bool { manager?.canUndo ?? false }
-    var canRedo: Bool { manager?.canRedo ?? false }
+    var undoTitle: String { ownHistory != nil ? Self.plainUndo : manager?.undoMenuItemTitle ?? Self.plainUndo }
+    var redoTitle: String { ownHistory != nil ? Self.plainRedo : manager?.redoMenuItemTitle ?? Self.plainRedo }
+    var canUndo: Bool { ownHistory?.canUndo ?? manager?.canUndo ?? false }
+    var canRedo: Bool { ownHistory?.canRedo ?? manager?.canRedo ?? false }
 
     func undo() {
-        if holdsText {
+        if let ownHistory {
+            ownHistory.undo()
+        } else if holdsText {
             NSApp.sendAction(Selector(("undo:")), to: nil, from: nil)
         } else {
             itemManager?.undo()
@@ -51,7 +61,9 @@ struct UndoRouting {
     }
 
     func redo() {
-        if holdsText {
+        if let ownHistory {
+            ownHistory.redo()
+        } else if holdsText {
             NSApp.sendAction(Selector(("redo:")), to: nil, from: nil)
         } else {
             itemManager?.redo()
@@ -90,7 +102,7 @@ final class UndoMenu {
     init() {
         let names: [Notification.Name] = [
             NSWindow.didUpdateNotification, .NSUndoManagerDidUndoChange, .NSUndoManagerDidRedoChange,
-            .NSUndoManagerDidCloseUndoGroup,
+            .NSUndoManagerDidCloseUndoGroup, .typingHistoryDidChange,
         ]
         observers = names.map { name in
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
