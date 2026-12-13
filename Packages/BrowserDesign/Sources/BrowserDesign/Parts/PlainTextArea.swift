@@ -14,6 +14,7 @@ public struct PlainTextArea: NSViewRepresentable {
     private let fontSize: CGFloat
     private let usesSmartQuotes: Bool
     private let checksSpelling: Bool
+    private let offersWritingTools: Bool
     private let keyboardRequest: Int?
     private let onEndEditing: (() -> Void)?
 
@@ -25,18 +26,21 @@ public struct PlainTextArea: NSViewRepresentable {
     ///   - fontSize: The size of the text, as the Editor settings set an item's text.
     ///   - usesSmartQuotes: Whether straight quotes and double hyphens become curly quotes and dashes as they are typed.
     ///   - checksSpelling: Whether misspelt words are marked as they are typed. None is corrected.
+    ///   - offersWritingTools: Whether the system's Writing Tools can rewrite the text. A field that holds a value, not
+    ///     prose, turns them off.
     ///   - keyboardRequest: Gives the field the keyboard once for each new value, as
     ///     ``SwiftUICore/View/takesKeyboard(once:selectsText:)`` does for a text field.
     ///   - onEndEditing: Called when the field gives up the keyboard.
     public init(
         text: Binding<String>, label: String, fontSize: CGFloat, usesSmartQuotes: Bool, checksSpelling: Bool,
-        keyboardRequest: Int? = nil, onEndEditing: (() -> Void)? = nil
+        offersWritingTools: Bool = true, keyboardRequest: Int? = nil, onEndEditing: (() -> Void)? = nil
     ) {
         _text = text
         self.label = label
         self.fontSize = fontSize
         self.usesSmartQuotes = usesSmartQuotes
         self.checksSpelling = checksSpelling
+        self.offersWritingTools = offersWritingTools
         self.keyboardRequest = keyboardRequest
         self.onEndEditing = onEndEditing
     }
@@ -93,6 +97,7 @@ public struct PlainTextArea: NSViewRepresentable {
         view.isAutomaticQuoteSubstitutionEnabled = usesSmartQuotes
         view.isAutomaticDashSubstitutionEnabled = usesSmartQuotes
         view.isContinuousSpellCheckingEnabled = checksSpelling
+        view.writingToolsBehavior = offersWritingTools ? .default : .none
         view.setAccessibilityLabel(label)
     }
 

@@ -16,14 +16,14 @@ import Testing
 
     private func rig(
         text: String = "", usesSmartQuotes: Bool = false, checksSpelling: Bool = false,
-        onEndEditing: (() -> Void)? = nil
+        offersWritingTools: Bool = true, onEndEditing: (() -> Void)? = nil
     ) throws -> Rig {
         let held = Held()
         held.text = text
         let area = PlainTextArea(
             text: Binding(get: { held.text }, set: { held.text = $0 }), label: "Notes", fontSize: 13,
             usesSmartQuotes: usesSmartQuotes, checksSpelling: checksSpelling,
-            onEndEditing: onEndEditing)
+            offersWritingTools: offersWritingTools, onEndEditing: onEndEditing)
         let hosting = NSHostingView(rootView: area)
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 300, height: 120), styleMask: [.titled], backing: .buffered,
@@ -53,6 +53,11 @@ import Testing
         #expect(!view.isContinuousSpellCheckingEnabled)
         #expect(!view.isRichText)
         #expect(!view.smartInsertDeleteEnabled)
+    }
+
+    @Test func writingToolsAreOffOnlyWhenAsked() throws {
+        #expect(try rig().view.writingToolsBehavior != .none)
+        #expect(try rig(offersWritingTools: false).view.writingToolsBehavior == .none)
     }
 
     @Test func typedQuotesAndDashesReachTheBindingAsTyped() throws {

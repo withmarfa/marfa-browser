@@ -16,7 +16,8 @@ struct MultilineSettingField: View {
     var body: some View {
         PlainTextArea(
             text: $text, label: label, fontSize: TextStyle.body.pointSize(textSize: textSize), usesSmartQuotes: false,
-            checksSpelling: false, onEndEditing: onLeave
+            checksSpelling: false, offersWritingTools: false,
+            onEndEditing: onLeave
         )
         .padding(.horizontal, Spacing.step8)
         .padding(.vertical, Spacing.step4)
