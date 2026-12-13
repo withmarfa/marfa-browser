@@ -211,7 +211,7 @@ final class FakeDocument: ItemDocument, Sendable {
             case .queued:
                 return .answered(.queued)
             case .server, .serverWithoutVersion, .slow:
-                if let limit = state.sizeLimit, let body = edit.body, body.count > limit {
+                if let limit = state.sizeLimit, let body = edit.body, body.utf8.count > limit {
                     return .answered(
                         .held(UnsentEdit(edit: edit, reason: "The text is too large to send. Shorten it to save it.")))
                 }

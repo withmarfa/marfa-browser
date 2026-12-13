@@ -29,6 +29,8 @@ struct PartLedger: Hashable, Sendable {
     private(set) var failed: String?
     /// Why `failed` was not kept, without saying where it is.
     private(set) var reason: String?
+    /// Whether `failed` is newer than every text of the part still waiting for an answer.
+    private var failedIsNewest = false
     /// The latest file the session wrote the part's text to.
     private(set) var file: Rescued?
     /// The copy the part's text went to, while what is typed since is kept in a file instead of sent.
@@ -64,6 +66,7 @@ struct PartLedger: Hashable, Sendable {
     /// The save of `text` waits in the queue.
     mutating func enqueued(_ text: String) {
         queued = text
+        failedIsNewest = false
     }
 
     /// What an accepted save ended, for the session to tell the person.
@@ -104,10 +107,22 @@ struct PartLedger: Hashable, Sendable {
     }
 
     /// The Marfa did not keep `text`, for `reason`: it held it or refused it, or the save failed.
-    mutating func notKept(_ text: String, reason: String) {
-        if same(queued, text) { queued = nil }
+    ///
+    /// A settlement for other text while the part holds failed text newer than every text waiting for an answer is
+    /// for older text, which the person has since changed, so it takes nothing from the failed text.
+    ///
+    /// - Parameter directly: Whether the save itself answered, rather than a settlement. Its text is the newest the
+    ///   part sent, as is a settlement's for the part's queued text.
+    /// - Returns: Whether `text` is now the part's failed text, or `false` for an answer for older text.
+    @discardableResult
+    mutating func notKept(_ text: String, reason: String, directly: Bool) -> Bool {
+        let isQueued = same(queued, text)
+        if isQueued { queued = nil }
+        if !directly, failedIsNewest, let failed, !same(failed, text) { return false }
         failed = text
         self.reason = reason
+        failedIsNewest = directly || isQueued
+        return true
     }
 
     /// The cause of the failure is gone, so the failed text is sent again.
