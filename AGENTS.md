@@ -16,6 +16,7 @@ you change it: a tool starting here does not load it.
 | A screen, token, part, word or render test | `Packages/BrowserDesign/AGENTS.md` |
 | Lists, the palette, deletes, sheets, commands or an item's window | `Packages/BrowserShell/AGENTS.md` |
 | Tagging, releasing or a release workflow | `Scripts/release/AGENTS.md` |
+| Live tests, or building against an unreleased marfa-swift | `Scripts/AGENTS.md` |
 
 ## Build and test
 
@@ -44,19 +45,7 @@ That builds the app and every package's tests and runs them. `swift test --disab
   fixed delay, so a wait that times out fails with a message. A test's scratch settings store is
   `ScratchDefaults.make(_:)`, which removes itself; never `UserDefaults.standard` or a store that is left behind.
 
-### Live tests
-
-They skip unless their environment names a Marfa. **Use a disposable Marfa**: they need a key with
-every owner permission, and some delete items. `Scripts/live-tests.sh` runs them against a throwaway Marfa,
-and `live.yml` runs it weekly and on demand.
-
-| Suite | Needs | Writes or deletes |
-| --- | --- | --- |
-| `MarfaConnection`: `LiveAccountTests`, `LiveCollectionReadingTests` | `MARFA_API_URL`, `MARFA_API_KEY` | Nothing on the Marfa |
-| `MarfaConnection`: `LiveServerTests`, `LiveOrganisingTests`, `LivePropertyTests`, `LiveBinTests`, `LivePictureTests`; `OwnerPages`: `LivePluginsTests`, `LiveAccessTests`, `LiveWebhooksBackupsTests` | The same, and `MARFA_LIVE_DELETES` equal to `MARFA_API_URL` | Items, views, collections, a plugin, key and webhook made, for good; and the items `MARFA_LIVE_PARENT`, `MARFA_LIVE_CHILDREN` and `MARFA_LIVE_FILLERS` name |
-| `LiveScreens` | `MARFA_API_URL`, `MARFA_API_KEY`, `BROWSER_LIVE_RENDER_DIR` | Nothing on the Marfa; pictures in the folder |
-
-`xcodebuild` passes a variable to the tests only with the `TEST_RUNNER_` prefix; `swift test` passes the plain name.
+- **Live tests** skip unless their environment names a disposable Marfa. Read `Scripts/AGENTS.md` before you run them.
 
 ## Code Review Rules
 
