@@ -347,12 +347,12 @@ extension Words {
                 "save.refusedError", defaultValue: "The change was not saved: \(sentence)", bundle: bundle))
     }
 
-    static func saveTooLarge(size: String, most: String) -> String {
+    static func saveTooLarge(over: String) -> String {
         String(
             localized: LocalizedStringResource(
                 "save.tooLargeBy",
                 defaultValue:
-                    "This change is \(size), and your Marfa takes at most \(most) at once, so it was not saved.",
+                    "This change is \(over) more than your Marfa takes at once, so it isn’t saved to your Marfa. Shorten the text to send it.",
                 bundle: bundle))
     }
 

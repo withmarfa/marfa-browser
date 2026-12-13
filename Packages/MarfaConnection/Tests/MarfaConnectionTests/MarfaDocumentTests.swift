@@ -204,7 +204,7 @@ struct MarfaDocumentTests {
             return
         }
         #expect(unsent.edit == edit)
-        #expect(unsent.reason.contains("at most"))
+        #expect(unsent.reason.contains("more than your Marfa takes"))
     }
 
     @Test func aSaveBlockedUntilSigningInAgainStaysQueuedAndIsNotHeld() async throws {
@@ -538,8 +538,7 @@ struct MarfaDocumentTests {
             return
         }
         #expect(unsent.edit == edit)
-        #expect(unsent.reason.contains("3 MB"))
-        #expect(unsent.reason.contains("at most 1 MB"))
+        #expect(unsent.reason.contains("2 MB more than your Marfa takes"))
     }
 
     @Test func aSaveTheQueueRefusesForItsSizeWithoutNumbersIsStillHeld() throws {
@@ -549,7 +548,7 @@ struct MarfaDocumentTests {
             Issue.record("A save over the request limit was not held.")
             return
         }
-        #expect(unsent.reason.contains("larger than your Marfa takes"))
+        #expect(unsent.reason.contains("more than your Marfa takes"))
     }
 
     @Test func anotherRefusalAtQueueTimeIsRefusedWithItsWords() throws {

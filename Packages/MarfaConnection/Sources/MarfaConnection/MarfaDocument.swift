@@ -44,6 +44,8 @@ final class SettlementLedger: Sendable {
     private struct State {
         var entries: [String: Entry] = [:]
         var listening = 0
+        /// The writes the Marfa refused for their size, each with the edit it carried.
+        var sizeHeld: [String: DocumentEdit] = [:]
     }
 
     private let state = Mutex(State())
@@ -112,6 +114,22 @@ final class SettlementLedger: Sendable {
 
     var waiting: [String: Entry] {
         state.withLock { $0.entries }
+    }
+
+    /// Notes that `write`, which carried `edit`, was refused for its size and stays in the queue with its text.
+    func holdForSize(_ write: String, edit: DocumentEdit) {
+        state.withLock { $0.sizeHeld[write] = edit }
+    }
+
+    /// Takes the writes refused for their size whose every part `edit` has since written, and answers them.
+    func supersededBy(_ edit: DocumentEdit) -> [String] {
+        state.withLock { state in
+            let older = state.sizeHeld.filter { _, held in
+                (held.title == nil || edit.title != nil) && (held.body == nil || edit.body != nil)
+            }.keys.sorted()
+            for write in older { state.sizeHeld[write] = nil }
+            return older
+        }
     }
 }
 
@@ -228,6 +246,9 @@ struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
                 fields)
         } catch let error as MarfaError {
             if case .keyChanging = error { throw error }
+            if case .validation(SaveWords.overRequestLimit, _, _, _) = error {
+                await Self.discard(ledger.supersededBy(edit), keeper: keeper)
+            }
             return .answered(Self.refusedAtQueue(error, edit: edit))
         }
     }
@@ -418,6 +439,7 @@ struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
         }
         _ = ledger.claim(write)
         await keeper.stopKeepingAnswers(for: [write])
+        await Self.supersedeHeld(by: queued, edit: edit, outcome: outcome, ledger: ledger, keeper: keeper)
         return outcome
     }
 
@@ -433,8 +455,12 @@ struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
             return .queued
         case .answered(let answered):
             await keeper.stopKeepingAnswers(for: [write])
-            return Self.outcome(
-                of: answered, edit: edit, fields: fields, item: id, readAt: readAt, queuedKey: key) ?? .queued
+            guard
+                let outcome = Self.outcome(
+                    of: answered, edit: edit, fields: fields, item: id, readAt: readAt, queuedKey: key)
+            else { return .queued }
+            await Self.supersedeHeld(by: answered, edit: edit, outcome: outcome, ledger: ledger, keeper: keeper)
+            return outcome
         }
     }
 
@@ -522,6 +548,43 @@ struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
     /// The strategy under which the item keeps its own value and the edit's goes to a conflicted copy.
     static let keepBothCopies = "keep_both_copies"
 
+    /// Whether the Marfa refused `write` for its size, which the copy decided on the device.
+    static func isHeldForSize(_ write: QueuedWrite) -> Bool {
+        let refusal: Refusal? =
+            switch write.verdict {
+            case .refused(let refusal)?: refusal
+            case .blocked(_, let refusal)?: refusal
+            default: nil
+            }
+        return refusal?.requestLimit != nil || refusal?.code == SaveWords.overRequestLimit
+    }
+
+    /// Takes out of the queue the writes held for their size that the text of `edit` has since taken the place of.
+    ///
+    /// A save answered, merged or kept as a copy, or held for its size again, holds newer text of the parts an earlier
+    /// held save carried, so that save's text, which the person has since changed, no longer waits in the queue.
+    /// Where the copy refuses the discard, such as while it closes, the older write stays.
+    static func supersedeHeld(
+        by write: QueuedWrite, edit: DocumentEdit, outcome: SaveOutcome, ledger: SettlementLedger,
+        keeper: any CopyKeeping
+    ) async {
+        switch outcome {
+        case .saved, .merged, .keptAsCopy:
+            await discard(ledger.supersededBy(edit), keeper: keeper)
+        case .held where isHeldForSize(write):
+            await discard(ledger.supersededBy(edit), keeper: keeper)
+            ledger.holdForSize(write.id, edit: edit)
+        case .held, .queued, .refused:
+            break
+        }
+    }
+
+    private static func discard(_ writes: [String], keeper: any CopyKeeping) async {
+        for write in writes {
+            _ = try? await keeper.write { copy in try await copy.queue.discard(write) }
+        }
+    }
+
     /// What became of a save the copy would not queue.
     ///
     /// A save over the server's request limit is held with its size in words; the copy says the sizes only in its
@@ -568,6 +631,7 @@ struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
             else { continue }
             settled.append(id)
             settlements.append(SaveSettlement(edit: claimed.edit, outcome: outcome))
+            await supersedeHeld(by: write, edit: claimed.edit, outcome: outcome, ledger: ledger, keeper: keeper)
         }
         if !settled.isEmpty { await keeper.stopKeepingAnswers(for: settled) }
         return settlements
@@ -624,12 +688,14 @@ enum SaveWords {
 
     static var tooLarge: String { Words.saveTooLarge.string }
 
+    /// - Parameters:
+    ///   - size: The request's size in bytes, which counts every byte of the text as sent.
+    ///   - limit: The most the Marfa takes in one request, in bytes.
     static func tooLarge(size: UInt64, limit: UInt64) -> String {
+        guard size > limit else { return tooLarge }
         let format = ByteCountFormatter()
         format.countStyle = .file
-        let size = format.string(fromByteCount: Int64(clamping: size))
-        let most = format.string(fromByteCount: Int64(clamping: limit))
-        return Words.saveTooLarge(size: size, most: most)
+        return Words.saveTooLarge(over: format.string(fromByteCount: Int64(clamping: size - limit)))
     }
 
     static func refused(_ refusal: Refusal) -> String { HeldReasons.why(refusal) }

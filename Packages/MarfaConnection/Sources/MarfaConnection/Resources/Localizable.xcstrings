@@ -1355,7 +1355,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This change is larger than your Marfa takes at once, so it was not saved."
+            "value": "This change is more than your Marfa takes at once, so it isn’t saved to your Marfa. Shorten the text to send it."
           }
         }
       }
@@ -1366,7 +1366,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This change is %1$@, and your Marfa takes at most %2$@ at once, so it was not saved."
+            "value": "This change is %@ more than your Marfa takes at once, so it isn’t saved to your Marfa. Shorten the text to send it."
           }
         }
       }
