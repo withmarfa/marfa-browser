@@ -1,7 +1,8 @@
 import AppKit
 import SwiftUI
 
-/// A plain multi-line field for an item's text before the item exists, such as on a new item's page.
+/// A plain multi-line field for text held byte for byte: a new item's text before the item exists, or a connector
+/// setting that spans lines.
 ///
 /// It has no box: it reads as the page's text and fills the room it is given, scrolling inside itself. The text is held
 /// byte for byte as typed or pasted: it sets no rich text, and changes no typed word except as the Editor settings say
@@ -23,7 +24,7 @@ public struct PlainTextArea: NSViewRepresentable {
     /// - Parameters:
     ///   - text: The text.
     ///   - label: What VoiceOver calls the field, such as Text.
-    ///   - fontSize: The size of the text, as the Editor settings set an item's text.
+    ///   - fontSize: The size of the text.
     ///   - usesSmartQuotes: Whether straight quotes and double hyphens become curly quotes and dashes as they are typed.
     ///   - checksSpelling: Whether misspelt words are marked as they are typed. None is corrected.
     ///   - offersWritingTools: Whether the system's Writing Tools can rewrite the text. A field that holds a value, not
