@@ -29,9 +29,9 @@ The root `AGENTS.md` governs; read this file before you change a screen or add a
   `NSTextFinderClient`, and InkKit's find searches only the note's text and opens folded parts), `ListRow`,
   `SectionList` (the system list of sections in groups, for Settings and Your Marfa), `Panel`, the notices (`Notice`,
   `FloatingNotice`, `Advice`), `SurfaceGroup`, `SurfaceSection`, `SurfaceRow` and
-  `ChoiceRow` (the settings rows), `ItemBar` and `ItemHeading`, the palette parts, `QuickAdd`, `PlainTextArea` (a new
-  item's text, held byte for byte before the item exists), and the setup window's parts (`SetupWindow`, `LabelField`,
-  `WaitLine`, `Steps`). The `GalleryRenderTests` gallery lists every part.
+  `ChoiceRow` (the settings rows), `ItemBar` and `ItemHeading`, the palette parts, `QuickAdd`, `PlainTextArea` (text held
+  byte for byte: a new item's, before the item exists, and a connector setting that spans lines), and the setup
+  window's parts (`SetupWindow`, `LabelField`, `WaitLine`, `Steps`). The `GalleryRenderTests` gallery lists every part.
 - **Use the system's control wherever the system has one.** `StatusPopover` and `FilterEditor` are only the content of
   the system `popover`, and `fixedPanel(isPresented:onCustomise:content:)` uses the system `inspector`. An item page
   shows the floating `Panel` below `PartSize.wideDesk` and the fixed one on a desk at least that wide.

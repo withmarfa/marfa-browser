@@ -214,6 +214,87 @@ final class ConnectorModel: OwnerDraftHolding {
         return await saveSettings()
     }
 
+    /// Sends one plain setting's typed text, as its field loses the keyboard, and nothing else.
+    ///
+    /// The secrets and the other values the owner typed stay in the draft, unsent. A refusal keeps the text.
+    @discardableResult
+    func saveSetting(_ name: String) async -> Bool {
+        guard canManage else {
+            problem = .notPermitted(InstancePermission.connectorsManage.rawValue)
+            return false
+        }
+        guard let text = draft.values[name] else { return true }
+        problem = nil
+        let kind = settings?.settings.first { $0.name == name }?.kind
+        guard await send([name: Self.change(text, kind: kind)], secrets: [], asking: true) else { return false }
+        if draft.values[name]?.utf8.elementsEqual(text.utf8) == true { draft.values[name] = nil }
+        return true
+    }
+
+    /// Sends the secret `name` that the owner pasted, and nothing else.
+    ///
+    /// The text never enters the draft, so the model holds it only while it is on its way, whatever the Marfa answers. A
+    /// refusal names the secret in ``secretsToEnterAgain``; a text of only whitespace sends nothing and
+    /// ``settingProblems`` says nothing was entered.
+    @discardableResult
+    func sendSecret(_ name: String, text: String) async -> Bool {
+        guard canManage else {
+            problem = .notPermitted(InstancePermission.connectorsManage.rawValue)
+            return false
+        }
+        settingProblems[name] = nil
+        guard let secret = Self.trimmedSecret(text) else {
+            settingProblems[name] = Words.secretNothingEntered.string
+            return false
+        }
+        problem = nil
+        guard await send([name: .secret(secret)], secrets: [name], asking: true) else { return false }
+        secretsToEnterAgain.remove(name)
+        return true
+    }
+
+    /// The longest text a setting holds, in characters: the contract's `plugins/settings-kind`.
+    static let settingTextLimit = 65536
+
+    /// Sends the secret `name` that the owner chose in the file at `url`, read as UTF-8 and not kept.
+    ///
+    /// A file that is not a regular file, is not text, is longer than a setting holds, or cannot be read sends nothing,
+    /// and ``settingProblems`` says so. Nothing is read before the owner is known to be allowed to send it.
+    @discardableResult
+    func sendSecret(_ name: String, fileAt url: URL) async -> Bool {
+        guard canManage else {
+            problem = .notPermitted(InstancePermission.connectorsManage.rawValue)
+            return false
+        }
+        settingProblems[name] = nil
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        guard let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]),
+            values.isRegularFile == true, let size = values.fileSize
+        else {
+            settingProblems[name] = Words.secretFileUnreadable.string
+            return false
+        }
+        // A value of the most characters takes at most four bytes for each.
+        guard size <= Self.settingTextLimit * 4 else {
+            settingProblems[name] = Words.secretFileTooLarge.string
+            return false
+        }
+        guard let data = try? Data(contentsOf: url) else {
+            settingProblems[name] = Words.secretFileUnreadable.string
+            return false
+        }
+        guard let text = String(data: data, encoding: .utf8), !data.contains(0) else {
+            settingProblems[name] = Words.secretFileNotText.string
+            return false
+        }
+        guard text.unicodeScalars.count <= Self.settingTextLimit else {
+            settingProblems[name] = Words.secretFileTooLarge.string
+            return false
+        }
+        return await sendSecret(name, text: text)
+    }
+
     /// Saves one setting the owner chose with a switch or a pop-up, at once, and sends nothing else.
     ///
     /// The rest of the draft stays as typed and unsent. A value the Marfa refuses is never kept, so the control shows the
@@ -304,19 +385,28 @@ final class ConnectorModel: OwnerDraftHolding {
         draft.secrets = [:]
         // Only secrets of whitespace were typed: there is nothing to send.
         guard !changes.isEmpty else { return true }
-        let sent = changes
+        guard await send(changes, secrets: sentSecrets, asking: asking) else { return false }
+        // What the owner typed while the save was under way stays.
+        for (name, text) in sentValues where draft.values[name] == text { draft.values[name] = nil }
+        draft.removed.subtract(sentRemoved)
+        secretsToEnterAgain = []
+        return true
+    }
+
+    /// Sends `changes` and keeps the Marfa's answer.
+    ///
+    /// A refusal names the `secrets` among them to enter again.
+    private func send(_ changes: [String: ConnectorSettingChange], secrets sentSecrets: Set<String>, asking: Bool) async
+        -> Bool
+    {
         let name = plugin
         let instance = context.instanceID
         switch await context.call({ server throws(MarfaError) in
-            try await server.changeConnectorSettings(sent, ofPlugin: name, expecting: instance)
+            try await server.changeConnectorSettings(changes, ofPlugin: name, expecting: instance)
         }) {
         case .success(let read):
             settings = read
             missing = read.missing
-            // What the owner typed while the save was under way stays.
-            for (name, text) in sentValues where draft.values[name] == text { draft.values[name] = nil }
-            draft.removed.subtract(sentRemoved)
-            secretsToEnterAgain = []
             return true
         case .failure(let failure):
             problem = failure

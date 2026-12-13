@@ -395,6 +395,7 @@ enum Words: String, CaseIterable, Sendable {
     case actionResume = "action.resume"
     case actionSave = "action.save"
     case actionSet = "action.set"
+    case actionChooseFile = "action.chooseFile"
     case actionSignIn = "action.signIn"
 
     // MARK: plugins
@@ -460,6 +461,10 @@ enum Words: String, CaseIterable, Sendable {
     case secretPrompt = "plugin.secretPrompt"
     case secretTypeAgain = "plugin.secretTypeAgain"
     case secretNothingEntered = "plugin.secretNothingEntered"
+    case secretPasteAgain = "plugin.secretPasteAgain"
+    case secretFileNotText = "plugin.secretFileNotText"
+    case secretFileTooLarge = "plugin.secretFileTooLarge"
+    case secretFileUnreadable = "plugin.secretFileUnreadable"
     case signInSignedIn = "signIn.signedIn"
     case signInWaiting = "signIn.waiting"
     case signInRequired = "signIn.required"
