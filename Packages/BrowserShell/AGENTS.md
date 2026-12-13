@@ -10,6 +10,8 @@ adds how lists and the panel's properties behave, so a change to them keeps thes
   spots, the open item's watcher, and the lists of Home and of a collection. It reads the window only through
   `PageModel.Window` (whether the place is hidden, and the notices), and `sync()` gives back what changed, so the window
   closes what belonged to the old place.
+- **A title counts `listing.total`, not `count`, and shows no number for `nil`.** A list has none while its copy fills
+  or before its last page is read; the Bin asks the Marfa for its count, and a failed count gives none.
 - **The list is hand-built and keyed by item.** Rows are keyed by the item, with the index range the listing is asked
   for. A list holds IDs and reads only the rows on screen and a margin around them, through `ItemListing`.
 - **A list keeps its place.** `PageView` always draws the place's list sheet first. Beside an item it is folded, and
@@ -52,6 +54,8 @@ adds how lists and the panel's properties behave, so a change to them keeps thes
   (`DeleteFlow.deleting`) until the server answers, so a second Delete does nothing.
 - **A delete is judged by its own result.** `delete(_:)` gives its `BatchResult`, and a collection's page closes only
   when that has no failures. Never read `notice` to decide what a delete did: anything can post one meanwhile.
+- **A delete waits up to 30 seconds for a filling copy** (`ErrorWords.copyUpdating`), on the progress sheet with Cancel
+  (`DeleteStep.waitingForCopy`), and ends at once for a copy that is closed or that nothing fills.
 - **A quit waits for the running delete.** While `isDeleting` is set, the delete is work registered with `UnsavedText`
   and named by its kind, and its first failure, why it could not start, or that it is still running is the reason the
   quit's alert gives.

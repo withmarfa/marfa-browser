@@ -1240,6 +1240,17 @@
         }
       }
     },
+    "delete.progressWaiting" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waiting for Marfa to finish updating on this Mac…"
+          }
+        }
+      }
+    },
     "delete.workDeleteCollection" : {
       "extractionState" : "manual",
       "localizations" : {

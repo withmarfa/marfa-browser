@@ -188,7 +188,7 @@ final class EditorModel {
         } catch let refusal as PictureRefusal {
             session.pageTrouble(refusal.reason)
         } catch {
-            session.pageTrouble(error.localizedDescription)
+            session.pageTrouble(ErrorWords.reason(for: error))
         }
         return nil
     }

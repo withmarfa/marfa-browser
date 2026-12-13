@@ -1,5 +1,6 @@
 import BrowserCore
 import Foundation
+import Marfa
 import TestSupport
 import Testing
 
@@ -7,6 +8,13 @@ import Testing
 
 @MainActor
 struct EditorSessionTests {
+    @Test func theCoresWordsForACopyThatIsFillingAreNeverShownToThePerson() {
+        let core = "the working copy is not whole: wait for the hydration under way to complete, or hydrate again"
+        let words = EditorSession.words(for: MarfaError.hydrationIncomplete(message: core))
+        #expect(words == ErrorWords.copyUpdating)
+        #expect(!words.contains("hydrat"))
+    }
+
     // MARK: Quit, switch, sign-out
 
     @Test func aQuitSavesTextTypedInTheTitleAndTheBody() async throws {

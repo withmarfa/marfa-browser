@@ -336,6 +336,16 @@ public protocol ItemCatalog: AnyObject, Sendable {
     func webURL(of itemID: String) -> URL?
 }
 
+/// What a delete tells of itself as it goes.
+public enum DeleteStep: Equatable, Sendable {
+    /// How many of the named items it has dealt with.
+    case dealtWith(Int)
+    /// It waits for the copy to be whole, which it must be before the server takes a delete.
+    case waitingForCopy
+    /// The wait is over.
+    case copyReady
+}
+
 /// Changes items.
 ///
 /// Every call goes through the data layer, which queues the write and sends it as it sends the editor's.
@@ -351,9 +361,10 @@ public protocol ItemActions: AnyObject, Sendable {
     func deletePreview(of ids: [String], progress: (Int) -> Void) async throws -> DeletePreview
     /// Moves to the Bin what `preview` showed: the named items and what goes with them.
     ///
-    /// It tells `progress` how many of the named items it has dealt with after each request. When its task is
-    /// cancelled it sends no further request, and the items it did not reach are failures.
-    func delete(_ preview: DeletePreview, progress: (Int) -> Void) async -> BatchResult
+    /// It tells `progress` how many of the named items it has dealt with after each request, and when it waits for the
+    /// copy to be whole, and when that wait is over. When its task is cancelled it sends no further request and ends a
+    /// wait, and the items it did not reach are failures.
+    func delete(_ preview: DeletePreview, progress: (DeleteStep) -> Void) async -> BatchResult
     /// Checks the items the person was shown in the Bin against the Bin as the server holds them now, to ask them about
     /// deleting them for good.
     ///

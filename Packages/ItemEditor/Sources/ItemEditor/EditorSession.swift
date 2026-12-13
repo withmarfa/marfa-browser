@@ -1212,7 +1212,7 @@ final class EditorSession {
     }
 
     static func words(for error: any Error) -> String {
-        let text = error.localizedDescription
+        let text = ErrorWords.reason(for: error)
         return text.hasSuffix(".") ? text : text + "."
     }
 

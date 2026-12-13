@@ -16,6 +16,27 @@ enum ListHeaderRules {
         return types.filter { counts[$0.id, default: 0] > 0 || $0.id == chosen }
     }
 
+    /// The number on the All tab.
+    ///
+    /// It is the Marfa's count of the list where it has one, else the list's own total while no type is chosen. It is
+    /// never the rows read.
+    static func allCount(counted: Int?, chosen: String?, total: Int?) -> Int? {
+        counted ?? (chosen == nil ? total : nil)
+    }
+
+    /// The number on the tab of `type`.
+    ///
+    /// It is the Marfa's count where it has them, else the list's own total on the type chosen. It is never the rows
+    /// read.
+    static func typeCount(of type: String, counts: [String: Int]?, chosen: String?, total: Int?) -> Int? {
+        counts.map { $0[type] ?? 0 } ?? (chosen == type ? total : nil)
+    }
+
+    /// The words under a collection's name for how many it holds, or `nil` while that is not known.
+    static func collectionCount(total: Int?) -> String? {
+        total.map(Words.itemCount)
+    }
+
     /// Whether the header is a compact title and a count instead of tabs: a list folded beside an open item is too
     /// narrow for them.
     ///

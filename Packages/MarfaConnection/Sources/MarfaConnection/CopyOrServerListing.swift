@@ -53,6 +53,7 @@ final class CopyOrServerListing: ItemListing {
     }
 
     var count: Int { current.count }
+    var total: Int? { current.total }
     var completeness: Completeness { current.completeness }
     var isLoading: Bool { current.isLoading }
     var error: (any Error)? { !readsTheMarfa && Self.refusesFilter(current.error) ? nil : current.error }

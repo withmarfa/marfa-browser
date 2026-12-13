@@ -254,17 +254,6 @@
         }
       }
     },
-    "copy.closed": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This Mac is signing out of this Marfa or closing it, so it did not make this change. Try again once the Marfa is open."
-          }
-        }
-      }
-    },
     "data.binNeedsMarfa": {
       "extractionState": "manual",
       "localizations": {
@@ -861,17 +850,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Items of this type can’t be made in Marfa Browser."
-          }
-        }
-      }
-    },
-    "network.unreachable": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This Mac could not reach the Marfa. Check the address and your connection, then try again."
           }
         }
       }

@@ -41,7 +41,7 @@ extension Words {
     /// Why a make failed, in words to show.
     static func makingProblem(_ error: any Error) -> String {
         if let problem = error as? NewItemProblem { return newItemProblem(problem) }
-        return error.localizedDescription
+        return ErrorWords.reason(for: error)
     }
 
     // MARK: The New menu

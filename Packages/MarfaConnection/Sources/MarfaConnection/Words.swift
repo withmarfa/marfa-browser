@@ -33,9 +33,6 @@ enum Words: String, CaseIterable, Sendable {
     case choiceSignOut = "choice.signOut"
     case choiceStay = "choice.stay"
 
-    // MARK: copy
-    case copyClosed = "copy.closed"
-
     // MARK: data
     case dataBinNeedsMarfa = "data.binNeedsMarfa"
     case dataFilterGroups = "data.filterGroups"
@@ -61,9 +58,6 @@ enum Words: String, CaseIterable, Sendable {
     case heldTitleNotSent = "held.titleNotSent"
     case heldTitleReached = "held.titleReached"
     case heldWaitingOn = "held.waitingOn"
-
-    // MARK: network
-    case networkUnreachable = "network.unreachable"
 
     // MARK: organise
     case organiseAddressInvalid = "organise.addressInvalid"

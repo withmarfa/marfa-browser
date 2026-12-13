@@ -208,7 +208,8 @@ struct ListHeader: View {
 
     private var showsFilters: Bool { Self.showsFilters(model: model, filtersShown: filtersShown) }
 
-    private var count: Text { Text(listing.count, format: .number) }
+    /// The items the place holds, or `nil` while the list has not read to its end, which shows no number.
+    private var count: Text? { listing.total.map { Text($0, format: .number) } }
 
     /// The Bin's rule, under its title, once the Marfa has said how long it keeps an item and that items expire.
     private var binRule: Text? {
@@ -281,7 +282,7 @@ struct ListHeader: View {
         case .collection(let id):
             CollectionHeading(
                 Text(verbatim: model.page.placeItem?.row(at: 0).map(RowText.name) ?? ""),
-                count: Text(verbatim: Words.itemCount(listing.count)),
+                count: ListHeaderRules.collectionCount(total: listing.total).map { Text(verbatim: $0) },
                 description: model.page.placeItem?.row(at: 0)?.preview.map { Text(verbatim: $0) },
                 isFavourite: model.marfa.isFavourite(id), filterIsOn: showsFilters,
                 onOpenParent: { model.go(to: .type(BarPlace.collectionType)) },
@@ -313,7 +314,7 @@ struct ListHeader: View {
 /// A collection and a type also carry their icon and a chevron that goes up; a list with no parent has only its name.
 private struct FoldedHeading: View {
     let title: Text
-    let count: Text
+    let count: Text?
     let type: String
     let names: TypeNames
     let filterIsOn: Bool
@@ -323,7 +324,9 @@ private struct FoldedHeading: View {
 
     @ViewBuilder private var name: some View {
         title.textStyle(.headline).lineLimit(1).truncationMode(.tail)
-        count.textStyle(.body).monospacedDigit().foregroundStyle(DesignColor.textSecondary).fixedSize()
+        if let count {
+            count.textStyle(.body).monospacedDigit().foregroundStyle(DesignColor.textSecondary).fixedSize()
+        }
     }
 
     var body: some View {
@@ -368,13 +371,15 @@ private struct TypeRow: View {
             types, itemCount: listing.count, isNarrowed: model.page.narrowing.isNarrowed, counts: counts,
             chosen: chosen)
         // While the Marfa cannot count, the tab shown still has the count of the list the copy holds.
-        let allCount = model.page.tabCounts.total ?? (chosen == nil ? listing.count : nil)
+        let allCount = ListHeaderRules.allCount(
+            counted: model.page.tabCounts.total, chosen: chosen, total: listing.total)
         let tabs =
             [TypeTab(id: Self.all, name: DesignWords.allTab.string, count: allCount)]
             + tabTypes.map { type in
                 TypeTab(
                     id: type.id, name: type.plural,
-                    count: counts.map { $0[type.id] ?? 0 } ?? (chosen == type.id ? listing.count : nil))
+                    count: ListHeaderRules.typeCount(
+                        of: type.id, counts: counts, chosen: chosen, total: listing.total))
             }
         TypeTabs(tabs, selection: selection, filterIsOn: filterIsOn, onFilter: onFilter)
             .task(id: CountKey(query: model.page.typeCountQuery, items: model.marfa.overview.count)) {
@@ -438,7 +443,7 @@ private struct ViewRow: View {
     var body: some View {
         let views = model.marfa.catalog.savedViews
         let tabs = views.map {
-            TypeTab(id: $0.id, name: $0.title, count: selection.wrappedValue == $0.id ? listing?.count : nil)
+            TypeTab(id: $0.id, name: $0.title, count: selection.wrappedValue == $0.id ? listing?.total : nil)
         }
         TypeTabs(tabs, selection: selection, moreName: .moreViews)
     }

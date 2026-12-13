@@ -55,6 +55,7 @@ extension Words {
         switch stage {
         case .reading: deleteProgressReading.string
         case .deleting: deleteProgressDeleting.string
+        case .waiting: deleteProgressWaiting.string
         }
     }
 
@@ -307,7 +308,7 @@ extension Words {
     }
 
     static func reason(_ error: any Error) -> String {
-        (error as? any LocalizedError)?.errorDescription ?? String(describing: error)
+        ErrorWords.reason(for: error)
     }
 
     static func stateName(_ state: ItemState) -> String {

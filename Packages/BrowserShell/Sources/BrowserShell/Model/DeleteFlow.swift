@@ -43,6 +43,8 @@ final class DeleteFlow {
         enum Stage: Equatable, Sendable {
             case reading
             case deleting
+            /// The delete waits for the copy to be whole, which can take a while and which Cancel ends.
+            case waiting
         }
 
         var stage: Stage
@@ -306,6 +308,16 @@ final class DeleteFlow {
         deleteProgress = DeleteProgress(stage: stage, done: done, total: total)
     }
 
+    /// Shows what a delete tells of itself, with the sheet and its Cancel while it waits for the copy.
+    private func showDeleteStep(_ step: DeleteStep, of total: Int) {
+        let done = deleteProgress?.done ?? 0
+        switch step {
+        case .dealtWith(let count): showProgress(.deleting, done: count, of: total)
+        case .waitingForCopy: deleteProgress = DeleteProgress(stage: .waiting, done: done, total: total)
+        case .copyReady: deleteProgress = DeleteProgress(stage: .deleting, done: done, total: total)
+        }
+    }
+
     /// Whether a failure means the Marfa could not be reached, rather than that it refused.
     static func isUnreachable(_ error: any Error) -> Bool {
         guard let error = error as? MarfaError else { return false }
@@ -326,7 +338,7 @@ final class DeleteFlow {
         let result =
             preview.named.isEmpty
             ? BatchResult()
-            : await backend.delete(preview) { showProgress(.deleting, done: $0, of: preview.named.count) }
+            : await backend.delete(preview) { showDeleteStep($0, of: preview.named.count) }
         let outcome = BatchResult(failures: preview.refused + result.failures)
         report(outcome, .moveToBin, preview.named + preview.refused.map(\.id))
         return outcome

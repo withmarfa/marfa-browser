@@ -112,7 +112,10 @@ struct DeleteProgressSheet: View {
     var body: some View {
         let progress = deletes.deleteProgress ?? .init(stage: .reading, done: 0, total: 1)
         VStack(alignment: .trailing, spacing: Spacing.step16) {
-            ProgressView(value: Double(progress.done), total: Double(max(progress.total, 1))) {
+            // A wait for the copy has no count to fill: the bar runs without one.
+            ProgressView(
+                value: progress.stage == .waiting ? nil : Double(progress.done), total: Double(max(progress.total, 1))
+            ) {
                 Text(Words.deleteProgressTitle(progress.stage))
             } currentValueLabel: {
                 Text(Words.deleteProgressCount(progress.done, of: progress.total))

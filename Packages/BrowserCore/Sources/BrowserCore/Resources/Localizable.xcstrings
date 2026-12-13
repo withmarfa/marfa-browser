@@ -12,6 +12,50 @@
         }
       }
     },
+    "error.copyClosed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This Mac is signing out of this Marfa or closing it, so it did not make this change. Try again once the Marfa is open."
+          }
+        }
+      }
+    },
+    "error.copyUpdating" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marfa is updating on this Mac. Try again in a moment."
+          }
+        }
+      }
+    },
+    "error.networkUnreachable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This Mac could not reach the Marfa. Check the address and your connection, then try again."
+          }
+        }
+      }
+    },
+    "error.stopped" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You stopped this before it finished."
+          }
+        }
+      }
+    },
     "menu.checkForUpdates" : {
       "extractionState" : "manual",
       "localizations" : {

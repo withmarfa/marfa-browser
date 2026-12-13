@@ -829,7 +829,7 @@ struct SignOutTests {
             return
         }
         #expect(words == Words.signOutCopyClosed.string)
-        #expect(Words.signOutCopyClosed.string != Words.copyClosed.string)
+        #expect(Words.signOutCopyClosed.string != ErrorWords.copyClosed)
     }
 
     /// Send Again during a sign-out is refused by the driver, and the person is told why.
@@ -851,7 +851,7 @@ struct SignOutTests {
             told = .some(await changes.sendAgain(id))
             return .stay
         }
-        #expect(told == .some(Words.copyClosed.string))
+        #expect(told == .some(ErrorWords.copyClosed))
         #expect(try await fake.copy.queue.all().first?.verdict == .blocked(reason: .keySpent))
         fake.verdict = { _ in nil }
         #expect(await changes.sendAgain(id) == nil)

@@ -216,6 +216,36 @@ struct DeleteFlowTests {
         #expect(deletes.deleteProgress == nil)
     }
 
+    @Test func aShortDeleteThatWaitsForTheCopyShowsProgressAndCancelEndsTheWait() async throws {
+        let deletes = flow()
+        backend.waitsForCopy = true
+        deletes.requestMoveToBin(["a"])
+        try await reach { deletes.deleteProgress?.stage == .waiting }
+        #expect(deletes.isDeleting)
+
+        deletes.cancelDelete()
+        try await reach { !deletes.isDeleting }
+
+        #expect(deletes.deleteProgress == nil)
+        #expect(recorded.reports.first?.result.failures.map(\.id) == ["a"])
+    }
+
+    @Test func aConfirmedDeleteThatWaitsForTheCopyShowsProgressAndCancelEndsTheWait() async throws {
+        let deletes = flow()
+        backend.waitsForCopy = true
+        let preview = DeletePreview(named: ["a", "b"])
+        let question = DeleteFlow.Confirmation(kind: .moveToBin, ids: ["a", "b"], preview: preview)
+        let confirmed = Task { await deletes.confirm(question) }
+        try await reach { deletes.deleteProgress?.stage == .waiting }
+
+        deletes.cancelDelete()
+        await confirmed.value
+
+        #expect(deletes.deleteProgress == nil)
+        #expect(!deletes.isDeleting)
+        #expect(recorded.reports.first?.result.failures.count == 2)
+    }
+
     // MARK: The question and the progress sheet
 
     @Test func aQuestionWaitsForTheProgressSheetToGo() async throws {

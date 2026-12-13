@@ -29,6 +29,10 @@ final class ScriptedServer: ServerItems {
         return retention
     }
 
+    /// The core's own words for a refusal while the copy fills, which the person must never read.
+    static let coreWords =
+        "the working copy is not whole: wait for the hydration under way to complete, or hydrate again"
+
     private(set) var binAsked: [[String]] = []
     private(set) var purged: [Purge] = []
     private(set) var previewed: [[String]] = []
@@ -80,6 +84,35 @@ final class ScriptedServer: ServerItems {
     /// What every preview throws, where set.
     var previewFailure: MarfaError?
 
+    /// Items whose trash is refused while the copy fills, until a wait for the copy ends in its being whole.
+    var fillingFor: Set<String> = []
+    /// Whether a wait for the copy ends with it whole.
+    ///
+    /// A copy that never fills, offline or with the server gone, does not.
+    var fillEnds = true
+    /// How many times the copy fills again just as a wait for it ends.
+    var fillsAgain = 0
+    /// The limit each wait for the copy was given.
+    private(set) var waitedFor: [Duration] = []
+    /// Called as a wait for the copy begins.
+    var onWait: (() -> Void)?
+
+    /// What a wait for the copy throws, such as the copy closing meanwhile, where set.
+    var waitFailure: MarfaError?
+
+    func untilWhole(within limit: Duration) async throws -> Bool {
+        waitedFor.append(limit)
+        onWait?()
+        if let waitFailure { throw waitFailure }
+        guard fillEnds else { return false }
+        if fillsAgain > 0 {
+            fillsAgain -= 1
+        } else {
+            fillingFor = []
+        }
+        return true
+    }
+
     private(set) var inBin: Set<String> = []
     private(set) var trashed: [[String]] = []
     /// How many previews the server had answered each time the keeper sent the queue.
@@ -103,6 +136,9 @@ final class ScriptedServer: ServerItems {
 
     func trash(_ plan: DeletePlan) async throws {
         let all = plan.named + plan.takes.map(\.id)
+        if all.contains(where: fillingFor.contains) {
+            throw MarfaError.hydrationIncomplete(message: Self.coreWords)
+        }
         let held = all.filter(waiting.contains)
         if !held.isEmpty {
             let writes = held.map { JSONValue.object(["id": .string("write-\($0)"), "item": .string($0)]) }
@@ -455,9 +491,9 @@ struct LongDeleteTests {
     @Test func deletingSaysHowManyItemsAreDoneAfterEachRequest() async throws {
         let rig = try Rig()
         let preview = try await rig.backend.deletePreview(of: ids) { _ in }
-        var told: [Int] = []
+        var told: [DeleteStep] = []
         #expect(await rig.backend.delete(preview) { told.append($0) }.failures.isEmpty)
-        #expect(told == [20, 40, 45])
+        #expect(told == [.dealtWith(20), .dealtWith(40), .dealtWith(45)])
     }
 
     @Test func aCancelledDeleteStopsBetweenRequestsAndNamesWhatItDidNotReach() async throws {
@@ -586,6 +622,203 @@ struct WaitingWriteDeleteTests {
         #expect(result.failures.map(\.id) == ["a"])
         #expect(rig.server.inBin == ["b"])
         #expect(rig.keeper.sends == 1)
+    }
+}
+
+/// A delete asked for while the copy fills, which the core refuses until it is whole.
+@MainActor
+struct DeleteWhileFillingTests {
+    private func deleted(_ rig: Rig, _ ids: [String]) async throws -> BatchResult {
+        let preview = try await rig.backend.deletePreview(of: ids) { _ in }
+        return await rig.backend.delete(preview) { _ in }
+    }
+
+    @Test func aDeleteWaitsForTheFillAndThenGoes() async throws {
+        let rig = try Rig()
+        rig.server.fillingFor = ["a", "b"]
+        let result = try await deleted(rig, ["a", "b"])
+        #expect(result.failures == [])
+        #expect(rig.server.inBin == ["a", "b"])
+        #expect(rig.server.waitedFor.count == 1)
+    }
+
+    @Test func aFillThatStartsAgainDuringTheWaitIsWaitedForAgain() async throws {
+        let rig = try Rig()
+        rig.server.fillingFor = ["a"]
+        rig.server.fillsAgain = 2
+        let result = try await deleted(rig, ["a"])
+        #expect(result.failures == [])
+        #expect(rig.server.inBin == ["a"])
+        #expect(rig.server.waitedFor.count == 3)
+    }
+
+    @Test func aFillThatKeepsStartingAgainEndsInWordsNotAnEndlessWait() async throws {
+        let rig = try Rig()
+        rig.server.fillingFor = ["a"]
+        rig.server.fillsAgain = .max
+        let result = try await deleted(rig, ["a"])
+        #expect(result.failures.map(\.id) == ["a"])
+        #expect(result.failures.first?.reason == ErrorWords.copyUpdating)
+        #expect(rig.server.inBin.isEmpty)
+    }
+
+    @Test func aFillThatNeverEndsSaysMarfaIsUpdatingForEachItemItHeld() async throws {
+        let rig = try Rig()
+        rig.server.fillingFor = ["a", "b"]
+        rig.server.fillEnds = false
+        let result = try await deleted(rig, ["a", "b"])
+        #expect(Set(result.failures.map(\.id)) == ["a", "b"])
+        for failure in result.failures {
+            #expect(failure.reason == ErrorWords.copyUpdating)
+            #expect(!failure.reason.contains("hydrat"))
+        }
+    }
+
+    @Test func theItemsOfOneGroupGoWhileTheOnesOfTheGroupTheFillHoldsFail() async throws {
+        let rig = try Rig()
+        let ids = (0..<25).map { "n\($0)" }
+        rig.server.fillingFor = Set(ids[20...])
+        rig.server.fillEnds = false
+        let result = try await deleted(rig, ids)
+        #expect(Set(result.failures.map(\.id)) == Set(ids[20...]))
+        #expect(rig.server.inBin == Set(ids[..<20]))
+        #expect(result.failures.allSatisfy { $0.reason == ErrorWords.copyUpdating })
+    }
+
+    @Test func theWaitHasOneBoundForTheWholeDeleteNotOneForEachGroup() async throws {
+        let rig = try Rig()
+        let ids = (0..<45).map { "n\($0)" }
+        rig.server.fillingFor = Set(ids)
+        rig.server.fillEnds = false
+        rig.backend.fillPatience = .seconds(30)
+        let result = try await deleted(rig, ids)
+        #expect(result.failures.count == 45)
+        let limits = rig.server.waitedFor
+        #expect(limits.count == 3)
+        #expect(limits.allSatisfy { $0 <= .seconds(30) })
+        #expect(limits[2] <= limits[0])
+    }
+
+    @Test func aWaitForTheCopyIsToldAsItBeginsAndAsItEnds() async throws {
+        let rig = try Rig()
+        rig.server.fillingFor = ["a"]
+        let preview = try await rig.backend.deletePreview(of: ["a"]) { _ in }
+        var told: [DeleteStep] = []
+        let result = await rig.backend.delete(preview) { told.append($0) }
+        #expect(result.failures == [])
+        #expect(told == [.waitingForCopy, .copyReady, .dealtWith(1)])
+    }
+
+    @Test func aCopyClosedDuringTheWaitEndsItAtOnceWithTheClosedWords() async throws {
+        let rig = try Rig()
+        rig.server.fillingFor = ["a", "b"]
+        rig.server.waitFailure = .closed(message: "the working copy is closed")
+        let result = try await deleted(rig, ["a", "b"])
+        #expect(Set(result.failures.map(\.id)) == ["a", "b"])
+        #expect(result.failures.allSatisfy { $0.reason == ErrorWords.copyClosed })
+        #expect(rig.server.waitedFor.count == 1)
+        #expect(rig.server.inBin.isEmpty)
+    }
+
+    @Test func aCancelEndsTheWaitWithTheStoppedWords() async throws {
+        let rig = try Rig()
+        rig.server.fillingFor = ["a"]
+        rig.server.fillEnds = false
+        let preview = try await rig.backend.deletePreview(of: ["a"]) { _ in }
+        let task = Task { @MainActor in
+            rig.server.onWait = { withUnsafeCurrentTask { $0?.cancel() } }
+            return await rig.backend.delete(preview) { _ in }
+        }
+        let result = await task.value
+        #expect(rig.server.waitedFor.count == 1)
+        #expect(result.failures.map(\.id) == ["a"])
+        #expect(result.failures.first?.reason == Words.deleteStopped.string)
+    }
+
+    @Test func aLookThatIsCancelledWhileQueuedEndsTheWaitWithTheStoppedWordsNotTheCores() async throws {
+        let rig = try Rig()
+        rig.server.fillingFor = ["a", "b"]
+        rig.server.waitFailure = .canceled(message: "the call was canceled")
+        let preview = try await rig.backend.deletePreview(of: ["a", "b"]) { _ in }
+        let task = Task { @MainActor in
+            rig.server.onWait = { withUnsafeCurrentTask { $0?.cancel() } }
+            return await rig.backend.delete(preview) { _ in }
+        }
+        let result = await task.value
+        #expect(Set(result.failures.map(\.id)) == ["a", "b"])
+        #expect(result.failures.allSatisfy { $0.reason == Words.deleteStopped.string })
+        #expect(rig.server.inBin.isEmpty)
+    }
+}
+
+/// A wait for the copy to be whole.
+struct WaitForWholeTests {
+    @Test func itEndsAsSoonAsTheCopyIsWhole() async {
+        let looks = Mutex(0)
+        let whole = try? await CopyServerItems.waiting(within: .seconds(30), looking: .milliseconds(5)) {
+            looks.withLock {
+                $0 += 1
+                return $0 == 3 ? .whole : .filling
+            }
+        }
+        #expect(whole == true)
+        #expect(looks.withLock { $0 } == 3)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aCopyThatNeverFillsEndsTheWaitAtItsLimit() async {
+        let start = ContinuousClock.now
+        let whole = try? await CopyServerItems.waiting(within: .milliseconds(100), looking: .milliseconds(10)) {
+            .filling
+        }
+        #expect(whole == false)
+        #expect(ContinuousClock.now - start < .seconds(5))
+    }
+
+    @Test func aWaitWithNoTimeLeftStillLooksOnce() async {
+        let looks = Mutex(0)
+        let whole = try? await CopyServerItems.waiting(within: .zero, looking: .milliseconds(5)) {
+            looks.withLock { $0 += 1 }
+            return .whole
+        }
+        #expect(whole == true)
+        #expect(looks.withLock { $0 } == 1)
+    }
+
+    @Test func aCancelEndsTheWait() async throws {
+        let task = Task {
+            try await CopyServerItems.waiting(within: .seconds(60), looking: .milliseconds(5)) { .filling }
+        }
+        task.cancel()
+        #expect(try await task.value == false)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aCopyThatIsNotFillingEndsTheWaitAtOnce() async throws {
+        let looks = Mutex(0)
+        let whole = try await CopyServerItems.waiting(within: .seconds(60), looking: .milliseconds(5)) {
+            looks.withLock { $0 += 1 }
+            return .idle
+        }
+        #expect(!whole)
+        #expect(looks.withLock { $0 } == 1)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aCopyThatCannotSayHowItIsEndsTheWaitWithTheError() async {
+        await #expect(throws: MarfaError.self) {
+            try await CopyServerItems.waiting(within: .seconds(60), looking: .milliseconds(5)) {
+                throw MarfaError.closed(message: "the working copy is closed")
+            }
+        }
+    }
+
+    @Test func aFillUnderWayOrYetToBeginIsWaitedForAndAnEndedCopyIsNot() {
+        #expect(CopyServerItems.fill(of: .complete) == .whole)
+        #expect(CopyServerItems.fill(of: .inProgress) == .filling)
+        #expect(CopyServerItems.fill(of: .stale) == .filling)
+        #expect(CopyServerItems.fill(of: .never) == .filling, "Just after sign-in the copy has not begun to fill.")
+        #expect(CopyServerItems.fill(of: .expired) == .idle, "An ended copy is not refilled by itself.")
     }
 }
 
@@ -822,7 +1055,7 @@ struct ShellWriteSendingTests {
         await driver.close()
         let result = await backend.apply(.archive, to: ["a", "b"])
         #expect(result.failures.map(\.id) == ["a", "b"])
-        #expect(result.failures.allSatisfy { $0.reason == Words.copyClosed.string })
+        #expect(result.failures.allSatisfy { $0.reason == ErrorWords.copyClosed })
         #expect(fake.writes.isEmpty)
     }
 
