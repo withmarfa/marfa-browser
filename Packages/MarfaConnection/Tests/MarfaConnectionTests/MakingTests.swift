@@ -290,7 +290,7 @@ struct FileCopiesTests {
         ]
         let files = ["azulejos.jpg", "ferry-times.pdf", "folder", "locked.heic"].map { URL(filePath: "/tmp/\($0)") }
         let copies = try await rig.backend.copies(of: files)
-        #expect(copies == [.held(count: 1), .notHeld, .unreadable, .unreadable])
+        #expect(copies == [.held(count: 1), .notHeld, .notAFile, .unreadable])
         #expect(rig.server.filesAsked == [files])
     }
 

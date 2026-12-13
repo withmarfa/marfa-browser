@@ -69,13 +69,13 @@
         }
       }
     },
-    "addFiles.fileIsFolder" : {
+    "addFiles.fileNotAFile" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Folders can’t be added."
+            "value" : "Only files can be added."
           }
         }
       }
