@@ -27,8 +27,9 @@ public final class SignOutRunner {
     public var isRunning: Bool { running != nil }
 
     /// Signs `connection` out, asking through the prompt, and tells the person through it when they stay signed in for
-    /// a reason they did not choose (titled Not Signed Out), or when they sign out but a discarded new item stays on
-    /// their Marfa (titled Signed Out).
+    /// a reason they did not choose (titled Not Signed Out), or when they sign out and something stays behind: changes
+    /// on this Mac, a discarded new item on their Marfa, or a sign-in the Marfa did not confirm ending (titled Signed
+    /// Out).
     ///
     /// - Returns: How the sign-out ended, or `nil` when one was already running and this did nothing.
     public func signOut(_ connection: Connection, flushing text: UnsavedText) async -> SignOutResult? {
