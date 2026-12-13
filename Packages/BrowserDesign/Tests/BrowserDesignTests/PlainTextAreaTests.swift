@@ -91,6 +91,20 @@ import Testing
         #expect(rig.view.string.isEmpty)
     }
 
+    @Test func undoAndRedoReachTheBinding() throws {
+        let rig = try rig()
+        rig.view.insertText("typed", replacementRange: NSRange(location: 0, length: 0))
+        #expect(rig.held.text == "typed")
+
+        rig.view.undoManager?.undo()
+        #expect(rig.view.string.isEmpty)
+        #expect(rig.held.text.isEmpty)
+
+        rig.view.undoManager?.redo()
+        #expect(rig.view.string == "typed")
+        #expect(rig.held.text == "typed")
+    }
+
     @Test func theFieldSaysWhenItGivesUpTheKeyboard() throws {
         var left = 0
         let rig = try rig { left += 1 }

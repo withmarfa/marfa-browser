@@ -253,20 +253,43 @@ final class ConnectorModel: OwnerDraftHolding {
         return true
     }
 
+    /// The longest text a setting holds, in characters: the contract's `plugins/settings-kind`.
+    static let settingTextLimit = 65536
+
     /// Sends the secret `name` that the owner chose in the file at `url`, read as UTF-8 and not kept.
     ///
-    /// A file that is not text, or cannot be read, sends nothing, and ``settingProblems`` says so.
+    /// A file that is not a regular file, is not text, is longer than a setting holds, or cannot be read sends nothing,
+    /// and ``settingProblems`` says so. Nothing is read before the owner is known to be allowed to send it.
     @discardableResult
     func sendSecret(_ name: String, fileAt url: URL) async -> Bool {
+        guard canManage else {
+            problem = .notPermitted(InstancePermission.connectorsManage.rawValue)
+            return false
+        }
         settingProblems[name] = nil
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        guard let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]),
+            values.isRegularFile == true, let size = values.fileSize
+        else {
+            settingProblems[name] = Words.secretFileUnreadable.string
+            return false
+        }
+        // A value of the most characters takes at most four bytes for each.
+        guard size <= Self.settingTextLimit * 4 else {
+            settingProblems[name] = Words.secretFileTooLarge.string
+            return false
+        }
         guard let data = try? Data(contentsOf: url) else {
             settingProblems[name] = Words.secretFileUnreadable.string
             return false
         }
-        guard let text = String(data: data, encoding: .utf8) else {
+        guard let text = String(data: data, encoding: .utf8), !data.contains(0) else {
             settingProblems[name] = Words.secretFileNotText.string
+            return false
+        }
+        guard text.unicodeScalars.count <= Self.settingTextLimit else {
+            settingProblems[name] = Words.secretFileTooLarge.string
             return false
         }
         return await sendSecret(name, text: text)

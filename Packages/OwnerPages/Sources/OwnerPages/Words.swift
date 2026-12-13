@@ -463,6 +463,7 @@ enum Words: String, CaseIterable, Sendable {
     case secretNothingEntered = "plugin.secretNothingEntered"
     case secretPasteAgain = "plugin.secretPasteAgain"
     case secretFileNotText = "plugin.secretFileNotText"
+    case secretFileTooLarge = "plugin.secretFileTooLarge"
     case secretFileUnreadable = "plugin.secretFileUnreadable"
     case signInSignedIn = "signIn.signedIn"
     case signInWaiting = "signIn.waiting"

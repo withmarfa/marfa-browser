@@ -228,6 +228,74 @@ struct MultilineSettingTests {
         #expect(scripted.writes.isEmpty)
         #expect(connector.draft.isEmpty)
     }
+
+    @Test func aChosenFileThatCannotBeAKeySendsNothing() async throws {
+        let scripted = try await ScriptedMarfa.start { request in
+            switch (request.method, request.path) {
+            case ("GET", "/plugins/github/connector"): .ok(control)
+            case ("GET", "/plugins/github/connector/settings"): .ok(settingsJSON(keySet: false))
+            default: .refusal(404, "not_found")
+            }
+        }
+        defer { scripted.stop() }
+        let connector = try model(scripted)
+        await connector.reload()
+
+        let tooManyBytes = try keyFile(Data(repeating: UInt8(ascii: "a"), count: 4 * 65536 + 1))
+        let tooManyCharacters = try keyFile(Data(String(repeating: "a", count: 65537).utf8))
+        let withNul = try keyFile(Data("-----BEGIN KEY-----\0abc\n-----END KEY-----".utf8))
+        let empty = try keyFile(Data())
+        let folder = FileManager.default.temporaryDirectory
+        defer {
+            for file in [tooManyBytes, tooManyCharacters, withNul, empty] {
+                try? FileManager.default.removeItem(at: file)
+            }
+        }
+
+        for (file, problem) in [
+            (tooManyBytes, Words.secretFileTooLarge), (tooManyCharacters, Words.secretFileTooLarge),
+            (withNul, Words.secretFileNotText), (empty, Words.secretNothingEntered),
+            (folder, Words.secretFileUnreadable),
+        ] {
+            #expect(!(await connector.sendSecret("key", fileAt: file)))
+            #expect(connector.settingProblems["key"] == problem.string)
+        }
+        #expect(scripted.writes.isEmpty)
+        #expect(connector.draft.isEmpty)
+    }
+
+    @Test func aFileOfTheLongestValueIsSent() async throws {
+        let scripted = try await ScriptedMarfa.start { request in
+            switch (request.method, request.path) {
+            case ("GET", "/plugins/github/connector"): .ok(control)
+            case ("GET", "/plugins/github/connector/settings"): .ok(settingsJSON(keySet: false))
+            case ("PATCH", "/plugins/github/connector/settings"): .ok(settingsJSON(keySet: true))
+            default: .refusal(404, "not_found")
+            }
+        }
+        defer { scripted.stop() }
+        let connector = try model(scripted)
+        await connector.reload()
+        let file = try keyFile(Data(String(repeating: "é", count: 65536).utf8))
+        defer { try? FileManager.default.removeItem(at: file) }
+
+        #expect(await connector.sendSecret("key", fileAt: file))
+    }
+
+    @Test func aFileIsNotReadWithoutThePermissionToChangeSettings() async throws {
+        let scripted = try await ScriptedMarfa.start { _ in .refusal(404, "not_found") }
+        defer { scripted.stop() }
+        let connector = ConnectorModel(
+            context: OwnerContext(
+                server: try scripted.server(), grants: FixedGrants([.instanceRead]), instanceID: instance),
+            plugin: "github")
+        let missing = FileManager.default.temporaryDirectory.appending(path: "absent-\(UUID().uuidString).pem")
+
+        #expect(!(await connector.sendSecret("key", fileAt: missing)))
+
+        #expect(connector.problem == .notPermitted(InstancePermission.connectorsManage.rawValue))
+        #expect(connector.settingProblems["key"] == nil)
+    }
 }
 
 private func keyFile(_ data: Data) throws -> URL {

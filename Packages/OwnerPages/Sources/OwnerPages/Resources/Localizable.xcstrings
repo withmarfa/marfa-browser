@@ -2421,6 +2421,7 @@
     "plugin.secretNothingEntered" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Nothing was entered." } } } },
     "plugin.secretPasteAgain" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Not saved. Paste it or choose the file again: a secret isn’t kept once it’s sent." } } } },
     "plugin.secretFileNotText" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Nothing was sent. That file isn’t text." } } } },
+    "plugin.secretFileTooLarge" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Nothing was sent. That file is too large." } } } },
     "plugin.secretFileUnreadable" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Nothing was sent. That file couldn’t be read." } } } },
     "signIn.signedIn" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Signed in" } } } },
     "signIn.waiting" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Waiting for you to sign in" } } } },

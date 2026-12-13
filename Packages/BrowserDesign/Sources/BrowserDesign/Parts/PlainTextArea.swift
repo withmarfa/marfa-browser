@@ -51,6 +51,7 @@ public struct PlainTextArea: NSViewRepresentable {
         host.holdText()
         let view = host.textView
         view.delegate = context.coordinator
+        context.coordinator.textView = view
         view.isRichText = false
         view.importsGraphics = false
         view.allowsUndo = true
@@ -114,8 +115,22 @@ public struct PlainTextArea: NSViewRepresentable {
         /// The field's own, so clearing it as the text is replaced leaves the window's other fields their undo.
         let undoManager = UndoManager()
 
+        weak var textView: NSTextView?
+
         init(parent: PlainTextArea) {
             self.parent = parent
+            super.init()
+            // An undo or redo changes the text without `NSText.didChangeNotification`, so the binding is told here.
+            // The observers go with the undo manager, which only this coordinator holds.
+            for name in [NSNotification.Name.NSUndoManagerDidUndoChange, .NSUndoManagerDidRedoChange] {
+                NotificationCenter.default.addObserver(
+                    self, selector: #selector(undoOrRedoChangedText), name: name, object: undoManager)
+            }
+        }
+
+        @objc private func undoOrRedoChangedText(_ notification: Notification) {
+            guard let textView else { return }
+            sendText(of: textView)
         }
 
         public func undoManager(for view: NSTextView) -> UndoManager? { undoManager }
@@ -123,7 +138,12 @@ public struct PlainTextArea: NSViewRepresentable {
         public func textDidEndEditing(_ notification: Notification) { parent.onEndEditing?() }
 
         public func textDidChange(_ notification: Notification) {
-            guard let view = notification.object as? NSTextView, !view.hasMarkedText() else { return }
+            guard let view = notification.object as? NSTextView else { return }
+            sendText(of: view)
+        }
+
+        private func sendText(of view: NSTextView) {
+            guard !view.hasMarkedText() else { return }
             let text = view.string
             if !parent.text.utf8.elementsEqual(text.utf8) { parent.text = text }
         }
