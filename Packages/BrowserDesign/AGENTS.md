@@ -39,7 +39,7 @@ The root `AGENTS.md` governs; read this file before you change a screen or add a
   the bar shows its current place, where the system list would fill it with the accent. It is still the system's
   sidebar list: a click or the Up and Down Arrows go to a section, a focus ring in the accent shows the list has the
   keyboard, and VoiceOver hears the current row as selected and is told the row an arrow reaches. The Settings window
-  keeps the system's selection.
+  keeps the system's selection. `keyboardRing(_:radius:)` draws that ring, on any list that takes the keyboard.
 - **An item page's heading scrolls away with the text,** and `ItemBar` then shows the item's title: a page says so with
   `scrolledItemTitle(_:)` or `itemHeading(scrollsAwayAs:)`, and the bar's owner reads it with
   `readsScrolledItemTitle(into:)`.
@@ -114,7 +114,7 @@ Render tests draw screens without a window, in light and dark. Set the folder va
 | `BROWSER_SHELL_RENDER_DIR` | `ShellRenderTests`, `SheetRenderTests`, `StatusRenderTests`, `NewItemRenderTests` (`BrowserShell`) | The window's pages and sheets, with made-up items |
 | `BROWSER_SHELL_ITEM_RENDER_DIR` | `ItemRenderTests`, `ItemWindowRenderTests` (`BrowserShell`) | An item's page and its window |
 | `SETUP_RENDER_DIR`, `THIS_MAC_RENDER_DIR` | `SetupRenderTests`, `ThisMacRenderTests` (`Setup`) | Every setup step, every state of This Mac |
-| `OWNER_PAGES_RENDER_DIR` | `OwnerPagesRenderTests`, `PluginPagesRenderTests`, `SidebarRenderTests` (`OwnerPages`) | The Overview, Storage, Jobs, Activity, Settings and Folders pages, You, Sign-ins, Apps and Keys with the New Key and Disconnect sheets, Types (with a parent under the pointer, its subtypes shown and hidden) with a type's page, the New Type sheet and Tags, the list of Your Marfa's sections with and without focus, and the less-access and offline states of Overview and Storage; Plugins, Browse Plugins (with a search), a plugin's page and Hosts; Webhooks and Backups, each empty, the New Webhook and secret sheets, and a restore's alert and its report; all with a made-up Marfa |
+| `OWNER_PAGES_RENDER_DIR` | `OwnerPagesRenderTests`, `PluginPagesRenderTests`, `SidebarRenderTests` (`OwnerPages`) | The Overview, Storage, Jobs, Activity, Settings and Folders pages, You, Sign-ins, Apps and Keys with the New Key and Disconnect sheets, Types (with a parent under the pointer, its subtypes shown and hidden, and the keyboard on a type) with a type's page, the New Type sheet and Tags, the list of Your Marfa's sections with and without focus, and the less-access and offline states of Overview and Storage; Plugins, Browse Plugins (with a search), a plugin's page and Hosts; Webhooks and Backups, each empty, the New Webhook and secret sheets, and a restore's alert and its report; all with a made-up Marfa |
 | `BROWSER_LIVE_RENDER_DIR` | `LiveScreens` | The same screens with a test Marfa's items (see Live tests in the root file) |
 
 The window's own buttons and the Native bar are the system's and not drawn; `WindowButtonsTests` and

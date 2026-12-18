@@ -26,6 +26,12 @@ adds how lists and the panel's properties behave, so a change to them keeps thes
 - **`ListKeys` answers the keys.** It takes a `ListGrid`: one column for a list, `PartSize.galleryColumns` for the
   gallery. Page Up and Page Down take their size from `ListViewport`. `ListKeys.act` is the one path for a key, from
   the list or from Quick Look, and has the list bring the row moved to into view (`PageModel.reveal`).
+- **The gallery's lines are `ListLines`.** Each day starts a line of its own. A line finds a day that starts part
+  way along it from the rows it has read, and `PageModel` keeps where, with the item found there, until the query
+  changes. Every move, scroll and kept spot in the gallery counts lines through `PageModel.lines(_:)`, never by
+  dividing an index by the columns.
+- **Add Tag in the menus opens the Add Tag sheet,** for the open item as for a selection. The panel's own picker
+  opens only from its Tags row, which can be scrolled out of view or closed.
 - **Escape keeps the keys' place.** It clears the selection and nothing else (`clear(keepingPlace:)`), so the next
   arrow moves on from the row the selection was at, not from an end of the list.
 
@@ -65,7 +71,7 @@ adds how lists and the panel's properties behave, so a change to them keeps thes
 ## Sheets and prompts
 
 - **`ShellSheets` presents every sheet and prompt a window shows over its page.** Each window's `ShellModel` has its own
-  (`sheets`), never the `MarfaModel`: the info panel and its tag picker, the name, Add Tag and Change Type sheets, a new
+  (`sheets`), never the `MarfaModel`: the info panel, the name, Add Tag and Change Type sheets, a new
   item's page and its leave question, and the Add Files dialog. It reads the window only through
   `ShellSheets.Window` (the targets, the open item, the palette, the notices, a place to go to and what became of an
   action), and holds the window's page only to read what a sheet opens on.
