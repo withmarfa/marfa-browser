@@ -107,6 +107,8 @@ private struct WindowButtonsPlacement: NSViewRepresentable {
         }
 
         private static let kinds: [NSWindow.ButtonType] = [.closeButton, .miniaturizeButton, .zoomButton]
+        /// From the zoom button to Back.
+        private static let trail: CGFloat = 14
 
         func place() {
             movesInARow = 0
@@ -171,7 +173,7 @@ private struct WindowButtonsPlacement: NSViewRepresentable {
                 trailing = max(trailing, button.convert(button.bounds, to: nil).maxX)
             }
             watch([container] + buttons)
-            onRoom(trailing > 0 ? trailing + Spacing.windowButtonsTrail : PartSize.windowButtons)
+            onRoom(trailing > 0 ? trailing + Self.trail : PartSize.windowButtons)
             return moved
         }
 

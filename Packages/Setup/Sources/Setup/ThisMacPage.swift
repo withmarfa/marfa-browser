@@ -87,7 +87,7 @@ struct ThisMacContent: View {
 
     var body: some View {
         let rows = ThisMacRows(programs: programs, context: context)
-        PageContainer(.yourMarfa, spacing: Spacing.pageSection) {
+        PageContainer(.yourMarfa, spacing: Spacing.section) {
             PageTitle(Text(verbatim: Words.pageTitle.string), detail: Text(verbatim: Words.pageLead(context.appName)))
             if let marfa = rows.marfa {
                 SurfaceSection(

@@ -92,8 +92,8 @@ struct HostsPage: View {
             count: connectors.load == .loaded ? Text(verbatim: connectors.hosts.count.formatted()) : nil,
             lead: Text(Words.hostsLead.string)
         ) {
-            CommandButton(action: openAddHost) {
-                Label(Words.actionAddHost.string, systemImage: Symbol.plus.systemName)
+            CommandButton(symbol: .plus, action: openAddHost) {
+                Text(Words.actionAddHost.string)
             }
             .disabled(!connectors.canManage)
             .ownerWriteControl(needs: .connectorsManage)

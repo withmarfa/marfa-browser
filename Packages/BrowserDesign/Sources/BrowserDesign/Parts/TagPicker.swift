@@ -33,8 +33,17 @@ public struct TagPickerRow: Identifiable, Sendable, Hashable {
 
 /// The tag picker: a search field over the tags, each a row that adds the tag or takes it off at once.
 ///
-/// It holds no tags of its own. It is drawn in a popover, and stays open while the person chooses.
+/// It holds no tags of its own, and stays open while the person chooses.
 public struct TagPicker: View {
+    /// Where the picker is drawn.
+    public enum Placement: Sendable {
+        /// In a popover: 260 wide, 8 in from the popover's edge.
+        case popover
+        /// In a sheet: as wide as the sheet's content, with the search field and the rows' fills on its edges.
+        case sheet
+    }
+
+    private let placement: Placement
     private let placeholder: Text
     private let query: Binding<String>
     private let rows: [TagPickerRow]
@@ -60,12 +69,14 @@ public struct TagPicker: View {
     ///   - onChoose: Adds a tag, takes it off, makes it, or lists every tag.
     ///   - onMove: Moves the highlight by one up or down.
     ///   - onReturn: Chooses the highlighted row.
+    ///   - placement: Where the picker is drawn.
     public init(
         placeholder: Text, query: Binding<String>, rows: [TagPickerRow], highlighted: String?,
         newWords: @escaping @MainActor (String) -> Text, showAllWords: Text, problem: Text? = nil,
         onChoose: @escaping @MainActor (TagPickerRow) -> Void, onMove: @escaping @MainActor (Int) -> Void,
-        onReturn: @escaping @MainActor () -> Void
+        onReturn: @escaping @MainActor () -> Void, placement: Placement = .popover
     ) {
+        self.placement = placement
         self.placeholder = placeholder
         self.query = query
         self.rows = rows
@@ -79,6 +90,18 @@ public struct TagPicker: View {
     }
 
     public var body: some View {
+        placed(picker)
+            .onAppear { isFocused = true }
+    }
+
+    @ViewBuilder private func placed(_ picker: some View) -> some View {
+        switch placement {
+        case .popover: picker.padding(Spacing.step8).scaledFrame(width: PartSize.tagPicker)
+        case .sheet: picker.frame(maxWidth: .infinity)
+        }
+    }
+
+    private var picker: some View {
         VStack(spacing: Spacing.step8) {
             HStack(spacing: Spacing.step6) {
                 Image(symbol: .search).foregroundStyle(DesignColor.textSecondary)
@@ -131,9 +154,6 @@ public struct TagPicker: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(Spacing.step8)
-        .scaledFrame(width: PartSize.tagPicker)
-        .onAppear { isFocused = true }
     }
 
     /// The height of the rows: their own, up to the most the picker shows before it scrolls.

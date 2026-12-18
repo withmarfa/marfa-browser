@@ -104,8 +104,6 @@ struct GalleryRun: Equatable {
     /// Whether the heading is the list's first.
     var isFirst: Bool
     var indices: Range<Int>
-    /// Whether a heading follows directly, so less room is left under the cards.
-    var endsGroup: Bool
 }
 
 extension PageModel {
@@ -121,19 +119,13 @@ extension PageModel {
         var runs: [GalleryRun] = []
         for index in start..<end {
             if let group = dayGroup(startingAt: index, in: listing) {
-                runs.append(
-                    GalleryRun(heading: group, isFirst: index == 0, indices: index..<(index + 1), endsGroup: false))
+                runs.append(GalleryRun(heading: group, isFirst: index == 0, indices: index..<(index + 1)))
             } else if var last = runs.popLast() {
                 last.indices = last.indices.lowerBound..<(index + 1)
                 runs.append(last)
             } else {
-                runs.append(GalleryRun(heading: nil, isFirst: false, indices: index..<(index + 1), endsGroup: false))
+                runs.append(GalleryRun(heading: nil, isFirst: false, indices: index..<(index + 1)))
             }
-        }
-        for position in runs.indices {
-            runs[position].endsGroup =
-                position + 1 < runs.count
-                || (end < listing.count && dayGroup(startingAt: end, in: listing) != nil)
         }
         return runs
     }

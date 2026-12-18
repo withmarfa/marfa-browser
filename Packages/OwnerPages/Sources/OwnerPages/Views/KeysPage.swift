@@ -24,13 +24,10 @@ struct KeysPage: View {
                 Text(Words.sectionKeys.string),
                 count: keys.keys.isEmpty ? nil : Text(verbatim: String(keys.keys.count))
             ) {
-                CommandButton(.standard, isSmall: true) {
+                CommandButton(symbol: .plus) {
                     creating = true
                 } label: {
-                    HStack(spacing: Spacing.step6) {
-                        SymbolIcon(.plus, size: IconSize.smallButton)
-                        Text(Words.keysNewKey.string)
-                    }
+                    Text(Words.keysNewKey.string)
                 }
                 .disabled(!keys.canMake)
                 .ownerWriteControl(needs: keys.writeNeeds)

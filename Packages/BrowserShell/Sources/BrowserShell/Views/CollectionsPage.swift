@@ -3,7 +3,8 @@ import BrowserCore
 import BrowserDesign
 import SwiftUI
 
-/// What the list of every collection shows above its rows: the collections opened lately, then All Collections.
+/// What the list of every collection shows above its rows: the collections opened lately, then All Collections, each
+/// a section of the page with its own heading, as Home's are.
 ///
 /// With no recent collection, it shows nothing. The recent collections are read once the page appears, so drawing the
 /// page again reads nothing.
@@ -12,12 +13,14 @@ struct RecentCollectionsHeader: View {
     @State private var recent: RecentCollections?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: Spacing.section) {
             if let recent, case let rows = recent.rows, !rows.isEmpty {
-                GroupHeading(Text(DesignWords.recent), isFirst: true)
-                RecentCollectionsStrip(model: model, recent: recent, rows: rows)
-                    .padding(.bottom, Spacing.step16)
-                GroupHeading(Text(verbatim: Words.allCollections.string))
+                VStack(alignment: .leading, spacing: Spacing.headingGap) {
+                    SectionHeading(Text(DesignWords.recent))
+                    RecentCollectionsStrip(model: model, recent: recent, rows: rows)
+                }
+                SectionHeading(Text(verbatim: Words.allCollections.string))
+                    .padding(.bottom, Spacing.headingGap)
             }
         }
         .onAppear {
@@ -35,12 +38,12 @@ private struct RecentCollectionsStrip: View {
     let rows: [ItemRow]
 
     private var columns: [GridItem] {
-        let column = GridItem(.flexible(), spacing: Spacing.pageMargin, alignment: .top)
+        let column = GridItem(.flexible(), spacing: Spacing.gutter, alignment: .top)
         return Array(repeating: column, count: PartSize.galleryColumns)
     }
 
     var body: some View {
-        LazyVGrid(columns: columns, alignment: .leading, spacing: Spacing.pageMargin) {
+        LazyVGrid(columns: columns, alignment: .leading, spacing: Spacing.gutter) {
             ForEach(rows) { row in
                 CollectionCard(model: model, row: row, members: recent.members(of: row.id))
             }

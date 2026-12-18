@@ -183,12 +183,9 @@ struct GalleryRunTests {
         #expect(first.map(\.heading) == [.today, .yesterday])
         #expect(first.map(\.indices) == [0..<3, 3..<5])
         #expect(first.map(\.isFirst) == [true, false])
-        // A heading follows the first run directly, and the line after starts with one.
-        #expect(first.map(\.endsGroup) == [true, true])
         let second = model.page.galleryRuns(line: 1, columns: 5, in: listing)
         #expect(second.map(\.heading) == [.earlier])
         #expect(second.map(\.indices) == [5..<8])
-        #expect(second.map(\.endsGroup) == [false])
     }
 
     @Test func aLineThatContinuesADayHasNoHeadingAndAGroupedOffListHasNone() throws {

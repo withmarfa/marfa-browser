@@ -290,16 +290,19 @@ public enum CommandKind: Sendable, CaseIterable {
 /// A command: the system's capsule button, in the role the design gives it.
 ///
 /// A standard command is the system's `bordered` capsule, the main one is `borderedProminent` in the tint, and a plain
-/// one is `borderless`. Their height is the system's own for the control size, large or small, and grows with a label that sets a font of
-/// its own (``SwiftUI/View/controlFont(isSmall:)``). A button whose
-/// words alone say what it does, at a row's end or in a dialog's foot, is at least 80 wide, so pass `minimumWidth: 0`
-/// for a button anywhere else, such as one in a popover.
+/// one is `borderless`. A command that ends or removes something is always the standard capsule with its words in red,
+/// whatever kind it is given, so it never reads as a link. Their height is the system's own for the control size,
+/// large or small, and grows with a label that sets a font of its own (``SwiftUI/View/controlFont(isSmall:)``); in a
+/// page's head a command is always the large size. A button whose words alone say what it does, at a row's end or in a
+/// dialog's foot, is at least 80 wide, so pass `minimumWidth: 0` for a button anywhere else, such as one in a popover.
 public struct CommandButton<Label: View>: View {
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.commandsAreLarge) private var commandsAreLarge
     private let kind: CommandKind
     private let role: ButtonRole?
     private let isSmall: Bool
     private let minimumWidth: CGFloat
+    private let symbol: Symbol?
     private let action: @MainActor () -> Void
     private let label: Label
 
@@ -310,22 +313,25 @@ public struct CommandButton<Label: View>: View {
     ///   - role: The system's role, such as `.destructive` for a command that ends or removes something.
     ///   - isSmall: Whether the command is the small size, for a popover, a row or a foot.
     ///   - minimumWidth: The least width of the command's words.
+    ///   - symbol: The icon before the words, 13 square, such as `.plus` for a command that makes something.
     ///   - action: What the command does.
-    ///   - label: The command's words, and its icon when it has one.
+    ///   - label: The command's words.
     public init(
         _ kind: CommandKind = .standard, role: ButtonRole? = nil, isSmall: Bool = false,
-        minimumWidth: CGFloat = PartSize.textButtonMinimum, action: @escaping @MainActor () -> Void,
-        @ViewBuilder label: () -> Label
+        minimumWidth: CGFloat = PartSize.textButtonMinimum, symbol: Symbol? = nil,
+        action: @escaping @MainActor () -> Void, @ViewBuilder label: () -> Label
     ) {
-        self.kind = kind
+        self.kind = role == .destructive ? .standard : kind
         self.role = role
         self.isSmall = isSmall
         self.minimumWidth = minimumWidth
+        self.symbol = symbol
         self.action = action
         self.label = label()
     }
 
     public var body: some View {
+        let isSmall = isSmall && !commandsAreLarge
         Button(role: role, action: action) {
             words
                 .lineLimit(1)
@@ -338,16 +344,24 @@ public struct CommandButton<Label: View>: View {
     }
 }
 
+extension EnvironmentValues {
+    /// Whether every command draws at the large size, as in a page's head.
+    @Entry var commandsAreLarge = false
+}
+
 extension CommandButton {
     /// The label in the colour the design gives its words, and in the system's own where it gives none.
     @ViewBuilder private var words: some View {
-        // The Mac draws a button's destructive role in red only inside menus and alerts, so a bordered command button
-        // draws the role's red itself, and leaves a disabled one to the system's dimmed words. A plain one stays grey,
-        // as the design's page does.
+        let content = HStack(spacing: Spacing.step6) {
+            if let symbol { SymbolIcon(symbol, size: IconSize.glyph) }
+            label
+        }
+        // The Mac draws a button's destructive role in red only inside menus and alerts, so a command draws the role's
+        // red itself, and leaves a disabled one to the system's dimmed words.
         switch kind {
-        case .plain: label.foregroundStyle(DesignColor.textSecondary)
-        case _ where role == .destructive && isEnabled: label.foregroundStyle(DesignColor.destructive)
-        case .standard, .main: label
+        case _ where role == .destructive && isEnabled: content.foregroundStyle(DesignColor.destructive)
+        case .plain: content.foregroundStyle(DesignColor.textSecondary)
+        case .standard, .main: content
         }
     }
 }
@@ -367,9 +381,10 @@ extension CommandButton where Label == Text {
     /// Creates a command from one of the app's standard words.
     public init(
         _ words: Words, _ kind: CommandKind = .standard, isSmall: Bool = false,
-        minimumWidth: CGFloat = PartSize.textButtonMinimum, action: @escaping @MainActor () -> Void
+        minimumWidth: CGFloat = PartSize.textButtonMinimum, symbol: Symbol? = nil,
+        action: @escaping @MainActor () -> Void
     ) {
-        self.init(kind, isSmall: isSmall, minimumWidth: minimumWidth, action: action) { Text(words) }
+        self.init(kind, isSmall: isSmall, minimumWidth: minimumWidth, symbol: symbol, action: action) { Text(words) }
     }
 }
 
@@ -512,7 +527,8 @@ struct ControlsGallery: View {
                 CommandButton(.done, .main, action: nothing).disabled(true)
                 CommandButton(.cancel, action: nothing)
                 CommandButton(command: .delete, action: nothing)
-                CommandButton(command: .emptyBin, .plain, isSmall: true, minimumWidth: 0, action: nothing)
+                CommandButton(command: .emptyBin, isSmall: true, action: nothing)
+                CommandButton(.new, symbol: .plus, action: nothing)
                 CommandButton(.cancel, .plain, action: nothing).disabled(true)
                 CommandButton(.tryAgain, isSmall: true, minimumWidth: 0, action: nothing)
             }

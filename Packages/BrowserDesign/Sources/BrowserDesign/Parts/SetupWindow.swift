@@ -233,6 +233,10 @@ private struct SetupMark: View {
 /// It has the keyboard when it appears. Focused, it shows the accent edge and halo; refused, a red edge and label,
 /// which clear when the text changes.
 public struct LabelField: View {
+    /// In from the box's edge to its words.
+    private static let inset: CGFloat = 14
+    /// The halo round the box while it has the keyboard.
+    private static let halo: CGFloat = 4
     private let label: Text
     private let text: Binding<String>
     private let isRefused: Bool
@@ -282,7 +286,7 @@ public struct LabelField: View {
                 .padding(.bottom, Spacing.step8)
         }
         .multilineTextAlignment(.leading)
-        .padding(.horizontal, Spacing.labelFieldInset)
+        .padding(.horizontal, Self.inset)
         .scaledFrame(height: PartSize.labelField)
         .background(DesignColor.raised, in: .rect(cornerRadius: Radius.surface))
         .overlay {
@@ -291,9 +295,9 @@ public struct LabelField: View {
         }
         .background {
             if isFocused && !isRefused {
-                RoundedRectangle(cornerRadius: Radius.surface + Spacing.focusHalo)
+                RoundedRectangle(cornerRadius: Radius.surface + Self.halo)
                     .fill(.accentTint)
-                    .padding(-Spacing.focusHalo)
+                    .padding(-Self.halo)
             }
         }
         .contentShape(.rect)

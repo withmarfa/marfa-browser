@@ -89,14 +89,10 @@ struct WebhooksPage: View {
             Text(Words.sectionWebhooks.string),
             count: webhooks.load == .loaded ? Text(verbatim: "\(webhooks.webhooks.count)") : nil
         ) {
-            CommandButton(.standard) {
+            CommandButton(symbol: .plus) {
                 isMaking = true
             } label: {
-                Label {
-                    Text(Words.webhooksNew.string)
-                } icon: {
-                    SymbolIcon(.plus, size: IconSize.button)
-                }
+                Text(Words.webhooksNew.string)
             }
             .ownerWriteControl(needs: .webhooksManage)
         }

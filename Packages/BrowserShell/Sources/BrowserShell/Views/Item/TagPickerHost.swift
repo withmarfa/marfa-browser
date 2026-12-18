@@ -25,6 +25,7 @@ struct TagPickerHost: View {
 /// The tag picker part over its model.
 struct TagPickerHostView: View {
     let model: TagPickerModel
+    var placement = TagPicker.Placement.popover
 
     var body: some View {
         @Bindable var model = model
@@ -34,7 +35,7 @@ struct TagPickerHostView: View {
             showAllWords: Text(verbatim: Words.showAllTags.string),
             problem: (model.problem ?? model.nameProblem).map { Text(verbatim: $0) },
             onChoose: { row in Task { await model.choose(row) } }, onMove: { model.move($0) },
-            onReturn: { Task { await model.returnKey() } }
+            onReturn: { Task { await model.returnKey() } }, placement: placement
         )
     }
 }

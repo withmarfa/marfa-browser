@@ -39,6 +39,31 @@ The root `AGENTS.md` governs; read this file before you change a screen or add a
   `scrolledItemTitle(_:)` or `itemHeading(scrollsAwayAs:)`, and the bar's owner reads it with
   `readsScrolledItemTitle(into:)`.
 
+## Spacing, the edge and button roles
+
+- **The scale is 2, 4, 6, 8, 12, 16, 24, 32 and 48** (`Spacing.step4` and up, `tight` for 2). A gap with a job uses
+  its role: `headingGap` (8) from a section's or a group's heading to the box of what it heads, and from a crumb to its
+  title; `gutter` (24) between cards, across and down; `groupBreak` (24) above every group heading after a list's
+  first; `section` (32) between a page's sections, down the page and side by side; `textEdge` (12). Off the scale are
+  only `dialogInset` (20, the Mac's own), `related` (10, inside a row) and the few optical insets `Spacing` names. An
+  inset that only one part draws is a private constant of that part, not a token.
+- **The edge rule.** Words sit 12 in from their group's edge, on both sides: a title, a heading, a row's words, and
+  words at a row's end such as Show All. A fill or a capsule round words (a row's fill, a bordered button, an icon
+  button's circle, a field) reaches the edge. A card's face starts on the text edge.
+- **Headings.** `PageTitle` is 48 under the page's top, or under `PageCrumb`, which is 48 under the top and 8 above
+  its title; one crumb serves every page. `SectionHeading` puts its name, count and action on the name's first
+  baseline, at least 24 high. `GroupHeading` is for groups inside one list; the first sits at the list's top, every
+  later one keeps `groupBreak` above and `headingGap` below.
+- **A page's head.** Only the title sets its colour: a bordered button builds its fill from the foreground style around
+  it, so a colour set over the controls draws them as if hovered. A command in a head is always the large size, 28
+  high (`commandsAreLarge`); a command that makes something takes `symbol: .plus`, a 13-point icon. `PageTitle`'s
+  controls reach the page's edge, since all of them are boxed; `MarfaHead`'s end 12 in, on the edge the row buttons of
+  Your Marfa's boxed groups end on.
+- **Button roles, one style each.** The main action of a view is `CommandButton(.main)`; a page's command, such as
+  New Type or Empty Bin…, is `.standard` at the large size; navigation in a page, such as Show All, is `.plain` words;
+  a toggle or a menu is an `IconButton` or `IconMenu`. A destructive role is always the standard capsule with red words,
+  whatever kind is passed. Words end in an ellipsis when the command asks something before it acts.
+
 ## What Settings sets
 
 The `windowTint`, `interfaceStyle`, `windowBar`, `typeIconStyle`, `menuIcons`, `interfaceTextSize` and `appAccent`

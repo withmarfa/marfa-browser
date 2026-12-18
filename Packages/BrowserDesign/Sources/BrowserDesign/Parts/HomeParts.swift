@@ -1,10 +1,12 @@
 import SwiftUI
 
-/// A section's heading on a page such as Home: its name in Title 3, how many it holds after it on the baseline, and
-/// Show All at the end.
+/// A section's heading on a page such as Home: its name in Title 3, how many it holds after it, and Show All at the
+/// end, all three on the name's baseline.
 ///
-/// It is 24 high and 12 in. A view or a collection on Home carries its own icon before its name, so it never reads as
-/// one of Home's own sections. A long name is cut with an ellipsis; the count never is.
+/// It is at least 24 high, with its words 12 in from both edges, so Show All ends on the line the cards and the rows'
+/// times under it end on. Show All is quiet words at the body size, the count's size. A view or a collection on Home
+/// carries its own icon before its name, centred on the name, so it never reads as one of Home's own sections. A long
+/// name is cut with an ellipsis; the count never is.
 public struct SectionHeading<Icon: View>: View {
     private let title: Text
     private let count: Text?
@@ -37,6 +39,7 @@ public struct SectionHeading<Icon: View>: View {
             HStack(alignment: .firstTextBaseline, spacing: Spacing.step8) {
                 title
                     .textStyle(.title3)
+                    .foregroundStyle(DesignColor.text)
                     .lineLimit(1)
                     .truncationMode(.tail)
                     .accessibilityAddTraits(.isHeader)
@@ -47,17 +50,17 @@ public struct SectionHeading<Icon: View>: View {
                         .foregroundStyle(DesignColor.textSecondary)
                         .fixedSize()
                 }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            if let onAction {
-                CommandButton(.plain, isSmall: true, minimumWidth: 0, action: onAction) {
-                    actionTitle ?? Text(Words.showAll)
+                Spacer(minLength: Spacing.step8)
+                if let onAction {
+                    CommandButton(.plain, minimumWidth: 0, action: onAction) {
+                        actionTitle ?? Text(Words.showAll)
+                    }
+                    .fixedSize()
                 }
             }
         }
-        .foregroundStyle(DesignColor.text)
-        .padding(.leading, Spacing.textEdge)
-        .scaledFrame(height: PartSize.sectionHeading)
+        .padding(.horizontal, Spacing.textEdge)
+        .scaledFrame(minHeight: PartSize.sectionHeading)
     }
 }
 
@@ -303,21 +306,25 @@ public struct EmptyMarfa: View {
     }
 
     public var body: some View {
-        VStack(spacing: Spacing.step6) {
+        // Placed and lifted as an empty list's message is, with the list of ways 24 under its words.
+        VStack(spacing: Spacing.step8) {
             Spacer(minLength: 0)
-            title.textStyle(.title2).foregroundStyle(DesignColor.text)
-            if let detail {
-                detail.textStyle(.body).foregroundStyle(DesignColor.textSecondary)
-            }
-            SurfaceGroup {
-                ForEach(ways.indices, id: \.self) { index in
-                    let way = ways[index]
-                    ChoiceRow(Text(way.title), detail: way.detail, symbol: way.symbol, action: way.action)
+            VStack(spacing: Spacing.step24) {
+                VStack(spacing: Spacing.step8) {
+                    title.textStyle(.title3).foregroundStyle(DesignColor.text)
+                    if let detail {
+                        detail.textStyle(.body).foregroundStyle(DesignColor.textSecondary)
+                    }
                 }
+                SurfaceGroup {
+                    ForEach(ways.indices, id: \.self) { index in
+                        let way = ways[index]
+                        ChoiceRow(Text(way.title), detail: way.detail, symbol: way.symbol, action: way.action)
+                    }
+                }
+                .scaledFrame(width: PartSize.ways)
             }
-            .scaledFrame(width: PartSize.ways)
-            .padding(.top, Spacing.step24 - Spacing.step6)
-            Color.clear.frame(height: PartSize.waysLift)
+            Color.clear.frame(height: PartSize.emptyLift)
             Spacer(minLength: 0)
         }
         .multilineTextAlignment(.center)
@@ -398,8 +405,8 @@ public struct ChoiceRow: View {
 #if DEBUG
 struct HomePartsGallery: View {
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.homeSection) {
-            VStack(alignment: .leading, spacing: Spacing.step8) {
+        VStack(alignment: .leading, spacing: Spacing.section) {
+            VStack(alignment: .leading, spacing: Spacing.headingGap) {
                 SectionHeading(Text(Words.favorites))
                 FavouriteTiles {
                     FavouriteTile(Text(verbatim: "Packing list for Lisbon"), open: nothing) {
@@ -410,9 +417,9 @@ struct HomePartsGallery: View {
                     }
                 }
             }
-            VStack(alignment: .leading, spacing: Spacing.step12) {
+            VStack(alignment: .leading, spacing: Spacing.headingGap) {
                 SectionHeading(Text(Words.library), count: Text(verbatim: "3,950"), onAction: nothing)
-                HStack(alignment: .top, spacing: Spacing.pageMargin) {
+                HStack(alignment: .top, spacing: Spacing.gutter) {
                     ItemCard(Text(verbatim: "azulejos.jpg"), preview: { EmptyView() }) {
                         TypeIcon(nil, family: .of(type: "core.image"), size: PartSize.smallIcon)
                     } meta: {
@@ -431,6 +438,9 @@ struct HomePartsGallery: View {
                     }
                 }
                 .padding(.horizontal, Spacing.textEdge)
+            }
+            SectionHeading(Text(verbatim: "Lisbon, May 2027"), count: Text(verbatim: "23"), onAction: nothing) {
+                TypeIcon("lucide:layers", family: .of(type: "core.collection"), size: PartSize.smallIcon)
             }
             StatusLine(trailing: Text(verbatim: "Backed up today at 03:00")) {
                 Text(verbatim: "mira.marfa.so")
