@@ -59,7 +59,7 @@ private struct CollectionCard: View {
     let row: ItemRow
 
     var body: some View {
-        ItemCard(model: model, row: row, time: time)
+        ItemCard(model: model, row: row, time: time, placement: .grid)
             .clicks(select: nil, open: open)
             .contextMenu { CollectionMenu(model: model, row: row).menuItemIcons() }
             .modifier(OpensFromKeyboard(isOn: true, open: open))

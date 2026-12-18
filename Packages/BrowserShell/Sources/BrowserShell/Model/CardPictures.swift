@@ -118,6 +118,14 @@ struct CardPictureAsk: Hashable {
     }
 }
 
+/// Where a card sits: every card in one place is as wide as the others there.
+enum CardPlacement {
+    /// A grid of cards, as the Items gallery and the Collections page show.
+    case grid
+    /// Home's line of the Library's newest cards.
+    case home
+}
+
 /// How a card shows a picture it read.
 enum CardPictureKind {
     /// On its own, as the item's picture.
@@ -153,6 +161,8 @@ final class CardPictures {
     /// pictures never wait behind it.
     let downloads = LoadGate(limit: 1)
     private var failed: [String: ContinuousClock.Instant] = [:]
+    /// The width the cards in each place were last measured at.
+    private var matWidths: [CardPlacement: CGFloat] = [:]
 
     /// - Parameters:
     ///   - settle: How long a card must stay before its picture is read, so a card scrolled past reads nothing.
@@ -164,6 +174,14 @@ final class CardPictures {
     }
 
     func cached(_ ask: CardPictureAsk) -> NSImage? { cache.object(forKey: ask.key as NSString) }
+
+    /// The width a card at `placement` asks for its map at: its own once `measured`, and until then the width the
+    /// cards there were last measured at, so a card coming on screen finds a map already read on its first frame.
+    func matWidth(measured: CGFloat?, at placement: CardPlacement) -> CGFloat {
+        measured ?? matWidths[placement] ?? 0
+    }
+
+    func measured(_ width: CGFloat, at placement: CardPlacement) { matWidths[placement] = width }
 
     /// The picture a card asks for, from the cache or read for it, or `nil` where there is none, it cannot be read
     /// or the caller's task was cancelled first.

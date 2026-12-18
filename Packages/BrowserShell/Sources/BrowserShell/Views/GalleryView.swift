@@ -109,7 +109,7 @@ private struct CardSlot: View {
     var body: some View {
         Group {
             if let row = listing.row(at: index) {
-                ShellCard(model: model, row: row, index: index, selectable: true)
+                ShellCard(model: model, row: row, index: index, selectable: true, placement: .grid)
                     .id(row.id)
             } else {
                 GalleryCard(Text(verbatim: ""), type: Text(verbatim: ""), time: nil, face: .blank)
@@ -127,10 +127,11 @@ struct ShellCard: View {
     let row: ItemRow
     let index: Int?
     let selectable: Bool
+    let placement: CardPlacement
 
     var body: some View {
         let selected = selectable && model.page.selection.contains(row.id)
-        ItemCard(model: model, row: row, time: time, isSelected: selected)
+        ItemCard(model: model, row: row, time: time, placement: placement, isSelected: selected)
             .reportsPlace(ofRow: index ?? -1, isSelected: selected, in: model)
             .clicks(
                 select: selectable ? index.map { index in { model.page.click(index, command: $0, shift: $1) } } : nil,

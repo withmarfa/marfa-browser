@@ -8,24 +8,31 @@ struct ItemCard: View {
     let model: ShellModel
     let row: ItemRow
     let time: String?
+    /// Where the card sits, whose cards share one width.
+    let placement: CardPlacement
     var isSelected = false
 
     @State private var picture: SavedPicture?
-    @State private var matWidth: CGFloat = 0
+    /// The card's own width, once it is measured.
+    @State private var measured: CGFloat?
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.displayScale) private var displayScale
 
     var body: some View {
         let names = model.marfa.catalog.typeNames
         let ask = CardPictureAsk(
-            row, names: names, matWidth: matWidth, scale: displayScale, dark: colorScheme == .dark)
+            row, names: names, matWidth: model.cardPictures.matWidth(measured: measured, at: placement),
+            scale: displayScale, dark: colorScheme == .dark)
         let shown = SavedPicture.shown(picture, for: ask, cached: ask.flatMap(model.cardPictures.cached))
         GalleryCard(
             Text(verbatim: RowText.name(row)), isUntitled: !RowText.hasName(title: row.title),
             type: Text(verbatim: names.label(row.type)), time: time.map { Text(verbatim: $0) },
             isSelected: isSelected, face: CardFaces.face(for: row, picture: shown, names: names)
         )
-        .onGeometryChange(for: CGFloat.self, of: \.size.width) { matWidth = $0 }
+        .onGeometryChange(for: CGFloat.self, of: \.size.width) { width in
+            measured = width
+            model.cardPictures.measured(width, at: placement)
+        }
         .task(id: ask) { await read(ask) }
     }
 

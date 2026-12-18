@@ -427,7 +427,7 @@ import enum Marfa.Tier
             repeating: GridItem(.fixed(CardWorld.width), spacing: Spacing.gutter, alignment: .top), count: 4)
         let cards = LazyVGrid(columns: columns, alignment: .leading, spacing: Spacing.gutter) {
             ForEach(CardWorld.rows) { row in
-                ItemCard(model: rig.model, row: row, time: nil)
+                ItemCard(model: rig.model, row: row, time: nil, placement: .grid)
             }
         }
         .padding(Spacing.gutter)

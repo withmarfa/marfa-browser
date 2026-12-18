@@ -195,6 +195,18 @@ struct CardPicturesTests {
         #expect(files.downloadsStarted == 1)
     }
 
+    @Test func aCardComingOnScreenAsksForItsMapAtTheWidthOfTheCardsBesideIt() throws {
+        let pictures = CardPictures(settle: .zero)
+        #expect(pictures.matWidth(measured: nil, at: .grid) == 0)
+        pictures.measured(203, at: .grid)
+        #expect(pictures.matWidth(measured: nil, at: .grid) == 203)
+        #expect(pictures.matWidth(measured: 190, at: .grid) == 190)
+        #expect(pictures.matWidth(measured: nil, at: .home) == 0)
+        #expect(
+            try ask(place("a"), matWidth: pictures.matWidth(measured: nil, at: .grid)).key
+                == ask(place("a"), matWidth: 203).key)
+    }
+
     private func place(_ id: String) -> ItemRow {
         var event = ItemRow.make(id, type: "core.event")
         event.card = CardContent(place: CardPlace(latitude: 38.7, longitude: -9.1))
