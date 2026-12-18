@@ -237,7 +237,7 @@ struct PageContainerGallery: View {
                 }
             }
             sheet {
-                PageContainer(spacing: Spacing.pageSection) {
+                PageContainer(spacing: Spacing.section) {
                     PageTitle(Text(Words.home))
                     rows
                 } foot: {

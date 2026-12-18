@@ -35,7 +35,7 @@ struct OverviewPage: View {
             Text(verbatim: overview.name ?? Words.sectionOverview.string), facts: facts,
             leading: { MarfaMark() },
             controls: {
-                Button(Words.actionSignOut.string) { Task { await surface.signOut() } }
+                CommandButton(action: { Task { await surface.signOut() } }) { Text(Words.actionSignOut.string) }
             })
     }
 

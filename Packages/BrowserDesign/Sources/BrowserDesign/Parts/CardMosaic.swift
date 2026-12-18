@@ -60,7 +60,7 @@ public struct CardMosaic: View {
 #if DEBUG
 struct CardMosaicGallery: View {
     var body: some View {
-        HStack(alignment: .top, spacing: Spacing.pageMargin) {
+        HStack(alignment: .top, spacing: Spacing.gutter) {
             card(
                 "Lisbon, May 2027", count: 23,
                 [

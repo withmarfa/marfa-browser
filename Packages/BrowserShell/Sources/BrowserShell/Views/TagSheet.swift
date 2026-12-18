@@ -42,7 +42,7 @@ struct TagSheetForm: View {
             content: {
                 VStack(alignment: .leading, spacing: Spacing.step8) {
                     if let model {
-                        TagPickerHostView(model: model)
+                        TagPickerHostView(model: model, placement: .sheet)
                     } else {
                         ProgressView().frame(maxWidth: .infinity)
                     }

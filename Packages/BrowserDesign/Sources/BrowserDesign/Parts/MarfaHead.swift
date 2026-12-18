@@ -6,7 +6,8 @@ import SwiftUI
 /// From the top, when there is a crumb: its names with a small chevron between them, 48 under the sheet's top. Then
 /// the title row, built on ``PageTitle``, with its count on the title's baseline and a quiet word after the count. The
 /// facts sit 2 under the title, 12 apart. The sentence follows, 8 under the facts or the title. The buttons are 8 apart,
-/// the main one last.
+/// the main one last, each 28 high, and end 12 in, on the text edge the rows' buttons under them end on: every group
+/// of Your Marfa is boxed, so its row buttons sit inside the box and the head's must line up with them.
 public struct MarfaHead<Leading: View, Controls: View>: View {
     private let crumb: [Text]
     private let crumbAction: (@MainActor () -> Void)?
@@ -49,14 +50,14 @@ public struct MarfaHead<Leading: View, Controls: View>: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if !crumb.isEmpty {
-                MarfaCrumbTrail(names: crumb, action: crumbAction)
+                PageCrumb(names: crumb, action: crumbAction)
             }
             PageTitle(
                 title, count: count, note: note, detail: factsLine,
                 topSpace: crumb.isEmpty ? Spacing.step48 : 0,
                 bottomSpace: lead == nil ? Spacing.step12 : Spacing.step8,
                 icon: { leading },
-                controls: { HStack(spacing: Spacing.step8) { controls } })
+                controls: { HStack(spacing: Spacing.step8) { controls }.padding(.trailing, Spacing.textEdge) })
             if let lead {
                 lead
                     .textStyle(.body)
@@ -65,7 +66,6 @@ public struct MarfaHead<Leading: View, Controls: View>: View {
                     .padding(.horizontal, Spacing.textEdge)
             }
         }
-        .foregroundStyle(DesignColor.text)
     }
 
     /// The quiet facts as one line under the title, beside any leading view, spaced as the canvas spaces them.
@@ -87,41 +87,6 @@ extension MarfaHead where Leading == EmptyView {
     }
 }
 
-/// The names a head sits under: each with a small chevron before it, the last in the primary color.
-private struct MarfaCrumbTrail: View {
-    let names: [Text]
-    /// What the first name does, such as going back to the list it names; the first name is drawn plain when there is none.
-    let action: (@MainActor () -> Void)?
-
-    var body: some View {
-        HStack(spacing: Spacing.step6) {
-            ForEach(Array(names.enumerated()), id: \.offset) { index, name in
-                if index > 0 {
-                    SymbolIcon(.forward, size: IconSize.crumbChevron)
-                        .foregroundStyle(DesignColor.textTertiary)
-                }
-                if index == 0, let action {
-                    Button(action: action) {
-                        name.foregroundStyle(DesignColor.textSecondary)
-                    }
-                    .buttonStyle(.plain)
-                } else {
-                    name
-                        .foregroundStyle(index == names.count - 1 ? DesignColor.text : DesignColor.textSecondary)
-                }
-            }
-        }
-        .textStyle(.body)
-        .lineLimit(1)
-        .truncationMode(.tail)
-        .scaledFrame(height: PartSize.crumb)
-        .padding(.top, Spacing.step48)
-        .padding(.leading, Spacing.textEdge)
-        .padding(.bottom, Spacing.step8)
-        .accessibilityElement(children: action == nil ? .combine : .contain)
-    }
-}
-
 #if DEBUG
 struct MarfaHeadGallery: View {
     var body: some View {
@@ -131,7 +96,7 @@ struct MarfaHeadGallery: View {
                 crumb: [Text(verbatim: "Your Marfa"), Text(verbatim: "Types")],
                 count: Text(verbatim: "31"),
                 controls: {
-                    CommandButton(.new, isSmall: true, action: nothing)
+                    CommandButton(.new, symbol: .plus, action: nothing)
                 })
             MarfaHead(
                 Text(verbatim: "Mira’s Marfa"), count: nil,
@@ -139,14 +104,14 @@ struct MarfaHeadGallery: View {
                 lead: Text(verbatim: "The Marfa behind the mark, what it holds and who gets in."),
                 leading: { Tile(.server, large: true) },
                 controls: {
-                    CommandButton(.run, isSmall: true, action: nothing)
+                    CommandButton(.run, action: nothing)
                 })
             MarfaHead(
                 Text(verbatim: "Plugins"), count: Text(verbatim: "6"), note: Text(verbatim: "installed"),
                 leading: { Tile(.plugin, large: true) },
                 controls: {
-                    CommandButton(.add, isSmall: true, action: nothing)
-                    CommandButton(.done, .main, isSmall: true, action: nothing)
+                    CommandButton(.add, symbol: .plus, action: nothing)
+                    CommandButton(.done, .main, action: nothing)
                 })
         }
         .frame(width: PageWidth.yourMarfa.rawValue)

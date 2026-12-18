@@ -7,8 +7,6 @@ extension Spacing {
     public static let barGroup: CGFloat = step12
     /// From the bar's last command to the window's trailing edge.
     public static let barEnd: CGFloat = step12
-    /// From the zoom button to Back.
-    public static let windowButtonsTrail: CGFloat = 14
     /// Before the first place, after Forward.
     public static let placesLead: CGFloat = related
     /// In from the edge of a place's word, and of the search field's icon.

@@ -123,7 +123,7 @@ struct OwnerPageView<Head: View, Content: View>: View {
         Group {
             switch shows {
             case .content:
-                PageContainer(width, spacing: Spacing.pageSection) {
+                PageContainer(width, spacing: Spacing.section) {
                     head()
                     notice(for: access)
                     readFailure()

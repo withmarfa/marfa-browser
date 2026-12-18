@@ -4,6 +4,9 @@ import SwiftUI
 ///
 /// The title starts 12 in, 48 under the page's top, with 12 below the row. A long title wraps, with its count after
 /// it on the first line's baseline. `detail` is one quiet sentence under the title, such as the bin's rule.
+///
+/// The controls are boxed (28 round icon buttons, capsule commands), so under the edge rule they reach the page's
+/// edge, centred on the title's first line, 4 apart. A command in them is always the large size, 28 high.
 public struct PageTitle<Icon: View, Controls: View>: View {
     private let title: Text
     private let count: Text?
@@ -51,6 +54,7 @@ public struct PageTitle<Icon: View, Controls: View>: View {
                 HStack(alignment: .firstTextBaseline, spacing: Spacing.related) {
                     title
                         .textStyle(.title1)
+                        .foregroundStyle(DesignColor.text)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
                     if let count {
@@ -76,10 +80,12 @@ public struct PageTitle<Icon: View, Controls: View>: View {
                 }
             }
             Spacer(minLength: Spacing.step8)
+            // Only the title sets its colour: a bordered button builds its fill from the foreground style around it, so
+            // a colour set over the controls draws them as if hovered.
             HStack(spacing: Spacing.step4) { controls }
+                .environment(\.commandsAreLarge, true)
                 .frame(height: TextStyle.title1.linePoints)
         }
-        .foregroundStyle(DesignColor.text)
         .padding(.top, topSpace)
         .padding(.leading, Spacing.textEdge)
         .padding(.bottom, bottomSpace)
@@ -98,58 +104,58 @@ extension PageTitle where Icon == EmptyView {
 
 extension PageTitle where Icon == EmptyView, Controls == EmptyView {
     /// Creates a title with no icon and no controls.
-    public init(_ title: Text, count: Text? = nil, detail: Text? = nil) {
-        self.init(title, count: count, detail: detail, icon: { EmptyView() }, controls: { EmptyView() })
+    public init(_ title: Text, count: Text? = nil, detail: Text? = nil, bottomSpace: CGFloat = Spacing.step12) {
+        self.init(
+            title, count: count, detail: detail, bottomSpace: bottomSpace, icon: { EmptyView() },
+            controls: { EmptyView() })
     }
 }
 
-/// Where a page is: where you came from, a chevron, then this page's name.
+/// Where a page is: its names from the first to the page's own, with a small chevron between them.
 ///
-/// It is the same on every page that has one. It sits 24 under the page's top and 12 in, in the quiet gray, with the
-/// page's own name in primary words. With `onOpenParent`, the first part is a button.
+/// It is the same on every page that has one: 48 under the page's top, 12 in, and 8 above the title it names. The
+/// names are in the quiet gray and the page's own name in primary words. With `action`, the first name is a button.
 struct PageCrumb: View {
-    private let parent: Text
-    private let name: Text
-    private let onOpenParent: (@MainActor () -> Void)?
-
-    init(parent: Text, name: Text, onOpenParent: (@MainActor () -> Void)? = nil) {
-        self.parent = parent
-        self.name = name
-        self.onOpenParent = onOpenParent
-    }
+    let names: [Text]
+    /// What the first name does, such as going back to the list it names.
+    let action: (@MainActor () -> Void)?
 
     var body: some View {
         HStack(spacing: Spacing.step6) {
-            if let onOpenParent {
-                Button(action: onOpenParent) { parent }
+            ForEach(Array(names.enumerated()), id: \.offset) { index, name in
+                if index > 0 {
+                    SymbolIcon(.forward, size: IconSize.crumbChevron)
+                        .foregroundStyle(DesignColor.textTertiary)
+                }
+                if index == 0, let action {
+                    Button(action: action) {
+                        name.foregroundStyle(DesignColor.textSecondary)
+                    }
                     .buttonStyle(.plain)
-            } else {
-                parent
+                } else {
+                    name
+                        .foregroundStyle(index == names.count - 1 ? DesignColor.text : DesignColor.textSecondary)
+                }
             }
-            SymbolIcon(.forward, size: IconSize.crumbChevron)
-                .foregroundStyle(DesignColor.textTertiary)
-            name
-                .foregroundStyle(DesignColor.text)
-                .lineLimit(1)
-                .truncationMode(.tail)
         }
         .textStyle(.body)
-        .foregroundStyle(DesignColor.textSecondary)
         .lineLimit(1)
+        .truncationMode(.tail)
         .scaledFrame(height: PartSize.crumb)
-        .padding(.top, Spacing.step24)
+        .padding(.top, Spacing.step48)
         .padding(.leading, Spacing.textEdge)
-        .accessibilityElement(children: .combine)
+        .padding(.bottom, Spacing.headingGap)
+        .accessibilityElement(children: action == nil ? .combine : .contain)
     }
 }
 
 /// An open collection's heading: where it sits, its icon and name with how many it holds, its own controls, and its
 /// description.
 ///
-/// Under the crumb ("Collections, chevron, its name"), with 48 between, is the title row: the collection's icon at 20,
-/// its name in Title 1 with its count on the same baseline, then Favourite, More and Filter at the right. The
-/// description is in the collection's own words, in the reading style, 640 wide at most and 6 under the title row; with
-/// none, its line is not drawn. 20 clear follow, before what the collection holds.
+/// Under the crumb ("Collections, chevron, its name") is the title row: the collection's icon at 20, its name in
+/// Title 1 with its count on the same baseline, then Favourite, More and Filter at the right. The description is in the
+/// collection's own words, in the reading style, 640 wide at most and 6 under the title row, with 24 clear under it
+/// before what the collection holds; with none, its line is not drawn.
 public struct CollectionHeading<Icon: View, MoreMenu: View>: View {
     private let parent: Text
     private let title: Text
@@ -198,8 +204,8 @@ public struct CollectionHeading<Icon: View, MoreMenu: View>: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            PageCrumb(parent: parent, name: title, onOpenParent: onOpenParent)
-            PageTitle(title, count: count) {
+            PageCrumb(names: [parent, title], action: onOpenParent)
+            PageTitle(title, count: count, topSpace: 0) {
                 icon.scaledFrame(width: PartSize.titleIcon, height: PartSize.titleIcon)
             } controls: {
                 IconButton(
@@ -216,8 +222,8 @@ public struct CollectionHeading<Icon: View, MoreMenu: View>: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, Spacing.textEdge)
                     .padding(.top, Spacing.step6)
+                    .padding(.bottom, Spacing.step24)
             }
-            Color.clear.frame(height: PartSize.headingFoot)
         }
     }
 }
@@ -227,7 +233,7 @@ struct PageTitleGallery: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.step24) {
             PageTitle(Text(Words.bin), detail: Text(Words.binKeeps(days: 60))) {
-                CommandButton(command: .emptyBin, .plain, isSmall: true, minimumWidth: 0, action: nothing)
+                CommandButton(command: .emptyBin, action: nothing)
             }
             PageTitle(Text(Words.collections), count: Text(verbatim: "4,812")) {
                 IconButton(.filter, .filter, action: nothing)

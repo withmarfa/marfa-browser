@@ -13,7 +13,7 @@ struct GalleryView<Header: View>: View {
     @Environment(\.appearsActive) private var appearsActive
 
     private var columns: [GridItem] {
-        let column = GridItem(.flexible(), spacing: Spacing.pageMargin, alignment: .top)
+        let column = GridItem(.flexible(), spacing: Spacing.gutter, alignment: .top)
         return Array(repeating: column, count: PartSize.galleryColumns)
     }
 
@@ -81,13 +81,13 @@ private struct GalleryLine: View {
                 if let group = run.heading {
                     GroupHeading(Text(verbatim: Words.dayHeading(group)), isFirst: run.isFirst)
                 }
-                LazyVGrid(columns: columns, alignment: .leading, spacing: Spacing.pageMargin) {
+                LazyVGrid(columns: columns, alignment: .leading, spacing: Spacing.gutter) {
                     ForEach(run.indices, id: \.self) { index in
                         CardSlot(model: model, listing: listing, index: index)
                     }
                 }
                 .padding(.horizontal, Spacing.textEdge)
-                .padding(.bottom, run.endsGroup ? Spacing.step8 : Spacing.pageMargin)
+                .padding(.bottom, Spacing.gutter)
             }
         }
     }

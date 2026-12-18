@@ -188,8 +188,10 @@ public struct TierLabel: View {
 
 /// A group heading over rows, such as Today or In Progress, in the quiet gray.
 ///
-/// It is 36 high with its words 8 above the first row under it; the first group of a list is 28 high. A view grouped
-/// by status shows how many the group holds, in 12 point, 8 after its name.
+/// Its words sit 8 above the box of the first row or card under it. The list's first group is 28 high, with its words
+/// at its foot; every later group keeps 24 clear above its words, from the box of what comes before, so a new group
+/// reads as a break and not as a caption. A view grouped by status shows how many the group holds, in 12 point, 8 after
+/// its name.
 public struct GroupHeading: View {
     private let title: Text
     private let count: Int?
@@ -217,9 +219,10 @@ public struct GroupHeading: View {
         .textStyle(.callout)
         .foregroundStyle(DesignColor.textSecondary)
         .padding(.horizontal, Spacing.textEdge)
-        .padding(.bottom, Spacing.step8)
+        .padding(.top, isFirst ? 0 : Spacing.groupBreak)
+        .padding(.bottom, Spacing.headingGap)
         .frame(maxWidth: .infinity, alignment: .bottomLeading)
-        .scaledFrame(minHeight: isFirst ? RowHeight.small : RowHeight.list, alignment: .bottomLeading)
+        .scaledFrame(minHeight: isFirst ? RowHeight.small : 0, alignment: .bottomLeading)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
     }
@@ -319,11 +322,8 @@ public struct EmptyState: View {
                     if let other {
                         CommandButton(.standard, action: other.action) { other.title }
                     }
-                    CommandButton(isDefaultAction ? .main : .standard, action: onAction) {
-                        HStack(spacing: Spacing.step6) {
-                            if let actionSymbol { SymbolIcon(actionSymbol, size: IconSize.smallButton) }
-                            actionTitle
-                        }
+                    CommandButton(isDefaultAction ? .main : .standard, symbol: actionSymbol, action: onAction) {
+                        actionTitle
                     }
                     .keyboardShortcut(isDefaultAction ? .defaultAction : nil)
                 }

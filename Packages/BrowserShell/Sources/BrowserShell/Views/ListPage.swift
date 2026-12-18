@@ -272,10 +272,8 @@ struct ListHeader: View {
         case .bin:
             PageTitle(Text(DesignWords.bin), count: count, detail: binRule) {
                 if listing.count > 0 {
-                    CommandButton(command: .emptyBin, .plain, isSmall: true, minimumWidth: 0) {
-                        model.deletes.requestEmptyBin()
-                    }
-                    .disabled(!model.isEnabled(.emptyBin))
+                    CommandButton(command: .emptyBin) { model.deletes.requestEmptyBin() }
+                        .disabled(!model.isEnabled(.emptyBin))
                 }
             }
             .task { await model.page.readBinRetention() }

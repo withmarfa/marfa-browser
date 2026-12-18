@@ -1,12 +1,16 @@
 import CoreGraphics
 
-/// The spacing ladder: every gap and inset on a screen is one of these.
+/// The spacing scale: 2, 4, 6, 8, 12, 16, 24, 32 and 48.
+///
+/// Every gap on a page is one of these, named by its role where it has one. The few values off the scale are the Mac's
+/// own dialog margin, the gap inside a row, a few optical insets and line widths; an inset only one part draws is a
+/// private constant of that part.
 public enum Spacing {
     /// Inside a small label: an icon and its word in a tag.
     public static let step4: CGFloat = 4
     /// Inside a control: an icon and its word in a button, and buttons side by side in the bar.
     public static let step6: CGFloat = 6
-    /// Inside a compact row, and between a heading and its first row.
+    /// Inside a compact row, and between text buttons side by side.
     public static let step8: CGFloat = 8
     /// Inside a list row.
     public static let step12: CGFloat = 12
@@ -16,49 +20,55 @@ public enum Spacing {
     public static let step24: CGFloat = 24
     /// Between the sections of a page.
     public static let step32: CGFloat = 32
-    /// Above a page's title.
+    /// Above a page's title, or above its crumb.
     public static let step48: CGFloat = 48
+
+    /// From a heading, a section's or a group's, to the box of what it heads: a card's face, a tile, a row's fill; and
+    /// from a page's crumb to its title.
+    public static let headingGap: CGFloat = step8
+    /// Between two cards of a grid, across and down, and between two cards in a line.
+    public static let gutter: CGFloat = step24
+    /// Above a group's heading that is not the list's first, from the box of what comes before it.
+    public static let groupBreak: CGFloat = step24
+    /// Between the sections of any page, down the page and side by side.
+    public static let section: CGFloat = step32
 
     /// How far a row inside another steps in, in every list, menu, dialog and the sidebar.
     public static let nestedStep: CGFloat = step24
 
-    /// The one text edge: on a page of rows, a title, a heading, a row's words, a table's cells and a caption start
-    /// this far in from the group's edge, and controls end this far in from the other.
+    /// The one text edge, on both sides of a group.
+    ///
+    /// A title, a heading, a row's words, a table's cells and a caption start this far in from the group's edge, and
+    /// words at a row's end, such as Show All, end this far in from the other. A fill or a capsule round words reaches
+    /// the edge, with its words this far inside it.
     public static let textEdge: CGFloat = step12
     /// How far a sheet sits in from the window's sides and foot, and from the sheet beside it.
     public static let sheetInset: CGFloat = step8
-    /// How far a dialog's words and buttons sit in from its edge, and between its body and its buttons.
+    /// How far a dialog's words and buttons sit in from its edge, and between its body and its buttons: the Mac's own
+    /// sheet and alert margin.
     public static let dialogInset: CGFloat = 20
     /// A page's side margin.
     public static let pageMargin: CGFloat = step24
-    /// Between the sections of a page in Your Marfa.
-    public static let pageSection: CGFloat = step32
-    /// Between the sections of Home, which are larger than a page's in Your Marfa.
-    public static let homeSection: CGFloat = 40
 
     /// Between a title and the line under it, a quiet label and its value, and a link group's label and its rows.
     public static let tight: CGFloat = 2
     /// Between a title's icon, its words and its count, between a notice's words and its detail, between two lines of
     /// facts, and between a list row's leading mark and its name.
     public static let related: CGFloat = 10
-    /// In from the edge of a tag's words.
+
+    // Optical insets, off the scale, each shared by the few parts that draw the same thing.
+
+    /// In from the edge of a tag's words, in a row and in the panel.
     public static let tagInset: CGFloat = 7
-    /// In from the edge of a bottom bar value's words.
+    /// In from the edge of a bottom bar value's words, in the bar and in Quick Add.
     public static let valueInset: CGFloat = 9
-    /// Above and below the status popover's parts.
+    /// In from the edge of a floating surface's rows: the status popover, a floating notice, the actions panel, and a
+    /// choice row with an icon.
     public static let statusInset: CGFloat = 14
-    /// In from the edge of a field with its label inside the box.
-    public static let labelFieldInset: CGFloat = 14
-    /// The halo of a focused field with its label inside the box.
-    public static let focusHalo: CGFloat = 4
     /// Between a refused change's name and its reason, and the width of a vertical rule.
     public static let hairline: CGFloat = 1
     /// Between two segments of a usage bar, and between two chips.
     public static let segment: CGFloat = 2
-    /// Between the figures a usage meter shows side by side.
-    public static let figures: CGFloat = 40
-    /// Between the entries of a usage meter's legend.
-    public static let legend: CGFloat = 20
 }
 
 /// The sizes the design draws an icon at, as the height of the box a symbol sits in.
@@ -89,7 +99,7 @@ public enum IconSize {
 public enum RowHeight {
     /// A settings row, everywhere.
     public static let settings: CGFloat = 44
-    /// A list row, and a group heading after the first.
+    /// A list row.
     public static let list: CGFloat = 36
     /// A compact row, and a table row.
     public static let compact: CGFloat = 32
@@ -222,8 +232,6 @@ public enum PartSize {
     public static let noticeDetailMinimum: CGFloat = 48
     /// The icon in a collection's title row.
     public static let titleIcon: CGFloat = 20
-    /// The clear space under a collection's heading, before what it holds.
-    public static let headingFoot: CGFloat = 20
     /// The height of a page crumb.
     public static let crumb: CGFloat = 16
     /// The most a collection's description is wide.
@@ -244,10 +252,8 @@ public enum PartSize {
     public static let wayRow: CGFloat = 52
     /// The most an empty list's detail is wide.
     public static let emptyDetail: CGFloat = 360
-    /// The room under an empty list's message, which lifts it above the middle.
+    /// The room under an empty page's message, which lifts it above the middle.
     public static let emptyLift: CGFloat = 60
-    /// The room under an empty Marfa's list of ways, which lifts it above the middle.
-    public static let waysLift: CGFloat = 96
     /// The band a recording's waveform is drawn in.
     public static let waveform: CGFloat = 72
     /// One bar of the waveform.

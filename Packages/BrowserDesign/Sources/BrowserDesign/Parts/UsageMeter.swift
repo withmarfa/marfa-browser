@@ -89,6 +89,10 @@ enum UsageBar {
 /// high, with capsule ends and 2 between its segments; a kind too small to see is drawn 2 wide, and the room it takes
 /// comes from the largest kind. VoiceOver reads the whole meter as one sentence.
 public struct UsageMeter: View {
+    /// Between the figures side by side.
+    private static let figureGap: CGFloat = 40
+    /// Between the entries of the legend.
+    private static let legendGap: CGFloat = 20
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let figures: [UsageFigure]
     private let parts: [UsagePart]
@@ -103,7 +107,7 @@ public struct UsageMeter: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: Spacing.step12) {
-            HStack(alignment: .top, spacing: Spacing.figures) {
+            HStack(alignment: .top, spacing: Self.figureGap) {
                 ForEach(Array(figures.enumerated()), id: \.offset) { _, figure in
                     VStack(alignment: .leading, spacing: Spacing.tight) {
                         Text(verbatim: figure.value)
@@ -161,7 +165,7 @@ public struct UsageMeter: View {
     /// The kinds in one line, as many as fit; in a narrow column they stack.
     private var legend: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: Spacing.legend) { legendEntries }
+            HStack(spacing: Self.legendGap) { legendEntries }
             VStack(alignment: .leading, spacing: Spacing.step6) { legendEntries }
         }
         .accessibilityHidden(true)

@@ -10,7 +10,7 @@ struct HomeView: View {
 
     var body: some View {
         if model.marfa.isEmptyMarfa {
-            PageContainer(spacing: Spacing.pageSection) {
+            PageContainer(spacing: Spacing.section) {
                 PageTitle(Text(DesignWords.home))
             } message: {
                 EmptyMarfaView(model: model)
@@ -19,13 +19,12 @@ struct HomeView: View {
             }
         } else {
             PageContainer {
-                PageTitle(Text(DesignWords.home))
-                // The first section starts 24 under the title, which keeps 12 of that itself.
-                VStack(alignment: .leading, spacing: Spacing.homeSection) {
+                PageTitle(Text(DesignWords.home), bottomSpace: Spacing.step24)
+                VStack(alignment: .leading, spacing: Spacing.section) {
                     attention()
                     HomeFavourites(model: model)
                     HomeLibrary(model: model)
-                    HStack(alignment: .top, spacing: Spacing.pageSection) {
+                    HStack(alignment: .top, spacing: Spacing.section) {
                         HomeList(
                             model: model, listing: model.page.homeFeed, title: Text(DesignWords.feed), place: .feed)
                         HomeList(
@@ -33,7 +32,6 @@ struct HomeView: View {
                             place: .allItems)
                     }
                 }
-                .padding(.top, Spacing.step12)
             } foot: {
                 HomeFooter(model: model)
             }
@@ -47,7 +45,7 @@ private struct HomeFavourites: View {
 
     var body: some View {
         if let favourites = model.marfa.favourites, favourites.count > 0 {
-            VStack(alignment: .leading, spacing: Spacing.step12) {
+            VStack(alignment: .leading, spacing: Spacing.headingGap) {
                 SectionHeading(Text(DesignWords.favorites))
                 FavouriteTiles {
                     ForEach(0..<model.page.homeFavouriteCount, id: \.self) { index in
@@ -71,13 +69,13 @@ private struct HomeLibrary: View {
 
     var body: some View {
         if let listing = model.page.homeLibrary, listing.count > 0 {
-            VStack(alignment: .leading, spacing: Spacing.step12) {
+            VStack(alignment: .leading, spacing: Spacing.headingGap) {
                 SectionHeading(
                     Text(DesignWords.library),
                     count: model.page.homeCount(of: listing).map { Text($0, format: .number) },
                     actionTitle: Text(DesignWords.showAll), onAction: { model.go(to: .library) })
                 // The gallery's own gap, so a card is one size on Home, in a gallery and on Collections.
-                HStack(alignment: .top, spacing: Spacing.pageMargin) {
+                HStack(alignment: .top, spacing: Spacing.gutter) {
                     ForEach(0..<PartSize.homeCards, id: \.self) { index in
                         if let row = listing.row(at: index) {
                             ShellCard(model: model, row: row, index: nil, selectable: false)
@@ -101,7 +99,7 @@ private struct HomeList: View {
     let place: Place
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.step8) {
+        VStack(alignment: .leading, spacing: Spacing.headingGap) {
             SectionHeading(
                 title, count: model.page.homeCount(of: listing).map { Text($0, format: .number) },
                 actionTitle: Text(DesignWords.showAll), onAction: { model.go(to: place) })
