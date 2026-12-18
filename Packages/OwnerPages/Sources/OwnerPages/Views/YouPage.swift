@@ -29,6 +29,7 @@ struct YouPage: View {
             profile
             password
             passkeys
+            signedIn
         }
         .renameSheet(account)
         .sheet(isPresented: $changingPassword) {
@@ -141,6 +142,21 @@ struct YouPage: View {
         } accessory: {
             Button(Words.youAddPasskey.string, action: addPasskey)
                 .ownerWriteControl(needs: .signInsManage)
+        }
+    }
+
+    // MARK: Signed In
+
+    /// This Mac's sign-in to the Marfa, at the foot of the page, where a Mac puts an account's Sign Out.
+    private var signedIn: some View {
+        SurfaceSection {
+            SurfaceRow(Text(Words.youSignedInHere.string), detail: Text(verbatim: surface.instanceHost)) {
+                CommandButton(isSmall: true) {
+                    Task { await surface.signOut() }
+                } label: {
+                    Text(Words.actionSignOut.string)
+                }
+            }
         }
     }
 

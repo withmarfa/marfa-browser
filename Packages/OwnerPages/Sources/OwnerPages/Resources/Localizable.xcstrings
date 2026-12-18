@@ -1553,6 +1553,39 @@
         }
       }
     },
+    "type.collapsed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Collapsed"
+          }
+        }
+      }
+    },
+    "type.expanded" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expanded"
+          }
+        }
+      }
+    },
+    "type.subtypeCount" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(%lld)"
+          }
+        }
+      }
+    },
     "type.conflict" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2563,6 +2596,7 @@
     "you.noPasskeys" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "You have no passkeys yet." } } } },
     "you.passkeyUnnamed" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Passkey" } } } },
     "you.passkeyAddressRefused" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The address to add a passkey isn’t on your Marfa, so it wasn’t opened." } } } },
+    "you.signedInHere" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Signed in on this Mac" } } } },
     "you.renamePasskey" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Rename Passkey" } } } },
     "you.removePasskeyMessage" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "You can’t sign in with this passkey again. Browsers signed in with it stay signed in." } } } },
     "you.passkeysCaption" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Adding a passkey opens your browser. A passkey works only at %@." } } } },

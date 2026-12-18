@@ -78,7 +78,7 @@ struct TypePage: View {
     /// It is unavailable with a tip while items hold the type or subtypes sit under it.
     @ViewBuilder private func deleteControl(_ row: TypeRow, in types: TypesModel) -> some View {
         let blocked = Self.deleteBlock(of: row, in: types)
-        CommandButton(.plain, role: .destructive, action: { isConfirmingDelete = true }) {
+        CommandButton(.standard, role: .destructive, action: { isConfirmingDelete = true }) {
             Text(Words.typeDelete.string)
         }
         .disabled(blocked != nil)
@@ -208,23 +208,9 @@ struct TypePage: View {
     @ViewBuilder private func fields(_ row: TypeRow, in types: TypesModel) -> some View {
         let fields = row.type.fields
         let editable = types.canChangeDefinitions && (row.group == .yours || row.group == .fromApps)
-        VStack(alignment: .leading, spacing: Spacing.step8) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(verbatim: "\(Words.typeFields.string)  \(fields.count)")
-                    .textStyle(.headline)
-                    .foregroundStyle(DesignColor.text)
-                    .accessibilityAddTraits(.isHeader)
-                Spacer(minLength: Spacing.step8)
-                if editable {
-                    CommandButton(.plain, action: { isAddingField = true }) {
-                        Text(Words.typeAddField.string)
-                    }
-                    .ownerWriteControl(needs: .schemaWrite)
-                }
-            }
-            .padding(.horizontal, Spacing.textEdge)
+        SurfaceSection(Text(Words.typeFields.string), count: Text(verbatim: "\(fields.count)"), grouped: false) {
             if fields.isEmpty, !isAddingField {
-                SurfaceSection(grouped: true) {
+                SurfaceGroup {
                     SurfaceRow(Text(Words.typeNoFields.string), detail: Text(Words.typeNoFieldsDetail.string))
                 }
             } else {
@@ -248,6 +234,11 @@ struct TypePage: View {
             }
             if isAddingField, editable {
                 addFieldRow(row, in: types)
+            }
+        } accessory: {
+            if editable {
+                Button(Words.typeAddField.string) { isAddingField = true }
+                    .ownerWriteControl(needs: .schemaWrite)
             }
         }
     }

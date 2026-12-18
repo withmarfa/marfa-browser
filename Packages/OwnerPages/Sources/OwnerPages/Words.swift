@@ -259,6 +259,8 @@ enum Words: String, CaseIterable, Sendable {
     case typeChoicesPlaceholder = "type.choicesPlaceholder"
     case typeExpand = "type.expand"
     case typeCollapse = "type.collapse"
+    case typeExpanded = "type.expanded"
+    case typeCollapsed = "type.collapsed"
     case typeKind = "type.kind"
     case typeRequired = "type.required"
     case typeDetails = "type.details"
@@ -574,6 +576,7 @@ enum Words: String, CaseIterable, Sendable {
     case youPasskeyAddressRefused = "you.passkeyAddressRefused"
     case youRenamePasskey = "you.renamePasskey"
     case youRemovePasskeyMessage = "you.removePasskeyMessage"
+    case youSignedInHere = "you.signedInHere"
 
     // MARK: sign-ins
     case signInsLead = "signIns.lead"
@@ -858,6 +861,7 @@ extension Words {
         "hosts.moveRevokes",
         "hosts.moveRevokesNoHost",
         "hosts.runsOnFor",
+        "type.subtypeCount",
         "activity.kept",
         "folders.unsent",
         "job.every.seconds",

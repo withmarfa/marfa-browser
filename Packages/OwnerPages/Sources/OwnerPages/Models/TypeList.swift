@@ -59,8 +59,13 @@ extension TypesModel {
         return TypeFamily.of(type: type.id, ancestors: ancestors, isFromPlugin: type.origin == .plugin)
     }
 
-    /// Whether a type has subtypes, which the list draws a disclosure for.
+    /// Whether a type has subtypes, which keeps it from being deleted.
     static func hasSubtypes(_ id: String, in rows: [TypeRow]) -> Bool {
         rows.contains { $0.type.parent == id }
+    }
+
+    /// How many types have this one as their parent, which the list shows after its name.
+    static func subtypeCount(_ id: String, in rows: [TypeRow]) -> Int {
+        rows.count { $0.type.parent == id }
     }
 }

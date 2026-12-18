@@ -9,7 +9,8 @@ import SwiftUI
 struct TagsPage: View {
     let surface: OwnerSurface
     @State private var query = ""
-    @FocusState private var isSearching: Bool
+    @State private var find = PageFind()
+    @Environment(\.findTarget) private var findTarget
 
     var body: some View {
         let tags = surface.models.tags
@@ -26,12 +27,8 @@ struct TagsPage: View {
                     .foregroundStyle(DesignColor.textSecondary)
             }
         }
-        .background {
-            Button("") { isSearching = true }
-                .keyboardShortcut("f", modifiers: .command)
-                .opacity(0)
-                .frame(width: 0, height: 0)
-        }
+        .onAppear { findTarget?.show(find) }
+        .onDisappear { findTarget?.remove(find) }
     }
 
     private var head: some View {
@@ -40,14 +37,8 @@ struct TagsPage: View {
             Text(Words.sectionTags.string), count: tags.isFinal ? Text(verbatim: "\(tags.tags.count)") : nil,
             lead: Text(Words.tagsLead.string)
         ) {
-            BoxedTextField(Text(Words.tagsSearch.string), text: $query)
-                .focused($isSearching)
-                .onKeyPress(.escape) {
-                    guard !query.isEmpty else { return .ignored }
-                    query = ""
-                    return .handled
-                }
-                .frame(width: PartSize.searchField)
+            PageSearchField(text: $query, prompt: Words.tagsSearch.string, focusRequests: find.requests)
+                .scaledFrame(width: ControlWidth.text)
         }
     }
 
@@ -70,7 +61,7 @@ struct TagsPage: View {
             SurfaceSection(Text(Words.tagsMarfaOwn.string)) {
                 ForEach(listing.marfa, id: \.name) { tag in
                     tagRow(
-                        tag, lead: tag.name == "favorite" ? .starFilled : nil, note: note(of: tag.name),
+                        tag, lead: tag.name == "favorite" ? .starFilled : .tag, note: note(of: tag.name),
                         opens: false)
                 }
             }
@@ -79,7 +70,7 @@ struct TagsPage: View {
                     SurfaceRow(Text(Words.tagsNoMatch.string))
                 } else {
                     ForEach(listing.yours, id: \.name) { tag in
-                        tagRow(tag, lead: nil, note: nil, opens: true)
+                        tagRow(tag, lead: .tag, note: nil, opens: true)
                     }
                 }
             }
@@ -97,12 +88,10 @@ struct TagsPage: View {
     /// A tag row.
     ///
     /// Marfa's own tags show their count but do not open, as the design has them.
-    @ViewBuilder private func tagRow(_ tag: TagUse, lead: Symbol?, note: Text?, opens: Bool) -> some View {
+    @ViewBuilder private func tagRow(_ tag: TagUse, lead: Symbol, note: Text?, opens: Bool) -> some View {
         let row = SurfaceRow(Text(verbatim: tag.name), detail: note) {
-            if let lead {
-                SymbolIcon(lead, size: IconSize.rowChevron)
-                    .foregroundStyle(DesignColor.textSecondary)
-            }
+            SymbolIcon(lead, size: PartSize.icon)
+                .foregroundStyle(DesignColor.textSecondary)
         } trailing: {
             Text(verbatim: "\(tag.count ?? 0)")
                 .textStyle(.body)
@@ -110,7 +99,7 @@ struct TagsPage: View {
                 .foregroundStyle(DesignColor.textSecondary)
         }
         if opens {
-            NavRow(Text(verbatim: tag.name), count: tag.count, lead: .tag) {
+            NavRow(Text(verbatim: tag.name), count: tag.count, lead: lead) {
                 surface.navigation.go(to: .tag(tag.name))
             }
         } else {
