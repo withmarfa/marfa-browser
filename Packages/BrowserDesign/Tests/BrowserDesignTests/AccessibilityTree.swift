@@ -34,6 +34,8 @@ import Testing
 
         var isEnabled: Bool { (attribute("isAccessibilityEnabled") as? Bool) ?? true }
 
+        var isSelected: Bool { (attribute("isAccessibilitySelected") as? Bool) ?? false }
+
         /// Whether VoiceOver can press the element.
         var isControl: Bool {
             guard let role else { return false }

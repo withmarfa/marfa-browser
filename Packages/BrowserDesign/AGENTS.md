@@ -35,9 +35,11 @@ The root `AGENTS.md` governs; read this file before you change a screen or add a
 - **Use the system's control wherever the system has one.** `StatusPopover` and `FilterEditor` are only the content of
   the system `popover`, and `fixedPanel(isPresented:onCustomise:content:)` uses the system `inspector`. An item page
   shows the floating `Panel` below `PartSize.wideDesk` and the fixed one on a desk at least that wide.
-  One exception: Your Marfa's `SectionList` takes the `.currentPlace` look, a grey fill for the page you are on that
-  focus does not change, as the bar shows its current place, where the system list would turn it the accent. A click
-  goes to a section and the arrow keys do not move along the list. The Settings window keeps the system's selection.
+  One exception: Your Marfa's `SectionList` takes the `.currentPlace` look, a grey fill for the page you are on, as
+  the bar shows its current place, where the system list would fill it with the accent. It is still the system's
+  sidebar list: a click or the Up and Down Arrows go to a section, a focus ring in the accent shows the list has the
+  keyboard, and VoiceOver hears the current row as selected and is told the row an arrow reaches. The Settings window
+  keeps the system's selection.
 - **An item page's heading scrolls away with the text,** and `ItemBar` then shows the item's title: a page says so with
   `scrolledItemTitle(_:)` or `itemHeading(scrollsAwayAs:)`, and the bar's owner reads it with
   `readsScrolledItemTitle(into:)`.
