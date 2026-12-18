@@ -472,7 +472,7 @@ struct StatesTests {
         rig.model.perform(.addTag)
         let picker = await rig.model.sheets.tagPickerModel(for: try #require(rig.model.sheets.tagSheet))
         picker.query = "  later "
-        await picker.returnKey()
+        await picker.returnKey {}
         #expect(rig.backend.applied.last?.0 == .addTag("later"))
         #expect(rig.backend.applied.last?.1 == ["b"])
     }

@@ -661,24 +661,59 @@ struct TagPickerTests {
         #expect(model.have == ["azulejos"])
     }
 
-    @Test func returnChoosesTheFirstTagTheItemLacksElseTheNewTag() async {
+    /// With nothing typed, no row is highlighted, and Return does what Done does: it adds no tag.
+    @Test func returnWithNothingTypedFinishesAndAddsNoTag() async {
         let log = Log()
         let model = model(have: ["lisbon-2027"], use: use, log: log)
-        await model.returnKey()
-        #expect(log.calls == ["+travel"])
-        model.query = "azu"
-        await model.returnKey()
-        #expect(log.calls == ["+travel", "+azu"])
+        #expect(model.highlighted == nil)
+        var finished = 0
+        await model.returnKey { finished += 1 }
+        model.query = "   "
+        await model.returnKey { finished += 1 }
+        #expect(finished == 2)
+        #expect(log.calls.isEmpty)
     }
 
-    @Test func theArrowsMoveTheHighlight() {
-        let model = model(use: use)
+    @Test func returnWithWordsTypedChoosesTheFirstTagTheItemLacksElseTheNewTag() async {
+        let log = Log()
+        let model = model(have: ["lisbon-2027"], use: use, log: log)
+        var finished = false
+        model.query = "tr"
+        await model.returnKey { finished = true }
+        #expect(log.calls == ["+travel"])
+        model.query = "azu"
+        await model.returnKey { finished = true }
+        #expect(log.calls == ["+travel", "+azu"])
+        #expect(!finished)
+    }
+
+    /// Words that make no tag and match none leave Return doing nothing, so the picker stays to show why.
+    @Test func returnOnARefusedNameDoesNothing() async {
+        let log = Log()
+        let model = model(use: use, log: log)
+        model.query = " .. "
+        var finished = false
+        await model.returnKey { finished = true }
+        #expect(model.nameProblem != nil)
+        #expect(!finished)
+        #expect(log.calls.isEmpty)
+    }
+
+    @Test func theArrowsMoveTheHighlightThatReturnChooses() async {
+        let log = Log()
+        let model = model(use: use, log: log)
+        #expect(model.highlighted == nil)
+        model.move(1)
         #expect(model.highlighted == "travel")
         model.move(1)
         #expect(model.highlighted == "reading")
         model.move(-1)
         model.move(-1)
         #expect(model.highlighted == "travel")
+        var finished = false
+        await model.returnKey { finished = true }
+        #expect(log.calls == ["+travel"])
+        #expect(!finished)
     }
 
     @Test func aFailedChangeIsSaidAndNothingIsShownAsDone() async {

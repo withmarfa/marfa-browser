@@ -116,11 +116,12 @@ final class TagPickerModel {
         return rows
     }
 
-    /// The ID of the row that Return chooses: the one the arrows moved to, else the first tag not yet on every item,
-    /// else the new tag.
+    /// The ID of the row that Return chooses: the one the arrows moved to; else, once something is typed, the first tag
+    /// not yet on every item, else the new tag. With nothing typed, no row is chosen until an arrow moves to one.
     var highlighted: String? {
         let rows = rows
         if let highlight, rows.contains(where: { $0.id == highlight }) { return highlight }
+        guard !typedName.isEmpty else { return nil }
         let first = rows.first { row in
             if case .tag(_, _, let mark) = row.kind { return mark != .on }
             return false
@@ -148,9 +149,12 @@ final class TagPickerModel {
         }
     }
 
-    /// Return: chooses the highlighted row.
-    func returnKey() async {
-        guard let id = highlighted, let row = rows.first(where: { $0.id == id }) else { return }
+    /// Return: chooses the highlighted row; with nothing typed and no row moved to, it runs `finish`, as Done does.
+    func returnKey(finish: @MainActor () -> Void) async {
+        guard let id = highlighted, let row = rows.first(where: { $0.id == id }) else {
+            if typedName.isEmpty { finish() }
+            return
+        }
         await choose(row)
     }
 

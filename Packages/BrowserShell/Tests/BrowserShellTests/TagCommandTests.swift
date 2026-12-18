@@ -36,7 +36,7 @@ struct TagCommandTests {
         picker.update(use: [TagUse(name: "travel", count: 3), TagUse(name: "reading", count: 2)])
         let travel = try #require(picker.rows.first { $0.id == "travel" })
         #expect(travel.kind == .tag(name: "travel", count: 3, mark: .some))
-        #expect(picker.highlighted == "travel")
+        #expect(picker.highlighted == nil)
 
         await picker.choose(travel)
         #expect(rig.backend.applied.last?.0 == .addTag("travel"))
@@ -93,7 +93,7 @@ struct TagCommandTests {
         for name in [" .. ", String(repeating: "a", count: TagName.longest + 1)] {
             picker.query = name
             #expect(picker.nameProblem != nil)
-            await picker.returnKey()
+            await picker.returnKey {}
         }
         picker.query = ""
         picker.update(use: [TagUse(name: "..", count: 1)])
