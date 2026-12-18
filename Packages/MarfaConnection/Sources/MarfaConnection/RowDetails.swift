@@ -138,6 +138,8 @@ final class RowDetails {
     private var details: [String: Detail] = [:]
     private var epoch = 0
     @ObservationIgnored private var pending: [String: (item: Item, text: Bool)] = [:]
+    /// The reads under way: each item's stamp, the epoch it was read under and whether its text is cleaned with it.
+    @ObservationIgnored private var reading: [String: (stamp: Stamp, epoch: Int, text: Bool)] = [:]
     @ObservationIgnored private var working = false
     /// Items whose card text is being cleaned, so a row drawn meanwhile does not ask for it again.
     @ObservationIgnored private var cleaning: Set<String> = []
@@ -215,7 +217,10 @@ final class RowDetails {
         asked[item.id] = asks
         let stale = detail?.stamp != stamp || detail?.epoch != epoch
         let needsText = wantsCard && detail?.textIsCurrent != true && !cleaning.contains(item.id)
-        if stale || needsText { want(item, text: wantsCard) }
+        // A read already under way for this item as it is answers this ask too; asking again would throw it away.
+        let inFlight = reading[item.id]
+        let underWay = inFlight?.stamp == stamp && inFlight?.epoch == epoch && (inFlight?.text == true || !wantsCard)
+        if (stale || needsText) && !underWay { want(item, text: wantsCard) }
         let current = detail?.stamp == stamp ? detail : nil
         if wantsCard, let current, let more = current.more, current.moreRead != moreGeneration,
             !readingMore.contains(item.id), moreWanted[item.id] == nil
@@ -274,8 +279,14 @@ final class RowDetails {
         defer { working = false }
         while !pending.isEmpty {
             let wanted = Array(pending.values.prefix(Self.batch))
-            for entry in wanted { pending[entry.item.id] = nil }
+            for entry in wanted {
+                pending[entry.item.id] = nil
+                reading[entry.item.id] = (Stamp(entry.item), epoch, entry.text)
+            }
             await read(wanted)
+            for entry in wanted where reading[entry.item.id]?.stamp == Stamp(entry.item) {
+                reading[entry.item.id] = nil
+            }
         }
     }
 
