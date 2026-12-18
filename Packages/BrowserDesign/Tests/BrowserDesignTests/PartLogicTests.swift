@@ -66,14 +66,35 @@ import Testing
         #expect(TypeTabs.fitting(widths: widths, selected: 0, available: 10, more: 28) == [0])
     }
 
-    @Test func theTagPickerGivesItsRowsTheirOwnHeightUpToTheMost() {
+    @Test func theTagPickerGivesItsTagsTheirOwnHeightUpToTheMost() {
         let tags = (0..<3).map { TagPickerRow(id: "t\($0)", kind: .tag(name: "t\($0)", count: nil, mark: .off)) }
         #expect(TagPicker.rowsHeight([]) == 0)
         #expect(TagPicker.rowsHeight(tags) == 3 * RowHeight.small)
-        let withNew = tags + [TagPickerRow(id: "new", kind: .new(name: "x"))]
-        #expect(TagPicker.rowsHeight(withNew) == 4 * RowHeight.small + Spacing.step8 + 1)
+        #expect(!TagPicker.scrolls(tags))
         let many = (0..<40).map { TagPickerRow(id: "m\($0)", kind: .tag(name: "m", count: nil, mark: .off)) }
         #expect(TagPicker.rowsHeight(many) == PartSize.tagPickerRows)
+        #expect(TagPicker.scrolls(many))
+    }
+
+    /// Show All Tags and the new tag sit under the tags, outside their scrolling, so many tags never hide them.
+    @Test func theTagPickersActionsSitOutsideItsScrollingTags() {
+        #expect(TagPicker.isFooter(TagPickerRow(id: "all", kind: .showAll)))
+        #expect(TagPicker.isFooter(TagPickerRow(id: "new", kind: .new(name: "x"))))
+        #expect(!TagPicker.isFooter(TagPickerRow(id: "t", kind: .tag(name: "t", count: nil, mark: .off))))
+        let many = (0..<40).map { TagPickerRow(id: "m\($0)", kind: .tag(name: "m", count: nil, mark: .off)) }
+        let showAll = TagPickerRow(id: "all", kind: .showAll)
+        let picker = TagPicker(
+            placeholder: Text(verbatim: "Search"), query: .constant(""), rows: many + [showAll], highlighted: nil,
+            newWords: { Text(verbatim: "Add \($0)") }, showAllWords: Text(verbatim: "All"), onChoose: { _ in },
+            onMove: { _ in }, onReturn: {})
+        let bare = TagPicker(
+            placeholder: Text(verbatim: "Search"), query: .constant(""), rows: many, highlighted: nil,
+            newWords: { Text(verbatim: "Add \($0)") }, showAllWords: Text(verbatim: "All"), onChoose: { _ in },
+            onMove: { _ in }, onReturn: {})
+        let offered = CGSize(width: PartSize.tagPicker, height: 0)
+        let withFooter = NSHostingController(rootView: picker).sizeThatFits(in: offered).height
+        let withoutFooter = NSHostingController(rootView: bare).sizeThatFits(in: offered).height
+        #expect(withFooter >= withoutFooter + RowHeight.small)
     }
 
     @Test func theTagPickerSizedByItsContentShowsItsRows() {

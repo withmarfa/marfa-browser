@@ -121,30 +121,26 @@ public struct TagPicker: View {
             .padding(.horizontal, Spacing.step8)
             .scaledFrame(height: PartSize.control)
             .background(DesignColor.controlFill, in: .rect(cornerRadius: Radius.label))
-            ScrollView {
-                VStack(spacing: 0) {
-                    ForEach(rows) { row in
-                        if row.kind == .showAll || Self.isNew(row), rows.first?.id != row.id {
-                            Divider().padding(.vertical, Spacing.step4)
+            let listed = rows.filter { !Self.isFooter($0) }
+            let footer = rows.filter(Self.isFooter)
+            VStack(spacing: 0) {
+                if !listed.isEmpty {
+                    ScrollView {
+                        VStack(spacing: 0) {
+                            ForEach(listed, content: button(for:))
                         }
-                        Button {
-                            onChoose(row)
-                        } label: {
-                            content(of: row)
-                                .scaledFrame(height: RowHeight.small)
-                                .padding(.horizontal, Spacing.step8)
-                                .background(
-                                    row.id == highlighted ? DesignColor.hover : Color.clear,
-                                    in: .rect(cornerRadius: Radius.label)
-                                )
-                                .contentShape(.rect)
-                        }
-                        .buttonStyle(.plain)
                     }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .scrollIndicators(.visible, axes: .vertical)
+                    .scrollIndicatorsFlash(onAppear: true)
+                    .scrollIndicatorsFlash(trigger: Self.scrolls(listed))
+                    .scaledFrame(height: Self.rowsHeight(listed))
                 }
+                if !footer.isEmpty, !listed.isEmpty {
+                    Divider().padding(.vertical, Spacing.step4)
+                }
+                ForEach(footer, content: button(for:))
             }
-            .scrollBounceBehavior(.basedOnSize)
-            .scaledFrame(height: Self.rowsHeight(rows))
             if let problem {
                 problem
                     .textStyle(.callout)
@@ -156,17 +152,41 @@ public struct TagPicker: View {
         }
     }
 
-    /// The height of the rows: their own, up to the most the picker shows before it scrolls.
-    ///
-    /// A scroll view has no height of its own in a popover sized by its content, so the rows are given theirs.
-    static func rowsHeight(_ rows: [TagPickerRow]) -> CGFloat {
-        let dividers = rows.dropFirst().filter { $0.kind == .showAll || isNew($0) }.count
-        let natural = CGFloat(rows.count) * RowHeight.small + CGFloat(dividers) * (Spacing.step8 + 1)
-        return min(natural, PartSize.tagPickerRows)
+    private func button(for row: TagPickerRow) -> some View {
+        Button {
+            onChoose(row)
+        } label: {
+            content(of: row)
+                .scaledFrame(height: RowHeight.small)
+                .padding(.horizontal, Spacing.step8)
+                .background(
+                    row.id == highlighted ? DesignColor.hover : Color.clear,
+                    in: .rect(cornerRadius: Radius.label)
+                )
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
     }
 
-    private static func isNew(_ row: TagPickerRow) -> Bool {
-        if case .new = row.kind { true } else { false }
+    /// The height of the tags' rows: their own, up to the most the picker shows before it scrolls.
+    ///
+    /// A scroll view has no height of its own in a popover sized by its content, so the rows are given theirs.
+    static func rowsHeight(_ tags: [TagPickerRow]) -> CGFloat {
+        min(CGFloat(tags.count) * RowHeight.small, PartSize.tagPickerRows)
+    }
+
+    /// Whether the tags' rows are more than the picker shows, so they scroll.
+    static func scrolls(_ tags: [TagPickerRow]) -> Bool {
+        CGFloat(tags.count) * RowHeight.small > PartSize.tagPickerRows
+    }
+
+    /// Whether a row sits under the tags, outside their scrolling, so it shows however many tags there are: Show All
+    /// Tags and the new tag.
+    static func isFooter(_ row: TagPickerRow) -> Bool {
+        switch row.kind {
+        case .tag: false
+        case .new, .showAll: true
+        }
     }
 
     @ViewBuilder private func content(of row: TagPickerRow) -> some View {
