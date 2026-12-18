@@ -216,6 +216,7 @@ enum CardText {
             if marks.has("*") { text.replace(patterns.emphasis) { $0.1 } }
             if marks.has("_") { text.replace(patterns.emphasisUnderscores) { $0.1 } }
             if marks.has("#") { text.replace(patterns.hashtag) { "\($0.1)\($0.2)" } }
+            if marks.has("&", ";") { text = Self.withReferencesRead(text) }
             text = Self.oneSpaceApart(text)
             if escaped { text = Self.putBackEscapes(text) }
             return text.trimmingCharacters(in: .whitespaces)
@@ -251,6 +252,42 @@ enum CardText {
                         (setAside..<setAside + 0x80).contains(scalar.value)
                             ? Unicode.Scalar(scalar.value - setAside) ?? scalar : scalar
                     }))
+        }
+
+        private static let namedReferences: [String: Unicode.Scalar] = [
+            "amp": "&", "lt": "<", "gt": ">", "quot": "\"", "apos": "'", "nbsp": " ",
+        ]
+
+        /// The line with each character reference, such as `&#x20;`, `&#38;` or `&amp;`, read as the character it names.
+        ///
+        /// A reference to no character, or a name this list does not hold, is kept as written.
+        private static func withReferencesRead(_ text: String) -> String {
+            let scalars = Array(text.unicodeScalars)
+            var result = String.UnicodeScalarView()
+            var index = 0
+            while index < scalars.count {
+                guard scalars[index] == "&",
+                    let end = scalars[(index + 1)...].prefix(10).firstIndex(of: ";"),
+                    let named = reference(String(String.UnicodeScalarView(scalars[(index + 1)..<end])))
+                else {
+                    result.append(scalars[index])
+                    index += 1
+                    continue
+                }
+                result.append(named)
+                index = end + 1
+            }
+            return String(result)
+        }
+
+        private static func reference(_ body: String) -> Unicode.Scalar? {
+            guard body.hasPrefix("#") else { return namedReferences[body] }
+            let digits = body.dropFirst()
+            let value =
+                digits.first == "x" || digits.first == "X"
+                ? UInt32(digits.dropFirst(), radix: 16) : UInt32(digits, radix: 10)
+            guard let value, value != 0 else { return nil }
+            return Unicode.Scalar(value)
         }
 
         /// The line with each run of spaces and tabs made one space.

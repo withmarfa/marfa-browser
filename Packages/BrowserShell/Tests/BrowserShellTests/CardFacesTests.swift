@@ -265,6 +265,17 @@ struct CardFacesTests {
         #expect(late(Self.due("2026-12-17"), .notStarted) == true)
     }
 
+    @Test func aTasksDateShowsItsMonthAndYearWhenMoreThanSixMonthsAway() {
+        let british = Locale(identifier: "en_GB")
+        func day(_ text: String) -> String? {
+            Self.date(text).map { ShellDates.nearDay($0.date, now: Self.now, calendar: Self.utc, locale: british) }
+        }
+        #expect(day("2027-01-17") == "17 Jan")
+        #expect(day("2026-07-01") == "1 Jul")
+        #expect(day("2027-08-01") == "Aug 2027")
+        #expect(day("2025-12-01") == "Dec 2025")
+    }
+
     @Test func aDueMonthOrYearIsLateOnlyOnceItHasEnded() {
         func shown(_ due: CardDue?) -> (words: String, isLate: Bool)? {
             CardFaces.date(
@@ -274,7 +285,8 @@ struct CardFacesTests {
         #expect(december?.words == "Due December")
         #expect(december?.isLate == false)
         #expect(shown(Self.due("2026-11-01", .month))?.isLate == true)
-        #expect(shown(Self.due("2027-01-01", .month))?.words == "Due January 2027")
+        #expect(shown(Self.due("2027-01-01", .month))?.words == "Due January")
+        #expect(shown(Self.due("2027-08-01", .month))?.words == "Due August 2027")
         let thisYear = shown(Self.due("2026-01-01", .year))
         #expect(thisYear?.words == "Due 2026")
         #expect(thisYear?.isLate == false)

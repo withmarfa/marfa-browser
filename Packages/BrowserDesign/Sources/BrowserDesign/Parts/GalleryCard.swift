@@ -330,7 +330,7 @@ private enum CardMeasure {
 }
 
 /// The mat's face at the mat's size.
-private struct CardFaceView: View {
+struct CardFaceView: View {
     let face: CardFace
     let size: CGSize
 
@@ -691,8 +691,8 @@ private struct CardConversation: View {
     var body: some View {
         let sheet = CardMeasure.sheet(mat)
         let room = CGSize(
-            width: sheet.width - CardMeasure.sheetPadding.leading - CardMeasure.sheetPadding.trailing,
-            height: mat.height - sheet.minY - CardMeasure.sheetPadding.top)
+            width: max(sheet.width - CardMeasure.sheetPadding.leading - CardMeasure.sheetPadding.trailing, 0),
+            height: max(mat.height - sheet.minY - CardMeasure.sheetPadding.top, 0))
         ViewThatFits(in: .vertical) {
             ForEach(0..<messages.count, id: \.self) { first in
                 lines(from: first)
@@ -731,7 +731,8 @@ private struct CardTable: View {
     var body: some View {
         let sheet = CardMeasure.tableSheet(mat)
         let widths = Self.widths(of: table, in: sheet.width - CardMeasure.rowNumberWidth)
-        let rows = Int(((sheet.height - CardMeasure.rowHeight) / CardMeasure.rowHeight).rounded(.up))
+        // A mat with no height yet, as while a page opens over the gallery, has room for no row.
+        let rows = Int((max(sheet.height - CardMeasure.rowHeight, 0) / CardMeasure.rowHeight).rounded(.up))
         VStack(alignment: .leading, spacing: 0) {
             line(number: nil, cells: table.columns.map(\.name), widths: widths)
                 .fontWeight(.medium)
