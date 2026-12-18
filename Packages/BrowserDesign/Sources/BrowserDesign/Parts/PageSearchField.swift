@@ -23,7 +23,7 @@ public struct PageSearchField: NSViewRepresentable {
     }
 
     public func makeNSView(context: Context) -> NSSearchField {
-        let field = NSSearchField()
+        let field = ScaledSearchField()
         field.placeholderString = prompt
         field.sendsSearchStringImmediately = true
         field.delegate = context.coordinator
@@ -44,13 +44,16 @@ public struct PageSearchField: NSViewRepresentable {
         }
     }
 
-    /// The field's words and control size follow the interface's text size; at the base size the system's stay.
+    /// The field's words, magnifier and control size follow the interface's text size; at the base size the system's
+    /// stay.
     private func size(_ field: NSSearchField) {
         guard textSize != TextStyle.baseSize else { return }
         let controlSize = NSControl.ControlSize(textSize: textSize)
         guard field.controlSize != controlSize else { return }
         field.controlSize = controlSize
-        field.font = .systemFont(ofSize: TextScale.points(TextStyle.baseSize, textSize: textSize))
+        let points = TextScale.points(TextStyle.baseSize, textSize: textSize)
+        field.font = .systemFont(ofSize: points)
+        (field.cell as? ScaledSearchFieldCell)?.scaleMagnifier(to: points)
         field.invalidateIntrinsicContentSize()
     }
 
@@ -80,6 +83,47 @@ public struct PageSearchField: NSViewRepresentable {
             text.wrappedValue = ""
             return true
         }
+    }
+}
+
+/// A search field whose magnifier grows with its words and sits centred on the field.
+final class ScaledSearchField: NSSearchField {
+    override class var cellClass: AnyClass? {
+        get { ScaledSearchFieldCell.self }
+        set {}
+    }
+}
+
+/// The cell of ``ScaledSearchField``.
+///
+/// The system draws the magnifier at the control size's own size and at the top of a field made taller for larger
+/// words, so the cell draws it at the words' size, centred down the field, and starts the words after it.
+final class ScaledSearchFieldCell: NSSearchFieldCell {
+    /// Draws the magnifier for words `points` high.
+    func scaleMagnifier(to points: CGFloat) {
+        let configuration = NSImage.SymbolConfiguration(pointSize: points, weight: .regular, scale: .small)
+        guard
+            let image = NSImage(systemSymbolName: Symbol.search.systemName, accessibilityDescription: nil)?
+                .withSymbolConfiguration(configuration)
+        else { return }
+        image.isTemplate = true
+        searchButtonCell?.image = image
+        searchButtonCell?.alternateImage = image
+    }
+
+    override func searchButtonRect(forBounds rect: NSRect) -> NSRect {
+        let system = super.searchButtonRect(forBounds: rect)
+        let size = searchButtonCell?.image?.size ?? system.size
+        let width = max(system.width, size.width + system.minX - rect.minX)
+        let height = min(rect.height, max(system.height, size.height))
+        return NSRect(x: system.minX, y: rect.midY - height / 2, width: width, height: height)
+    }
+
+    override func searchTextRect(forBounds rect: NSRect) -> NSRect {
+        let system = super.searchTextRect(forBounds: rect)
+        let button = searchButtonRect(forBounds: rect)
+        let shift = max(0, button.maxX - super.searchButtonRect(forBounds: rect).maxX)
+        return NSRect(x: system.minX + shift, y: system.minY, width: system.width - shift, height: system.height)
     }
 }
 

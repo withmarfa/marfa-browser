@@ -212,3 +212,34 @@ import Testing
         #expect(size.height == size.width, "\(size) at \(textSize)")
     }
 }
+
+@MainActor
+struct PageSearchFieldTests {
+    /// A field drawn for words `points` high, as `PageSearchField` sizes it.
+    private func field(_ points: CGFloat) -> (ScaledSearchField, ScaledSearchFieldCell) {
+        let field = ScaledSearchField()
+        field.controlSize = .extraLarge
+        field.font = .systemFont(ofSize: points)
+        let cell = field.cell as? ScaledSearchFieldCell
+        cell?.scaleMagnifier(to: points)
+        field.sizeToFit()
+        field.frame.size.width = 300
+        return (field, cell ?? ScaledSearchFieldCell())
+    }
+
+    @Test func theMagnifierIsCentredDownTheFieldAndTheWordsStartAfterIt() throws {
+        let (field, cell) = field(TextScale.points(TextStyle.baseSize, textSize: 24))
+        #expect(field.cell === cell)
+        let bounds = field.bounds
+        let button = cell.searchButtonRect(forBounds: bounds)
+        #expect(abs(button.midY - bounds.midY) < 0.5)
+        #expect(cell.searchTextRect(forBounds: bounds).minX >= button.maxX)
+    }
+
+    @Test func theMagnifierGrowsWithTheWords() throws {
+        let small = try #require(field(TextStyle.baseSize).1.searchButtonCell?.image?.size.height)
+        let large = try #require(
+            field(TextScale.points(TextStyle.baseSize, textSize: 24)).1.searchButtonCell?.image?.size.height)
+        #expect(large > small * 1.5)
+    }
+}
