@@ -15,8 +15,6 @@ final class ShellSheets {
     struct Window {
         /// The items an action applies to.
         var targets: @MainActor () -> [String] = { [] }
-        /// The item the window's item commands change when it is open, which the info panel then shows.
-        var openItemID: @MainActor () -> String? = { nil }
         /// Closes the palette, which a new item's page replaces.
         var hidePalette: @MainActor () -> Void = {}
         /// Says what became of an action on items, as the window's other actions do.

@@ -152,10 +152,6 @@ final class ShellModel {
     static func sheetsWindow(_ reference: ModelReference) -> ShellSheets.Window {
         ShellSheets.Window(
             targets: { reference.model?.targets ?? [] },
-            openItemID: {
-                guard let model = reference.model else { return nil }
-                return model.windowItem?.id ?? model.navigation.openItemID
-            },
             hidePalette: {
                 reference.model?.paletteHost.close()
             },
