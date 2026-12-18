@@ -42,12 +42,12 @@ enum ShellDates {
         return format(date, sameYear ? "dMMM" : "dMMMy", calendar, locale)
     }
 
-    /// A day with no time, as a task's card shows it: the year follows only for a day more than six months from `now`,
-    /// so a date early next year reads as short as one this year.
+    /// A day with no time, as a task's card shows it: the day and month within six months of `now`, and only the month
+    /// and year further away, so the date fits beside the task's status.
     static func nearDay(
         _ date: Date, now: Date = .now, calendar: Calendar = .current, locale: Locale = .current
     ) -> String {
-        format(date, isNear(date, now, calendar) ? "dMMM" : "dMMMy", calendar, locale)
+        format(date, isNear(date, now, calendar) ? "dMMM" : "MMMy", calendar, locale)
     }
 
     /// A month with no day, as a task's card shows it: the year follows only for a month more than six months away.

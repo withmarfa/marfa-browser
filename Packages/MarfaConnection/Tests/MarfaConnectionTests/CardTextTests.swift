@@ -29,6 +29,18 @@ struct CardTextTests {
             ])
     }
 
+    @Test func characterReferencesShowAsTheirCharacters() {
+        let text = """
+            # &#x20;Tiles next week
+            Fish &amp; chips &lt;3, caf&#233; at 9&nbsp;am; &unknown; and &#0; stay
+            """
+        #expect(
+            CardText.blocks(of: text) == [
+                CardBlock(.heading, "Tiles next week"),
+                CardBlock(.paragraph, "Fish & chips <3, caf\u{E9} at 9 am; &unknown; and &#0; stay"),
+            ])
+    }
+
     @Test func linksPicturesTagsAndMarkupLeaveOnlyTheirWords() {
         let text =
             "**Read** [the guide](https://example.com/guide) and [[Trip plan|the plan]], ![map](map.png) "

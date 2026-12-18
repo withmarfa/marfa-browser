@@ -265,15 +265,15 @@ struct CardFacesTests {
         #expect(late(Self.due("2026-12-17"), .notStarted) == true)
     }
 
-    @Test func aTasksDateShowsItsYearOnlyWhenMoreThanSixMonthsAway() {
+    @Test func aTasksDateShowsItsMonthAndYearWhenMoreThanSixMonthsAway() {
         let british = Locale(identifier: "en_GB")
         func day(_ text: String) -> String? {
             Self.date(text).map { ShellDates.nearDay($0.date, now: Self.now, calendar: Self.utc, locale: british) }
         }
         #expect(day("2027-01-17") == "17 Jan")
         #expect(day("2026-07-01") == "1 Jul")
-        #expect(day("2027-08-01") == "1 Aug 2027")
-        #expect(day("2025-12-01") == "1 Dec 2025")
+        #expect(day("2027-08-01") == "Aug 2027")
+        #expect(day("2025-12-01") == "Dec 2025")
     }
 
     @Test func aDueMonthOrYearIsLateOnlyOnceItHasEnded() {
