@@ -38,9 +38,10 @@ import Testing
         #expect(FilterEditor<Condition, EmptyView>.showsMatch(count: 2))
     }
 
-    @Test func theOnlyConditionCannotBeRemoved() {
-        #expect(!FilterEditor<Condition, EmptyView>.canRemove(count: 1))
-        #expect(FilterEditor<Condition, EmptyView>.canRemove(count: 2))
+    @Test func theOnlyConditionCanBeRemovedInASheetButNotInAPopover() {
+        #expect(!FilterEditor<Condition, EmptyView>.canRemove(count: 1, in: .popover))
+        #expect(FilterEditor<Condition, EmptyView>.canRemove(count: 2, in: .popover))
+        #expect(FilterEditor<Condition, EmptyView>.canRemove(count: 1, in: .sheet))
     }
 
     @Test func aViewTakesTenConditionsAtMost() {

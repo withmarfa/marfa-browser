@@ -83,9 +83,10 @@ public enum FilterEditorPlacement: Sendable {
 /// Its parts are 8 apart. In a popover it is 440 wide and 12 in: show it with the system's own `popover`, which draws
 /// the ground, the corners and the shadow; this is its content. In a sheet it takes the sheet's width and edge. From two
 /// conditions a first line reads "Match All of these", with a pop-up for All or Any, 26 high, on the same edge as the
-/// conditions. With one condition, Remove is unavailable. At ten conditions, which is as many as a view takes, Add
-/// Condition is unavailable. In a popover, changes apply as they are made, so there is no Apply button; when the
-/// popover closes, each condition is a token in the filter row.
+/// conditions. In a popover, Remove is unavailable on the only condition, since the filter row's token removes it; in a
+/// sheet, the last condition can go too, and a view with none holds every item. At ten conditions, which is as many as a
+/// view takes, Add Condition is unavailable. In a popover, changes apply as they are made, so there is no Apply button;
+/// when the popover closes, each condition is a token in the filter row.
 public struct FilterEditor<Condition: Identifiable, Row: View>: View {
     private let match: Binding<FilterMatch>
     private let conditions: [Condition]
@@ -119,8 +120,10 @@ public struct FilterEditor<Condition: Identifiable, Row: View>: View {
     /// Whether the line that asks for all or any shows, which it does from two conditions.
     static func showsMatch(count: Int) -> Bool { count >= 2 }
 
-    /// Whether a condition can be removed, which it cannot while it is the only one.
-    static func canRemove(count: Int) -> Bool { count > 1 }
+    /// Whether a condition can be removed: in a sheet always, and in a popover not while it is the only one.
+    static func canRemove(count: Int, in placement: FilterEditorPlacement) -> Bool {
+        placement == .sheet || count > 1
+    }
 
     /// Whether a condition can be added, which it cannot at the most a view takes.
     static func canAdd(count: Int) -> Bool { count < PartSize.filterConditionLimit }
@@ -143,7 +146,7 @@ public struct FilterEditor<Condition: Identifiable, Row: View>: View {
                 HStack(spacing: Spacing.step6) {
                     row(condition)
                     IconButton(.minus, .remove, size: .small, action: { onRemove(condition.id) })
-                        .disabled(!FilterEditor.canRemove(count: conditions.count))
+                        .disabled(!FilterEditor.canRemove(count: conditions.count, in: placement))
                 }
             }
             HStack(spacing: Spacing.step8) {
