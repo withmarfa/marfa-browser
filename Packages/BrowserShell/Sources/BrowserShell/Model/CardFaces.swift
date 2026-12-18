@@ -18,7 +18,6 @@ enum CardPictureRead {
 enum CardFaces {
     /// Types whose sheet is drawn from more than their text, which show their icon until it is.
     private static let ownSheets: Set<String> = ["core.table", "core.conversation", "core.collection"]
-    private static let noIcon = "lucide:square-dashed"
 
     static func face(
         for row: ItemRow, picture: CardPictureRead, names: TypeNames, now: Date = .now, calendar: Calendar = .current
@@ -49,7 +48,7 @@ enum CardFaces {
                 task: card.status.map { task($0, now: now, calendar: calendar) }, blocks: card.text.map(block))
         }
         let fact = duration ?? fileKind(card, lineage: lineage).map { Text(verbatim: $0) }
-        return .icon(names.entry(row.type)?.icon ?? noIcon, fact: fact)
+        return .icon(names.entry(row.type)?.icon, fact: fact)
     }
 
     /// What VoiceOver reads of a task's status on its card: the word, then its date.

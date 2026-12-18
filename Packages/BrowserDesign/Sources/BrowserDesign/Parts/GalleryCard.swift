@@ -334,7 +334,6 @@ private struct CardCalendar: View {
                 .offset(y: CardMeasure.dayTop)
         }
         .frame(width: CardMeasure.tile.width, height: CardMeasure.tile.height, alignment: .top)
-        .background(DesignColor.sheet, in: shape)
         .overlay {
             shape.inset(by: -CardMeasure.tileRing)
                 .strokeBorder(DesignColor.lineStrong, lineWidth: CardMeasure.tileRing)

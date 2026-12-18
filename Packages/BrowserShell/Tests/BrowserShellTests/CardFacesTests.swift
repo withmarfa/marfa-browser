@@ -73,13 +73,13 @@ struct CardFacesTests {
 
     @Test func typesThatDrawTheirOwnSheetShowTheirIcon() {
         #expect(face("core.table", CardContent(text: Self.words)) == "icon lucide:table")
-        #expect(face("core.conversation.chat", CardContent(text: Self.words)) == "icon lucide:square-dashed")
-        #expect(face("core.collection", CardContent(text: Self.words)) == "icon lucide:square-dashed")
+        #expect(face("core.conversation.chat", CardContent(text: Self.words)) == "icon ")
+        #expect(face("core.collection", CardContent(text: Self.words)) == "icon ")
     }
 
     @Test func nothingToShowGivesTheTypesIcon() {
         #expect(face("core.person", CardContent()) == "icon lucide:user")
-        #expect(face("acme.widget", CardContent()) == "icon lucide:square-dashed")
+        #expect(face("acme.widget", CardContent()) == "icon ")
     }
 
     @Test func aFileShowsItsKind() {
