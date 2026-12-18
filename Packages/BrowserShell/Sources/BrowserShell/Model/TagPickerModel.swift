@@ -116,8 +116,10 @@ final class TagPickerModel {
         return rows
     }
 
-    /// The ID of the row that Return chooses: the one the arrows moved to; else, once something is typed, the first tag
-    /// not yet on every item, else the new tag. With nothing typed, no row is chosen until an arrow moves to one.
+    /// The ID of the row that Return chooses.
+    ///
+    /// It is the one the arrows moved to; else, once something is typed, the first tag not yet on every item, else the
+    /// new tag. With nothing typed, no row is chosen until an arrow moves to one.
     var highlighted: String? {
         let rows = rows
         if let highlight, rows.contains(where: { $0.id == highlight }) { return highlight }

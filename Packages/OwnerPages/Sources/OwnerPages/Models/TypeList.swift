@@ -89,8 +89,10 @@ extension TypesModel {
         }
     }
 
-    /// Does what `key` does. Before the keyboard is on a type, or once its type is gone, Up goes to the last line and
-    /// any other key to the first.
+    /// Moves as `key` says.
+    ///
+    /// Before the keyboard is on a type, or once its type is gone, Up goes to the last line and any other key to the
+    /// first.
     mutating func press(_ key: Key, in rows: [TypeRow]) {
         let lines = lines(of: rows)
         guard let index = lines.firstIndex(where: { $0.id == current }) else {

@@ -164,7 +164,8 @@ where Row.ID: Hashable {
     ///   - menu: The row's context menu.
     public init(
         nameTitle: Text, columns: [OwnerColumn], rows: [Row], selection: Binding<Row.ID?>,
-        actionRoom: OwnerActionRoom = .none, showsActionsAlways: Bool = false, nameMinimum: CGFloat = PartSize.ownerNameBase,
+        actionRoom: OwnerActionRoom = .none, showsActionsAlways: Bool = false,
+        nameMinimum: CGFloat = PartSize.ownerNameBase,
         @ViewBuilder title: @escaping (Row) -> Title, note: @escaping (Row) -> Text? = { _ in nil },
         detail: @escaping (Row) -> Text? = { _ in nil }, @ViewBuilder cell: @escaping (Row, Int) -> Cell,
         @ViewBuilder actions: @escaping (Row) -> Actions, @ViewBuilder menu: @escaping (Row) -> RowMenu
@@ -338,7 +339,8 @@ extension OwnerTable where RowMenu == EmptyView {
     /// Creates a table whose rows have no context menu.
     public init(
         nameTitle: Text, columns: [OwnerColumn], rows: [Row], selection: Binding<Row.ID?>,
-        actionRoom: OwnerActionRoom = .none, showsActionsAlways: Bool = false, nameMinimum: CGFloat = PartSize.ownerNameBase,
+        actionRoom: OwnerActionRoom = .none, showsActionsAlways: Bool = false,
+        nameMinimum: CGFloat = PartSize.ownerNameBase,
         @ViewBuilder title: @escaping (Row) -> Title, note: @escaping (Row) -> Text? = { _ in nil },
         detail: @escaping (Row) -> Text? = { _ in nil }, @ViewBuilder cell: @escaping (Row, Int) -> Cell,
         @ViewBuilder actions: @escaping (Row) -> Actions

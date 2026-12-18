@@ -150,8 +150,10 @@ struct ListLines: Equatable {
         return days[day].lines + (index - days[day].start) / columns
     }
 
-    /// The item `lines` lines below `index`, or above when `lines` is negative, in the same place along its line, or the
-    /// last of a shorter line. Past the first or the last line, it goes only as far as that line.
+    /// The item `lines` lines below `index`, or above when `lines` is negative.
+    ///
+    /// It is in the same place along its line, or the last of a shorter line. Past the first or the last line, it goes
+    /// only as far as that line.
     func item(_ lines: Int, linesFrom index: Int) -> Int {
         let line = line(of: index)
         let along = index - items(ofLine: line).lowerBound

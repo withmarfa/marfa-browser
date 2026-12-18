@@ -80,7 +80,8 @@ struct TypesPage: View {
     /// Moves the keyboard or shows or hides subtypes, and scrolls to the type the keyboard moves to.
     ///
     /// The list has no system selection to announce, so VoiceOver is told the name of the type it moves to.
-    private func press(_ key: TypeListCursor.Key, in types: TypesModel, _ scroller: ScrollViewProxy) -> KeyPress.Result {
+    private func press(_ key: TypeListCursor.Key, in types: TypesModel, _ scroller: ScrollViewProxy) -> KeyPress.Result
+    {
         let was = cursor.current
         cursor.press(key, in: types.rows)
         if let id = cursor.current, id != was {
@@ -208,8 +209,9 @@ struct TypesPage: View {
     }
 }
 
-/// VoiceOver's way to show or hide a type's subtypes, which the pointer does with the row's chevron and the keyboard
-/// with the arrows. A type with no subtypes takes neither.
+/// VoiceOver's way to show or hide a type's subtypes.
+///
+/// The pointer does it with the row's chevron and the keyboard with the arrows. A type with no subtypes takes neither.
 private struct SubtypeDisclosure: ViewModifier {
     let hasSubtypes: Bool
     let isOpen: Bool

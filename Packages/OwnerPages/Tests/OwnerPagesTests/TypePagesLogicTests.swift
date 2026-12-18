@@ -63,9 +63,10 @@ struct TypePagesLogicTests {
 
     @Test func upAndDownMoveAcrossTheGroupsAndStopAtTheEnds() {
         var cursor = TypeListCursor(collapsed: [])
-        #expect(cursor.lines(of: Self.keyedRows).map(\.id) == [
-            "user.plant", "user.plant.fern", "core.file", "core.file.image", "core.note",
-        ])
+        #expect(
+            cursor.lines(of: Self.keyedRows).map(\.id) == [
+                "user.plant", "user.plant.fern", "core.file", "core.file.image", "core.note",
+            ])
         cursor.press(.down, in: Self.keyedRows)
         #expect(cursor.current == "user.plant")
         cursor.press(.up, in: Self.keyedRows)

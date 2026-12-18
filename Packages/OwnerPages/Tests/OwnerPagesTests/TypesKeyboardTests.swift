@@ -61,7 +61,9 @@ struct TypesKeyboardTests {
         func left() async throws { try await press(Self.arrow(NSLeftArrowFunctionKey), code: 123) }
         func right() async throws { try await press(Self.arrow(NSRightArrowFunctionKey), code: 124) }
 
-        private static func arrow(_ key: Int) -> String { String(UnicodeScalar(UInt16(key)).map(Character.init) ?? " ") }
+        private static func arrow(_ key: Int) -> String {
+            String(UnicodeScalar(UInt16(key)).map(Character.init) ?? " ")
+        }
     }
 
     private func open(keyboardOn: String) async throws -> Page {
@@ -75,7 +77,8 @@ struct TypesKeyboardTests {
             ItemType(id: "core.file.image", label: "Image", plural: "Images", parent: "core.file", origin: .platform),
         ]
         let surface = OwnerSurface(
-            server: try server.server(), held: [.instanceRead], scopes: nil, instanceID: "01a1011b-b5e5-7be6-8f3b-77492475b5a4", clientID: nil,
+            server: try server.server(), held: [.instanceRead], scopes: nil,
+            instanceID: "01a1011b-b5e5-7be6-8f3b-77492475b5a4", clientID: nil,
             instanceHost: "mine.test.marfa.so", unsaved: nil, navigation: NavigationHub(),
             sync: RenderSync(state: .connected), types: { types }, typeCounts: { [:] },
             tags: { TagReading(tags: [], completeness: .complete) }, folders: NoFolders(), signOut: {},

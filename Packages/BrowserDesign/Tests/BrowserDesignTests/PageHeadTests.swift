@@ -28,7 +28,7 @@ struct PageHeadTests {
         struct Row: Identifiable {
             let id = "a"
         }
-        let small = { CommandButton(isSmall: true, action: {}) { Text(verbatim: "Run Now") } }
+        let small = { CommandButton(isSmall: true, action: {}, label: { Text(verbatim: "Run Now") }) }
         let bare = try capsule(of: small(), in: scheme)
         let table = OwnerTable(
             nameTitle: Text(verbatim: "Job"), columns: [], rows: [Row()], selection: .constant(nil),
