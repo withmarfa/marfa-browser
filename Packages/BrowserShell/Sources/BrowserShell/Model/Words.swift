@@ -80,6 +80,8 @@ enum Words: String, CaseIterable, Sendable {
     case collections = "lists.collections"
     case allCollections = "lists.allCollections"
     case couldNotReadNested = "lists.couldNotReadNested"
+    /// What VoiceOver adds to an open task's card once its due date has passed.
+    case cardOverdue = "lists.cardOverdue"
     case filterValue = "lists.filterValue"
 
     // MARK: Sync status

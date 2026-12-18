@@ -65,6 +65,17 @@ struct CardTextTests {
             ])
     }
 
+    @Test func aLineOfDashesUnderAParagraphMakesItAHeading() {
+        #expect(
+            CardText.blocks(of: "Title\n---\nBody") == [CardBlock(.heading, "Title"), CardBlock(.paragraph, "Body")])
+        #expect(
+            CardText.blocks(of: "Text\n\n---\nMore\n- - -\nEnd") == [
+                CardBlock(.paragraph, "Text"), CardBlock(.paragraph, "More"), CardBlock(.paragraph, "End"),
+            ])
+        #expect(CardText.blocks(of: "> Said\n> ---") == [CardBlock(.heading, "Said")])
+        #expect(CardText.blocks(of: "Said\n> ---") == [CardBlock(.paragraph, "Said")])
+    }
+
     @Test func aLongTextIsReadOnlyFromItsStartAndHeldShort() {
         let line = String(repeating: "word ", count: 30)
         let text = Array(repeating: line, count: 1_000).joined(separator: "\n\n")
@@ -107,6 +118,12 @@ struct CardContentTests {
         return calendar
     }
 
+    private static var newYork: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/New_York") ?? .gmt
+        return calendar
+    }
+
     @Test func aTaskCarriesItsWordGroupAndDays() throws {
         let card = RowDetails.card(
             of: Self.item("core.task", ["status": "doing", "due_at": "2027-01-09"], body: "Pack"), type: Self.task,
@@ -114,9 +131,36 @@ struct CardContentTests {
         let status = try #require(card.status)
         #expect(status.word == "doing")
         #expect(status.group == .inProgress)
-        #expect(status.due?.day == ItemDate.Day(year: 2027, month: 1, day: 9))
+        #expect(
+            status.due == CardDue(date: try #require(ItemDate.parse("2027-01-09T00:00:00Z")?.date), precision: .day))
         #expect(status.completed == nil)
-        #expect(card.text == [CardBlock(.paragraph, "Pack")])
+        // The text is cleaned apart, after the rest of the card.
+        #expect(card.text == nil)
+        #expect(RowDetails.card(of: Self.item("core.task", ["status": "doing"]), type: Self.task).text == [])
+    }
+
+    private static func due(_ properties: JSONObject, in calendar: Calendar) -> CardDue? {
+        RowDetails.due(of: item("core.task", properties), calendar: calendar)
+    }
+
+    private static func startOfDay(_ text: String, in calendar: Calendar) throws -> Date {
+        try #require(ItemDate.parse(text, calendar: calendar)?.date)
+    }
+
+    @Test func aDueDateKnownToTheDayIsThatDayWhereTheTaskIs() throws {
+        let midnight = Self.due(["due_at": "2027-01-06T00:00:00Z", "precision": "day"], in: Self.newYork)
+        #expect(midnight == CardDue(date: try Self.startOfDay("2027-01-06", in: Self.newYork), precision: .day))
+        let tokyo = Self.due(
+            ["due_at": "2027-01-06T20:00:00Z", "precision": "day", "timezone": "Asia/Tokyo"], in: Self.newYork)
+        #expect(tokyo == CardDue(date: try Self.startOfDay("2027-01-07", in: Self.newYork), precision: .day))
+        #expect(Self.due(["due_at": "2027-01-06T10:00:00Z"], in: Self.newYork)?.precision == .time)
+    }
+
+    @Test func aDueDateKnownToTheMonthOrYearStartsThatMonthOrYear() throws {
+        let month = Self.due(["due_at": "2027-03-15", "precision": "month"], in: Self.newYork)
+        #expect(month == CardDue(date: try Self.startOfDay("2027-03-01", in: Self.newYork), precision: .month))
+        let year = Self.due(["due_at": "2027-03-15T12:00:00Z", "precision": "year"], in: Self.newYork)
+        #expect(year == CardDue(date: try Self.startOfDay("2027-01-01", in: Self.newYork), precision: .year))
     }
 
     @Test func aWordTheTypeDoesNotDeclareGivesNoStatus() {
@@ -140,6 +184,16 @@ struct CardContentTests {
             of: Self.item("core.event", ["starts_at": "2027-01-06T10:30:00Z", "precision": "day"]), type: nil,
             calendar: Self.london)
         #expect(try #require(dayOnly.start).hasTime == false)
+    }
+
+    @Test func anEventKnownToTheDayStartsOnThatDayInItsZone() throws {
+        func start(_ properties: JSONObject) -> CardStart? {
+            RowDetails.card(of: Self.item("core.event", properties), type: nil, calendar: Self.newYork).start
+        }
+        let utc = start(["starts_at": "2027-01-06T00:00:00Z", "precision": "day"])
+        #expect(utc == CardStart(date: try Self.startOfDay("2027-01-06", in: Self.newYork), hasTime: false))
+        let tokyo = start(["starts_at": "2027-01-06T20:00:00Z", "precision": "day", "timezone": "Asia/Tokyo"])
+        #expect(tokyo == CardStart(date: try Self.startOfDay("2027-01-07", in: Self.newYork), hasTime: false))
     }
 
     @Test func anEventKnownOnlyToItsMonthHasNoDay() {

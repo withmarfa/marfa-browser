@@ -6,7 +6,6 @@ import TestSupport
 import Testing
 
 import enum Marfa.Completeness
-import struct Marfa.ItemDate
 import enum Marfa.ItemState
 import enum Marfa.JSONValue
 import struct Marfa.SearchExcerpt
@@ -487,7 +486,9 @@ enum RenderWorld {
         ]),
         "a4": CardContent(
             text: [CardBlock(.paragraph, "Compare the morning flights from Heathrow and Gatwick before Friday.")],
-            status: CardStatus(word: "in_progress", group: .inProgress, due: day(-1))),
+            status: CardStatus(
+                word: "in_progress", group: .inProgress,
+                due: CardDue(date: Calendar.current.startOfDay(for: at(24)), precision: .day))),
         "a5": CardContent(text: [
             CardBlock(
                 .paragraph,
@@ -507,12 +508,6 @@ enum RenderWorld {
 
     /// The items whose cards show a picture.
     static let pictured: Set<String> = ["a1", "a8"]
-
-    /// The day `days` from today.
-    static func day(_ days: Int) -> ItemDate? {
-        let date = Calendar.current.date(byAdding: .day, value: days, to: now) ?? now
-        return ItemDate.parse(date.formatted(.iso8601.year().month().day()))
-    }
 
     /// A made-up picture: a beach for a PNG, tiles for anything else.
     static func picture(of id: String) -> Data? {

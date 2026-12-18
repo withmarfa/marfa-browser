@@ -42,6 +42,19 @@ enum ShellDates {
         return format(date, sameYear ? "dMMM" : "dMMMy", calendar, locale)
     }
 
+    /// A month with no day, such as `January`; the year follows for a month of another year.
+    static func month(
+        _ date: Date, now: Date = .now, calendar: Calendar = .current, locale: Locale = .current
+    ) -> String {
+        let sameYear = calendar.component(.year, from: date) == calendar.component(.year, from: now)
+        return format(date, sameYear ? "MMMM" : "MMMMy", calendar, locale)
+    }
+
+    /// A year alone, such as `2027`.
+    static func year(_ date: Date, calendar: Calendar = .current, locale: Locale = .current) -> String {
+        format(date, "y", calendar, locale)
+    }
+
     /// The day and the time, as the panel shows them: `Today` or `Yesterday` or the date, then the time.
     static func dayAndTime(
         _ date: Date, now: Date = .now, calendar: Calendar = .current, locale: Locale = .current

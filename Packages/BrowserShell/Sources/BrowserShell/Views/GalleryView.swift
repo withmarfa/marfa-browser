@@ -123,25 +123,15 @@ private struct CardSlot: View {
 ///
 /// A card in a list selects on a click and opens on a double click; a card on Home opens on a click.
 struct ShellCard: View {
-    // periphery:ignore - Equality compares each field, which tells SwiftUI when to run again.
-    private struct PictureKey: Equatable {
-        let id: String
-        let updated: Date
-        let hasThumbnail: Bool
-    }
-
     let model: ShellModel
     let row: ItemRow
     let index: Int?
     let selectable: Bool
 
-    @State private var picture: CardPictureRead?
+    @State private var picture: SavedPicture?
 
-    /// The card's picture as read, or before the first read what an earlier appearance of the card kept.
     private var shownPicture: CardPictureRead {
-        if let picture { return picture }
-        guard CardPictures.showsPicture(row) else { return .none }
-        return model.cardPictures.cached(for: row).map(CardPictureRead.read) ?? .reading
+        SavedPicture.shown(picture, for: row, cached: model.cardPictures.cached(for: row))
     }
 
     var body: some View {
@@ -152,7 +142,7 @@ struct ShellCard: View {
             type: Text(verbatim: names.label(row.type)), time: time.map { Text(verbatim: $0) }, isSelected: selected,
             face: CardFaces.face(for: row, picture: shownPicture, names: names)
         )
-        .task(id: PictureKey(id: row.id, updated: row.updated, hasThumbnail: row.hasThumbnail)) { await readPicture() }
+        .task(id: SavedPicture.Key(row)) { await readPicture() }
         .reportsPlace(ofRow: index ?? -1, isSelected: selected, in: model)
         .clicks(
             select: selectable ? index.map { index in { model.page.click(index, command: $0, shift: $1) } } : nil,
@@ -186,19 +176,11 @@ struct ShellCard: View {
     /// It reads only while the card is on screen: the task is cancelled when the card goes. A picture that cannot be
     /// read leaves the card to show what it would without one.
     private func readPicture() async {
-        guard CardPictures.showsPicture(row) else {
-            picture = CardPictureRead.none
-            return
-        }
-        if let cached = model.cardPictures.cached(for: row) {
-            picture = .read(cached)
-            return
-        }
-        // A picture the item changed under stays until its new one is read.
-        if case .read = picture {} else { picture = .reading }
+        let key = SavedPicture.Key(row)
+        guard key.hasThumbnail, model.cardPictures.cached(for: row) == nil else { return }
         let read = await model.cardPictures.picture(for: row, from: model.backend)
         guard !Task.isCancelled else { return }
-        picture = read.map(CardPictureRead.read) ?? CardPictureRead.none
+        picture = SavedPicture(key: key, read: read.map(CardPictureRead.read) ?? .none)
     }
 
     private func open() { Self.open(model, row, index, selectable) }

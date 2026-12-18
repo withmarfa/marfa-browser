@@ -2218,6 +2218,17 @@
         }
       }
     },
+    "lists.cardOverdue" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overdue"
+          }
+        }
+      }
+    },
     "lists.collections" : {
       "extractionState" : "manual",
       "localizations" : {

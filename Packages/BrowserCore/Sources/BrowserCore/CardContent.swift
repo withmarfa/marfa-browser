@@ -3,8 +3,9 @@ import Marfa
 
 /// What a gallery card can show of an item beyond its picture, read from the item the list already holds.
 public struct CardContent: Hashable, Sendable {
-    /// The start of the item's text, cleaned of its Markdown, as the blocks a card's sheet draws.
-    public var text: [CardBlock]
+    /// The start of the item's text, cleaned of its Markdown, as the blocks a card's sheet draws, or `nil` while it is
+    /// being cleaned.
+    public var text: [CardBlock]?
     /// Where the item stands, for a type with a status field.
     public var status: CardStatus?
     /// When the item starts, where it holds a `starts_at` known to the day.
@@ -15,7 +16,7 @@ public struct CardContent: Hashable, Sendable {
     public var mimeType: String?
 
     public init(
-        text: [CardBlock] = [], status: CardStatus? = nil, start: CardStart? = nil, duration: Double? = nil,
+        text: [CardBlock]? = [], status: CardStatus? = nil, start: CardStart? = nil, duration: Double? = nil,
         mimeType: String? = nil
     ) {
         self.text = text
@@ -50,11 +51,11 @@ public struct CardStatus: Hashable, Sendable {
     public var word: String
     public var group: StatusGroup
     /// When the item is due, from `due_at`.
-    public var due: ItemDate?
+    public var due: CardDue?
     /// When the item was completed, from `completed_at`.
     public var completed: ItemDate?
 
-    public init(word: String, group: StatusGroup, due: ItemDate? = nil, completed: ItemDate? = nil) {
+    public init(word: String, group: StatusGroup, due: CardDue? = nil, completed: ItemDate? = nil) {
         self.word = word
         self.group = group
         self.due = due
@@ -72,5 +73,25 @@ public struct CardStart: Hashable, Sendable {
     public init(date: Date, hasTime: Bool) {
         self.date = date
         self.hasTime = hasTime
+    }
+}
+
+/// When a task is due, as precisely as the task knows it.
+public struct CardDue: Hashable, Sendable {
+    /// How much of the date is known: the year, the month, the day or the time.
+    public enum Precision: Hashable, Sendable {
+        case year
+        case month
+        case day
+        case time
+    }
+
+    /// The moment it is due, for ``Precision/time``; otherwise the start, on this Mac, of the year, month or day.
+    public var date: Date
+    public var precision: Precision
+
+    public init(date: Date, precision: Precision) {
+        self.date = date
+        self.precision = precision
     }
 }
