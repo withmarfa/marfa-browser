@@ -54,8 +54,8 @@ public final class SourceNames {
     }
 }
 
-/// What a list row needs beyond the item itself: its name and preview as Marfa gives them, whether it has a thumbnail
-/// and how many children it has.
+/// What a list row needs beyond the item itself: its name and preview as Marfa gives them, whether it has a thumbnail,
+/// how many children it has and what its card shows.
 ///
 /// The copy answers these asynchronously and cheaply, for the rows a view asks for and no others. A row is drawn at
 /// once from the item, and this fills in what the copy adds, so a list never waits for it.
@@ -89,6 +89,7 @@ final class RowDetails {
         var hasThumbnail: Bool
         var childCount: Int?
         var preview: String?
+        var card: CardContent
     }
 
     static let batch = 100
@@ -152,7 +153,7 @@ final class RowDetails {
             id: item.id, title: current?.name ?? item.title, type: item.type, tier: item.tier, state: item.state,
             sourceName: sources.name(of: item.source), created: created, updated: item.updatedDate ?? created,
             occurred: item.occurredDate ?? created, hasThumbnail: detail?.hasThumbnail ?? false,
-            childCount: detail?.childCount, tags: item.tags, preview: current?.preview,
+            childCount: detail?.childCount, tags: item.tags, preview: current?.preview, card: detail?.card,
             lastActivity: ItemDate.parse(item.lastActivityAt)?.date)
     }
 
@@ -206,26 +207,57 @@ final class RowDetails {
             of: items.filter { $0.type == Self.collectionType }.map(\.id), .edge(edgeType: "in-collection"))
         let totals = Dictionary(
             ((counts ?? []) + (members ?? [])).map { ($0.id, $0.total) }, uniquingKeysWith: { first, _ in first })
+        var itemTypes: [ItemType?] = []
+        for item in items { itemTypes.append(await itemType(item.type)) }
+        let cards = await Self.cards(of: items, types: itemTypes)
         var read: [String: Detail] = [:]
         for (index, item) in items.enumerated() {
-            let thumbnails = await thumbnailFields(of: item.type)
+            let thumbnails = itemTypes[index]?.fields.filter { $0.type == "thumbnail" }.map(\.name) ?? []
             let hasThumbnail = thumbnails.contains { field in
                 guard let value = item.properties[field] else { return false }
                 return value != .null
             }
             read[item.id] = Detail(
                 stamp: Stamp(item), epoch: asked, name: names?[index].name ?? item.title, hasThumbnail: hasThumbnail,
-                childCount: totals[item.id], preview: names?[index].preview)
+                childCount: totals[item.id], preview: names?[index].preview, card: cards[index])
         }
         itemsRead += items.count
         if details.count + read.count > Self.held { details = [:] }
         for (id, detail) in read where pending[id] == nil { details[id] = detail }
     }
 
-    private func thumbnailFields(of type: String) async -> [String] {
-        if let known = types[type] { return known?.fields.filter { $0.type == "thumbnail" }.map(\.name) ?? [] }
-        let found = try? await copy.catalog.itemType(type)
-        types[type] = .some(found)
-        return found?.fields.filter { $0.type == "thumbnail" }.map(\.name) ?? []
+    private func itemType(_ id: String) async -> ItemType? {
+        if let known = types[id] { return known }
+        let found = try? await copy.catalog.itemType(id)
+        types[id] = .some(found)
+        return found
+    }
+
+    /// What each item's card shows, worked out away from the main actor, since cleaning text takes a moment.
+    @concurrent nonisolated private static func cards(of items: [Item], types: [ItemType?]) async -> [CardContent] {
+        zip(items, types).map { card(of: $0, type: $1) }
+    }
+
+    /// What `item`'s card shows, from the fields its type and `core.event` and `core.file` define.
+    nonisolated static func card(of item: Item, type: ItemType?, calendar: Calendar = .current) -> CardContent {
+        let properties = item.properties
+        var status: CardStatus?
+        if let type, let field = type.statusField, let word = properties[field]?.string,
+            let group = type.statusGroup(of: word)
+        {
+            status = CardStatus(
+                word: word, group: group, due: item.date(forProperty: "due_at", calendar: calendar),
+                completed: item.date(forProperty: "completed_at", calendar: calendar))
+        }
+        var start: CardStart?
+        let precision = properties["precision"]?.string
+        if precision == nil || precision == "day" || precision == "time",
+            let dates = item.eventDates(calendar: calendar)
+        {
+            start = CardStart(date: dates.start.date, hasTime: dates.start.hasTime && precision != "day")
+        }
+        return CardContent(
+            text: item.body.map(CardText.blocks(of:)) ?? [], status: status, start: start,
+            duration: properties["duration"]?.number, mimeType: properties["mime_type"]?.string)
     }
 }

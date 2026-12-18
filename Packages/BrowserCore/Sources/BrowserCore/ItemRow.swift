@@ -3,7 +3,8 @@ import Marfa
 
 /// What a list row needs to know about one item.
 ///
-/// A row holds no text and no properties beyond a short preview, so a list of any size can hold the rows it draws.
+/// A row holds no text and no properties beyond a short preview and what its card shows, read only for the rows on
+/// screen, so a list of any size can hold the rows it draws.
 public struct ItemRow: Hashable, Sendable, Identifiable {
     public var id: String
     /// The item's name, or `nil` when it has none, which the list shows as untitled.
@@ -34,11 +35,13 @@ public struct ItemRow: Hashable, Sendable, Identifiable {
     /// The start of the item's text with its Markdown removed, as Marfa gives it for a card, or `nil` when it has none
     /// or the data layer has not read it.
     public var preview: String?
+    /// What the item's card shows when it has no picture, as last read, or `nil` when the data layer has not read it.
+    public var card: CardContent?
 
     public init(
         id: String, title: String?, type: String, tier: Tier?, state: ItemState, sourceName: String?, created: Date,
         updated: Date, occurred: Date, hasThumbnail: Bool = false, childCount: Int? = nil,
-        tags: [String] = [], preview: String? = nil, lastActivity: Date? = nil
+        tags: [String] = [], preview: String? = nil, card: CardContent? = nil, lastActivity: Date? = nil
     ) {
         self.id = id
         self.title = title
@@ -54,5 +57,6 @@ public struct ItemRow: Hashable, Sendable, Identifiable {
         self.childCount = childCount
         self.tags = tags
         self.preview = preview
+        self.card = card
     }
 }
