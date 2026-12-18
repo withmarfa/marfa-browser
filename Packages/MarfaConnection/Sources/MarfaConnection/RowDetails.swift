@@ -284,20 +284,19 @@ final class RowDetails {
     private func read(_ wanted: [(item: Item, text: Bool)]) async {
         let items = wanted.map(\.item)
         let readEpoch = epoch
-        let names = try? await copy.items.displays(of: items)
-        let counts = try? await copy.counts(
-            of: items.filter { $0.type != Self.collectionType }.map(\.id), .backref(edgeType: "parent-of"))
-        // A collection holds its items through links to it, not as children.
-        let members = try? await copy.counts(
-            of: items.filter { $0.type == Self.collectionType }.map(\.id), .edge(edgeType: "in-collection"))
-        let totals = Dictionary(
-            ((counts ?? []) + (members ?? [])).map { ($0.id, $0.total) }, uniquingKeysWith: { first, _ in first })
         var itemTypes: [ItemType?] = []
         var mores: [MoreToRead?] = []
         for item in items {
             itemTypes.append(await itemType(item.type))
             mores.append(Self.more(of: await lineage(of: item.type)))
         }
+        let names = try? await copy.items.displays(of: items)
+        let counted = Self.counted(items.map(\.id), mores)
+        let counts = try? await copy.counts(of: counted.children, .backref(edgeType: "parent-of"))
+        let members = try? await copy.counts(
+            of: counted.members, .edge(edgeType: MarfaShellBackend.inCollection))
+        let totals = Dictionary(
+            ((counts ?? []) + (members ?? [])).map { ($0.id, $0.total) }, uniquingKeysWith: { first, _ in first })
         itemsRead += items.count
 
         var kept = details
@@ -380,6 +379,14 @@ final class RowDetails {
         }
         lineages[id] = lineage
         return lineage
+    }
+
+    /// The items whose children are counted, and the collections whose members are: a collection of any kind holds
+    /// its items through links to it, not as children.
+    nonisolated static func counted(_ ids: [String], _ mores: [MoreToRead?]) -> (children: [String], members: [String])
+    {
+        let pairs = zip(ids, mores)
+        return (pairs.filter { $0.1 != .member }.map(\.0), pairs.filter { $0.1 == .member }.map(\.0))
     }
 
     nonisolated static func more(of lineage: [String]) -> MoreToRead? {

@@ -112,6 +112,17 @@ struct CardRowsTests {
         #expect(shown.last == CardMember.none)
     }
 
+    @Test func aCollectionOfAnyKindCountsTheItemsLinkedToItAndAnythingElseItsChildren() {
+        let counted = RowDetails.counted(
+            ["n", "c", "t"],
+            [
+                nil, RowDetails.more(of: [RowDetails.collectionType]),
+                RowDetails.more(of: ["user.trip", RowDetails.collectionType]),
+            ])
+        #expect(counted.children == ["n"])
+        #expect(counted.members == ["c", "t"])
+    }
+
     @Test func aTablesCellsReadByTheirColumnsKind() throws {
         let columns = try JSONObject(
             json: """
