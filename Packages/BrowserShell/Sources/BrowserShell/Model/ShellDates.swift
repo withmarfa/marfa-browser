@@ -42,12 +42,24 @@ enum ShellDates {
         return format(date, sameYear ? "dMMM" : "dMMMy", calendar, locale)
     }
 
-    /// A month with no day, such as `January`; the year follows for a month of another year.
-    static func month(
+    /// A day with no time, as a task's card shows it: the year follows only for a day more than six months from `now`,
+    /// so a date early next year reads as short as one this year.
+    static func nearDay(
         _ date: Date, now: Date = .now, calendar: Calendar = .current, locale: Locale = .current
     ) -> String {
-        let sameYear = calendar.component(.year, from: date) == calendar.component(.year, from: now)
-        return format(date, sameYear ? "MMMM" : "MMMMy", calendar, locale)
+        format(date, isNear(date, now, calendar) ? "dMMM" : "dMMMy", calendar, locale)
+    }
+
+    /// A month with no day, as a task's card shows it: the year follows only for a month more than six months away.
+    static func nearMonth(
+        _ date: Date, now: Date = .now, calendar: Calendar = .current, locale: Locale = .current
+    ) -> String {
+        format(date, isNear(date, now, calendar) ? "MMMM" : "MMMMy", calendar, locale)
+    }
+
+    private static func isNear(_ date: Date, _ now: Date, _ calendar: Calendar) -> Bool {
+        let months = calendar.dateComponents([.month], from: calendar.startOfDay(for: now), to: date).month ?? .max
+        return abs(months) < 6
     }
 
     /// A year alone, such as `2027`.

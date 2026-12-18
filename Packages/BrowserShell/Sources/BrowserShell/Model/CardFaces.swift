@@ -157,7 +157,7 @@ enum CardFaces {
     ) -> (words: String, isLate: Bool)? {
         switch status.group {
         case .completed:
-            return status.completed.map { (ShellDates.day($0.date, now: now, calendar: calendar), false) }
+            return status.completed.map { (ShellDates.nearDay($0.date, now: now, calendar: calendar), false) }
         case .notStarted, .inProgress:
             guard let due = status.due else { return nil }
             let period: Calendar.Component? =
@@ -175,8 +175,8 @@ enum CardFaces {
                 }
             let words =
                 switch due.precision {
-                case .time, .day: ShellDates.day(due.date, now: now, calendar: calendar)
-                case .month: ShellDates.month(due.date, now: now, calendar: calendar)
+                case .time, .day: ShellDates.nearDay(due.date, now: now, calendar: calendar)
+                case .month: ShellDates.nearMonth(due.date, now: now, calendar: calendar)
                 case .year: ShellDates.year(due.date, calendar: calendar)
                 }
             return (Words.cardDue(words), late)
