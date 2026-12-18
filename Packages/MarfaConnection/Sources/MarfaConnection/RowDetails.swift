@@ -102,6 +102,8 @@ final class RowDetails {
         var moreRead: Int?
         /// A collection's first member, as last read.
         var member: Item?
+        /// Whether a collection's first member has been read at least once, so `member` being `nil` means it has none.
+        var memberRead: Bool
     }
 
     /// What a card reads beyond its item.
@@ -224,7 +226,7 @@ final class RowDetails {
         if let detail, detail.more == .member, !isMember {
             card?.member =
                 detail.member.map { .first(row(for: $0, isMember: true)) }
-                ?? (detail.moreRead == nil ? .unread : CardMember.none)
+                ?? (detail.memberRead ? CardMember.none : .unread)
         }
         let created = item.createdDate ?? .distantPast
         return ItemRow(
@@ -313,7 +315,8 @@ final class RowDetails {
             let more = mores[index]
             // The rows and member read before stay on the card until they are read again.
             if more == .table || more == .messages { card.rows = before?.card.rows ?? .unread }
-            // A collection's member is read again on every read, since a change to its links moves the epoch.
+            // A collection's member is read again on every read, since a change to its links moves the epoch; the member
+            // read last stays on the card until then.
             let moreRead = before?.stamp == stamp && more != .member ? before?.moreRead : nil
             var textIsCurrent = true
             if let body = item.body, !body.isEmpty {
@@ -332,7 +335,8 @@ final class RowDetails {
             kept[item.id] = Detail(
                 stamp: stamp, epoch: readEpoch, name: names?[index].name ?? item.title, hasThumbnail: hasThumbnail,
                 childCount: totals[item.id], preview: names?[index].preview, card: card, textIsCurrent: textIsCurrent,
-                more: more, moreRead: moreRead, member: more == .member ? before?.member : nil)
+                more: more, moreRead: moreRead, member: more == .member ? before?.member : nil,
+                memberRead: more == .member && before?.memberRead == true)
         }
         details = evicting(kept)
 
@@ -447,7 +451,9 @@ final class RowDetails {
             kept[entry.id]?.moreRead = generation
             switch entry.more {
             case .table, .messages: kept[entry.id]?.card.rows = rows[entry.id]
-            case .member: kept[entry.id]?.member = members[entry.id]
+            case .member:
+                kept[entry.id]?.member = members[entry.id]
+                kept[entry.id]?.memberRead = true
             }
         }
         details = kept

@@ -94,6 +94,24 @@ struct CardRowsTests {
         #expect(await eventually { details.row(for: trip).card?.member == CardMember.none })
     }
 
+    @Test func anEmptyCollectionKeepsShowingItHasNoneWhileItsLinksAreReadAgain() async throws {
+        let trip = Self.collection("c")
+        let details = Self.details([trip], [])
+        #expect(await eventually { details.row(for: trip).card?.member == CardMember.none })
+        let readBefore = details.itemsRead
+        details.edgesChanged()
+        var shown: [CardMember?] = []
+        var looksAfterReading = 0
+        #expect(
+            await eventually {
+                shown.append(details.row(for: trip).card?.member)
+                if details.itemsRead > readBefore { looksAfterReading += 1 }
+                return looksAfterReading >= 10
+            })
+        #expect(!shown.contains(.unread))
+        #expect(shown.last == CardMember.none)
+    }
+
     @Test func aTablesCellsReadByTheirColumnsKind() throws {
         let columns = try JSONObject(
             json: """
