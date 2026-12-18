@@ -15,7 +15,8 @@ struct WindowItem {
 extension ShellModel {
     /// The commands an item's own window hands to a browser window, which has the page, the lists and the places.
     private static let handedToBrowser: Set<BrowserCommand> = [
-        .newItem, .quickAdd, .addFiles, .newCollection, .addWebAddress, .searchItems, .searchCommands, .goHome,
+        .newItem, .quickAdd, .addFiles, .newCollection, .newView, .addWebAddress, .searchItems, .searchCommands,
+        .goHome,
         .goAllItems, .goLibrary, .goFeed, .goBin,
     ]
 

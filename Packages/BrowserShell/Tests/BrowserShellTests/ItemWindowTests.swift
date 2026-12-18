@@ -38,9 +38,9 @@ struct ItemWindowTests {
     @Test func theAppWideAndItemCommandsRunInTheWindowOfAnActiveLibraryItem() throws {
         let (rig, _) = try window()
         let runs: [BrowserCommand] = [
-            .newItem, .quickAdd, .addFiles, .searchItems, .searchCommands, .goHome, .goAllItems, .goLibrary,
-            .goFeed, .goBin, .copyLink, .moveToFeed, .addTag, .changeType, .archive, .moveToBin, .toggleInfo,
-            .closeItem,
+            .newItem, .quickAdd, .addFiles, .newView, .searchItems, .searchCommands, .goHome, .goAllItems,
+            .goLibrary, .goFeed, .goBin, .copyLink, .moveToFeed, .addTag, .changeType, .archive, .moveToBin,
+            .toggleInfo, .closeItem,
         ]
         #expect(enabled(runs, in: rig) == runs.map(\.id))
     }

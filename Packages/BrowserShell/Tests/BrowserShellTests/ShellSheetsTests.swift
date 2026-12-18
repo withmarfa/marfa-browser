@@ -77,7 +77,7 @@ struct ShellSheetsTests {
         let went = Went()
         let sheets = makeSheets(marfa, went: went)
 
-        let failure = await sheets.nameSheetSave(for: .newCollection)("Porto", "key")
+        let failure = await sheets.nameSheetSave(for: .newCollection)(NameSheetEntry(text: "Porto", query: nil), "key")
 
         #expect(failure == nil)
         #expect(marfa.backend.collectionsMade == ["Porto"])
@@ -93,7 +93,7 @@ struct ShellSheetsTests {
         sheets = nil
         try #require(gone == nil, "The save holds none of the window's sheets.")
 
-        let failure = await save("Porto", "key")
+        let failure = await save(NameSheetEntry(text: "Porto", query: nil), "key")
 
         #expect(failure == nil)
         #expect(marfa.backend.collectionsMade == ["Porto"])

@@ -1366,6 +1366,17 @@
         }
       }
     },
+    "menu.newView" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New View…"
+          }
+        }
+      }
+    },
     "menu.open" : {
       "extractionState" : "manual",
       "localizations" : {

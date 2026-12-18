@@ -6,6 +6,8 @@ import Marfa
 /// What a small sheet asks for: one line of text, for one thing to be named or added.
 enum NameSheetKind: Hashable, Identifiable {
     case saveAsView
+    /// A view of every item that meets the conditions the sheet holds beside its name.
+    case newView
     case newCollection
     /// A collection the new item on its page joins once it is made.
     case newCollectionToJoin
@@ -19,6 +21,7 @@ enum NameSheetKind: Hashable, Identifiable {
     var title: String {
         switch self {
         case .saveAsView: DesignWords.saveAsView.string
+        case .newView: Words.newView.string
         case .newCollection, .newCollectionToJoin: Words.newCollection.string
         case .renameCollection: Words.renameCollection.string
         case .addWebAddress: Words.addWebAddress.string
@@ -28,6 +31,7 @@ enum NameSheetKind: Hashable, Identifiable {
     var message: String? {
         switch self {
         case .saveAsView: Words.saveAsViewMessage.string
+        case .newView: Words.newViewMessage.string
         case .addWebAddress: Words.addWebAddressMessage.string
         case .newCollection, .newCollectionToJoin, .renameCollection: nil
         }
@@ -35,7 +39,7 @@ enum NameSheetKind: Hashable, Identifiable {
 
     var placeholder: String {
         switch self {
-        case .saveAsView, .newCollection, .newCollectionToJoin, .renameCollection: Words.name.string
+        case .saveAsView, .newView, .newCollection, .newCollectionToJoin, .renameCollection: Words.name.string
         case .addWebAddress: Words.webAddress.string
         }
     }
@@ -44,7 +48,7 @@ enum NameSheetKind: Hashable, Identifiable {
     var mainButton: String {
         switch self {
         case .saveAsView: Words.save.string
-        case .newCollection, .newCollectionToJoin: Words.create.string
+        case .newView, .newCollection, .newCollectionToJoin: Words.create.string
         case .renameCollection: DesignWords.rename.string
         case .addWebAddress: DesignWords.add.string
         }
@@ -91,6 +95,12 @@ enum NameSheetKind: Hashable, Identifiable {
     }
 }
 
+/// What a small sheet saves: its cleaned text, and for New View the items its conditions select.
+struct NameSheetEntry: Equatable {
+    let text: String
+    let query: ItemQuery?
+}
+
 /// What a web address sheet does about a bookmark that already holds the address typed.
 struct HeldBookmarks {
     /// The bookmark that holds the address, or `nil` where none does or the copy cannot say.
@@ -109,6 +119,8 @@ struct HeldBookmarks {
 /// A sheet the app takes away, such as with its window, saves what it holds as it goes. What it cannot keep stays
 /// registered and is reported with the text, so nothing typed is dropped.
 ///
+/// New View holds conditions beside its name, which start empty, so the view lists every item until one is given.
+///
 /// A web address that a bookmark holds already is said so at the first Add, which saves nothing; Add Another then
 /// adds it, and Open Bookmark opens that bookmark and keeps nothing. A quit or the sheet going adds no second bookmark
 /// for an address held already, since the Marfa holds it.
@@ -117,12 +129,14 @@ struct HeldBookmarks {
 final class NameSheetModel: SheetText {
     let kind: NameSheetKind
     var text: String
+    /// The conditions New View's items meet, or `nil` for a sheet that holds only a line of text.
+    var conditions: FilterDraft?
     /// Why the last save failed, in words to show.
     private(set) var failure: String?
     private(set) var isSaving = false
 
-    /// Saves the cleaned text under the idempotency key, and gives the reason when it could not.
-    @ObservationIgnored private let save: @MainActor (String, String) async -> String?
+    /// Saves the entry under the idempotency key, and gives the reason when it could not.
+    @ObservationIgnored private let save: @MainActor (NameSheetEntry, String) async -> String?
     @ObservationIgnored private let close: @MainActor () -> Void
     @ObservationIgnored private let unsaved: UnsavedText
     @ObservationIgnored private var registration: UnsavedText.Registration?
@@ -130,19 +144,20 @@ final class NameSheetModel: SheetText {
     @ObservationIgnored private var isShown = false
     /// The save under way, which a quit waits for.
     @ObservationIgnored private var saving: Task<String?, Never>?
-    /// The text last sent and its idempotency key, which a retry of the same text sends again.
+    /// The entry last sent and its idempotency key, which a retry of the same entry sends again.
     ///
     /// The key is an item ID, so a sheet that makes an item makes it with that ID.
-    @ObservationIgnored private var sent: (text: String, key: String)?
+    @ObservationIgnored private var sent: (entry: NameSheetEntry, key: String)?
     @ObservationIgnored private let held: HeldBookmarks?
     /// The bookmark found holding the text last checked, and that text.
     private var found: (text: String, bookmark: NamedItem)?
 
     init(
         _ kind: NameSheetKind, unsaved: UnsavedText, held: HeldBookmarks? = nil,
-        save: @escaping @MainActor (String, String) async -> String?, close: @escaping @MainActor () -> Void
+        save: @escaping @MainActor (NameSheetEntry, String) async -> String?, close: @escaping @MainActor () -> Void
     ) {
         self.kind = kind
+        if kind == .newView { conditions = FilterDraft(ListNarrowing()) }
         self.unsaved = unsaved
         self.held = held
         self.save = save
@@ -261,12 +276,18 @@ final class NameSheetModel: SheetText {
         reason.map { .failed(reason: $0) } ?? .kept
     }
 
+    /// The items New View's conditions select, as every list asks Marfa for them, or `nil` for any other sheet.
+    var query: ItemQuery? {
+        conditions.flatMap { PlaceQuery.query(for: .allItems, narrowing: $0.applied(to: ListNarrowing())) }
+    }
+
     private func write(_ cleaned: String) async -> String? {
-        let key = (sent?.text == cleaned ? sent?.key : nil) ?? ItemID.make()
-        sent = (cleaned, key)
+        let entry = NameSheetEntry(text: cleaned, query: query)
+        let key = (sent?.entry == entry ? sent?.key : nil) ?? ItemID.make()
+        sent = (entry, key)
         isSaving = true
         failure = nil
-        let task = Task { await save(cleaned, key) }
+        let task = Task { await save(entry, key) }
         saving = task
         let reason = await task.value
         saving = nil

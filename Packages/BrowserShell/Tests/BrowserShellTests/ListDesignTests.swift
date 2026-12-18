@@ -236,12 +236,12 @@ struct FilterTypingTests {
         var typed = before
         typed.conditions[0].value = "ab"
         #expect(model.marfa.catalog.tags.isEmpty)
-        #expect(typed.typesFreely(since: before, model: model))
+        #expect(typed.typesFreely(since: before, catalog: model.marfa.catalog))
         var picked = before
         picked.conditions[0] = FilterCondition(id: before.conditions[0].id, field: .tier, value: "library")
         var repicked = picked
         repicked.conditions[0].value = "feed"
-        #expect(!repicked.typesFreely(since: picked, model: model))
+        #expect(!repicked.typesFreely(since: picked, catalog: model.marfa.catalog))
     }
 
     @Test func aChangeOfFieldOperatorOrNumberOfConditionsIsNotTyping() {

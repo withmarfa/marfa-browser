@@ -471,6 +471,29 @@ struct LiveOrganisingTests {
         try await backend.deleteView(anyView.id)
         views = []
 
+        // New View: every item, and every item that meets its conditions, as All Items asks for them.
+        let newest = Sort(field: .createdAt, direction: .descending)
+        let everything = try await backend.saveView(
+            titled: "Live every \(tag)", as: ItemQuery(filters: ListFilters(), sort: newest),
+            idempotencyKey: UUID().uuidString)
+        views.append(everything.id)
+        let everyOnServer = try #require(try await serverView(everything.id, live))
+        #expect(everyOnServer.settings.query.types.isEmpty)
+        #expect(everyOnServer.settings.query.tier == nil)
+        #expect(everyOnServer.settings.query.states == [.active])
+        #expect(everyOnServer.settings.query.filter == nil)
+        var met = ListFilters(tags: [tag])
+        met.filter = "type neq \"core.file\""
+        let conditions = try await backend.saveView(
+            titled: "Live conditions \(tag)", as: ItemQuery(filters: met, sort: newest),
+            idempotencyKey: UUID().uuidString)
+        views.append(conditions.id)
+        #expect(
+            try await serverView(conditions.id, live)?.settings.query.filter
+                == "type neq \"core.file\" AND tags contains \"\(tag)\"")
+        for view in views { try await backend.deleteView(view) }
+        views = []
+
         // New Collection and Rename Collection.
         let trip = ItemID.make()
         try await backend.createCollection(titled: "Live trip \(tag)", id: trip)

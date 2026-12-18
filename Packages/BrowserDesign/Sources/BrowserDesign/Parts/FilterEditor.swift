@@ -69,16 +69,27 @@ public struct FilterConditionRow<Field: Hashable, FieldOptions: View, Value: Vie
     }
 }
 
-/// The popover behind the + in a list's filter row: one condition to a row, and Add Condition in its foot.
+/// Where a filter editor is shown.
+public enum FilterEditorPlacement: Sendable {
+    /// The popover behind the + in a list's filter row: 440 wide, its parts 12 in.
+    case popover
+    /// A sheet, such as New View: as wide as the sheet's content, on the sheet's own edge.
+    case sheet
+}
+
+/// The popover behind the + in a list's filter row, or the conditions of a sheet: one condition to a row, and Add
+/// Condition in its foot.
 ///
-/// It is 440 wide, 12 in, with its parts 8 apart. Show it with the system's own `popover`, which draws the ground,
-/// the corners and the shadow; this is its content. From two conditions a first line reads "Match All of these", with
-/// a pop-up for All or Any, 26 high, on the same edge as the conditions. With one condition, Remove is unavailable. At
-/// ten conditions, which is as many as a view takes, Add Condition is unavailable. Changes apply as they are made, so
-/// there is no Apply button; when the popover closes, each condition is a token in the filter row.
+/// Its parts are 8 apart. In a popover it is 440 wide and 12 in: show it with the system's own `popover`, which draws
+/// the ground, the corners and the shadow; this is its content. In a sheet it takes the sheet's width and edge. From two
+/// conditions a first line reads "Match All of these", with a pop-up for All or Any, 26 high, on the same edge as the
+/// conditions. With one condition, Remove is unavailable. At ten conditions, which is as many as a view takes, Add
+/// Condition is unavailable. In a popover, changes apply as they are made, so there is no Apply button; when the
+/// popover closes, each condition is a token in the filter row.
 public struct FilterEditor<Condition: Identifiable, Row: View>: View {
     private let match: Binding<FilterMatch>
     private let conditions: [Condition]
+    private let placement: FilterEditorPlacement
     private let onAdd: @MainActor () -> Void
     private let onRemove: @MainActor (Condition.ID) -> Void
     private let row: (Condition) -> Row
@@ -88,15 +99,18 @@ public struct FilterEditor<Condition: Identifiable, Row: View>: View {
     /// - Parameters:
     ///   - match: Whether items must meet all of the conditions or any.
     ///   - conditions: The conditions, in order.
+    ///   - placement: Where the editor is shown.
     ///   - onAdd: Adds a condition.
     ///   - onRemove: Removes the condition with the ID.
     ///   - row: One condition's controls, as a ``FilterConditionRow``.
     public init(
-        match: Binding<FilterMatch>, conditions: [Condition], onAdd: @escaping @MainActor () -> Void,
-        onRemove: @escaping @MainActor (Condition.ID) -> Void, @ViewBuilder row: @escaping (Condition) -> Row
+        match: Binding<FilterMatch>, conditions: [Condition], placement: FilterEditorPlacement = .popover,
+        onAdd: @escaping @MainActor () -> Void, onRemove: @escaping @MainActor (Condition.ID) -> Void,
+        @ViewBuilder row: @escaping (Condition) -> Row
     ) {
         self.match = match
         self.conditions = conditions
+        self.placement = placement
         self.onAdd = onAdd
         self.onRemove = onRemove
         self.row = row
@@ -142,8 +156,17 @@ public struct FilterEditor<Condition: Identifiable, Row: View>: View {
         }
         .textStyle(.body)
         .foregroundStyle(DesignColor.text)
-        .padding(Spacing.step12)
-        .scaledFrame(width: PartSize.filterEditor, alignment: .leading)
+        .placed(placement)
+    }
+}
+
+extension View {
+    /// The room round a filter editor where it is shown.
+    @ViewBuilder fileprivate func placed(_ placement: FilterEditorPlacement) -> some View {
+        switch placement {
+        case .popover: padding(Spacing.step12).scaledFrame(width: PartSize.filterEditor, alignment: .leading)
+        case .sheet: frame(maxWidth: .infinity, alignment: .leading)
+        }
     }
 }
 
@@ -175,13 +198,32 @@ struct FilterEditorGallery: View {
                 samples: (1...10).map {
                     Sample(id: $0, field: .groupType, how: .contains, value: "Notes", isChoice: true)
                 })
+            SheetForm(
+                Text(verbatim: "New View"),
+                content: {
+                    conditions(
+                        samples: [
+                            Sample(id: 1, field: .groupTag, how: .is, value: "", isChoice: false),
+                            Sample(id: 2, field: .groupType, how: .isNot, value: "Notes", isChoice: true),
+                        ], placement: .sheet)
+                },
+                foot: {
+                    CommandButton(.cancel, action: nothing)
+                    CommandButton(.done, .main, action: nothing)
+                })
         }
         .padding(Spacing.step24)
         .background(DesignColor.desk)
     }
 
     private func editor(samples: [Sample]) -> some View {
-        FilterEditor(match: $match, conditions: samples, onAdd: nothing, onRemove: { _ in }) { sample in
+        conditions(samples: samples, placement: .popover)
+            .surface(DesignColor.panel, in: RoundedRectangle(cornerRadius: Radius.float), shadow: .float)
+    }
+
+    private func conditions(samples: [Sample], placement: FilterEditorPlacement) -> some View {
+        FilterEditor(match: $match, conditions: samples, placement: placement, onAdd: nothing, onRemove: keep) {
+            sample in
             FilterConditionRow(field: .constant(sample.field), how: .constant(sample.how)) {
                 ForEach(Sample.fields, id: \.self) { Text($0).tag($0) }
             } value: {
@@ -194,8 +236,9 @@ struct FilterEditorGallery: View {
                 }
             }
         }
-        .surface(DesignColor.panel, in: RoundedRectangle(cornerRadius: Radius.float), shadow: .float)
     }
+
+    private func keep(_: Sample.ID) {}
 }
 
 #Preview("Light") {

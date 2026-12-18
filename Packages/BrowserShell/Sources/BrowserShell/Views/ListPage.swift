@@ -90,6 +90,7 @@ struct ListPage: View {
     /// where they will be.
     @ViewBuilder private var unreadHeader: some View {
         if case .view(let id) = model.place, model.marfa.catalog.savedViews.contains(where: { $0.id == id }) {
+            ViewsTitle(model: model)
             ViewRow(model: model, listing: nil)
         } else {
             PageTitle(Text(verbatim: WindowTitle.text(for: model)))
@@ -160,7 +161,7 @@ private struct ListContent: View {
             } else {
                 EmptyState(
                     Text(Words.noCollections.string), detail: Text(Words.noCollectionsHint.string),
-                    actionTitle: Text(Words.newCollection.string), onAction: { model.perform(.newCollection) })
+                    actionTitle: Text(DesignWords.newCollectionCommand), onAction: { model.perform(.newCollection) })
             }
         } else if model.marfa.isEmptyMarfa {
             EmptyMarfaView(model: model)
@@ -268,6 +269,7 @@ struct ListHeader: View {
             PageTitle(Text(verbatim: WindowTitle.text(for: model)), count: count)
             TypeRow(model: model, listing: listing, filterIsOn: showsFilters, onFilter: toggleFilters)
         case .view:
+            ViewsTitle(model: model)
             ViewRow(model: model, listing: listing)
         case .bin:
             PageTitle(Text(DesignWords.bin), count: count, detail: binRule) {
@@ -301,6 +303,13 @@ struct ListHeader: View {
                 })
         default:
             PageTitle(Text(verbatim: WindowTitle.text(for: model)), count: count) {
+                if model.page.listsCollections {
+                    CommandButton(symbol: .plus) {
+                        model.perform(.newCollection)
+                    } label: {
+                        Text(DesignWords.newCollectionCommand)
+                    }
+                }
                 if canFilter { IconButton(.filter, .filter, isOn: showsFilters, action: toggleFilters) }
             }
         }
@@ -416,11 +425,13 @@ struct NoViewsPage: View {
 
     var body: some View {
         PageContainer {
-            PageTitle(Text(DesignWords.views))
+            ViewsTitle(model: model)
         } message: {
             let catalog = model.marfa.catalog
             if catalog.viewsAreWhole {
-                EmptyState(Text(Words.noViews.string), detail: Text(Words.noViewsHint.string))
+                EmptyState(
+                    Text(Words.noViews.string), detail: Text(Words.noViewsHint.string),
+                    actionTitle: Text(DesignWords.newViewCommand), onAction: { model.perform(.newView) })
             } else if let error = catalog.viewsFailure {
                 EmptyState(
                     Text(Words.couldNotReadList.string), reason: Text(verbatim: Words.reason(error)),
@@ -428,6 +439,21 @@ struct NoViewsPage: View {
                     onAction: { Task { await catalog.read(.views) } })
             } else {
                 LoadingSpinner()
+            }
+        }
+    }
+}
+
+/// The Views page's title, with New View.
+private struct ViewsTitle: View {
+    let model: ShellModel
+
+    var body: some View {
+        PageTitle(Text(DesignWords.views)) {
+            CommandButton(symbol: .plus) {
+                model.perform(.newView)
+            } label: {
+                Text(DesignWords.newViewCommand)
             }
         }
     }
@@ -485,7 +511,8 @@ private struct ListFilterRow: View {
             }
             ForEach(narrowing.conditions) { condition in
                 FilterToken(
-                    label: Words.filterField(condition.field), value: FilterValues.name(condition, model: model)
+                    label: Words.filterField(condition.field),
+                    value: FilterValues.name(condition, catalog: model.marfa.catalog)
                 ) {
                     var changed = model.page.narrowing
                     changed.conditions.removeAll { $0.id == condition.id }
@@ -495,34 +522,6 @@ private struct ListFilterRow: View {
             }
         } editor: {
             ListFilterEditor(model: model)
-        }
-    }
-}
-
-/// The values a filter's field can take, and their names.
-@MainActor
-enum FilterValues {
-    static func choices(_ field: FilterCondition.Field, model: ShellModel) -> [(value: String, name: String)] {
-        switch field {
-        case .tier: TierChoice.allCases.map { ($0.rawValue, RowText.tier($0.tier) ?? $0.rawValue) }
-        case .tag: model.marfa.catalog.tags.map { ($0.name, $0.name) }
-        case .type: model.marfa.catalog.types.map { ($0.id, $0.plural) }
-        }
-    }
-
-    static func name(_ condition: FilterCondition, model: ShellModel) -> String {
-        let named = choices(condition.field, model: model).first { $0.value == condition.value }?.name
-        return named ?? condition.value
-    }
-}
-
-extension FilterDraft {
-    /// Whether a changed value is typed into a field, not picked from a menu, so it waits for a pause before it applies.
-    @MainActor
-    func typesFreely(since previous: FilterDraft, model: ShellModel) -> Bool {
-        conditions.contains { condition in
-            previous.conditions.first { $0.id == condition.id }?.value != condition.value
-                && FilterValues.choices(condition.field, model: model).isEmpty
         }
     }
 }
@@ -539,41 +538,27 @@ private struct ListFilterEditor: View {
     }
 
     var body: some View {
-        FilterEditor(
-            match: match, conditions: draft.conditions,
-            onAdd: { draft.add() }, onRemove: { draft.remove($0) }
-        ) { condition in
-            FilterConditionRow(
-                field: field(condition.id), how: operation(condition.id),
-                operators: condition.field.canBeNegated ? [.is, .isNot] : [.is]
-            ) {
-                ForEach(FilterCondition.Field.allCases, id: \.self) { field in
-                    Text(verbatim: Words.filterField(field)).tag(field)
-                }
-            } value: {
-                value(condition)
-            }
-        }
-        .onChange(of: draft) { previous, draft in
-            typing?.cancel()
-            if draft.isTyping(since: previous), draft.typesFreely(since: previous, model: model) {
-                typing = Task {
-                    try? await Task.sleep(for: Self.typingPause)
-                    guard !Task.isCancelled else { return }
+        FilterConditionsEditor(draft: $draft, catalog: model.marfa.catalog)
+            .onChange(of: draft) { previous, draft in
+                typing?.cancel()
+                if draft.isTyping(since: previous), draft.typesFreely(since: previous, catalog: model.marfa.catalog) {
+                    typing = Task {
+                        try? await Task.sleep(for: Self.typingPause)
+                        guard !Task.isCancelled else { return }
+                        apply(draft)
+                    }
+                } else {
                     apply(draft)
                 }
-            } else {
+            }
+            .onSubmit {
+                typing?.cancel()
                 apply(draft)
             }
-        }
-        .onSubmit {
-            typing?.cancel()
-            apply(draft)
-        }
-        .onDisappear {
-            typing?.cancel()
-            apply(draft)
-        }
+            .onDisappear {
+                typing?.cancel()
+                apply(draft)
+            }
     }
 
     /// How long a typed value rests before the list asks Marfa for it.
@@ -582,55 +567,6 @@ private struct ListFilterEditor: View {
     private func apply(_ draft: FilterDraft) {
         let applied = draft.applied(to: model.page.narrowing)
         if applied != model.page.narrowing { model.page.setNarrowing(applied) }
-    }
-
-    @ViewBuilder private func value(_ condition: FilterCondition) -> some View {
-        let choices = FilterValues.choices(condition.field, model: model)
-        if choices.isEmpty {
-            BoxedTextField(Text(Words.filterValue.string), text: text(condition.id))
-        } else {
-            PopUp(Text(Words.filterValue.string), selection: text(condition.id), width: .full) {
-                if condition.value.isEmpty { Text(DesignWords.choose).tag("") }
-                ForEach(choices, id: \.value) { choice in
-                    Text(verbatim: choice.name).tag(choice.value)
-                }
-            }
-        }
-    }
-
-    private var match: Binding<FilterMatch> {
-        Binding(get: { draft.matchesAny ? .any : .all }, set: { draft.matchesAny = $0 == .any })
-    }
-
-    private func index(_ id: FilterCondition.ID) -> Int? { draft.conditions.firstIndex { $0.id == id } }
-
-    private func field(_ id: FilterCondition.ID) -> Binding<FilterCondition.Field> {
-        Binding(
-            get: { index(id).map { draft.conditions[$0].field } ?? .tag },
-            set: { field in
-                guard let index = index(id) else { return }
-                draft.conditions[index] = FilterCondition(id: id, field: field, value: "")
-            })
-    }
-
-    private func operation(_ id: FilterCondition.ID) -> Binding<BrowserDesign.FilterOperator> {
-        Binding(
-            get: { index(id).map { draft.conditions[$0].isNegated ? .isNot : .is } ?? .is },
-            set: { operation in
-                guard let index = index(id) else { return }
-                let condition = draft.conditions[index]
-                draft.conditions[index] = FilterCondition(
-                    id: id, field: condition.field, isNegated: operation == .isNot, value: condition.value)
-            })
-    }
-
-    private func text(_ id: FilterCondition.ID) -> Binding<String> {
-        Binding(
-            get: { index(id).map { draft.conditions[$0].value } ?? "" },
-            set: { value in
-                guard let index = index(id) else { return }
-                draft.conditions[index].value = value
-            })
     }
 }
 

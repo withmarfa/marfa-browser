@@ -87,7 +87,7 @@ public struct ShellCommands: Commands {
     /// The commands the View menu adds, in the groups a divider sets apart.
     static let viewSections: [[BrowserCommand]] = [
         [.showAsList, .showAsGallery, .toggleArchived],
-        [.saveAsView, .deleteView],
+        [.newView, .saveAsView, .deleteView],
         [.toggleInfo],
     ]
 

@@ -14,7 +14,7 @@ public enum Command: CaseIterable, Sendable {
     case moveToBin, delete, deleteView, remove, emptyBin
     case newItem, quickAdd, newCollection, addFiles
     case home, items, views, collections, bin, yourMarfa
-    case syncNow, editView, rename, saveAsView, editHome
+    case syncNow, editView, rename, newView, saveAsView, editHome
 
     /// The command's words.
     public var words: Words {
@@ -53,6 +53,7 @@ public enum Command: CaseIterable, Sendable {
         case .syncNow: .syncNow
         case .editView: .editViewCommand
         case .rename: .renameCommand
+        case .newView: .newViewCommand
         case .saveAsView: .saveAsViewCommand
         case .editHome: .editHome
         }
@@ -80,7 +81,7 @@ public enum Command: CaseIterable, Sendable {
         case .addFiles: .upload
         case .home: .home
         case .items: .list
-        case .views, .saveAsView: .view
+        case .views, .newView, .saveAsView: .view
         case .yourMarfa: .gear
         case .syncNow: .sync
         case .editView, .editHome: .edit

@@ -26,9 +26,9 @@ struct NameSheetLettingGoTests {
     ) -> NameSheetModel {
         let sheet = NameSheetModel(
             .newCollection, unsaved: unsaved,
-            save: { text, _ in
+            save: { entry, _ in
                 await gate?.wait()
-                if refusal == nil { saved.names.append(text) }
+                if refusal == nil { saved.names.append(entry.text) }
                 return refusal
             }, close: {})
         sheet.appear()

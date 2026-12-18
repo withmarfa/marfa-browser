@@ -639,7 +639,7 @@ struct NewItemTests {
         let rig = try await rig()
         let page = try await open(rig, type: "core.note")
         let save = rig.model.sheets.nameSheetSave(for: .newCollectionToJoin)
-        #expect(await save("Balcony", "key") == nil)
+        #expect(await save(NameSheetEntry(text: "Balcony", query: nil), "key") == nil)
         #expect(page.collections.count == 1)
         #expect(page.names[page.collections[0]] == "Balcony")
         #expect(rig.model.place == .allItems, "Making it does not leave the page.")
