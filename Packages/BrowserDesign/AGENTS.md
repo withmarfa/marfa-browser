@@ -6,11 +6,10 @@ The root `AGENTS.md` governs; read this file before you change a screen or add a
 ## What a screen takes from here
 
 - **Tokens:** `DesignColor` (color sets with light and dark values, and `PageWordColor` for the words of a part drawn
-  in a web page), `TextStyle` (eleven styles; `caption`, 10 points, is only for a card's excerpt), `Spacing`,
-  `RowHeight`, `ControlWidth`, `PartSize`, `IconSize`, `PageWidth`, `Radius`, `ShadowToken`, `ControlFade` and `Motion`
-  (the one duration, curve and distance for a part that comes and goes, and the shorter fade of a part used all day).
-  Write no color and no number on a screen that a token covers. The accent is the system's tint, and `appAccent(_:)`
-  sets the app's own.
+  in a web page), `TextStyle` (ten styles), `Spacing`, `RowHeight`, `ControlWidth`, `PartSize`, `IconSize`,
+  `PageWidth`, `Radius`, `ShadowToken`, `ControlFade` and `Motion` (the one duration, curve and distance for a part
+  that comes and goes, and the shorter fade of a part used all day). Write no color and no number on a screen that a
+  token covers. The accent is the system's tint, and `appAccent(_:)` sets the app's own.
 - **Words:** `Words`, whose cases are the keys of `Localizable.xcstrings`, holds the words of the shared parts and of
   more than one screen. Another package keeps its own words in its own `Words` and `Localizable.xcstrings`. Type no
   words into a view. Add a word to a catalog and to its `Words` together. Each package's `WordsTests` fails when
@@ -31,7 +30,10 @@ The root `AGENTS.md` governs; read this file before you change a screen or add a
   `FloatingNotice`, `Advice`), `SurfaceGroup`, `SurfaceSection`, `SurfaceRow` and
   `ChoiceRow` (the settings rows), `ItemBar` and `ItemHeading`, the palette parts, `QuickAdd`, `PlainTextArea` (text held
   byte for byte: a new item's, before the item exists, and a connector setting that spans lines), and the setup
-  window's parts (`SetupWindow`, `LabelField`, `WaitLine`, `Steps`). The `GalleryRenderTests` gallery lists every part.
+  window's parts (`SetupWindow`, `LabelField`, `WaitLine`, `Steps`). `GalleryCard` is an item's card in the gallery,
+  on Home and in Collections, with a `CardFace` the caller chooses; its mat, sheet and chip and a calendar page's red
+  are its own color sets, and its face keeps one size at every text size, as a picture does, while its caption grows.
+  The `GalleryRenderTests` gallery lists every part.
 - **Use the system's control wherever the system has one.** `StatusPopover` and `FilterEditor` are only the content of
   the system `popover`, and `fixedPanel(isPresented:onCustomise:content:)` uses the system `inspector`. An item page
   shows the floating `Panel` below `PartSize.wideDesk` and the fixed one on a desk at least that wide.

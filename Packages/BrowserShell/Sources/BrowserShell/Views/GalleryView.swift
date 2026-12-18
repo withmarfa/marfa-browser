@@ -76,10 +76,12 @@ private struct GalleryLine: View {
     let columns: [GridItem]
 
     var body: some View {
-        let items = model.page.lines(.gallery).items(ofLine: line)
+        let lines = model.page.lines(.gallery)
+        let items = lines.items(ofLine: line)
         let nextDay = model.page.unfoundDayStart(in: items)
+        let group = model.page.dayGroup(startingAt: items.lowerBound, in: listing)
         VStack(alignment: .leading, spacing: 0) {
-            if let group = model.page.dayGroup(startingAt: items.lowerBound, in: listing) {
+            if let group {
                 GroupHeading(Text(verbatim: Words.dayHeading(group)), isFirst: items.lowerBound == 0)
             }
             LazyVGrid(columns: columns, alignment: .leading, spacing: Spacing.gutter) {
@@ -88,8 +90,10 @@ private struct GalleryLine: View {
                 }
             }
             .padding(.horizontal, Spacing.textEdge)
-            .padding(.bottom, Spacing.gutter)
         }
+        // A day's heading keeps its own break above, so only a line that goes on with a day takes the gutter.
+        .padding(.top, group == nil && line > 0 ? Spacing.gutter : 0)
+        .padding(.bottom, line == lines.lineCount - 1 ? Spacing.gutter : 0)
         .task(id: nextDay) {
             if let nextDay { model.page.foundDayStart(nextDay) }
         }
@@ -177,8 +181,10 @@ struct ShellCard: View {
             .compactMap(\.self).joined(separator: ", ")
     }
 
-    /// Reads the item's own picture for its card, only while the card is on screen: the task is cancelled when the
-    /// card goes. A picture that cannot be read leaves the card to show what it would without one.
+    /// Reads the item's own picture for its card.
+    ///
+    /// It reads only while the card is on screen: the task is cancelled when the card goes. A picture that cannot be
+    /// read leaves the card to show what it would without one.
     private func readPicture() async {
         guard CardPictures.showsPicture(row) else {
             picture = CardPictureRead.none

@@ -149,7 +149,9 @@ public struct CardTask {
     }
 }
 
-/// The card's measurements, in points, as the design draws a card. Only the caption's follow the text size.
+/// The card's measurements, in points, as the design draws a card.
+///
+/// Only the caption's follow the text size.
 private enum CardMeasure {
     static let ratio: CGFloat = 3.0 / 2.0
     static let matRadius: CGFloat = 12
@@ -289,7 +291,8 @@ private struct CardPicture: View {
                         radius: CardMeasure.pictureShadowBlur / 2, y: CardMeasure.pictureShadowDrop)
             }
             .position(
-                x: ((mat.width - width) / 2).rounded() + width / 2, y: ((mat.height - height) / 2).rounded() + height / 2)
+                x: ((mat.width - width) / 2).rounded() + width / 2,
+                y: ((mat.height - height) / 2).rounded() + height / 2)
     }
 }
 
@@ -562,7 +565,9 @@ struct GalleryCardGallery: View {
             face: .sheet(
                 task: CardTask(group, word: Text(verbatim: word), date: date.map { Text(verbatim: $0) }),
                 blocks: [
-                    CardFace.Block(.paragraph, "Photos from the booth on Rua Augusta. The old passport goes in the envelope too.")
+                    CardFace.Block(
+                        .paragraph,
+                        "Photos from the booth on Rua Augusta. The old passport goes in the envelope too.")
                 ]))
     }
 
@@ -573,11 +578,12 @@ struct GalleryCardGallery: View {
     ]
 
     private static var picture: Image {
-        Image(nsImage: NSImage(size: NSSize(width: 40, height: 40), flipped: false) { rect in
+        let image = NSImage(size: NSSize(width: 40, height: 40), flipped: false) { rect in
             NSColor.systemOrange.setFill()
             rect.fill()
             return true
-        })
+        }
+        return Image(nsImage: image)
     }
 }
 

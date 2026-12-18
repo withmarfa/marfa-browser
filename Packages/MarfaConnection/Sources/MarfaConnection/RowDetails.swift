@@ -238,7 +238,7 @@ final class RowDetails {
         zip(items, types).map { card(of: $0, type: $1) }
     }
 
-    /// What `item`'s card shows, from the fields its type and `core.event` and `core.file` define.
+    /// What an item's card shows, from the fields its type, `core.event` and `core.file` define.
     nonisolated static func card(of item: Item, type: ItemType?, calendar: Calendar = .current) -> CardContent {
         let properties = item.properties
         var status: CardStatus?

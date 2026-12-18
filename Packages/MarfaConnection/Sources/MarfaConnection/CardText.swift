@@ -92,7 +92,8 @@ enum CardText {
         }
 
         private static func isTableRule(_ line: String) -> Bool {
-            line.contains("|") && line.contains("-") && line.wholeMatch(of: #/\|?(?:[ \t]*:?-+:?[ \t]*\|)*[ \t]*:?-+:?[ \t]*\|?/#) != nil
+            let rule = #/\|?(?:[ \t]*:?-+:?[ \t]*\|)*[ \t]*:?-+:?[ \t]*\|?/#
+            return line.contains("|") && line.contains("-") && line.wholeMatch(of: rule) != nil
         }
 
         private static func unquoted(_ line: String) -> String {

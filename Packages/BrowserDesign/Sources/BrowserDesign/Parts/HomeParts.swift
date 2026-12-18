@@ -315,7 +315,9 @@ struct HomePartsGallery: View {
                         time: Text(verbatim: "09:14"), isSelected: true,
                         face: .sheet(
                             task: nil,
-                            blocks: [CardFace.Block(.paragraph, "Four nights in Lisbon, 14 to 18 May. Inês and Tom join us.")]))
+                            blocks: [
+                                CardFace.Block(.paragraph, "Four nights in Lisbon, 14 to 18 May. Inês and Tom join us.")
+                            ]))
                 }
                 .padding(.top, Spacing.step16)
                 .padding(.horizontal, Spacing.textEdge)

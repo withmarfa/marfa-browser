@@ -66,9 +66,11 @@ enum CardFaces {
             date: date.map { Text(verbatim: $0.words) }, isLate: date?.isLate ?? false)
     }
 
+    /// The date after a task's chip.
+    ///
     /// The day a completed task was completed, or when an open one is due and whether that has passed. A canceled
     /// task shows no date.
-    private static func date(
+    static func date(
         of status: CardStatus, now: Date, calendar: Calendar
     ) -> (words: String, isLate: Bool)? {
         switch status.group {
@@ -101,7 +103,7 @@ enum CardFaces {
     }
 
     /// A file's kind as its extension in capitals, such as `ZIP`.
-    private static func fileKind(_ card: CardContent, lineage: [String]) -> String? {
+    static func fileKind(_ card: CardContent, lineage: [String]) -> String? {
         guard lineage.contains("core.file"), let mimeType = card.mimeType else { return nil }
         return UTType(mimeType: mimeType)?.preferredFilenameExtension?.uppercased()
     }
