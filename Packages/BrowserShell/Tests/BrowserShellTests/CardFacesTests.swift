@@ -158,7 +158,8 @@ struct CardFacesTests {
             Issue.record("The table did not show as a table.")
             return
         }
-        #expect(shown.rows == [["Rent", 1_234.5.formatted(.number), Words.yes.string, "2 Mar", ""]])
+        let day = ShellDates.day(date.date, now: Self.now, calendar: Self.utc)
+        #expect(shown.rows == [["Rent", 1_234.5.formatted(.number), Words.yes.string, day, ""]])
     }
 
     @Test func aConversationShowsItsLastMessages() {
