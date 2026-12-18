@@ -347,7 +347,7 @@ private struct CardFaceView: View {
         case .icon(let icon, let fact):
             CardIcon(icon: icon, fact: fact, mat: size)
         case .map(let image):
-            CardMap(image: image, box: CardMeasure.pictureBox(size), mat: size)
+            CardMap(image: image, box: CardMeasure.pictureBox(size))
         case .page(let image):
             CardPage(image: image, mat: size)
         case .table(let table):
@@ -416,7 +416,6 @@ private struct CardPicture: View {
 private struct CardMap: View {
     let image: Image
     let box: CGRect
-    let mat: CGSize
 
     var body: some View {
         image
@@ -826,7 +825,7 @@ private struct CardStack: View {
         case .map(let image):
             ZStack(alignment: .topLeading) {
                 Color.clear.onSheet(sheet, mat: mat)
-                CardMap(image: image, box: box, mat: mat)
+                CardMap(image: image, box: box)
             }
         case .icon, .calendar:
             ZStack(alignment: .topLeading) {
