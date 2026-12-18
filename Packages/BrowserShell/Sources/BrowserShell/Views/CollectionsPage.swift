@@ -137,7 +137,7 @@ private struct CollectionMenu: View {
 }
 
 /// What a collection's page shows above its items: the collections nested in it under Collections, then the heading
-/// Items.
+/// Items while it holds any.
 ///
 /// The nested collections are one listing, which the page model makes for the page and which is read a row at a time as the
 /// rows show. A read that fails says so, with Try Again.
@@ -154,7 +154,7 @@ struct CollectionContents: View {
                         Text(verbatim: Words.couldNotReadNested.string), detail: Text(verbatim: Words.reason(error)),
                         actionTitle: Text(DesignWords.tryAgain), onAction: { Task { await nested.tryAgain() } })
                 }
-                GroupHeading(Text(verbatim: Words.items.string))
+                if holdsItems { GroupHeading(Text(verbatim: Words.items.string)) }
             } else if let nested, let listing = nested.listing, listing.count > 0 {
                 let columns = RowColumns(model: model, rowWidth: rowWidth)
                 GroupHeading(Text(verbatim: Words.collections.string), isFirst: true)
@@ -163,8 +163,8 @@ struct CollectionContents: View {
                         NestedCollectionSlot(model: model, nested: nested, index: index, columns: columns)
                     }
                 }
-                GroupHeading(Text(verbatim: Words.items.string))
-            } else {
+                if holdsItems { GroupHeading(Text(verbatim: Words.items.string)) }
+            } else if holdsItems {
                 GroupHeading(Text(verbatim: Words.items.string), isFirst: true)
             }
         }
@@ -177,6 +177,9 @@ struct CollectionContents: View {
     }
 
     private var nested: NestedCollections? { model.page.nestedCollections }
+
+    /// Whether the collection holds items of its own, which an empty collection's message stands for instead.
+    private var holdsItems: Bool { (model.page.listing?.count ?? 0) > 0 }
 }
 
 /// One nested collection's place on its parent's page: its row once it is read.
