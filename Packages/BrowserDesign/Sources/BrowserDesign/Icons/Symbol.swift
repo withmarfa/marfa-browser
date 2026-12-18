@@ -106,6 +106,14 @@ public enum Symbol: String, CaseIterable, Sendable {
     case keyboard = "keyboard"
     /// A passkey or a key.
     case key = "key.horizontal"
+    /// A computer that serves a Marfa.
+    case host = "display"
+    case folder = "folder"
+    case webhook = "paperplane"
+    /// The ways in to a Marfa: its sign-ins.
+    case signIns = "lock.shield"
+    case activity = "list.bullet.rectangle"
+    case jobs = "gearshape.2"
 
     /// The symbol's name, for controls that take one.
     public var systemName: String { rawValue }

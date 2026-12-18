@@ -4,6 +4,11 @@ import Foundation
 ///
 /// Each is a key in the String Catalog listed in ``Words/formattedKeys``.
 extension Words {
+    /// How many subtypes a type has, after its name.
+    static func typeSubtypeCount(_ count: Int) -> String {
+        String(localized: LocalizedStringResource("type.subtypeCount", defaultValue: "(\(count))", bundle: bundle))
+    }
+
     static func activityKept(_ days: Int) -> String {
         String(
             localized: LocalizedStringResource(

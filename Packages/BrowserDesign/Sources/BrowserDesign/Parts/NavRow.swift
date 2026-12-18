@@ -33,8 +33,10 @@ public struct NavRow: View {
         Button(action: action) {
             HStack(spacing: Spacing.related) {
                 if let lead {
-                    SymbolIcon(lead, size: IconSize.rowChevron)
+                    // The gap a lead has in a `SurfaceRow`, so names line up in a group holding both.
+                    SymbolIcon(lead, size: PartSize.icon)
                         .foregroundStyle(DesignColor.textSecondary)
+                        .padding(.trailing, Spacing.step12 - Spacing.related)
                 }
                 VStack(alignment: .leading, spacing: Spacing.tight) {
                     title
@@ -77,6 +79,7 @@ struct NavRowGallery: View {
     var body: some View {
         VStack(spacing: 0) {
             NavRow(Text(verbatim: "Types"), count: 31, action: nothing)
+            NavRow(Text(verbatim: "travel"), count: 126, lead: .tag, action: nothing)
             NavRow(
                 Text(verbatim: "Raindrop.io"),
                 note: Text(verbatim: "Connector. Version 0.4.2. It runs on Mac mini."),

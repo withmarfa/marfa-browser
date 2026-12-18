@@ -18,7 +18,8 @@ struct YourMarfaFrame: View {
                 groups: YourMarfaList.sectionGroups(panes.yourMarfaPlaces, counts: panes.yourMarfaCounts()),
                 selection: Binding(
                     get: { section },
-                    set: { YourMarfaList.select($0, in: model) })
+                    set: { YourMarfaList.select($0, in: model) }),
+                look: .currentPlace
             )
             // The list sits on the page's sheet, as the design draws it, not on a sidebar's material.
             .scrollContentBackground(.hidden)

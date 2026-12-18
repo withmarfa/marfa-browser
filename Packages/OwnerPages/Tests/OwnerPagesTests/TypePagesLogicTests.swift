@@ -40,6 +40,8 @@ struct TypePagesLogicTests {
         #expect(closed.map(\.id) == ["core.file", "core.note"])
         #expect(TypesModel.hasSubtypes("core.file", in: rows))
         #expect(!TypesModel.hasSubtypes("core.note", in: rows))
+        #expect(TypesModel.subtypeCount("core.file", in: rows) == 1)
+        #expect(TypesModel.subtypeCount("core.note", in: rows) == 0)
     }
 
     @Test func aSubtypeWhoseParentIsElsewhereIsListedAtTheTopOfItsOwnGroup() {

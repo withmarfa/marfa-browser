@@ -33,10 +33,7 @@ struct OverviewPage: View {
         }
         return MarfaHead(
             Text(verbatim: overview.name ?? Words.sectionOverview.string), facts: facts,
-            leading: { MarfaMark() },
-            controls: {
-                CommandButton(action: { Task { await surface.signOut() } }) { Text(Words.actionSignOut.string) }
-            })
+            leading: { MarfaMark() }, controls: { EmptyView() })
     }
 
     // MARK: Needs You
@@ -44,12 +41,9 @@ struct OverviewPage: View {
     private var needsYou: some View {
         let overview = surface.models.overview
         let count = overview.needsAttention.count
-        let countText = Text(verbatim: String(count)).foregroundStyle(DesignColor.textSecondary)
-        let title =
-            count > 0
-            ? Text("\(Words.overviewNeedsYou.string) \(countText)") : Text(Words.overviewNeedsYou.string)
         return SurfaceSection(
-            title, caption: overview.failures[.attention].map { Text(verbatim: $0.message(keepingDraft: false)) }
+            Text(Words.overviewNeedsYou.string), count: count > 0 ? Text(verbatim: String(count)) : nil,
+            caption: overview.failures[.attention].map { Text(verbatim: $0.message(keepingDraft: false)) }
         ) {
             if overview.needsAttention.isEmpty {
                 SurfaceRow(Text(Words.overviewNothingNeeds.string))
@@ -57,7 +51,11 @@ struct OverviewPage: View {
             ForEach(overview.needsAttention, id: \.id) { item in
                 SurfaceRow(Text(verbatim: item.title), detail: Text(verbatim: item.description)) {
                     if let section = Self.section(for: item.kind) {
-                        Button(Words.actionShow.string) { surface.navigation.go(to: .yourMarfa(section)) }
+                        CommandButton(isSmall: true) {
+                            surface.navigation.go(to: .yourMarfa(section))
+                        } label: {
+                            Text(Words.actionShow.string)
+                        }
                     }
                 }
                 // The Marfa's own description can run long; the row keeps to two lines and the tip holds the rest.
@@ -99,12 +97,19 @@ struct OverviewPage: View {
                     if let state = update?.progress.state, state != .idle {
                         RowStatus(Text(Words.overviewUpdating.string), tone: .working)
                     }
-                    Button(Words.actionCheckForUpdates.string) { Task { await overview.checkForUpdates() } }
-                        .ownerWriteControl(needs: .instanceRead)
+                    CommandButton(isSmall: true) {
+                        Task { await overview.checkForUpdates() }
+                    } label: {
+                        Text(Words.actionCheckForUpdates.string)
+                    }
+                    .ownerWriteControl(needs: .instanceRead)
                     if overview.updateAvailable {
-                        Button(Words.actionUpdate.string) { Task { await overview.startUpdate() } }
-                            .buttonStyle(.borderedProminent)
-                            .ownerWriteControl(needs: .instanceMaintain)
+                        CommandButton(.main, isSmall: true) {
+                            Task { await overview.startUpdate() }
+                        } label: {
+                            Text(Words.actionUpdate.string)
+                        }
+                        .ownerWriteControl(needs: .instanceMaintain)
                     }
                 }
             }
@@ -139,8 +144,12 @@ struct OverviewPage: View {
         let caught = status.lastCaughtUp.map { Words.updated(Words.when($0)) } ?? Words.overviewNeverSynced.string
         return SurfaceSection(Text(Words.overviewSync.string)) {
             SurfaceRow(Text(verbatim: caught), detail: Text(verbatim: unsentLine(status.unsentCount))) {
-                Button(Words.actionSyncNow.string) { Task { await status.catchUpNow() } }
-                    .ownerWriteControl()
+                CommandButton(isSmall: true) {
+                    Task { await status.catchUpNow() }
+                } label: {
+                    Text(Words.actionSyncNow.string)
+                }
+                .ownerWriteControl()
             }
         }
     }

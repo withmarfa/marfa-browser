@@ -13,27 +13,29 @@ public enum OwnerPages {
     /// Every section of Your Marfa, in the order its list shows them, with its group and its symbol.
     public static let places: [YourMarfaPlace] = [
         YourMarfaPlace(.overview, title: Words.sectionOverview.string, group: .overview, symbol: nil),
-        YourMarfaPlace(.types, title: Words.sectionTypes.string, group: .whatItHolds, symbol: "cube"),
-        YourMarfaPlace(.tags, title: Words.sectionTags.string, group: .whatItHolds, symbol: "tag"),
-        YourMarfaPlace(
-            .plugins, title: Words.sectionPlugins.string, group: .whatConnects, symbol: "puzzlepiece.extension"),
-        YourMarfaPlace(.hosts, title: Words.sectionHosts.string, group: .whatConnects, symbol: "server.rack"),
-        YourMarfaPlace(.folders, title: Words.sectionFolders.string, group: .whatConnects, symbol: "folder"),
-        YourMarfaPlace(
-            .webhooks, title: Words.sectionWebhooks.string, group: .whatConnects, symbol: "bolt.horizontal"),
-        YourMarfaPlace(.you, title: Words.sectionYou.string, group: .whoGetsIn, symbol: "person"),
-        YourMarfaPlace(.signIns, title: Words.sectionSignIns.string, group: .whoGetsIn, symbol: "person.badge.key"),
-        YourMarfaPlace(.apps, title: Words.sectionApps.string, group: .whoGetsIn, symbol: "square.grid.2x2"),
-        YourMarfaPlace(.keys, title: Words.sectionKeys.string, group: .whoGetsIn, symbol: "key"),
-        YourMarfaPlace(
-            .backups, title: Words.sectionBackups.string, group: .howItRuns, symbol: "externaldrive.badge.timemachine"),
-        YourMarfaPlace(.storage, title: Words.sectionStorage.string, group: .howItRuns, symbol: "internaldrive"),
-        YourMarfaPlace(.settings, title: Words.sectionSettings.string, group: .howItRuns, symbol: "gearshape"),
-        YourMarfaPlace(
-            .activity, title: Words.sectionActivity.string, group: .howItRuns, symbol: "clock.arrow.circlepath"),
-        YourMarfaPlace(.jobs, title: Words.sectionJobs.string, group: .howItRuns, symbol: "gearshape.2"),
-        YourMarfaPlace(.thisMac, title: Words.sectionThisMac.string, group: .howItRuns, symbol: "desktopcomputer"),
+        place(.types, Words.sectionTypes, .whatItHolds, .types),
+        place(.tags, Words.sectionTags, .whatItHolds, .tag),
+        place(.plugins, Words.sectionPlugins, .whatConnects, .plugin),
+        place(.hosts, Words.sectionHosts, .whatConnects, .host),
+        place(.folders, Words.sectionFolders, .whatConnects, .folder),
+        place(.webhooks, Words.sectionWebhooks, .whatConnects, .webhook),
+        place(.you, Words.sectionYou, .whoGetsIn, .person),
+        place(.signIns, Words.sectionSignIns, .whoGetsIn, .signIns),
+        place(.apps, Words.sectionApps, .whoGetsIn, .gallery),
+        place(.keys, Words.sectionKeys, .whoGetsIn, .key),
+        place(.backups, Words.sectionBackups, .howItRuns, .history),
+        place(.storage, Words.sectionStorage, .howItRuns, .server),
+        place(.settings, Words.sectionSettings, .howItRuns, .gear),
+        place(.activity, Words.sectionActivity, .howItRuns, .activity),
+        place(.jobs, Words.sectionJobs, .howItRuns, .jobs),
+        place(.thisMac, Words.sectionThisMac, .howItRuns, .window),
     ]
+
+    private static func place(
+        _ section: YourMarfaSection, _ title: Words, _ group: YourMarfaGroup, _ symbol: Symbol
+    ) -> YourMarfaPlace {
+        YourMarfaPlace(section, title: title.string, group: group, symbol: symbol.systemName)
+    }
 
     /// The sections the owner pages cover.
     static var sections: [YourMarfaSection] { places.map(\.section) }

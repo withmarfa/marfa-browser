@@ -111,7 +111,7 @@ struct SignInsPage: View {
     @ViewBuilder private func actions(for signIn: SignIn) -> some View {
         let account = surface.models.account
         if AccountModel.canRename(signIn) {
-            CommandButton(.plain, isSmall: true, minimumWidth: 0) {
+            CommandButton(isSmall: true, minimumWidth: 0) {
                 account.startRenaming(signIn)
             } label: {
                 Text(Words.actionRename.string)

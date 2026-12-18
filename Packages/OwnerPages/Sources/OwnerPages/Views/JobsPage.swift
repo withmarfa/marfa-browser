@@ -66,9 +66,13 @@ struct JobsPage: View {
                 }
             },
             actions: { job in
-                Button(Words.actionRunNow.string) { Task { await health.run(job) } }
-                    .disabled(health.running != nil)
-                    .ownerWriteControl(needs: .instanceMaintain)
+                CommandButton(isSmall: true) {
+                    Task { await health.run(job) }
+                } label: {
+                    Text(Words.actionRunNow.string)
+                }
+                .disabled(health.running != nil)
+                .ownerWriteControl(needs: .instanceMaintain)
             })
     }
 
@@ -98,10 +102,15 @@ struct JobsPage: View {
                 .textStyle(.callout)
                 .foregroundStyle(DesignColor.textSecondary)
             if held {
-                Button(Words.actionConfirmClock.string) { confirmingClock = true }
-                    .ownerWriteControl(needs: .instanceMaintain)
+                CommandButton(isSmall: true) {
+                    confirmingClock = true
+                } label: {
+                    Text(Words.actionConfirmClock.string)
+                }
+                .ownerWriteControl(needs: .instanceMaintain)
             }
         }
+        .padding(.horizontal, Spacing.textEdge)
     }
 
     private func reload() async {

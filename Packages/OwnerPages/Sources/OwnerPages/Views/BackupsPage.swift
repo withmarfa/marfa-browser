@@ -165,7 +165,7 @@ struct BackupsPage: View {
                     },
                     cell: { line, _ in Text(verbatim: line.backup.size.formatted(.byteCount(style: .file))) },
                     actions: { line in
-                        CommandButton(.plain, role: .destructive, isSmall: true) {
+                        CommandButton(role: .destructive, isSmall: true) {
                             restoring = line.backup
                         } label: {
                             Text(

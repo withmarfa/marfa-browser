@@ -300,6 +300,12 @@ private let renderRestoreReport =
         await readOnly.models.types.reload()
 
         try draw(live.pane(for: .types), "V3e-Types", folder, name, colorScheme)
+        // Under the pointer, a parent's icon is the chevron that hides its subtypes, or shows them once hidden.
+        try draw(
+            AnyView(TypesPage(surface: live, hoveredID: "user.plant")), "V3e-Types-Hovered", folder, name, colorScheme)
+        try draw(
+            AnyView(TypesPage(surface: live, collapsed: ["core.file"], hoveredID: "core.file")),
+            "V3e-Types-Closed-Hovered", folder, name, colorScheme)
         try draw(AnyView(TypePage(surface: live, id: "user.plant", back: {})), "K18-Type", folder, name, colorScheme)
         try draw(AnyView(TypePage(surface: readOnly, id: "user.plant", back: {})), "N4-Type", folder, name, colorScheme)
         try draw(

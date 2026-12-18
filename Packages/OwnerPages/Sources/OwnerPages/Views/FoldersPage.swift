@@ -67,7 +67,11 @@ struct FoldersPage: View {
                 }
             },
             actions: { folder in
-                Button(Words.actionStop.string) { stopping = folder }
+                CommandButton(isSmall: true) {
+                    stopping = folder
+                } label: {
+                    Text(Words.actionStop.string)
+                }
             })
     }
 

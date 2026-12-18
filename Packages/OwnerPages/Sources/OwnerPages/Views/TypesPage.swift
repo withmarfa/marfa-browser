@@ -6,8 +6,19 @@ import SwiftUI
 struct TypesPage: View {
     let surface: OwnerSurface
     @State private var openID: String?
-    @State private var collapsed: Set<String> = []
+    @State private var collapsed: Set<String>
+    @State private var hoveredID: String?
     @State private var isCreating = false
+
+    /// - Parameters:
+    ///   - surface: The owner's Marfa.
+    ///   - collapsed: The types whose subtypes start hidden.
+    ///   - hoveredID: The type the pointer starts over, as a picture of the page draws it.
+    init(surface: OwnerSurface, collapsed: Set<String> = [], hoveredID: String? = nil) {
+        self.surface = surface
+        _collapsed = State(initialValue: collapsed)
+        _hoveredID = State(initialValue: hoveredID)
+    }
 
     var body: some View {
         if let openID {
@@ -29,11 +40,12 @@ struct TypesPage: View {
             head
         } content: {
             ForEach(TypeGroup.listOrder, id: \.self) { group in
-                let lines = TypesModel.lines(of: types.rows(in: group), collapsed: collapsed)
+                let rows = types.rows(in: group)
+                let lines = TypesModel.lines(of: rows, collapsed: collapsed)
                 if !lines.isEmpty {
                     SurfaceSection(group.heading) {
                         ForEach(lines) { line in
-                            typeRow(line, in: types)
+                            typeRow(line, subtypes: TypesModel.subtypeCount(line.id, in: rows), in: types)
                         }
                     }
                 }
@@ -56,46 +68,118 @@ struct TypesPage: View {
         }
     }
 
-    /// One type.
+    /// One type: its icon, its name, its ID and how many items it has.
     ///
-    /// It sits one step in, at ``Spacing/nestedStep``, for each step it is below its parent.
-    private func typeRow(_ line: TypeListLine, in types: TypesModel) -> some View {
+    /// A click on the row opens the type. It sits one step in, at ``Spacing/nestedStep``, for each step it is below its
+    /// parent. A type with subtypes shows how many after its name; under the pointer its icon becomes a chevron that
+    /// shows or hides them. The arrow keys and VoiceOver's actions do the same.
+    private func typeRow(_ line: TypeListLine, subtypes: Int, in types: TypesModel) -> some View {
         let row = line.row
-        let hasSubtypes = TypesModel.hasSubtypes(row.id, in: types.rows)
+        let isOpen = !collapsed.contains(row.id)
+        let isHovered = hoveredID == row.id
+        let inset = Spacing.textEdge + CGFloat(line.depth) * Spacing.nestedStep
         return HStack(spacing: 0) {
-            if hasSubtypes {
+            if subtypes > 0 {
                 Button {
-                    if collapsed.contains(row.id) { collapsed.remove(row.id) } else { collapsed.insert(row.id) }
+                    collapsed.formSymmetricDifference([row.id])
                 } label: {
-                    SymbolIcon(collapsed.contains(row.id) ? .forward : .chevronDown, size: IconSize.rowChevron)
-                        .foregroundStyle(DesignColor.textTertiary)
-                        .frame(width: Spacing.step24)
+                    Group {
+                        if isHovered {
+                            SymbolIcon(isOpen ? .chevronDown : .forward, size: PartSize.chevron, box: PartSize.icon)
+                                .foregroundStyle(DesignColor.textSecondary)
+                        } else {
+                            typeIcon(row, in: types)
+                        }
+                    }
+                    .padding(.leading, inset)
+                    .padding(.trailing, Spacing.step12)
+                    .frame(maxHeight: .infinity)
+                    .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(
-                    Text(verbatim: collapsed.contains(row.id) ? Words.typeExpand.string : Words.typeCollapse.string))
+                .focusable(false)
+                .accessibilityHidden(true)
             }
             Button {
                 openID = row.id
             } label: {
-                SurfaceRow(
-                    Text(verbatim: row.title), detail: Text(verbatim: row.id),
-                    lead: {
-                        TypeIcon(row.type.icon, family: TypesModel.family(of: row.type, in: types.rows))
-                    },
-                    trailing: {
-                        if let count = types.count(of: row.id) {
-                            Text(verbatim: "\(count)")
-                                .textStyle(.body)
-                                .monospacedDigit()
-                                .foregroundStyle(DesignColor.textSecondary)
-                        }
+                HStack(spacing: 0) {
+                    if subtypes == 0 {
+                        typeIcon(row, in: types)
+                            .padding(.leading, inset)
+                            .padding(.trailing, Spacing.step12)
                     }
-                )
+                    typeWords(row, subtypes: subtypes, in: types)
+                }
+                .padding(.vertical, Spacing.step8)
+                .padding(.trailing, Spacing.textEdge)
+                .scaledFrame(minHeight: RowHeight.settings)
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
+            .modifier(SubtypeDisclosure(id: row.id, hasSubtypes: subtypes > 0, collapsed: $collapsed))
         }
-        .padding(.leading, CGFloat(line.depth) * Spacing.nestedStep)
+        .fixedSize(horizontal: false, vertical: true)
+        .rowFill(.none, isHovered: isHovered, radius: Radius.row)
+        .onHover { hoveredID = $0 ? row.id : (hoveredID == row.id ? nil : hoveredID) }
+    }
+
+    private func typeIcon(_ row: TypeRow, in types: TypesModel) -> some View {
+        TypeIcon(row.type.icon, family: TypesModel.family(of: row.type, in: types.rows))
+    }
+
+    /// The type's name, with how many subtypes it has, its ID under it, and its count of items at the end.
+    private func typeWords(_ row: TypeRow, subtypes: Int, in types: TypesModel) -> some View {
+        HStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: Spacing.tight) {
+                HStack(alignment: .firstTextBaseline, spacing: Spacing.step4) {
+                    Text(verbatim: row.title)
+                        .foregroundStyle(DesignColor.text)
+                    if subtypes > 0 {
+                        Text(verbatim: Words.typeSubtypeCount(subtypes))
+                            .foregroundStyle(DesignColor.textSecondary)
+                    }
+                }
+                .textStyle(.body)
+                RowDetail(Text(verbatim: row.id))
+            }
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if let count = types.count(of: row.id) {
+                Text(verbatim: "\(count)")
+                    .textStyle(.body)
+                    .monospacedDigit()
+                    .foregroundStyle(DesignColor.textSecondary)
+                    .fixedSize()
+                    .padding(.leading, Spacing.step16)
+            }
+        }
+    }
+}
+
+/// The keyboard's and VoiceOver's way to show or hide a type's subtypes, which the pointer does with the row's chevron.
+///
+/// The Right Arrow shows them and the Left Arrow hides them, as in a sidebar. A type with no subtypes takes neither.
+private struct SubtypeDisclosure: ViewModifier {
+    let id: String
+    let hasSubtypes: Bool
+    @Binding var collapsed: Set<String>
+
+    func body(content: Content) -> some View {
+        let isOpen = !collapsed.contains(id)
+        if hasSubtypes {
+            content
+                .onKeyPress(isOpen ? .leftArrow : .rightArrow) {
+                    collapsed.formSymmetricDifference([id])
+                    return .handled
+                }
+                .accessibilityValue(Text(isOpen ? Words.typeExpanded.string : Words.typeCollapsed.string))
+                .accessibilityAction(named: Text(isOpen ? Words.typeCollapse.string : Words.typeExpand.string)) {
+                    collapsed.formSymmetricDifference([id])
+                }
+        } else {
+            content
+        }
     }
 }

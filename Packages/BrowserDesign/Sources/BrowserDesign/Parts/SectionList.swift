@@ -8,12 +8,22 @@ public enum SectionIcon: Hashable, Sendable {
     case mark
 }
 
+/// How a ``SectionList`` shows the row it is on.
+public enum SectionListLook: Sendable {
+    /// The system's selection: in the accent while the list has focus and in grey when it does not. The arrow keys move
+    /// it.
+    case selection
+    /// The current place, as the window bar shows its own: a grey fill, never the accent. A click or the Up and Down
+    /// Arrows go to a row, and while the list has the keyboard the fill takes a focus ring in the accent.
+    case currentPlace
+}
+
 /// A list of sections in groups, on the system's sidebar list: each row an icon, a name and, where it has one, a count
 /// at its end.
 ///
-/// The system list moves the selection with the arrow keys, shows it in the accent while the list has focus and in grey
-/// when it does not. The list sets its own font and row height, so at a text size other than the base one the rows take
-/// the interface's text size and height. The list takes the width its container gives it.
+/// The list shows the row it is on in its ``SectionListLook``. The list sets its own font and row height, so at a text
+/// size other than the base one the rows take the interface's text size and height. The list takes the width its
+/// container gives it.
 public struct SectionList<Selection: Hashable>: View {
     /// A row: the value it selects, its name, its icon and, where there is one, its count.
     public struct Row: Hashable {
@@ -28,7 +38,7 @@ public struct SectionList<Selection: Hashable>: View {
         ///   - value: What the row selects.
         ///   - title: The row's name.
         ///   - icon: The row's icon.
-        ///   - count: How many the row holds, shown at its end in monospaced digits, or `nil` for none.
+        ///   - count: How many the row holds, shown at its end in the secondary grey, or `nil` for none.
         public init(value: Selection, title: String, icon: SectionIcon, count: Int? = nil) {
             self.value = value
             self.title = title
@@ -54,36 +64,49 @@ public struct SectionList<Selection: Hashable>: View {
     }
 
     @Environment(\.interfaceTextSize) private var textSize
+    @FocusState private var isFocused: Bool
     private let groups: [Group]
     @Binding private var selection: Selection
+    private let look: SectionListLook
 
     /// Creates the list.
     ///
     /// - Parameters:
     ///   - groups: The groups, in the order they show.
-    ///   - selection: The value of the selected row. A row's click or arrow key sets it.
-    public init(groups: [Group], selection: Binding<Selection>) {
+    ///   - selection: The value of the row the list is on. A row's click and the Up and Down Arrows set it.
+    ///   - look: How the list shows the row it is on.
+    public init(groups: [Group], selection: Binding<Selection>, look: SectionListLook = .selection) {
         self.groups = groups
         _selection = selection
+        self.look = look
     }
 
     public var body: some View {
-        List(selection: optionalSelection) {
-            ForEach(Array(groups.enumerated()), id: \.offset) { _, group in
-                if let heading = group.heading {
-                    Section {
-                        rows(of: group)
-                    } header: {
-                        Text(verbatim: heading)
-                    }
-                } else {
-                    Section {
-                        rows(of: group)
-                    }
+        switch look {
+        case .selection: List(selection: optionalSelection) { sections }.listStyle(.sidebar)
+        case .currentPlace:
+            List { sections }
+                .listStyle(.sidebar)
+                .focused($isFocused)
+                .onKeyPress(.upArrow) { move(by: -1) }
+                .onKeyPress(.downArrow) { move(by: 1) }
+        }
+    }
+
+    private var sections: some View {
+        ForEach(Array(groups.enumerated()), id: \.offset) { _, group in
+            if let heading = group.heading {
+                Section {
+                    rows(of: group)
+                } header: {
+                    Text(verbatim: heading)
+                }
+            } else {
+                Section {
+                    rows(of: group)
                 }
             }
         }
-        .listStyle(.sidebar)
     }
 
     private var optionalSelection: Binding<Selection?> {
@@ -92,8 +115,48 @@ public struct SectionList<Selection: Hashable>: View {
 
     @ViewBuilder private func rows(of group: Group) -> some View {
         ForEach(group.rows, id: \.value) { row in
-            SectionRowView(row: row, textSize: textSize)
-                .tag(row.value)
+            switch look {
+            case .selection:
+                SectionRowView(row: row, textSize: textSize)
+                    .tag(row.value)
+            case .currentPlace:
+                let isCurrent = row.value == selection
+                Button {
+                    selection = row.value
+                    isFocused = true
+                } label: {
+                    SectionRowView(row: row, textSize: textSize)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .listRowBackground(currentFill(isCurrent))
+                .accessibilityAddTraits(isCurrent ? .isSelected : [])
+            }
+        }
+    }
+
+    /// Goes to the row `step` rows away, across the groups, and stays put at either end.
+    ///
+    /// The list has no system selection to announce, so VoiceOver is told the name of the row it goes to.
+    private func move(by step: Int) -> KeyPress.Result {
+        let rows = groups.flatMap(\.rows)
+        if let index = rows.firstIndex(where: { $0.value == selection }), rows.indices.contains(index + step) {
+            selection = rows[index + step].value
+            AccessibilityNotification.Announcement(rows[index + step].title).post()
+        }
+        return .handled
+    }
+
+    @ViewBuilder private func currentFill(_ isCurrent: Bool) -> some View {
+        if isCurrent {
+            RoundedRectangle(cornerRadius: Radius.field)
+                .fill(DesignColor.current)
+                .overlay {
+                    RoundedRectangle(cornerRadius: Radius.field)
+                        .strokeBorder(.tint.opacity(0.5), lineWidth: isFocused ? Spacing.tight : 0)
+                }
+                .padding(.horizontal, Spacing.step8)
         }
     }
 }
@@ -113,7 +176,8 @@ private struct SectionRowView<Selection: Hashable>: View {
                 Spacer(minLength: Spacing.step8)
                 Text(verbatim: "\(count)")
                     .monospacedDigit()
-                    .foregroundStyle(DesignColor.textSecondary)
+                    .textStyle(.callout)
+                    .foregroundStyle(.secondary)
             }
         }
         // The system's list sets its own font and row height, so a size other than the base one sets both.
@@ -136,7 +200,7 @@ private struct SectionRowView<Selection: Hashable>: View {
             }
         } else {
             HStack(spacing: TextScale.points(Spacing.step8, textSize: textSize)) {
-                icon
+                icon.frame(width: TextScale.points(PartSize.icon, textSize: textSize))
                 Text(verbatim: row.title)
             }
         }

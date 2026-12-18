@@ -3,11 +3,12 @@ import SwiftUI
 /// A page's head in Your Marfa: where you are, a view before the title, the title with its count, quiet facts under
 /// it, one sentence, and the page's buttons at the right.
 ///
-/// From the top, when there is a crumb: its names with a small chevron between them, 48 under the sheet's top. Then
-/// the title row, built on ``PageTitle``, with its count on the title's baseline and a quiet word after the count. The
-/// facts sit 2 under the title, 12 apart. The sentence follows, 8 under the facts or the title. The buttons are 8 apart,
-/// the main one last, each 28 high, and end 12 in, on the text edge the rows' buttons under them end on: every group
-/// of Your Marfa is boxed, so its row buttons sit inside the box and the head's must line up with them.
+/// From the top, when there is a crumb: its names with a small chevron between them, 48 under the sheet's top. Then the
+/// title row, built on ``PageTitle``, with its count on the title's baseline and a quiet word after the count. The
+/// facts sit 2 under the title, 12 apart. The sentence follows, 8 under the facts or the title. The head ends at its
+/// last line, so the page's own `Spacing.section` is the only gap under it. The buttons are 8 apart, the main one last,
+/// each 28 high, and end 12 in, on the text edge the rows' buttons under them end on: every group of Your Marfa is
+/// boxed, so its row buttons sit inside the box and the head's must line up with them.
 public struct MarfaHead<Leading: View, Controls: View>: View {
     private let crumb: [Text]
     private let crumbAction: (@MainActor () -> Void)?
@@ -55,7 +56,7 @@ public struct MarfaHead<Leading: View, Controls: View>: View {
             PageTitle(
                 title, count: count, note: note, detail: factsLine,
                 topSpace: crumb.isEmpty ? Spacing.step48 : 0,
-                bottomSpace: lead == nil ? Spacing.step12 : Spacing.step8,
+                bottomSpace: lead == nil ? 0 : Spacing.step8,
                 icon: { leading },
                 controls: { HStack(spacing: Spacing.step8) { controls }.padding(.trailing, Spacing.textEdge) })
             if let lead {
