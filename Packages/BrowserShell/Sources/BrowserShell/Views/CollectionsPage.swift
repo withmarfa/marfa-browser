@@ -51,7 +51,7 @@ private struct RecentCollectionsStrip: View {
     }
 }
 
-/// A collection as a card: its type's icon on the mat, and its name, type and time under it.
+/// A collection as a card: its first member on a stack, and its name, type and time under it.
 ///
 /// A click opens the collection's page.
 private struct CollectionCard: View {
@@ -59,16 +59,11 @@ private struct CollectionCard: View {
     let row: ItemRow
 
     var body: some View {
-        let names = model.marfa.catalog.typeNames
-        GalleryCard(
-            Text(verbatim: RowText.name(row)), isUntitled: !RowText.hasName(title: row.title),
-            type: Text(verbatim: names.label(row.type)), time: time.map { Text(verbatim: $0) },
-            face: CardFaces.face(for: row, picture: .none, names: names)
-        )
-        .clicks(select: nil, open: open)
-        .contextMenu { CollectionMenu(model: model, row: row).menuItemIcons() }
-        .modifier(OpensFromKeyboard(isOn: true, open: open))
-        .itemElement(label: spoken, open: open)
+        ItemCard(model: model, row: row, time: time)
+            .clicks(select: nil, open: open)
+            .contextMenu { CollectionMenu(model: model, row: row).menuItemIcons() }
+            .modifier(OpensFromKeyboard(isOn: true, open: open))
+            .itemElement(label: spoken, open: open)
     }
 
     private var time: String? {

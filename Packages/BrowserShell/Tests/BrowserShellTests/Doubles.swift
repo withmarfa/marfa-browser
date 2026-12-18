@@ -565,6 +565,12 @@ final class FakeBackend: ShellBackend {
         return thumbnailList[itemID]
     }
 
+    func cardMap(of place: CardPlace, size: CGSize, scale: CGFloat, dark: Bool) async -> ItemThumbnail? { nil }
+
+    func cardPicture(of file: CardFile, mimeType: String, size: CGSize, scale: CGFloat) async -> ItemThumbnail? {
+        nil
+    }
+
     func typeCounts(for query: ItemQuery) async throws -> [String: Int] {
         typeCountsAsked.append(query)
         guard let typeCountList else { throw FakeFailure() }

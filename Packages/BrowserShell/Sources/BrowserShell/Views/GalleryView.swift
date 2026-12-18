@@ -128,32 +128,20 @@ struct ShellCard: View {
     let index: Int?
     let selectable: Bool
 
-    @State private var picture: SavedPicture?
-
-    private var shownPicture: CardPictureRead {
-        SavedPicture.shown(picture, for: row, cached: model.cardPictures.cached(for: row))
-    }
-
     var body: some View {
         let selected = selectable && model.page.selection.contains(row.id)
-        let names = model.marfa.catalog.typeNames
-        GalleryCard(
-            Text(verbatim: RowText.name(row)), isUntitled: !RowText.hasName(title: row.title),
-            type: Text(verbatim: names.label(row.type)), time: time.map { Text(verbatim: $0) }, isSelected: selected,
-            face: CardFaces.face(for: row, picture: shownPicture, names: names)
-        )
-        .task(id: SavedPicture.Key(row)) { await readPicture() }
-        .reportsPlace(ofRow: index ?? -1, isSelected: selected, in: model)
-        .clicks(
-            select: selectable ? index.map { index in { model.page.click(index, command: $0, shift: $1) } } : nil,
-            released: selectable ? index.map { index in { model.page.releaseClick(index) } } : nil, open: open
-        )
-        .contextMenu { RowMenu(model: model, row: row, index: index ?? 0).menuItemIcons() }
-        .modifier(OpensFromKeyboard(isOn: !selectable, open: open))
-        .itemElement(
-            label: spoken, isSelected: selected, isOpen: model.navigation.openItemID == row.id,
-            select: selectAction,
-            open: { [model, row, index, selectable] in Self.open(model, row, index, selectable) })
+        ItemCard(model: model, row: row, time: time, isSelected: selected)
+            .reportsPlace(ofRow: index ?? -1, isSelected: selected, in: model)
+            .clicks(
+                select: selectable ? index.map { index in { model.page.click(index, command: $0, shift: $1) } } : nil,
+                released: selectable ? index.map { index in { model.page.releaseClick(index) } } : nil, open: open
+            )
+            .contextMenu { RowMenu(model: model, row: row, index: index ?? 0).menuItemIcons() }
+            .modifier(OpensFromKeyboard(isOn: !selectable, open: open))
+            .itemElement(
+                label: spoken, isSelected: selected, isOpen: model.navigation.openItemID == row.id,
+                select: selectAction,
+                open: { [model, row, index, selectable] in Self.open(model, row, index, selectable) })
     }
 
     private var time: String? {
@@ -165,22 +153,12 @@ struct ShellCard: View {
         return { [model] in model.page.select(only: index) }
     }
 
-    /// What VoiceOver reads of the card: its name, its type, its time and a task's status.
+    /// What VoiceOver reads of the card: its name, its type, a collection's count, its time and a task's status.
     private var spoken: String {
-        [RowText.name(row), model.marfa.catalog.typeNames.label(row.type), time, CardFaces.spokenStatus(of: row)]
+        let names = model.marfa.catalog.typeNames
+        let count = CardFaces.isCollection(row, names: names) ? row.childCount.map(Words.itemCount) : nil
+        return [RowText.name(row), names.label(row.type), count, time, CardFaces.spokenStatus(of: row)]
             .compactMap(\.self).joined(separator: ", ")
-    }
-
-    /// Reads the item's own picture for its card.
-    ///
-    /// It reads only while the card is on screen: the task is cancelled when the card goes. A picture that cannot be
-    /// read leaves the card to show what it would without one.
-    private func readPicture() async {
-        let key = SavedPicture.Key(row)
-        guard key.hasThumbnail, model.cardPictures.cached(for: row) == nil else { return }
-        let read = await model.cardPictures.picture(for: row, from: model.backend)
-        guard !Task.isCancelled else { return }
-        picture = SavedPicture(key: key, read: read.map(CardPictureRead.read) ?? .none)
     }
 
     private func open() { Self.open(model, row, index, selectable) }

@@ -393,16 +393,54 @@ import enum Marfa.Tier
             await model.page.typeCounts.load(query, from: model.backend)
         }
         for listing in [model.page.listing, model.page.homeLibrary].compactMap(\.self) {
-            for index in 0..<min(listing.count, 60) {
-                guard let row = listing.row(at: index), CardPictures.showsPicture(row) else { continue }
-                _ = await model.cardPictures.picture(for: row, from: model.backend)
+            await readPictures(of: (0..<min(listing.count, 60)).compactMap(listing.row), in: model)
+        }
+    }
+
+    /// Reads the pictures the cards of `rows` show, at each screen scale, for a card `matWidth` wide.
+    private func readPictures(
+        of rows: [ItemRow], in model: ShellModel, matWidth: CGFloat = 200, dark: Bool = false
+    ) async {
+        let names = model.marfa.catalog.typeNames
+        for row in rows {
+            for scale: CGFloat in [1, 2] {
+                guard let ask = CardPictureAsk(row, names: names, matWidth: matWidth, scale: scale, dark: dark) else {
+                    continue
+                }
+                _ = await model.cardPictures.picture(for: ask, from: model.backend)
             }
         }
     }
 
+    /// Every face a card draws from more than its row's words: maps, a document's first page, a video's frame, an
+    /// image file's picture, a table, a conversation, and collections as stacks.
+    @Test(arguments: [ColorScheme.light, .dark], [false, true])
+    func drawsCardFaces(colorScheme: ColorScheme, increasedContrast: Bool) async throws {
+        let folder = URL(
+            fileURLWithPath: try #require(ProcessInfo.processInfo.environment["BROWSER_SHELL_RENDER_DIR"]))
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let rig = try RenderRig(world: CardWorld.rows, place: .home, types: CardWorld.types)
+        await rig.marfa.catalog.read()
+        await readPictures(
+            of: CardWorld.rows, in: rig.model, matWidth: CardWorld.width, dark: colorScheme == .dark)
+        let columns = Array(
+            repeating: GridItem(.fixed(CardWorld.width), spacing: Spacing.gutter, alignment: .top), count: 4)
+        let cards = LazyVGrid(columns: columns, alignment: .leading, spacing: Spacing.gutter) {
+            ForEach(CardWorld.rows) { row in
+                ItemCard(model: rig.model, row: row, time: nil)
+            }
+        }
+        .padding(Spacing.gutter)
+        .background(DesignColor.sheet)
+        let name =
+            "CardFaces-\(colorScheme == .dark ? "dark" : "light")\(increasedContrast ? "-increased-contrast" : "").png"
+        try write(
+            cards, to: folder.appending(path: name), in: colorScheme, increasedContrast: increasedContrast, size: nil)
+    }
+
     private func write(
         _ view: some View, to url: URL, in colorScheme: ColorScheme, increasedContrast: Bool = false,
-        size: NSSize = ShellRenderTests.size
+        size: NSSize? = ShellRenderTests.size
     ) throws {
         try OffscreenRender.writeAtEachTextSize(
             to: url, in: colorScheme, increasedContrast: increasedContrast, size: size
@@ -432,7 +470,7 @@ enum RenderWorld {
         TypeEntry(id: "core.event", label: "Event", plural: "Events", icon: "lucide:calendar"),
     ]
 
-    static let rows: [ItemRow] = [
+    static let rows: [ItemRow] = withFirstMembers([
         row("a0", "Packing list for Lisbon", "core.note", .library, "Marfa Browser", 0.5),
         row("a1", "beach.png", "core.file", .library, "Lisbon folder", 0.7),
         row(
@@ -456,7 +494,18 @@ enum RenderWorld {
             "r1", "Questions for the old letting agent", "core.note", .library, "Marfa Browser", 3, state: .archived),
         row("t0", "Old meeting notes", "core.note", .library, nil, 200, state: .trashed),
         row("t1", "screenshot 2026-11-02.png", "core.file", .feed, nil, 300, state: .trashed),
-    ]
+    ])
+
+    /// `rows` with each collection's first member, as a collection's card shows it.
+    private static func withFirstMembers(_ rows: [ItemRow]) -> [ItemRow] {
+        rows.map { row in
+            guard row.type == "core.collection" else { return row }
+            var collection = row
+            let first = members[row.id]?.first.flatMap { id in rows.first { $0.id == id } }
+            collection.card?.member = first.map(CardMember.first) ?? CardMember.none
+            return collection
+        }
+    }
 
     /// The previews of the made-up items that hold text.
     static let previews: [String: String] = [
@@ -529,6 +578,74 @@ enum RenderWorld {
                     }
                 }
             }
+            return true
+        }
+        guard let tiff = image.tiffRepresentation else { return nil }
+        return NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:])
+    }
+
+    /// A made-up map of streets and a park, in the dark style where `dark`.
+    static func map(size: CGSize, dark: Bool) -> Data? {
+        png(NSSize(width: size.width * 2, height: size.height * 2)) { rect in
+            (dark ? NSColor(white: 0.2, alpha: 1) : NSColor(red: 0.96, green: 0.95, blue: 0.93, alpha: 1)).setFill()
+            rect.fill()
+            (dark
+                ? NSColor(red: 0.16, green: 0.24, blue: 0.18, alpha: 1)
+                : NSColor(red: 0.8, green: 0.9, blue: 0.78, alpha: 1)).setFill()
+            NSRect(x: rect.width * 0.62, y: rect.height * 0.08, width: rect.width * 0.3, height: rect.height * 0.34)
+                .fill()
+            (dark ? NSColor(white: 0.36, alpha: 1) : NSColor.white).setStroke()
+            for (from, to, width) in [
+                (NSPoint(x: 0, y: rect.height * 0.55), NSPoint(x: rect.width, y: rect.height * 0.45), 14.0),
+                (NSPoint(x: rect.width * 0.3, y: 0), NSPoint(x: rect.width * 0.42, y: rect.height), 10.0),
+                (NSPoint(x: rect.width * 0.7, y: rect.height), NSPoint(x: rect.width, y: rect.height * 0.7), 8.0),
+            ] {
+                let road = NSBezierPath()
+                road.move(to: from)
+                road.line(to: to)
+                road.lineWidth = width
+                road.stroke()
+            }
+        }
+    }
+
+    /// A made-up picture this Mac draws of a file: a page for a PDF, a web page for HTML, a frame for a video and a
+    /// photo for an image.
+    static func drawn(_ file: CardFile) -> Data? {
+        let portrait = file.hash == "pdf" || file.hash == "html"
+        return png(portrait ? NSSize(width: 452, height: 640) : NSSize(width: 640, height: 360)) { rect in
+            switch file.hash {
+            case "pdf", "html":
+                NSColor.white.setFill()
+                rect.fill()
+                if file.hash == "html" {
+                    NSColor(red: 0.12, green: 0.3, blue: 0.5, alpha: 1).setFill()
+                    NSRect(x: 0, y: rect.height - 70, width: rect.width, height: 70).fill()
+                }
+                NSColor(white: 0.25, alpha: 1).setFill()
+                NSRect(x: 40, y: rect.height - 130, width: rect.width * 0.6, height: 22).fill()
+                NSColor(white: 0.72, alpha: 1).setFill()
+                for line in 0..<18 {
+                    let width = line % 5 == 4 ? rect.width * 0.45 : rect.width - 80
+                    NSRect(x: 40, y: rect.height - 180 - CGFloat(line) * 26, width: width, height: 10).fill()
+                }
+            default:
+                let video = file.hash == "video"
+                (video
+                    ? NSColor(red: 0.98, green: 0.7, blue: 0.4, alpha: 1)
+                    : NSColor(red: 0.55, green: 0.75, blue: 0.9, alpha: 1)).setFill()
+                rect.fill()
+                (video
+                    ? NSColor(red: 0.3, green: 0.2, blue: 0.35, alpha: 1)
+                    : NSColor(red: 0.93, green: 0.85, blue: 0.68, alpha: 1)).setFill()
+                NSRect(x: 0, y: 0, width: rect.width, height: rect.height * 0.35).fill()
+            }
+        }
+    }
+
+    private static func png(_ size: NSSize, draw: @escaping (NSRect) -> Void) -> Data? {
+        let image = NSImage(size: size, flipped: false) { rect in
+            draw(rect)
             return true
         }
         guard let tiff = image.tiffRepresentation else { return nil }
@@ -622,15 +739,17 @@ final class RenderBackend: ShellBackend {
     var instanceID: String { "render" }
     private let readsViews: Bool
     private let savedViews: [NamedItem]
+    private let madeUpTypes: [TypeEntry]
 
-    init(readsViews: Bool = true, views: [NamedItem] = RenderBackend.views) {
+    init(readsViews: Bool = true, views: [NamedItem] = RenderBackend.views, types: [TypeEntry] = RenderWorld.types) {
         self.readsViews = readsViews
         savedViews = views
+        madeUpTypes = types
     }
 
     static let views = [NamedItem(id: "v1", title: "Lisbon trip"), NamedItem(id: "v2", title: "To read")]
 
-    func types() async throws -> [TypeEntry] { RenderWorld.types }
+    func types() async throws -> [TypeEntry] { madeUpTypes }
     func binRetentionDays() async -> Int? { 60 }
     func views() async throws -> SavedViews { SavedViews(savedViews) }
     func query(forView id: String) async -> SavedViewQuery? {
@@ -680,6 +799,13 @@ final class RenderBackend: ShellBackend {
     func thumbnail(of itemID: String) async throws -> ItemThumbnail? {
         RenderWorld.picture(of: itemID).map(ItemThumbnail.init(bytes:))
     }
+    func cardMap(of place: CardPlace, size: CGSize, scale: CGFloat, dark: Bool) async -> ItemThumbnail? {
+        guard place != CardWorld.unreachable else { return nil }
+        return RenderWorld.map(size: size, dark: dark).map(ItemThumbnail.init(bytes:))
+    }
+    func cardPicture(of file: CardFile, mimeType: String, size: CGSize, scale: CGFloat) async -> ItemThumbnail? {
+        RenderWorld.drawn(file).map(ItemThumbnail.init(bytes:))
+    }
     func typeCounts(for query: ItemQuery) async throws -> [String: Int] {
         RenderWorld.select(query, from: RenderWorld.rows).reduce(into: [:]) { $0[$1.type, default: 0] += 1 }
     }
@@ -702,7 +828,8 @@ struct RenderRig {
 
     init(
         world: [ItemRow], place: Place, changes: any ChangeReading = NoChanges(), host: String? = nil,
-        readsViews: Bool = true, views: [NamedItem] = RenderBackend.views, panes: PaneProviders = PaneProviders()
+        readsViews: Bool = true, views: [NamedItem] = RenderBackend.views, panes: PaneProviders = PaneProviders(),
+        types: [TypeEntry] = RenderWorld.types
     ) throws {
         let defaults = try ScratchDefaults.make("shell-render")
         let services = BrowserServices(
@@ -711,7 +838,89 @@ struct RenderRig {
             commands: CommandCatalog(BrowserCommand.foundation, BrowserShell.commands), panes: panes,
             changes: changes, instanceHost: host, shortcut: { $0.defaultShortcut })
         marfa = MarfaModel(
-            services: services, backend: RenderBackend(readsViews: readsViews, views: views), defaults: defaults)
+            services: services, backend: RenderBackend(readsViews: readsViews, views: views, types: types),
+            defaults: defaults)
         model = ShellModel(marfa: marfa)
+    }
+}
+
+/// The made-up items whose cards show a face drawn from more than their words.
+@MainActor
+enum CardWorld {
+    /// The width each card is drawn at.
+    static let width: CGFloat = 200
+
+    /// A place Apple Maps cannot draw, as when this Mac is offline.
+    static let unreachable = CardPlace(latitude: 51.5, longitude: -0.12)
+
+    static let types =
+        RenderWorld.types + [
+            TypeEntry(id: "core.entity.place", label: "Place", plural: "Places", icon: "lucide:map-pin"),
+            TypeEntry(id: "core.table", label: "Table", plural: "Tables", icon: "lucide:table"),
+            TypeEntry(
+                id: "core.conversation", label: "Conversation", plural: "Conversations", icon: "lucide:messages-square"),
+        ]
+
+    private static let lunch = CardPlace(latitude: 38.7139, longitude: -9.1394)
+    private static let market = CardPlace(latitude: 38.7069, longitude: -9.1458)
+
+    private static func row(_ id: String, _ title: String, _ type: String, _ card: CardContent, thumbnail: Bool = false)
+        -> ItemRow
+    {
+        ItemRow(
+            id: id, title: title, type: type, tier: .library, state: .active, sourceName: nil, created: RenderWorld.now,
+            updated: RenderWorld.now, occurred: RenderWorld.now, hasThumbnail: thumbnail, card: card)
+    }
+
+    private static func file(_ hash: String, _ mimeType: String, duration: Double? = nil) -> CardContent {
+        CardContent(duration: duration, mimeType: mimeType, file: CardFile(hash: hash, size: 2_000_000))
+    }
+
+    private static let start = CardStart(date: RenderWorld.at(-26), hasTime: true)
+
+    private static let photo = row("f1", "tram-28.jpg", "core.file", file("image", "image/jpeg"))
+    private static let marketRow = row("p1", "Time Out Market", "core.entity.place", CardContent(place: market))
+    private static let note = row(
+        "n1", "Sintra by train", "core.note",
+        CardContent(text: [
+            CardBlock(.heading, "Getting there"),
+            CardBlock(.paragraph, "The train from Rossio takes 40 minutes; buy a return at the machines."),
+        ]))
+
+    private static let budget = CardTable(
+        columns: [.init("Item"), .init("Category"), .init("Amount", isNumber: true), .init("Paid")],
+        rows: [
+            [.text("Rent"), .text("Home"), .number(1_450), .flag(true)],
+            [.text("Train pass"), .text("Travel"), .number(162.4), .flag(true)],
+            [.text("Flights"), .text("Travel"), .number(318), .flag(false)],
+            [.text("Groceries"), .empty, .number(420), .flag(false)],
+        ])
+
+    private static let messages = [
+        CardMessage(author: "Ana", text: "Shall we book the tram tour for Saturday?"),
+        CardMessage(author: "Ben", text: "Yes, the morning one. I'll pay."),
+        CardMessage(author: "Ana", text: "Booked. Meet at Martim Moniz at 9."),
+    ]
+
+    static let rows: [ItemRow] = [
+        row("e1", "Lunch at Taberna da Rua das Flores", "core.event", CardContent(start: start, place: lunch)),
+        marketRow,
+        row("e2", "Dentist", "core.event", CardContent(start: start, place: unreachable)),
+        row("f2", "Tenancy agreement.pdf", "core.file", file("pdf", "application/pdf")),
+        row("f3", "Why small tools last.html", "core.file", file("html", "text/html")),
+        row("f4", "Tram 28 at dusk.mov", "core.file", file("video", "video/quicktime", duration: 48)),
+        photo,
+        row("t1", "Household budget 2026", "core.table", CardContent(rows: .table(budget))),
+        row("m1", "Saturday in Lisbon", "core.conversation", CardContent(rows: .messages(messages))),
+        withChildren(row("c1", "Lisbon trip", "core.collection", CardContent(member: .first(photo))), 9),
+        withChildren(row("c2", "Day trips", "core.collection", CardContent(member: .first(note))), 1),
+        withChildren(row("c3", "Places to eat", "core.collection", CardContent(member: .first(marketRow))), 6),
+        withChildren(row("c4", "Paperwork 2026", "core.collection", CardContent(member: CardMember.none)), 0),
+    ]
+
+    private static func withChildren(_ row: ItemRow, _ count: Int) -> ItemRow {
+        var row = row
+        row.childCount = count
+        return row
     }
 }
