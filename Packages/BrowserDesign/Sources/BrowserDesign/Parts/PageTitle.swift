@@ -96,9 +96,11 @@ public struct PageTitle<Icon: View, Controls: View>: View {
 extension PageTitle where Icon == EmptyView {
     /// Creates a title with no icon before it.
     public init(
-        _ title: Text, count: Text? = nil, detail: Text? = nil, @ViewBuilder controls: () -> Controls
+        _ title: Text, count: Text? = nil, detail: Text? = nil, bottomSpace: CGFloat = Spacing.step12,
+        @ViewBuilder controls: () -> Controls
     ) {
-        self.init(title, count: count, detail: detail, icon: { EmptyView() }, controls: controls)
+        self.init(
+            title, count: count, detail: detail, bottomSpace: bottomSpace, icon: { EmptyView() }, controls: controls)
     }
 }
 

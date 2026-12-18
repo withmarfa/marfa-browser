@@ -302,7 +302,11 @@ struct ListHeader: View {
                     CommandItem(.moveToBin) { model.deletes.requestMoveToBin([id]) }
                 })
         default:
-            PageTitle(Text(verbatim: WindowTitle.text(for: model)), count: count) {
+            // The list of every collection is laid out in sections, as Home is, so its first sits as far down.
+            PageTitle(
+                Text(verbatim: WindowTitle.text(for: model)), count: count,
+                bottomSpace: model.page.listsCollections ? Spacing.step24 : Spacing.step12
+            ) {
                 if model.page.listsCollections {
                     CommandButton(symbol: .plus) {
                         model.perform(.newCollection)
