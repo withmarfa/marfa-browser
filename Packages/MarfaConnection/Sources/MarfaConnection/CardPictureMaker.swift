@@ -5,6 +5,7 @@ import Foundation
 import ImageIO
 import MapKit
 import QuickLookThumbnailing
+import Synchronization
 import UniformTypeIdentifiers
 
 /// Makes the pictures a card shows that the copy does not hold, a map of a place and the first page or frame of a file,
@@ -65,20 +66,34 @@ struct CardPictureMaker: Sendable {
         options.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         // The snapshotter is used only to start and to cancel, which it allows from any thread.
         nonisolated(unsafe) let snapshotter = MKMapSnapshotter(options: options)
-        let image: CGImage? = await withTaskCancellationHandler {
-            await withCheckedContinuation { continuation in
-                snapshotter.start(with: .global(qos: .utility)) { snapshot, _ in
-                    // The snapshot is drawn at the main screen's scale; this draws it again at the card's.
-                    var pixels = CGRect(
-                        origin: .zero, size: CGSize(width: size.width * scale, height: size.height * scale))
-                    continuation.resume(
-                        returning: snapshot?.image.cgImage(forProposedRect: &pixels, context: nil, hints: nil))
-                }
+        return await firstAnswer { answer in
+            snapshotter.start(with: .global(qos: .utility)) { snapshot, _ in
+                // The snapshot is drawn at the main screen's scale; this draws it again at the card's.
+                var pixels = CGRect(origin: .zero, size: CGSize(width: size.width * scale, height: size.height * scale))
+                answer(snapshot?.image.cgImage(forProposedRect: &pixels, context: nil, hints: nil).flatMap(encoded))
             }
-        } onCancel: {
+        } stop: {
             snapshotter.cancel()
         }
-        return image.flatMap { encoded($0) }
+    }
+
+    /// The answer of work that `start` begins and that answers once, or `nil` as soon as the caller's task is
+    /// cancelled, when `stop` is told to end the work.
+    ///
+    /// A cancelled `MKMapSnapshotter` never calls its completion, so the caller cannot wait for one.
+    static func firstAnswer<Answer: Sendable>(
+        _ start: (@escaping @Sendable (Answer?) -> Void) -> Void, stop: @escaping @Sendable () -> Void
+    ) async -> Answer? {
+        let waiter = OneAnswer<Answer>()
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                guard waiter.wait(continuation) else { return }
+                start { waiter.give($0) }
+            }
+        } onCancel: {
+            waiter.give(nil)
+            stop()
+        }
     }
 
     /// The first page or frame of the file at `file`, fitted in `size` points, or `nil` where Quick Look cannot draw
@@ -137,5 +152,38 @@ struct CardPictureMaker: Sendable {
             try? files.removeItem(at: old.url)
             total -= old.size
         }
+    }
+}
+
+/// Hands a waiting task the first answer it is given and drops any later one, whichever comes first: the work's own
+/// answer or the `nil` of a cancelled task.
+private final class OneAnswer<Answer: Sendable>: Sendable {
+    private enum State {
+        case before
+        case waiting(CheckedContinuation<Answer?, Never>)
+        case answered
+    }
+
+    private let state = Mutex(State.before)
+
+    /// Holds the task's continuation until an answer comes, and returns `false`, having resumed it with `nil`, where
+    /// the task was cancelled first.
+    func wait(_ continuation: CheckedContinuation<Answer?, Never>) -> Bool {
+        let waits = state.withLock { state in
+            guard case .before = state else { return false }
+            state = .waiting(continuation)
+            return true
+        }
+        if !waits { continuation.resume(returning: nil) }
+        return waits
+    }
+
+    func give(_ answer: Answer?) {
+        let waiting = state.withLock { state -> CheckedContinuation<Answer?, Never>? in
+            defer { state = .answered }
+            guard case .waiting(let continuation) = state else { return nil }
+            return continuation
+        }
+        waiting?.resume(returning: answer)
     }
 }

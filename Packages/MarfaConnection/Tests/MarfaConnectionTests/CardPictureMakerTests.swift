@@ -1,6 +1,8 @@
 import BrowserCore
 import Foundation
 import ImageIO
+import Synchronization
+import TestSupport
 import Testing
 import UniformTypeIdentifiers
 
@@ -41,5 +43,52 @@ struct CardPictureMakerTests {
         let source = try #require(CGImageSourceCreateWithData(bytes as CFData, nil))
         #expect(CGImageSourceGetType(source) as String? == UTType.heic.identifier)
         #expect(CGImageSourceGetCount(source) == 1)
+    }
+
+    /// Work that, like a cancelled `MKMapSnapshotter`, never answers once it is stopped.
+    private final class SilentWork: Sendable {
+        let answer = Mutex<(@Sendable (Int?) -> Void)?>(nil)
+        let stopped = Mutex(false)
+
+        var started: Bool { answer.withLock { $0 != nil } }
+
+        func start(_ answer: @escaping @Sendable (Int?) -> Void) { self.answer.withLock { $0 = answer } }
+        func stop() { stopped.withLock { $0 = true } }
+    }
+
+    @MainActor @Test(.timeLimit(.minutes(1))) func aCancelledReadEndsThoughTheWorkNeverAnswersOnceStopped() async throws
+    {
+        let work = SilentWork()
+        let ended = Mutex(false)
+        let read = Task {
+            let answer = await CardPictureMaker.firstAnswer(work.start, stop: work.stop)
+            ended.withLock { $0 = true }
+            return answer
+        }
+        try await reach { work.started }
+        read.cancel()
+        try await reach { ended.withLock { $0 } }
+        #expect(await read.value == nil)
+        #expect(work.stopped.withLock { $0 })
+        // An answer after the cancel is dropped, not handed to a task that has moved on.
+        work.answer.withLock { $0 }?(7)
+    }
+
+    @MainActor @Test(.timeLimit(.minutes(1))) func aReadCancelledBeforeItBeginsStartsNoWork() async {
+        let work = SilentWork()
+        let read = Task { await CardPictureMaker.firstAnswer(work.start, stop: work.stop) }
+        read.cancel()
+        #expect(await read.value == nil)
+        #expect(!work.started)
+    }
+
+    @MainActor @Test func theWorksFirstAnswerIsTheOneRead() async throws {
+        let work = SilentWork()
+        let read = Task { await CardPictureMaker.firstAnswer(work.start, stop: work.stop) }
+        try await reach { work.started }
+        work.answer.withLock { $0 }?(7)
+        work.answer.withLock { $0 }?(8)
+        #expect(await read.value == 7)
+        read.cancel()
     }
 }
