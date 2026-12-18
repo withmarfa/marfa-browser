@@ -147,12 +147,16 @@ final class CardPictures {
     static let retryAfter: Duration = .seconds(300)
     private let cache = NSCache<NSString, NSImage>()
     private let settle: Duration
+    /// The places for reads from this Mac and for maps.
     let gate: LoadGate
+    /// The one place for a file downloaded for its picture, which cannot be canceled once it starts, so other
+    /// pictures never wait behind it.
+    let downloads = LoadGate(limit: 1)
     private var failed: [String: ContinuousClock.Instant] = [:]
 
     /// - Parameters:
     ///   - settle: How long a card must stay before its picture is read, so a card scrolled past reads nothing.
-    ///   - limit: The most pictures read at once.
+    ///   - limit: The most pictures read at once, apart from a download.
     init(settle: Duration = .milliseconds(150), limit: Int = 4) {
         self.settle = settle
         gate = LoadGate(limit: limit)
@@ -171,11 +175,22 @@ final class CardPictures {
         if case .map = ask.source, ask.mapSize.width <= 0 { return nil }
         if let at = failed[key], at.duration(to: .now) < Self.retryAfter { return nil }
         if settle > .zero { try? await Task.sleep(for: settle) }
-        guard !Task.isCancelled, await gate.enter() else { return nil }
-        defer { gate.leave() }
-        let bytes = await Self.read(ask, from: previews)
+        guard !Task.isCancelled,
+            var read = await gate.run({ await Self.read(ask, from: previews, download: false) })
+        else { return nil }
+        if case .needsDownload = read {
+            guard !Task.isCancelled,
+                let downloaded = await downloads.run({ await Self.read(ask, from: previews, download: true) })
+            else { return nil }
+            read = downloaded
+        }
         guard !Task.isCancelled else { return nil }
-        let image = if let bytes { await Self.image(from: bytes, longestSide: ask.longestSide) } else { NSImage?.none }
+        let image =
+            if case .made(let picture) = read {
+                await Self.image(from: picture.bytes, longestSide: ask.longestSide)
+            } else {
+                NSImage?.none
+            }
         guard !Task.isCancelled else { return nil }
         guard let image else {
             failed[key] = .now
@@ -187,18 +202,23 @@ final class CardPictures {
         return image
     }
 
-    private static func read(_ ask: CardPictureAsk, from previews: any ItemPreviewing) async -> Data? {
+    private static func read(_ ask: CardPictureAsk, from previews: any ItemPreviewing, download: Bool) async
+        -> CardFilePicture
+    {
+        let picture: ItemThumbnail?
         switch ask.source {
         case .thumbnail:
-            return try? await previews.thumbnail(of: ask.id)?.bytes
+            picture = try? await previews.thumbnail(of: ask.id)
         case .file(let file, let mimeType, let isPage):
             return await previews.cardPicture(
-                of: file, mimeType: mimeType, size: isPage ? pageSize : pictureSize, scale: fileScale)?.bytes
+                of: file, mimeType: mimeType, size: isPage ? pageSize : pictureSize, scale: fileScale,
+                download: download)
         case .map(let place):
-            return await previews.cardMap(
+            picture = await previews.cardMap(
                 of: place, size: CGSize(width: ask.mapSize.width, height: ask.mapSize.height), scale: ask.scale,
-                dark: ask.dark)?.bytes
+                dark: ask.dark)
         }
+        return picture.map(CardFilePicture.made) ?? .none
     }
 
     /// The picture's bytes cut down to `longestSide` pixels, decoded off the caller's actor.
@@ -230,8 +250,16 @@ final class LoadGate {
     /// How many are waiting for a place.
     var queued: Int { waiting.count }
 
+    /// What `work` answers, run once a place is free and giving the place back however it ends, or `nil` where the
+    /// task is cancelled before a place is free.
+    func run<Answer>(_ work: () async -> Answer) async -> Answer? {
+        guard await enter() else { return nil }
+        defer { leave() }
+        return await work()
+    }
+
     /// Waits for a place, and returns `false` without taking one when the task is cancelled first.
-    func enter() async -> Bool {
+    private func enter() async -> Bool {
         if Task.isCancelled { return false }
         if running < limit {
             running += 1
@@ -253,7 +281,7 @@ final class LoadGate {
     }
 
     /// Gives a place back, to the one that has waited longest.
-    func leave() {
+    private func leave() {
         if waiting.isEmpty {
             running -= 1
         } else {

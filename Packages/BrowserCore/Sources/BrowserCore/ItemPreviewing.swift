@@ -16,9 +16,20 @@ public protocol ItemPreviewing: AnyObject, Sendable {
     /// The first page or frame of `file`, whose type is `mimeType`, drawn on this Mac to fit `size` points at
     /// `scale`.
     ///
-    /// `nil` where the file's bytes are not on this Mac and it is not known to be small enough to fetch, or where it
-    /// cannot be drawn.
-    func cardPicture(of file: CardFile, mimeType: String, size: CGSize, scale: CGFloat) async -> ItemThumbnail?
+    /// A file whose bytes are not on this Mac is downloaded only where `download` is set, and only when it is known
+    /// to be small enough; otherwise the answer says it needs downloading. A download cannot be canceled once it
+    /// starts.
+    func cardPicture(of file: CardFile, mimeType: String, size: CGSize, scale: CGFloat, download: Bool) async
+        -> CardFilePicture
+}
+
+/// What reading a card's picture of a file found.
+public enum CardFilePicture: Hashable, Sendable {
+    case made(ItemThumbnail)
+    /// The file's bytes are not on this Mac, and it is small enough to download for its picture.
+    case needsDownload
+    /// No picture can be made: the file is too large to download, or this Mac cannot draw it.
+    case none
 }
 
 /// An item's small picture as the copy holds it.

@@ -18,21 +18,27 @@ extension MarfaShellBackend {
         return ItemThumbnail(bytes: made)
     }
 
-    public func cardPicture(of file: CardFile, mimeType: String, size: CGSize, scale: CGFloat) async
-        -> ItemThumbnail?
+    public func cardPicture(of file: CardFile, mimeType: String, size: CGSize, scale: CGFloat, download: Bool) async
+        -> CardFilePicture
     {
         let key = CardPictureMaker.fileKey(file, size: size, scale: scale)
-        if let kept = await cardPictures.kept(key) { return ItemThumbnail(bytes: kept) }
-        guard let type = UTType(mimeType: mimeType), let held = try? await copy.blobs.isHeld(file.hash),
-            file.isWorthReading(held: held), !Task.isCancelled,
+        if let kept = await cardPictures.kept(key) { return .made(ItemThumbnail(bytes: kept)) }
+        guard let type = UTType(mimeType: mimeType), let held = try? await copy.blobs.isHeld(file.hash) else {
+            return .none
+        }
+        if !held {
+            guard file.isSmallEnoughToDownload else { return .none }
+            guard download else { return .needsDownload }
+        }
+        guard !Task.isCancelled,
             let made = try? await copy.blobs.withFile(
                 file.hash,
                 { url in
                     await CardPictureMaker.preview(of: url, type: type, size: size, scale: scale)
                 })
-        else { return nil }
+        else { return .none }
         await keepCardPicture(made, as: key)
-        return ItemThumbnail(bytes: made)
+        return .made(ItemThumbnail(bytes: made))
     }
 
     /// Keeps a card's picture, letting the oldest go the first time in each run.

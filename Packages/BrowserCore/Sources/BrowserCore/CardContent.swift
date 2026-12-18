@@ -52,14 +52,12 @@ public struct CardFile: Hashable, Sendable {
         self.size = size
     }
 
-    /// The largest file fetched to make its card's picture, in bytes; a larger one shows its card's icon until its
-    /// bytes are on this Mac for another reason.
-    public static let fetchLimit: Int64 = 25_000_000
+    /// The largest file downloaded to make its card's picture, in bytes; a larger one shows its card's icon until
+    /// its bytes are on this Mac for another reason.
+    public static let downloadLimit: Int64 = 25_000_000
 
-    /// Whether a card may use the file: its bytes are on this Mac, or it is known to be small enough to fetch.
-    public func isWorthReading(held: Bool) -> Bool {
-        held || size.map { $0 <= Self.fetchLimit } == true
-    }
+    /// Whether the file is known to be small enough to download for its card's picture.
+    public var isSmallEnoughToDownload: Bool { size.map { $0 <= Self.downloadLimit } == true }
 }
 
 /// A point on the Earth, in degrees.

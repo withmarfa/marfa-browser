@@ -146,10 +146,9 @@ struct CardRowsTests {
         #expect(RowDetails.card(of: file, type: nil).file == CardFile(hash: "abc", size: 2048))
     }
 
-    @Test func aFileNotOnThisMacIsReadForItsPictureOnlyWhenSmall() {
-        #expect(CardFile(hash: "a", size: CardFile.fetchLimit).isWorthReading(held: false))
-        #expect(!CardFile(hash: "a", size: CardFile.fetchLimit + 1).isWorthReading(held: false))
-        #expect(!CardFile(hash: "a", size: nil).isWorthReading(held: false))
-        #expect(CardFile(hash: "a", size: nil).isWorthReading(held: true))
+    @Test func aFileNotOnThisMacIsDownloadedForItsPictureOnlyWhenKnownToBeSmall() {
+        #expect(CardFile(hash: "a", size: CardFile.downloadLimit).isSmallEnoughToDownload)
+        #expect(!CardFile(hash: "a", size: CardFile.downloadLimit + 1).isSmallEnoughToDownload)
+        #expect(!CardFile(hash: "a", size: nil).isSmallEnoughToDownload)
     }
 }

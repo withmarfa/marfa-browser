@@ -803,8 +803,10 @@ final class RenderBackend: ShellBackend {
         guard place != CardWorld.unreachable else { return nil }
         return RenderWorld.map(size: size, dark: dark).map(ItemThumbnail.init(bytes:))
     }
-    func cardPicture(of file: CardFile, mimeType: String, size: CGSize, scale: CGFloat) async -> ItemThumbnail? {
-        RenderWorld.drawn(file).map(ItemThumbnail.init(bytes:))
+    func cardPicture(of file: CardFile, mimeType: String, size: CGSize, scale: CGFloat, download: Bool) async
+        -> CardFilePicture
+    {
+        RenderWorld.drawn(file).map { .made(ItemThumbnail(bytes: $0)) } ?? .none
     }
     func typeCounts(for query: ItemQuery) async throws -> [String: Int] {
         RenderWorld.select(query, from: RenderWorld.rows).reduce(into: [:]) { $0[$1.type, default: 0] += 1 }

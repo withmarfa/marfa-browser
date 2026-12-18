@@ -27,8 +27,10 @@ private final class CountingThumbnails: ItemPreviewing {
         await answer()
     }
 
-    func cardPicture(of file: CardFile, mimeType: String, size: CGSize, scale: CGFloat) async -> ItemThumbnail? {
-        await answer()
+    func cardPicture(of file: CardFile, mimeType: String, size: CGSize, scale: CGFloat, download: Bool) async
+        -> CardFilePicture
+    {
+        await answer().map(CardFilePicture.made) ?? .none
     }
 
     private func answer() async -> ItemThumbnail? {
@@ -156,5 +158,90 @@ struct CardPicturesTests {
         let map = try #require(await pictures.picture(for: try ask(event), from: maps))
         #expect(max(map.size.width, map.size.height) == CGFloat(try ask(event).longestSide))
         #expect(maps.calls == 1)
+    }
+
+    @Test func aMapReadCancelledWhileItRunsGivesItsPlaceBack() async throws {
+        let maps = WaitingPreviews()
+        let pictures = CardPictures(settle: .zero, limit: 1)
+        let (first, second) = (try ask(place("a")), try ask(place("b")))
+        let cancelled = Task { await pictures.picture(for: first, from: maps) }
+        try await reach { maps.waiting == 1 }
+        cancelled.cancel()
+        #expect(await cancelled.value == nil)
+        maps.answer = try aPicture()
+        #expect(await pictures.picture(for: second, from: maps) != nil)
+    }
+
+    @Test func aDownloadTakesItsOwnPlaceSoOtherPicturesNeverWaitBehindIt() async throws {
+        let files = WaitingPreviews()
+        let pictures = CardPictures(settle: .zero, limit: 1)
+        let (first, second) = (try ask(file("a")), try ask(file("b")))
+        let download = Task { await pictures.picture(for: first, from: files) }
+        try await reach { files.downloading == 1 }
+        let next = Task { await pictures.picture(for: second, from: files) }
+        try await reach { pictures.downloads.queued == 1 }
+
+        files.answer = try aPicture()
+        #expect(await pictures.picture(for: try ask(place("c")), from: files) != nil)
+        #expect(await pictures.picture(for: try row("d"), from: files) != nil)
+        #expect(files.downloading == 1)
+
+        // Like the copy's download, the first ends only when its bytes arrive, whatever its card does.
+        download.cancel()
+        next.cancel()
+        #expect(await next.value == nil)
+        files.finishDownloads()
+        #expect(await download.value == nil)
+        #expect(files.downloadsStarted == 1)
+    }
+
+    private func place(_ id: String) -> ItemRow {
+        var event = ItemRow.make(id, type: "core.event")
+        event.card = CardContent(place: CardPlace(latitude: 38.7, longitude: -9.1))
+        return event
+    }
+
+    private func file(_ id: String) -> ItemRow {
+        var row = ItemRow.make(id, type: "core.file")
+        row.card = CardContent(mimeType: "image/png", file: CardFile(hash: id, size: 1_000))
+        return row
+    }
+}
+
+/// Pictures read as the app's backend reads them: a map waits until it is drawn and ends at once when its card goes,
+/// and a file not on this Mac is downloaded, which nothing cancels.
+@MainActor
+private final class WaitingPreviews: ItemPreviewing {
+    /// What a map or thumbnail answers; until it is set, a map waits.
+    var answer: ItemThumbnail?
+    private(set) var waiting = 0
+    private(set) var downloading = 0
+    private(set) var downloadsStarted = 0
+    private var downloads: [CheckedContinuation<Void, Never>] = []
+
+    func thumbnail(of itemID: String) async throws -> ItemThumbnail? { answer }
+
+    func cardMap(of place: CardPlace, size: CGSize, scale: CGFloat, dark: Bool) async -> ItemThumbnail? {
+        if let answer { return answer }
+        waiting += 1
+        defer { waiting -= 1 }
+        try? await Task.sleep(for: .seconds(3_600))
+        return nil
+    }
+
+    func cardPicture(of file: CardFile, mimeType: String, size: CGSize, scale: CGFloat, download: Bool) async
+        -> CardFilePicture
+    {
+        guard download else { return .needsDownload }
+        downloadsStarted += 1
+        downloading += 1
+        await withCheckedContinuation { downloads.append($0) }
+        downloading -= 1
+        return .none
+    }
+
+    func finishDownloads() {
+        for download in downloads { download.resume() }
+        downloads = []
     }
 }
