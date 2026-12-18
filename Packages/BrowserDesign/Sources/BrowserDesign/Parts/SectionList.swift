@@ -152,10 +152,7 @@ public struct SectionList<Selection: Hashable>: View {
         if isCurrent {
             RoundedRectangle(cornerRadius: Radius.field)
                 .fill(DesignColor.current)
-                .overlay {
-                    RoundedRectangle(cornerRadius: Radius.field)
-                        .strokeBorder(.tint.opacity(0.5), lineWidth: isFocused ? Spacing.tight : 0)
-                }
+                .keyboardRing(isFocused, radius: Radius.field)
                 .padding(.horizontal, Spacing.step8)
         }
     }

@@ -306,6 +306,9 @@ private let renderRestoreReport =
         try draw(
             AnyView(TypesPage(surface: live, collapsed: ["core.file"], hoveredID: "core.file")),
             "V3e-Types-Closed-Hovered", folder, name, colorScheme)
+        // With the keyboard, the row it is on is filled as current and ringed.
+        try draw(
+            AnyView(TypesPage(surface: live, keyboardOn: "core.file")), "V3e-Types-Keyboard", folder, name, colorScheme)
         try draw(AnyView(TypePage(surface: live, id: "user.plant", back: {})), "K18-Type", folder, name, colorScheme)
         try draw(AnyView(TypePage(surface: readOnly, id: "user.plant", back: {})), "N4-Type", folder, name, colorScheme)
         try draw(

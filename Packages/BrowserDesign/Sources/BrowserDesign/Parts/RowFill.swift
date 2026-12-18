@@ -62,6 +62,19 @@ extension View {
         background(highlight.fill(isHovered: isHovered).style, in: .rect(cornerRadius: radius))
             .contentShape(.rect(cornerRadius: radius))
     }
+
+    /// Rings the row the keyboard is on in a list that has the keyboard, in the tint at half strength.
+    ///
+    /// - Parameters:
+    ///   - isShown: Whether the row has the keyboard.
+    ///   - radius: The row's corner radius, the same as its fill's.
+    public func keyboardRing(_ isShown: Bool, radius: CGFloat) -> some View {
+        overlay {
+            RoundedRectangle(cornerRadius: radius)
+                .strokeBorder(.tint.opacity(0.5), lineWidth: isShown ? Spacing.tight : 0)
+                .allowsHitTesting(false)
+        }
+    }
 }
 
 #if DEBUG

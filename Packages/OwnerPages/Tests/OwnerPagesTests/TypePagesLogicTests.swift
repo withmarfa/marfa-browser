@@ -52,6 +52,63 @@ struct TypePagesLogicTests {
         #expect(lines.map(\.depth) == [0])
     }
 
+    /// A type of the owner's with a subtype, and two of Marfa's, one with a subtype: the list shows the owner's first.
+    private static let keyedRows = [
+        TypeRow(type: ItemType(id: "core.file", origin: .platform), group: .builtIn),
+        TypeRow(type: ItemType(id: "core.file.image", parent: "core.file", origin: .platform), group: .builtIn),
+        TypeRow(type: ItemType(id: "core.note", origin: .platform), group: .builtIn),
+        TypeRow(type: ItemType(id: "user.plant", origin: .registered), group: .yours),
+        TypeRow(type: ItemType(id: "user.plant.fern", parent: "user.plant", origin: .registered), group: .yours),
+    ]
+
+    @Test func upAndDownMoveAcrossTheGroupsAndStopAtTheEnds() {
+        var cursor = TypeListCursor(collapsed: [])
+        #expect(cursor.lines(of: Self.keyedRows).map(\.id) == [
+            "user.plant", "user.plant.fern", "core.file", "core.file.image", "core.note",
+        ])
+        cursor.press(.down, in: Self.keyedRows)
+        #expect(cursor.current == "user.plant")
+        cursor.press(.up, in: Self.keyedRows)
+        #expect(cursor.current == "user.plant")
+        cursor.press(.down, in: Self.keyedRows)
+        cursor.press(.down, in: Self.keyedRows)
+        #expect(cursor.current == "core.file")
+        for _ in 0..<3 { cursor.press(.down, in: Self.keyedRows) }
+        #expect(cursor.current == "core.note")
+
+        var fresh = TypeListCursor(collapsed: [])
+        fresh.press(.up, in: Self.keyedRows)
+        #expect(fresh.current == "core.note")
+    }
+
+    @Test func rightAndLeftOpenAndCloseTheParentAndMoveBetweenParentAndSubtype() {
+        var cursor = TypeListCursor(current: "core.file", collapsed: ["core.file"])
+        cursor.press(.right, in: Self.keyedRows)
+        #expect(cursor.collapsed.isEmpty)
+        #expect(cursor.current == "core.file")
+        cursor.press(.right, in: Self.keyedRows)
+        #expect(cursor.current == "core.file.image")
+        cursor.press(.right, in: Self.keyedRows)
+        #expect(cursor.current == "core.file.image")
+        cursor.press(.left, in: Self.keyedRows)
+        #expect(cursor.current == "core.file")
+        cursor.press(.left, in: Self.keyedRows)
+        #expect(cursor.collapsed == ["core.file"])
+        cursor.press(.down, in: Self.keyedRows)
+        #expect(cursor.current == "core.note")
+        cursor.press(.left, in: Self.keyedRows)
+        cursor.press(.right, in: Self.keyedRows)
+        #expect(cursor == TypeListCursor(current: "core.note", collapsed: ["core.file"]))
+    }
+
+    @Test func hidingTheSubtypesTheKeyboardIsOnMovesItToTheirParent() {
+        var cursor = TypeListCursor(current: "user.plant.fern", collapsed: [])
+        cursor.toggle("user.plant", in: Self.keyedRows)
+        #expect(cursor == TypeListCursor(current: "user.plant", collapsed: ["user.plant"]))
+        cursor.toggle("core.file", in: Self.keyedRows)
+        #expect(cursor.current == "user.plant")
+    }
+
     @Test func aNewTypeIsValidOnlyWithAMarfaAcceptedNameAndALabel() {
         #expect(NewTypeDraft(name: "plant", label: "Plant").isValid)
         #expect(NewTypeDraft(name: "plant.fern", label: "Fern").isValid)
