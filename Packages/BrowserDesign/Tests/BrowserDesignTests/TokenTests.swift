@@ -70,6 +70,7 @@ import Testing
         ColorAsset.line, .lineStrong, .controlFill, .controlFillStrong, .hover, .current, .textSecondary,
         .textTertiary, .destructive, .star, .attention, .mark, .typeGold, .typeClay, .typeLeaf, .typeTeal,
         .typeSky, .typeViolet, .typePink, .typeSlate, .cardMat, .cardSheetEdge, .cardChip, .cardRingIdle, .dateRed,
+        .cardPin,
     ])
     func increaseContrastGivesEachColorItsOwnValues(asset: ColorAsset) throws {
         for dark in [false, true] {
