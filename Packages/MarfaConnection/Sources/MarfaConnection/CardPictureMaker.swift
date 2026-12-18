@@ -21,11 +21,14 @@ struct CardPictureMaker: Sendable {
     /// The height of the ground a map shows, in meters: a few streets.
     static let mapMeters = 500.0
 
-    /// The folder in this user's Caches that holds the pictures.
-    static var cachesFolder: URL? {
-        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
+    /// The folder in this user's Caches that holds the pictures of the instance `instanceID`, or `nil` where the ID
+    /// cannot name a folder.
+    static func cachesFolder(forInstance instanceID: String) -> URL? {
+        guard StoreLocation.isInstanceID(instanceID) else { return nil }
+        return FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
             .appending(path: Bundle.main.bundleIdentifier ?? "MarfaBrowser", directoryHint: .isDirectory)
             .appending(path: "Card Pictures", directoryHint: .isDirectory)
+            .appending(path: instanceID, directoryHint: .isDirectory)
     }
 
     static func mapKey(_ place: CardPlace, size: CGSize, scale: CGFloat, dark: Bool) -> String {

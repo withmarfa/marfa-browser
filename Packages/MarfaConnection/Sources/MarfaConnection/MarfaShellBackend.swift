@@ -196,7 +196,7 @@ public final class MarfaShellBackend: ShellBackend {
     public convenience init(instanceID: String, address: URL, data: MarfaData) {
         self.init(
             instanceID: instanceID, address: address, data: data, server: nil,
-            cardPictureFolder: CardPictureMaker.cachesFolder)
+            cardPictureFolder: CardPictureMaker.cachesFolder(forInstance: instanceID))
     }
 
     /// - Parameters:
