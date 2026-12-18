@@ -221,10 +221,14 @@ struct PageSearchFieldTests {
         field.controlSize = .extraLarge
         field.font = .systemFont(ofSize: points)
         let cell = field.cell as? ScaledSearchFieldCell
-        cell?.scaleMagnifier(to: points)
+        cell?.magnifierPoints = points
         field.sizeToFit()
         field.frame.size.width = 300
         return (field, cell ?? ScaledSearchFieldCell())
+    }
+
+    private func searchField(in view: NSView) -> NSSearchField? {
+        view as? NSSearchField ?? view.subviews.lazy.compactMap { searchField(in: $0) }.first
     }
 
     @Test func theMagnifierIsCentredDownTheFieldAndTheWordsStartAfterIt() throws {
@@ -236,10 +240,25 @@ struct PageSearchFieldTests {
         #expect(cell.searchTextRect(forBounds: bounds).minX >= button.maxX)
     }
 
-    @Test func theMagnifierGrowsWithTheWords() throws {
+    @Test func theMagnifierGrowsWithTheWordsAndStaysThroughAControlSizeChange() throws {
         let small = try #require(field(TextStyle.baseSize).1.searchButtonCell?.image?.size.height)
-        let large = try #require(
-            field(TextScale.points(TextStyle.baseSize, textSize: 24)).1.searchButtonCell?.image?.size.height)
+        let (field, cell) = field(TextScale.points(TextStyle.baseSize, textSize: 24))
+        field.controlSize = .regular
+        field.controlSize = .extraLarge
+        let large = try #require(cell.searchButtonCell?.image?.size.height)
         #expect(large > small * 1.5)
+    }
+
+    /// SwiftUI gives a hosted control the environment's control size, which the field's own words then outgrow.
+    @Test func theFieldInAPageIsAsTallAsItsWordsNeed() throws {
+        let host = OffscreenHost(
+            VStack {
+                PageSearchField(text: .constant(""), prompt: "Search").frame(width: 300)
+            }
+            .controlSize(.regular).interfaceTextSize(24), in: .light)
+        let field = try #require(searchField(in: host.view))
+        #expect(field.controlSize == .extraLarge)
+        #expect(field.frame.height >= field.cell?.cellSize.height ?? .infinity)
+        #expect(field.frame.height > 30)
     }
 }
