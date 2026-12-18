@@ -2207,6 +2207,17 @@
         }
       }
     },
+    "lists.cardDue" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Due %@"
+          }
+        }
+      }
+    },
     "lists.collections" : {
       "extractionState" : "manual",
       "localizations" : {

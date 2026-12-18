@@ -22,6 +22,9 @@ extension Words {
     /// Today's time, as a deleted item's row says when it went to the Bin: `Today, 09:14`.
     static func todayWithTime(_ time: String) -> String { text("lists.todayWithTime", "Today, \(time)") }
 
+    /// When an open task is due, on its card, such as `Due 9 Jan`.
+    static func cardDue(_ day: String) -> String { text("lists.cardDue", "Due \(day)") }
+
     /// A picture's size in pixels, such as `4032 × 3024`.
     static func pictureDimensions(width: Int, height: Int) -> String {
         text("itemPage.pictureDimensions", "\(width) × \(height)")

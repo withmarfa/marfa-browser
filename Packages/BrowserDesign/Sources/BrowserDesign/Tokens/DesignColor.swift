@@ -12,7 +12,7 @@ public enum DesignColor {
     public static let desk = ColorAsset.desk.color
     /// A page, which holds what a person reads and is never tinted.
     public static let sheet = ColorAsset.sheet.color
-    /// Inside a field, the current place on the bar, a card's text preview and a tip.
+    /// Inside a field, the current place on the bar and a tip.
     public static let raised = ColorAsset.raised.color
     /// The panel, popovers and the bottom bar.
     public static let panel = ColorAsset.panel.color
@@ -83,6 +83,12 @@ enum ColorAsset: String, CaseIterable {
     case mark = "Mark"
     case highlight = "Highlight"
     case menuBackground = "MenuBackground"
+    case cardMat = "CardMat"
+    case cardSheet = "CardSheet"
+    case cardSheetEdge = "CardSheetEdge"
+    case cardChip = "CardChip"
+    case cardRingIdle = "CardRingIdle"
+    case dateRed = "DateRed"
     case typeGold = "TypeGold"
     case typeClay = "TypeClay"
     case typeLeaf = "TypeLeaf"

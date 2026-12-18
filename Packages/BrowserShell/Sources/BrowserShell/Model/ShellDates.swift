@@ -63,6 +63,20 @@ enum ShellDates {
         format(date, "jmm", calendar, locale)
     }
 
+    /// An event's day as a calendar's page shows it: the month's short name and the day of the month.
+    static func calendarPage(
+        _ date: Date, calendar: Calendar = .current, locale: Locale = .current
+    ) -> (month: String, day: String) {
+        (format(date, "MMM", calendar, locale), format(date, "d", calendar, locale))
+    }
+
+    /// The weekday, and the time when there is one, as under an event's calendar page: `Wed 10:30`.
+    static func weekday(
+        _ date: Date, withTime: Bool, calendar: Calendar = .current, locale: Locale = .current
+    ) -> String {
+        format(date, withTime ? "EEEjmm" : "EEE", calendar, locale)
+    }
+
     /// `template` is a set of date fields, which the locale orders and punctuates, and `j` its own clock.
     private static func format(_ date: Date, _ template: String, _ calendar: Calendar, _ locale: Locale) -> String {
         let formatter = DateFormatter()

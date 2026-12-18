@@ -74,8 +74,8 @@ private struct HomeLibrary: View {
                     Text(DesignWords.library),
                     count: model.page.homeCount(of: listing).map { Text($0, format: .number) },
                     actionTitle: Text(DesignWords.showAll), onAction: { model.go(to: .library) })
-                // The gallery's own gap, so a card is one size on Home, in a gallery and on Collections.
-                HStack(alignment: .top, spacing: Spacing.gutter) {
+                // Closer than a gallery's cards, and 24 under the heading, as Home's design sets them.
+                HStack(alignment: .top, spacing: Spacing.step16) {
                     ForEach(0..<PartSize.homeCards, id: \.self) { index in
                         if let row = listing.row(at: index) {
                             ShellCard(model: model, row: row, index: nil, selectable: false)
@@ -84,6 +84,7 @@ private struct HomeLibrary: View {
                         }
                     }
                 }
+                .padding(.top, Spacing.step16)
                 .padding(.horizontal, Spacing.textEdge)
             }
             .onAppear { listing.prefetch(0..<PartSize.homeCards) }

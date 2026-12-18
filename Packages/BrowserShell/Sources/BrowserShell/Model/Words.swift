@@ -412,6 +412,7 @@ extension Words {
         "itemFile.defaultApp",
         "itemFile.typeAndSize",
         "itemPage.pictureDimensions",
+        "lists.cardDue",
         "lists.itemCount",
         "lists.todayWithTime",
         "newItem.cannotSet",

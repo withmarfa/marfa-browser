@@ -66,9 +66,12 @@ public enum Symbol: String, CaseIterable, Sendable {
     /// A checklist in text, and the panel with Customize Panel.
     case checklist = "checklist"
 
-    // MARK: A task's status
+    // MARK: A task's status, by its group
 
+    case taskNotStarted = "circle"
     case taskInProgress = "circle.lefthalf.filled"
+    case taskCompleted = "checkmark.circle.fill"
+    case taskCanceled = "xmark.circle"
 
     // MARK: The bottom bar
 

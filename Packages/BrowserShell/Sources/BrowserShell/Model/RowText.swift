@@ -52,10 +52,13 @@ enum RowText {
 
     /// A name, or `Untitled` for none.
     static func name(title: String?) -> String {
-        guard let title, !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            return Words.untitled.string
-        }
+        guard let title, hasName(title: title) else { return Words.untitled.string }
         return title
+    }
+
+    /// Whether a title is a name, and not empty or only spaces.
+    static func hasName(title: String?) -> Bool {
+        !(title ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     static func tier(_ tier: Tier?) -> String? {

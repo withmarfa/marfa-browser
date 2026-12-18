@@ -6,9 +6,11 @@ import TestSupport
 import Testing
 
 import enum Marfa.Completeness
+import struct Marfa.ItemDate
 import enum Marfa.ItemState
 import enum Marfa.JSONValue
 import struct Marfa.SearchExcerpt
+import enum Marfa.StatusGroup
 import enum Marfa.Tier
 
 @testable import BrowserShell
@@ -391,6 +393,12 @@ import enum Marfa.Tier
         if let query = model.page.typeCountQuery {
             await model.page.typeCounts.load(query, from: model.backend)
         }
+        for listing in [model.page.listing, model.page.homeLibrary].compactMap(\.self) {
+            for index in 0..<min(listing.count, 60) {
+                guard let row = listing.row(at: index), CardPictures.showsPicture(row) else { continue }
+                _ = await model.cardPictures.picture(for: row, from: model.backend)
+            }
+        }
     }
 
     private func write(
@@ -422,6 +430,7 @@ enum RenderWorld {
         TypeEntry(id: "core.highlight", label: "Highlight", plural: "Highlights", icon: "lucide:highlighter"),
         TypeEntry(id: "core.task", label: "Task", plural: "Tasks", icon: "lucide:square-check"),
         TypeEntry(id: "core.collection", label: "Collection", plural: "Collections", icon: "lucide:layers"),
+        TypeEntry(id: "core.event", label: "Event", plural: "Events", icon: "lucide:calendar"),
     ]
 
     static let rows: [ItemRow] = [
@@ -432,6 +441,7 @@ enum RenderWorld {
             1.2),
         row("a3", "Excerpt from The Death and Life of Great American Cities", "core.highlight", .feed, "Readwise", 2),
         row("a4", "Book flights to Lisbon", "core.task", .feed, "Todoist", 2.5),
+        row("e0", "Dentist", "core.event", .library, "Calendar", 4),
         row("a5", "Rows lose their selection after a sync", "core.note", .library, "Claude Code", 30),
         row("a6", "Miso aubergine with sesame rice", "core.note", .library, "ChatGPT", 32),
         row("a7", "Household budget 2026", "core.note", .library, "Marfa Browser", 34),
@@ -462,6 +472,74 @@ enum RenderWorld {
         "c4": "Sintra, Cascais, Belém",
     ]
 
+    /// What each made-up item's card shows besides its picture.
+    static let cards: [String: CardContent] = [
+        "a0": CardContent(text: [
+            CardBlock(.heading, "Clothes"), CardBlock(.listItem, "The blue linen shirt"),
+            CardBlock(.listItem, "Sandals for the tiled streets"), CardBlock(.heading, "Papers"),
+            CardBlock(.paragraph, "Passport, charger, sun cream and the paper tickets for the tram."),
+        ]),
+        "a1": CardContent(mimeType: "image/png"),
+        "a3": CardContent(text: [
+            CardBlock(
+                .paragraph,
+                "A city's very structure is a form of memory, and streets that look disorderly are doing hidden work.")
+        ]),
+        "a4": CardContent(
+            text: [CardBlock(.paragraph, "Compare the morning flights from Heathrow and Gatwick before Friday.")],
+            status: CardStatus(word: "in_progress", group: .inProgress, due: day(-1))),
+        "a5": CardContent(text: [
+            CardBlock(
+                .paragraph,
+                "Select a row, wait for the next sync, and the selection is gone even though the item is still there."),
+            CardBlock(.paragraph, "It happens in the gallery too."),
+        ]),
+        "a6": CardContent(text: [
+            CardBlock(.heading, "Method"),
+            CardBlock(.paragraph, "Roast the aubergine halves cut side up until soft, then brush with the miso glaze."),
+        ]),
+        "a7": CardContent(text: [CardBlock(.paragraph, "Rent, bills, the train pass and what is left for travel.")]),
+        "a8": CardContent(mimeType: "image/jpeg"),
+        "e0": CardContent(start: CardStart(date: at(-20), hasTime: true)),
+        "r1": CardContent(text: [CardBlock(.paragraph, "Whether the deposit comes back before we move.")]),
+        "t1": CardContent(mimeType: "image/png"),
+    ]
+
+    /// The items whose cards show a picture.
+    static let pictured: Set<String> = ["a1", "a8"]
+
+    /// The day `days` from today.
+    static func day(_ days: Int) -> ItemDate? {
+        let date = Calendar.current.date(byAdding: .day, value: days, to: now) ?? now
+        return ItemDate.parse(date.formatted(.iso8601.year().month().day()))
+    }
+
+    /// A made-up picture: a beach for a PNG, tiles for anything else.
+    static func picture(of id: String) -> Data? {
+        let beach = id == "a1"
+        let size = beach ? NSSize(width: 480, height: 320) : NSSize(width: 400, height: 400)
+        let image = NSImage(size: size, flipped: false) { rect in
+            if beach {
+                NSColor(red: 0.55, green: 0.75, blue: 0.9, alpha: 1).setFill()
+                rect.fill()
+                NSColor(red: 0.93, green: 0.85, blue: 0.68, alpha: 1).setFill()
+                NSRect(x: 0, y: 0, width: rect.width, height: rect.height * 0.4).fill()
+            } else {
+                NSColor(red: 0.85, green: 0.89, blue: 0.95, alpha: 1).setFill()
+                rect.fill()
+                NSColor(red: 0.16, green: 0.33, blue: 0.65, alpha: 1).setFill()
+                for x in stride(from: 50.0, to: rect.width, by: 100) {
+                    for y in stride(from: 50.0, to: rect.height, by: 100) {
+                        NSBezierPath(ovalIn: NSRect(x: x - 34, y: y - 34, width: 68, height: 68)).fill()
+                    }
+                }
+            }
+            return true
+        }
+        guard let tiff = image.tiffRepresentation else { return nil }
+        return NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:])
+    }
+
     /// Each nested collection's parent, by the `parent-of` edge from the parent.
     static let parents = ["c3": "c2", "c4": "c2"]
 
@@ -474,7 +552,8 @@ enum RenderWorld {
     ) -> ItemRow {
         ItemRow(
             id: id, title: title, type: type, tier: tier, state: state, sourceName: source, created: at(hours),
-            updated: at(hours), occurred: at(hours), childCount: children, preview: previews[id])
+            updated: at(hours), occurred: at(hours), hasThumbnail: pictured.contains(id), childCount: children,
+            preview: previews[id], card: cards[id] ?? CardContent())
     }
 
     /// The rows a query selects, from what the made-up items carry.
@@ -603,7 +682,9 @@ final class RenderBackend: ShellBackend {
     }
     func search(_ text: String, types: Set<String>, limit: Int) async throws -> [FoundItem] { [] }
     func fileCopy(of itemID: String) async throws -> URL? { nil }
-    func thumbnail(of itemID: String) async throws -> ItemThumbnail? { nil }
+    func thumbnail(of itemID: String) async throws -> ItemThumbnail? {
+        RenderWorld.picture(of: itemID).map(ItemThumbnail.init(bytes:))
+    }
     func typeCounts(for query: ItemQuery) async throws -> [String: Int] {
         RenderWorld.select(query, from: RenderWorld.rows).reduce(into: [:]) { $0[$1.type, default: 0] += 1 }
     }

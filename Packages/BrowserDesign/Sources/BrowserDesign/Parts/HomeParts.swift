@@ -125,119 +125,6 @@ public struct FavouriteTiles<Content: View>: View {
     }
 }
 
-/// An item as a card in a gallery: a preview 4 by 3, its name on two lines at most, and quiet facts under it.
-///
-/// A card's words are each a size under a row's, so five cards sit across a page without crowding: the name in
-/// Callout, the facts in Subheadline at the regular weight, and the excerpt in Caption.
-/// The preview shows the item's picture when it has one, its first words when it is text, or the fill of its type. A
-/// badge at its top left carries the type's icon. A selected card has a ring round its preview and a tick at its top
-/// right, in the accent while the list has the keyboard in the key window (`selectionIsActive`) and gray otherwise.
-public struct ItemCard<Preview: View, Icon: View, Meta: View>: View {
-    private let title: Text
-    private let excerpt: Text?
-    private let fill: Color?
-    @Environment(\.selectionIsActive) private var selectionIsActive
-    private let isSelected: Bool
-    private let preview: Preview
-    private let icon: Icon
-    private let meta: Meta
-
-    /// Creates a card.
-    ///
-    /// - Parameters:
-    ///   - title: The item's name.
-    ///   - excerpt: The item's first words, for a text item with no picture.
-    ///   - fill: The fill of the preview when there is no excerpt, such as the type family's ``TypeFamily/fill``.
-    ///   - isSelected: Whether the card is selected.
-    ///   - preview: The item's picture, filling the preview; leave it empty for none.
-    ///   - icon: The type's icon, 14 square.
-    ///   - meta: Quiet facts, such as where it came from and when, 8 apart.
-    public init(
-        _ title: Text, excerpt: Text? = nil, fill: Color? = nil, isSelected: Bool = false,
-        @ViewBuilder preview: () -> Preview,
-        @ViewBuilder icon: () -> Icon, @ViewBuilder meta: () -> Meta
-    ) {
-        self.title = title
-        self.excerpt = excerpt
-        self.fill = fill
-        self.isSelected = isSelected
-        self.preview = preview()
-        self.icon = icon()
-        self.meta = meta()
-    }
-
-    public var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.step8) {
-            face
-            title
-                .textStyle(.callout)
-                .foregroundStyle(DesignColor.text)
-                .lineLimit(2)
-                .truncationMode(.tail)
-                .fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: Spacing.step8) { meta }
-                .textStyle(.subheadline).fontWeight(.regular)
-                .foregroundStyle(DesignColor.textSecondary)
-                .lineLimit(1)
-                .padding(.top, -Spacing.step6)
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
-    }
-
-    private var selectionStyle: AnyShapeStyle {
-        selectionIsActive ? AnyShapeStyle(.tint) : AnyShapeStyle(DesignColor.textSecondary)
-    }
-
-    private var face: some View {
-        Color.clear
-            .aspectRatio(PartSize.cardRatio, contentMode: .fit)
-            .background(excerpt == nil ? fill ?? DesignColor.controlFill : DesignColor.raised)
-            .overlay { preview }
-            .overlay(alignment: .topLeading) {
-                if let excerpt {
-                    excerpt
-                        .textStyle(.caption)
-                        .foregroundStyle(DesignColor.textSecondary)
-                        .lineLimit(nil)
-                        .padding(.top, PartSize.cardBadge + Spacing.step8 + Spacing.step4)
-                        .padding(.horizontal, Spacing.step12)
-                }
-            }
-            .clipShape(.rect(cornerRadius: Radius.row))
-            .overlay {
-                RoundedRectangle(cornerRadius: Radius.row)
-                    .strokeBorder(DesignColor.line, lineWidth: Spacing.hairline)
-            }
-            .overlay {
-                if isSelected {
-                    RoundedRectangle(cornerRadius: Radius.row)
-                        .inset(by: -Spacing.tight)
-                        .strokeBorder(selectionStyle, lineWidth: Spacing.tight)
-                }
-            }
-            .overlay(alignment: .topLeading) {
-                icon
-                    .frame(width: PartSize.cardBadge, height: PartSize.cardBadge)
-                    .background(DesignColor.raised, in: .rect(cornerRadius: Radius.input))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: Radius.input)
-                            .strokeBorder(DesignColor.line, lineWidth: Spacing.hairline)
-                    }
-                    .padding(Spacing.step8)
-            }
-            .overlay(alignment: .topTrailing) {
-                if isSelected {
-                    SymbolIcon(.check, size: IconSize.mark)
-                        .foregroundStyle(selectionIsActive ? DesignColor.onAccent : DesignColor.sheet)
-                        .frame(width: PartSize.cardTick, height: PartSize.cardTick)
-                        .background(selectionStyle, in: .circle)
-                        .padding(Spacing.step8)
-                }
-            }
-    }
-}
-
 /// The line at the foot of Home: facts about the Marfa at the left, 16 apart, and the last backup at the right.
 public struct StatusLine<Facts: View>: View {
     private let trailing: Text?
@@ -419,24 +306,18 @@ struct HomePartsGallery: View {
             }
             VStack(alignment: .leading, spacing: Spacing.headingGap) {
                 SectionHeading(Text(Words.library), count: Text(verbatim: "3,950"), onAction: nothing)
-                HStack(alignment: .top, spacing: Spacing.gutter) {
-                    ItemCard(Text(verbatim: "azulejos.jpg"), preview: { EmptyView() }) {
-                        TypeIcon(nil, family: .of(type: "core.image"), size: PartSize.smallIcon)
-                    } meta: {
-                        Text(verbatim: "Lisbon folder")
-                        Text(verbatim: "18:38")
-                    }
-                    ItemCard(
-                        Text(verbatim: "Lisbon in May: what we decided"),
-                        excerpt: Text(verbatim: "Four nights in Lisbon, 14 to 18 May. Inês and Tom join us."),
-                        isSelected: true, preview: { EmptyView() }
-                    ) {
-                        TypeIcon(nil, family: .of(type: "core.note"), size: PartSize.smallIcon)
-                    } meta: {
-                        Text(verbatim: "Marfa Browser")
-                        Text(verbatim: "09:14")
-                    }
+                HStack(alignment: .top, spacing: Spacing.step16) {
+                    GalleryCard(
+                        Text(verbatim: "azulejos.jpg"), type: Text(verbatim: "Image"), time: Text(verbatim: "18:38"),
+                        face: .icon("lucide:image", fact: nil))
+                    GalleryCard(
+                        Text(verbatim: "Lisbon in May: what we decided"), type: Text(verbatim: "Note"),
+                        time: Text(verbatim: "09:14"), isSelected: true,
+                        face: .sheet(
+                            task: nil,
+                            blocks: [CardFace.Block(.paragraph, "Four nights in Lisbon, 14 to 18 May. Inês and Tom join us.")]))
                 }
+                .padding(.top, Spacing.step16)
                 .padding(.horizontal, Spacing.textEdge)
             }
             SectionHeading(Text(verbatim: "Lisbon, May 2027"), count: Text(verbatim: "23"), onAction: nothing) {

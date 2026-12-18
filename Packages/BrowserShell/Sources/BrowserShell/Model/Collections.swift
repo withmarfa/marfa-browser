@@ -71,24 +71,10 @@ final class RecentCollections {
 
     let listing: (any ItemListing)?
     private let ids: [String]
-    private let source: any ItemListingSource
-    private var members: [String: any ItemListing] = [:]
 
     init(source: any ItemListingSource, ids: [String]) {
         self.ids = ids
-        self.source = source
         listing = CollectionQueries.recent(ids: ids).map(source.listing(for:))
-    }
-
-    /// The items of the collection `id`, for its card's mosaic, read once and kept while the strip shows.
-    ///
-    /// The card reads only its first few rows.
-    func members(of id: String) -> (any ItemListing)? {
-        if let read = members[id] { return read }
-        guard let query = PlaceQuery.query(for: .collection(id), narrowing: ListNarrowing()) else { return nil }
-        let read = source.listing(for: query)
-        members[id] = read
-        return read
     }
 
     /// The collections to show, newest opened first, at most ``shown``.
