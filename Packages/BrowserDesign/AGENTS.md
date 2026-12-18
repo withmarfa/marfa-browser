@@ -6,11 +6,10 @@ The root `AGENTS.md` governs; read this file before you change a screen or add a
 ## What a screen takes from here
 
 - **Tokens:** `DesignColor` (color sets with light and dark values, and `PageWordColor` for the words of a part drawn
-  in a web page), `TextStyle` (eleven styles; `caption`, 10 points, is only for a card's excerpt), `Spacing`,
-  `RowHeight`, `ControlWidth`, `PartSize`, `IconSize`, `PageWidth`, `Radius`, `ShadowToken`, `ControlFade` and `Motion`
-  (the one duration, curve and distance for a part that comes and goes, and the shorter fade of a part used all day).
-  Write no color and no number on a screen that a token covers. The accent is the system's tint, and `appAccent(_:)`
-  sets the app's own.
+  in a web page), `TextStyle` (ten styles), `Spacing`, `RowHeight`, `ControlWidth`, `PartSize`, `IconSize`,
+  `PageWidth`, `Radius`, `ShadowToken`, `ControlFade` and `Motion` (the one duration, curve and distance for a part
+  that comes and goes, and the shorter fade of a part used all day). Write no color and no number on a screen that a
+  token covers. The accent is the system's tint, and `appAccent(_:)` sets the app's own.
 - **Words:** `Words`, whose cases are the keys of `Localizable.xcstrings`, holds the words of the shared parts and of
   more than one screen. Another package keeps its own words in its own `Words` and `Localizable.xcstrings`. Type no
   words into a view. Add a word to a catalog and to its `Words` together. Each package's `WordsTests` fails when
@@ -31,7 +30,10 @@ The root `AGENTS.md` governs; read this file before you change a screen or add a
   `FloatingNotice`, `Advice`), `SurfaceGroup`, `SurfaceSection`, `SurfaceRow` and
   `ChoiceRow` (the settings rows), `ItemBar` and `ItemHeading`, the palette parts, `QuickAdd`, `PlainTextArea` (text held
   byte for byte: a new item's, before the item exists, and a connector setting that spans lines), and the setup
-  window's parts (`SetupWindow`, `LabelField`, `WaitLine`, `Steps`). The `GalleryRenderTests` gallery lists every part.
+  window's parts (`SetupWindow`, `LabelField`, `WaitLine`, `Steps`). `GalleryCard` is an item's card in the gallery,
+  on Home and in Collections, with a `CardFace` the caller chooses; its mat, sheet and chip and a calendar page's red
+  are its own color sets, and its face keeps one size at every text size, as a picture does, while its caption grows.
+  The `GalleryRenderTests` gallery lists every part.
 - **Use the system's control wherever the system has one.** `StatusPopover` and `FilterEditor` are only the content of
   the system `popover`, and `fixedPanel(isPresented:onCustomise:content:)` uses the system `inspector`. An item page
   shows the floating `Panel` below `PartSize.wideDesk` and the fixed one on a desk at least that wide.
@@ -48,10 +50,10 @@ The root `AGENTS.md` governs; read this file before you change a screen or add a
 
 - **The scale is 2, 4, 6, 8, 12, 16, 24, 32 and 48** (`Spacing.step4` and up, `tight` for 2). A gap with a job uses
   its role: `headingGap` (8) from a section's or a group's heading to the box of what it heads, and from a crumb to its
-  title; `gutter` (24) between cards, across and down; `groupBreak` (24) above every group heading after a list's
-  first; `section` (32) between a page's sections, down the page and side by side; `textEdge` (12). Off the scale are
-  only `dialogInset` (20, the Mac's own), `related` (10, inside a row) and the few optical insets `Spacing` names. An
-  inset that only one part draws is a private constant of that part, not a token.
+  title; `gutter` (24) between a gallery's cards, across and down (Home's line of cards is 16 apart); `groupBreak` (24)
+  above every group heading after a list's first; `section` (32) between a page's sections, down the page and side by
+  side; `textEdge` (12). Off the scale are only `dialogInset` (20, the Mac's own), `related` (10, inside a row) and the
+  few optical insets `Spacing` names. An inset that only one part draws is a private constant of that part, not a token.
 - **The edge rule.** Words sit 12 in from their group's edge, on both sides: a title, a heading, a row's words, and
   words at a row's end such as Show All. A fill or a capsule round words (a row's fill, a bordered button, an icon
   button's circle, a field) reaches the edge. A card's face starts on the text edge.

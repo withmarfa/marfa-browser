@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The eleven text styles: the Mac's own, at the weights the design gives them, and one for reading.
+/// The ten text styles: the Mac's own, at the weights the design gives them, and one for reading.
 ///
 /// All but ``reading`` follow the interface's text size (the `interfaceTextSize` environment value, which Settings
 /// sets). At ``baseSize`` they are the system's text styles, so their sizes, line heights and tracking are the
@@ -27,8 +27,6 @@ public enum TextStyle: CaseIterable, Sendable {
     case callout
     /// A heading inside a menu or a sidebar. No words of the interface are smaller.
     case subheadline
-    /// A card's excerpt: a miniature of an item's text, at the Mac's smallest size. Nothing else uses it.
-    case caption
     /// An item's text. The one size that is not the Mac's.
     case reading
 
@@ -47,7 +45,6 @@ public enum TextStyle: CaseIterable, Sendable {
         case .body: .system(.body)
         case .callout: .system(.callout)
         case .subheadline: .system(.subheadline).weight(.semibold)
-        case .caption: .system(.caption)
         case .reading: .system(size: pointSize)
         }
     }
@@ -73,7 +70,7 @@ public enum TextStyle: CaseIterable, Sendable {
         switch self {
         case .largeTitle, .title1: .bold
         case .title2, .title3, .headline, .subheadline: .semibold
-        case .body, .callout, .caption, .field, .reading: .regular
+        case .body, .callout, .field, .reading: .regular
         }
     }
 
@@ -87,7 +84,6 @@ public enum TextStyle: CaseIterable, Sendable {
         case .headline, .body: 13
         case .callout: 12
         case .subheadline: 11
-        case .caption: 10
         }
     }
 
@@ -101,7 +97,6 @@ public enum TextStyle: CaseIterable, Sendable {
         case .headline, .body: 16
         case .callout: 15
         case .subheadline: 14
-        case .caption: 13
         case .reading: 24
         }
     }

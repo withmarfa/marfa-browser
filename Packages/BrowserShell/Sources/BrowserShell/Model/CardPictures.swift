@@ -27,7 +27,7 @@ final class CardPictures {
     }
 
     /// Whether an item's card has a picture to read.
-    static func showsPicture(_ row: ItemRow) -> Bool { row.hasThumbnail }
+    nonisolated static func showsPicture(_ row: ItemRow) -> Bool { row.hasThumbnail }
 
     func cached(for row: ItemRow) -> NSImage? { cache.object(forKey: Self.key(row) as NSString) }
 

@@ -17,7 +17,7 @@ struct RecentCollectionsHeader: View {
             if let recent, case let rows = recent.rows, !rows.isEmpty {
                 VStack(alignment: .leading, spacing: Spacing.headingGap) {
                     SectionHeading(Text(DesignWords.recent))
-                    RecentCollectionsStrip(model: model, recent: recent, rows: rows)
+                    RecentCollectionsStrip(model: model, rows: rows)
                 }
                 SectionHeading(Text(verbatim: Words.allCollections.string))
                     .padding(.bottom, Spacing.headingGap)
@@ -34,7 +34,6 @@ struct RecentCollectionsHeader: View {
 /// The collections opened lately, as cards five across.
 private struct RecentCollectionsStrip: View {
     let model: ShellModel
-    let recent: RecentCollections
     let rows: [ItemRow]
 
     private var columns: [GridItem] {
@@ -45,71 +44,44 @@ private struct RecentCollectionsStrip: View {
     var body: some View {
         LazyVGrid(columns: columns, alignment: .leading, spacing: Spacing.gutter) {
             ForEach(rows) { row in
-                CollectionCard(model: model, row: row, members: recent.members(of: row.id))
+                CollectionCard(model: model, row: row)
             }
         }
         .padding(.horizontal, Spacing.textEdge)
     }
 }
 
-/// A collection as a card: a mosaic of up to four of its items, its name, how many items it holds and when.
+/// A collection as a card: its type's icon on the mat, and its name, type and time under it.
 ///
-/// A collection with no items keeps the card's plain fill. A click opens the collection's page.
+/// A click opens the collection's page.
 private struct CollectionCard: View {
     let model: ShellModel
     let row: ItemRow
-    let members: (any ItemListing)?
-    /// Counts the pictures read, so the mosaic draws each one as it arrives.
-    @State private var picturesRead = 0
 
     var body: some View {
-        let shown = firstMembers
-        ItemCard(Text(verbatim: RowText.name(row)), fill: model.marfa.catalog.typeNames.family(row.type).fill) {
-            if !shown.isEmpty { CardMosaic(shown.map(tile)).id(picturesRead) }
-        } icon: {
-            ItemTypeIcon(type: row.type, names: model.marfa.catalog.typeNames, size: PartSize.smallIcon)
-        } meta: {
-            if let count = row.childCount { Text(DesignWords.itemCount(count)) }
-            if let order = model.page.listOrder {
-                Text(verbatim: ShellDates.when(RowText.date(of: row, sort: order), now: model.page.now()))
-            }
-        }
+        let names = model.marfa.catalog.typeNames
+        GalleryCard(
+            Text(verbatim: RowText.name(row)), isUntitled: !RowText.hasName(title: row.title),
+            type: Text(verbatim: names.label(row.type)), time: time.map { Text(verbatim: $0) },
+            face: CardFaces.face(for: row, picture: .none, names: names)
+        )
         .clicks(select: nil, open: open)
         .contextMenu { CollectionMenu(model: model, row: row).menuItemIcons() }
         .modifier(OpensFromKeyboard(isOn: true, open: open))
         .itemElement(label: spoken, open: open)
-        .task(id: shown.map(\.id)) { await readPictures(of: shown) }
     }
 
-    /// The first items of the collection, which the mosaic shows.
-    private var firstMembers: [ItemRow] {
-        guard let members else { return [] }
-        return (0..<min(members.count, CardMosaic.most)).compactMap(members.row(at:))
-    }
-
-    private func tile(_ member: ItemRow) -> CardMosaic.Tile {
-        if let picture = model.cardPictures.cached(for: member) { return .picture(Image(nsImage: picture)) }
-        if member.preview != nil { return .text }
-        return .fill(model.marfa.catalog.typeNames.family(member.type).fill)
-    }
-
-    /// Reads the pictures of the items shown, only while the card is on screen.
-    private func readPictures(of shown: [ItemRow]) async {
-        for member in shown where CardPictures.showsPicture(member) && model.cardPictures.cached(for: member) == nil {
-            if await model.cardPictures.picture(for: member, from: model.backend) != nil { picturesRead += 1 }
-        }
+    private var time: String? {
+        model.page.listOrder.map { ShellDates.when(RowText.date(of: row, sort: $0), now: model.page.now()) }
     }
 
     private func open() { model.go(to: .collection(row.id)) }
 
-    /// What VoiceOver reads of the card: its name, its type, how many items it holds and its date.
+    /// What VoiceOver reads of the card: its name, its type, how many items it holds and its time.
     private var spoken: String {
-        var parts = [RowText.name(row), model.marfa.catalog.typeNames.label(row.type)]
-        if let count = row.childCount { parts.append(Words.itemCount(count)) }
-        if let order = model.page.listOrder {
-            parts.append(ShellDates.when(RowText.date(of: row, sort: order), now: model.page.now()))
-        }
-        return parts.joined(separator: ", ")
+        let count = row.childCount.map(Words.itemCount)
+        return [RowText.name(row), model.marfa.catalog.typeNames.label(row.type), count, time]
+            .compactMap(\.self).joined(separator: ", ")
     }
 }
 

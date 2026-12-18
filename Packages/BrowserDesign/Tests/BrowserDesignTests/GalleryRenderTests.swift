@@ -62,7 +62,7 @@ import Testing
             ("QuickAdd", AnyView(QuickAddGallery())), ("AddFilesDialog", AnyView(AddFilesDialogGallery())),
             ("NewItemPlace", AnyView(NewItemPlaceGallery())), ("PlainTextArea", AnyView(PlainTextAreaGallery())),
             ("SectionList", AnyView(SectionListGallery())),
-            ("CardMosaic", AnyView(CardMosaicGallery())), ("SetupWindow", AnyView(SetupWindowGallery())),
+            ("GalleryCard", AnyView(GalleryCardGallery())), ("SetupWindow", AnyView(SetupWindowGallery())),
             ("MarfaHead", AnyView(MarfaHeadGallery())), ("Tile", AnyView(TileGallery())),
             ("NavRow", AnyView(NavRowGallery())), ("Chips", AnyView(ChipsGallery())),
             ("UsageMeter", AnyView(UsageMeterGallery())), ("OwnerTable", AnyView(OwnerTableGallery())),

@@ -240,10 +240,6 @@ public enum PartSize {
     public static let sectionHeading: CGFloat = 24
     /// A favourite on Home.
     public static let tile: CGFloat = 36
-    /// The badge on a card's preview that carries the item's type.
-    public static let cardBadge: CGFloat = 24
-    /// The tick on a selected card.
-    public static let cardTick: CGFloat = 20
     /// The list of ways things arrive in an empty Marfa.
     public static let ways: CGFloat = 420
     /// A row in that list.
@@ -270,8 +266,6 @@ public enum PartSize {
     public static let playRingLine: CGFloat = 2
     /// A video's picture, width to height, until the file says its own.
     public static let videoRatio: CGFloat = 16.0 / 9.0
-    /// A card's preview, width to height.
-    public static let cardRatio: CGFloat = 4.0 / 3.0
     /// The cards across a gallery.
     public static let galleryColumns = 5
     /// The cards in a section of Home, on one line.
@@ -430,7 +424,7 @@ public enum Radius {
     public static let input: CGFloat = 6
     /// The search field, a place on the bar, and a compact or sidebar row.
     public static let field: CGFloat = 7
-    /// A list row, a card's preview, advice and a tip.
+    /// A list row, advice and a tip.
     public static let row: CGFloat = 8
     /// A settings group, notices, and the least a sheet's corner takes.
     public static let surface: CGFloat = 10

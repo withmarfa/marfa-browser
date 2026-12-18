@@ -693,7 +693,7 @@ public final class MarfaShellBackend: ShellBackend {
     private func search(_ text: String, filters: SearchFilters, limit: Int) async throws -> [FoundItem] {
         let hits = try await copy.search(text, filters: filters, limit: limit)
         return hits.rows.map { hit in
-            FoundItem(row: details.row(for: hit.item), excerpt: hit.snippet.isEmpty ? nil : hit.excerpt)
+            FoundItem(row: details.row(for: hit.item, card: false), excerpt: hit.snippet.isEmpty ? nil : hit.excerpt)
         }
     }
 

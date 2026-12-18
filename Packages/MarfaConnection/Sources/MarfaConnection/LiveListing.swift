@@ -41,7 +41,7 @@ final class LiveListing: ItemListing {
     }
 
     func row(at index: Int) -> ItemRow? {
-        list?.item(at: index).map(details.row(for:))
+        list?.item(at: index).map { details.row(for: $0) }
     }
 
     /// Every ID is known, so nothing is left to read.

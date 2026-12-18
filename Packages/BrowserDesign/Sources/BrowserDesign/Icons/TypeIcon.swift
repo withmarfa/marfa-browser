@@ -49,11 +49,6 @@ public enum TypeFamily: String, CaseIterable, Sendable {
         return NSColor(named: asset.rawValue, bundle: DesignResources.bundle) ?? .secondaryLabelColor
     }
 
-    /// The family's color as a quiet fill, for the preview of an item with no picture.
-    public var fill: Color { color.opacity(Self.fillOpacity) }
-
-    private static let fillOpacity = 0.16
-
     /// The family of a type.
     ///
     /// A type Marfa ships has its own family. Any other type takes the family of its nearest ancestor that Marfa

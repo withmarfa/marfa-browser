@@ -76,10 +76,12 @@ private struct GalleryLine: View {
     let columns: [GridItem]
 
     var body: some View {
-        let items = model.page.lines(.gallery).items(ofLine: line)
+        let lines = model.page.lines(.gallery)
+        let items = lines.items(ofLine: line)
         let nextDay = model.page.unfoundDayStart(in: items)
+        let group = model.page.dayGroup(startingAt: items.lowerBound, in: listing)
         VStack(alignment: .leading, spacing: 0) {
-            if let group = model.page.dayGroup(startingAt: items.lowerBound, in: listing) {
+            if let group {
                 GroupHeading(Text(verbatim: Words.dayHeading(group)), isFirst: items.lowerBound == 0)
             }
             LazyVGrid(columns: columns, alignment: .leading, spacing: Spacing.gutter) {
@@ -88,15 +90,17 @@ private struct GalleryLine: View {
                 }
             }
             .padding(.horizontal, Spacing.textEdge)
-            .padding(.bottom, Spacing.gutter)
         }
+        // A day's heading keeps its own break above, so only a line that goes on with a day takes the gutter.
+        .padding(.top, group == nil && line > 0 ? Spacing.gutter : 0)
+        .padding(.bottom, line == lines.lineCount - 1 ? Spacing.gutter : 0)
         .task(id: nextDay) {
             if let nextDay { model.page.foundDayStart(nextDay) }
         }
     }
 }
 
-/// One card's place in the grid: the card once it is read, and a blank preview until then.
+/// One card's place in the grid: the card once it is read, and its mat until then, so the grid never moves.
 private struct CardSlot: View {
     let model: ShellModel
     let listing: any ItemListing
@@ -108,51 +112,37 @@ private struct CardSlot: View {
                 ShellCard(model: model, row: row, index: index, selectable: true)
                     .id(row.id)
             } else {
-                Color.clear.aspectRatio(PartSize.cardRatio, contentMode: .fit)
+                GalleryCard(Text(verbatim: ""), type: Text(verbatim: ""), time: nil, face: .blank)
+                    .accessibilityHidden(true)
             }
         }
     }
 }
 
-/// An item as a card: its type's badge, its name, and where it came from and when.
+/// An item as a card: what the item is on its mat, and its name, type and time under it.
 ///
 /// A card in a list selects on a click and opens on a double click; a card on Home opens on a click.
 struct ShellCard: View {
-    // periphery:ignore - Equality compares each field, which tells SwiftUI when to run again.
-    private struct PictureKey: Equatable {
-        let id: String
-        let updated: Date
-    }
-
     let model: ShellModel
     let row: ItemRow
     let index: Int?
     let selectable: Bool
 
-    @State private var picture: NSImage?
+    @State private var picture: SavedPicture?
 
-    /// What the card shows of its item once read, or what an earlier appearance of the card kept.
-    private var shownPicture: NSImage? { picture ?? model.cardPictures.cached(for: row) }
-    private var shownExcerpt: String? { shownPicture == nil ? row.preview : nil }
+    private var shownPicture: CardPictureRead {
+        SavedPicture.shown(picture, for: row, cached: model.cardPictures.cached(for: row))
+    }
 
     var body: some View {
         let selected = selectable && model.page.selection.contains(row.id)
-        ItemCard(
-            Text(verbatim: RowText.name(row)), excerpt: shownExcerpt.map { Text(verbatim: $0) },
-            fill: model.marfa.catalog.typeNames.family(row.type).fill, isSelected: selected
-        ) {
-            if let shownPicture {
-                Image(nsImage: shownPicture).resizable().scaledToFill()
-            }
-        } icon: {
-            ItemTypeIcon(type: row.type, names: model.marfa.catalog.typeNames, size: PartSize.smallIcon)
-        } meta: {
-            if let source = RowText.source(row) { Text(verbatim: source) }
-            if let order = model.page.listOrder {
-                Text(verbatim: ShellDates.when(RowText.date(of: row, sort: order)))
-            }
-        }
-        .task(id: PictureKey(id: row.id, updated: row.updated)) { await readFace() }
+        let names = model.marfa.catalog.typeNames
+        GalleryCard(
+            Text(verbatim: RowText.name(row)), isUntitled: !RowText.hasName(title: row.title),
+            type: Text(verbatim: names.label(row.type)), time: time.map { Text(verbatim: $0) }, isSelected: selected,
+            face: CardFaces.face(for: row, picture: shownPicture, names: names)
+        )
+        .task(id: SavedPicture.Key(row)) { await readPicture() }
         .reportsPlace(ofRow: index ?? -1, isSelected: selected, in: model)
         .clicks(
             select: selectable ? index.map { index in { model.page.click(index, command: $0, shift: $1) } } : nil,
@@ -166,27 +156,31 @@ struct ShellCard: View {
             open: { [model, row, index, selectable] in Self.open(model, row, index, selectable) })
     }
 
+    private var time: String? {
+        model.page.listOrder.map { ShellDates.when(RowText.date(of: row, sort: $0)) }
+    }
+
     private var selectAction: (@MainActor @Sendable () -> Void)? {
         guard selectable, let index else { return nil }
         return { [model] in model.page.select(only: index) }
     }
 
-    /// What VoiceOver reads of the card: its name, its type, and the facts under it.
+    /// What VoiceOver reads of the card: its name, its type, its time and a task's status.
     private var spoken: String {
-        var parts = [RowText.name(row), model.marfa.catalog.typeNames.label(row.type)]
-        if let source = RowText.source(row) { parts.append(source) }
-        if let order = model.page.listOrder { parts.append(ShellDates.when(RowText.date(of: row, sort: order))) }
-        return parts.joined(separator: ", ")
+        [RowText.name(row), model.marfa.catalog.typeNames.label(row.type), time, CardFaces.spokenStatus(of: row)]
+            .compactMap(\.self).joined(separator: ", ")
     }
 
-    /// Shows the item's own picture on its card when it has one; the card shows the item's preview text otherwise.
+    /// Reads the item's own picture for its card.
     ///
-    /// The picture is read only while the card is on screen: the task is cancelled when the card goes.
-    private func readFace() async {
-        picture = nil
-        guard CardPictures.showsPicture(row) else { return }
-        picture = model.cardPictures.cached(for: row)
-        if picture == nil { picture = await model.cardPictures.picture(for: row, from: model.backend) }
+    /// It reads only while the card is on screen: the task is cancelled when the card goes. A picture that cannot be
+    /// read leaves the card to show what it would without one.
+    private func readPicture() async {
+        let key = SavedPicture.Key(row)
+        guard key.hasThumbnail, model.cardPictures.cached(for: row) == nil else { return }
+        let read = await model.cardPictures.picture(for: row, from: model.backend)
+        guard !Task.isCancelled else { return }
+        picture = SavedPicture(key: key, read: read.map(CardPictureRead.read) ?? .none)
     }
 
     private func open() { Self.open(model, row, index, selectable) }
