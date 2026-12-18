@@ -95,6 +95,7 @@ struct ActivityPage: View {
                 Text(verbatim: problem.message(keepingDraft: false))
                     .textStyle(.callout)
                     .foregroundStyle(DesignColor.needsYou)
+                    .padding(.horizontal, Spacing.textEdge)
             }
         }
     }
@@ -107,6 +108,7 @@ struct ActivityPage: View {
         )
         .textStyle(.callout)
         .foregroundStyle(DesignColor.textSecondary)
+        .padding(.horizontal, Spacing.textEdge)
     }
 
     /// Sends the words typed, once they have stopped for a moment, and reads the first page again for them.

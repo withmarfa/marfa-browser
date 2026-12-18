@@ -116,6 +116,7 @@ where Row.ID: Hashable {
     @Binding private var selection: Row.ID?
     @State private var hovered: Row.ID?
     @State private var width: CGFloat?
+    @Environment(\.interfaceTextSize) private var textSize
     private let nameTitle: Text
     private let columns: [OwnerColumn]
     private let rows: [Row]
@@ -168,15 +169,18 @@ where Row.ID: Hashable {
     }
 
     /// Which columns show at the measured width; all of them until the width is known.
+    ///
+    /// The columns, the buttons' room and the name's base grow with the interface's text size, as the rows draw them.
     private var shownColumns: [Bool] {
         guard let width else { return Array(repeating: true, count: columns.count) }
+        let scaled = { TextScale.points($0, textSize: textSize) }
         return OwnerTableLayout.shown(
-            widths: columns.map(\.width),
+            widths: columns.map { scaled($0.width) },
             priorities: columns.map(\.priority),
             inset: Spacing.textEdge * 2,
-            reserved: actionsWidth,
+            reserved: scaled(actionsWidth),
             available: width,
-            nameBase: nameMinimum)
+            nameBase: scaled(nameMinimum))
     }
 
     public var body: some View {
