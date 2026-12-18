@@ -48,6 +48,9 @@ final class PageModel {
 
     /// The listing of the place shown, or `nil` for a place that is not a list.
     private(set) var listing: (any ItemListing)?
+    /// Where the gallery has found a day to start in the list shown, and the item it found there, which a new query
+    /// forgets.
+    private(set) var dayStarts: [Int: String] = [:]
     /// Whether ``listing`` reads the Marfa's own Bin rather than the copy, so a move to or from the Bin makes a new one.
     @ObservationIgnored private var listingReadsBin = false
     /// What narrows and orders the place shown.
@@ -58,7 +61,7 @@ final class PageModel {
             if display != oldValue {
                 // The other display is a new scroll view, which starts at the top. Its lines hold other rows, so the
                 // first row on screen is a different place there: a selected row in view is the place instead.
-                keepSelectedRowInView(columns: oldValue == .list ? ListGrid.list.columns : ListGrid.gallery.columns)
+                keepSelectedRowInView(grid: oldValue == .list ? .list : .gallery)
                 isRestoringListSpot = true
             }
         }
@@ -187,6 +190,11 @@ final class PageModel {
         return changes
     }
 
+    /// Notes that a day starts at `index`, so the gallery starts a line there.
+    func foundDayStart(_ index: Int) {
+        dayStarts[index] = listing?.id(at: index)
+    }
+
     private func updateListing() {
         defer { keepNestedCollections() }
         let place = navigation.place
@@ -197,9 +205,11 @@ final class PageModel {
         }
         guard let query = PlaceQuery.query(for: place, narrowing: narrowing, view: viewQuery) else {
             listing = nil
+            dayStarts = [:]
             return
         }
         let readsBin = place == .bin
+        if listing?.query != query || listingReadsBin != readsBin { dayStarts = [:] }
         if let listing, listingReadsBin == readsBin {
             listing.change(to: query)
         } else {

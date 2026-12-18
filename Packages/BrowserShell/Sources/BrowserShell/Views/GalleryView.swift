@@ -17,24 +17,22 @@ struct GalleryView<Header: View>: View {
         return Array(repeating: column, count: PartSize.galleryColumns)
     }
 
-    private var lineCount: Int { (listing.count + PartSize.galleryColumns - 1) / PartSize.galleryColumns }
-
     var body: some View {
         ScrollViewReader { proxy in
             PageContainer {
                 ListTop.marker
                 header
                 LazyVStack(alignment: .leading, spacing: 0) {
-                    ForEach(0..<lineCount, id: \.self) { line in
+                    ForEach(0..<model.page.lines(.gallery).lineCount, id: \.self) { line in
                         GalleryLine(model: model, listing: listing, line: line, columns: columns)
                             .id(line)
                     }
                 }
                 .scrollTargetLayout()
             }
-            .onScrollTargetVisibilityChange(idType: Int.self, threshold: ListViewport.seenThreshold) { lines in
-                let width = PartSize.galleryColumns
-                model.page.rowsOnScreen(Set(lines.flatMap { ($0 * width)..<min(listing.count, ($0 + 1) * width) }))
+            .onScrollTargetVisibilityChange(idType: Int.self, threshold: ListViewport.seenThreshold) { shown in
+                let lines = model.page.lines(.gallery)
+                model.page.rowsOnScreen(Set(shown.flatMap(lines.items(ofLine:))))
             }
             .focusable()
             .focused($focused)
@@ -48,15 +46,15 @@ struct GalleryView<Header: View>: View {
                 guard let moved else { return }
                 keyScroll?.cancel()
                 keyScroll = Task {
-                    await RowScroll.scroll(to: moved.index / PartSize.galleryColumns, proxy: proxy) {
+                    await RowScroll.scroll(to: model.page.lines(.gallery).line(of: moved.index), proxy: proxy) {
                         model.page.viewport.visible.contains(moved.index)
                     }
                 }
             }
             .onCommand(#selector(NSResponder.selectAll(_:))) { model.page.selectAll() }
             .takesFocusWhenFree($focused, cue: model.listFocusCue)
-            .restoresListSpot(model: model, proxy: proxy, columns: ListGrid.gallery.columns)
-            .keepsPlaceAsFilterRowChanges(model: model, proxy: proxy, columns: ListGrid.gallery.columns)
+            .restoresListSpot(model: model, proxy: proxy, grid: .gallery)
+            .keepsPlaceAsFilterRowChanges(model: model, proxy: proxy, grid: .gallery)
             .keepsSelectedRowAsListFolds(model: model, proxy: proxy)
             // The page, no taller than the window, carries the place's name. A container round the rows alone is as tall
             // as the whole list, and VoiceOver landing on it scrolls the list to the container's middle.
@@ -67,7 +65,10 @@ struct GalleryView<Header: View>: View {
     }
 }
 
-/// One line of cards, each stretch of one day under its heading, with a blank preview for a card not yet read.
+/// One line of cards, under its day's heading when it starts the day, with a blank preview for a card not yet read.
+///
+/// A line that finds a day starting part way along it shows the cards before that day, and has the page start a line
+/// there.
 private struct GalleryLine: View {
     let model: ShellModel
     let listing: any ItemListing
@@ -75,20 +76,22 @@ private struct GalleryLine: View {
     let columns: [GridItem]
 
     var body: some View {
+        let items = model.page.lines(.gallery).items(ofLine: line)
+        let nextDay = model.page.unfoundDayStart(in: items)
         VStack(alignment: .leading, spacing: 0) {
-            let runs = model.page.galleryRuns(line: line, columns: columns.count, in: listing)
-            ForEach(runs, id: \.indices.lowerBound) { run in
-                if let group = run.heading {
-                    GroupHeading(Text(verbatim: Words.dayHeading(group)), isFirst: run.isFirst)
-                }
-                LazyVGrid(columns: columns, alignment: .leading, spacing: Spacing.gutter) {
-                    ForEach(run.indices, id: \.self) { index in
-                        CardSlot(model: model, listing: listing, index: index)
-                    }
-                }
-                .padding(.horizontal, Spacing.textEdge)
-                .padding(.bottom, Spacing.gutter)
+            if let group = model.page.dayGroup(startingAt: items.lowerBound, in: listing) {
+                GroupHeading(Text(verbatim: Words.dayHeading(group)), isFirst: items.lowerBound == 0)
             }
+            LazyVGrid(columns: columns, alignment: .leading, spacing: Spacing.gutter) {
+                ForEach(items.lowerBound..<(nextDay ?? items.upperBound), id: \.self) { index in
+                    CardSlot(model: model, listing: listing, index: index)
+                }
+            }
+            .padding(.horizontal, Spacing.textEdge)
+            .padding(.bottom, Spacing.gutter)
+        }
+        .task(id: nextDay) {
+            if let nextDay { model.page.foundDayStart(nextDay) }
         }
     }
 }

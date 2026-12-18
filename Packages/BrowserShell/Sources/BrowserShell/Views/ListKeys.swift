@@ -17,7 +17,7 @@ enum ListMove: Equatable {
     case by(Int)
     case first
     case last
-    /// By this many rows as the gallery draws them, which a day's heading breaks: down when positive.
+    /// By this many lines as the gallery draws them, where each day starts a line: down when positive.
     case rows(Int)
     /// By this many pages.
     case page(Int)

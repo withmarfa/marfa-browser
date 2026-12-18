@@ -98,35 +98,83 @@ extension PageModel {
     }
 }
 
-/// A stretch of one gallery line that belongs to one day: its heading when it starts the day, and the cards after it.
-struct GalleryRun: Equatable {
-    var heading: DayGroup?
-    /// Whether the heading is the list's first.
-    var isFirst: Bool
-    var indices: Range<Int>
+/// How a list's items sit in lines: one to a line in a list, and in the gallery as many as a line holds, with each day
+/// starting a line of its own, filled from the left.
+///
+/// It knows only the days the list has read where they start, so it reads no row. A day found later adds a line where
+/// it starts. Every question is answered from the starts alone, so a list of any length costs the same.
+struct ListLines: Equatable {
+    /// How many items the list holds.
+    let count: Int
+    /// How many items a line holds.
+    let columns: Int
+    /// Where each day after the first starts, in order.
+    let starts: [Int]
+
+    init(count: Int, columns: Int, starts: some Sequence<Int> = []) {
+        self.count = count
+        self.columns = max(1, columns)
+        self.starts = Set(starts.filter { $0 > 0 && $0 < count }).sorted()
+    }
+
+    /// Where each day starts and how many lines the days before it take: the first is the list's first item, and the
+    /// last is the end of the list.
+    private var days: [(start: Int, lines: Int)] {
+        let edges = [0] + starts + [count]
+        var lines = 0
+        var days: [(start: Int, lines: Int)] = []
+        for (start, end) in zip(edges, edges.dropFirst()) {
+            days.append((start, lines))
+            lines += (end - start + columns - 1) / columns
+        }
+        days.append((count, lines))
+        return days
+    }
+
+    var lineCount: Int { days.last?.lines ?? 0 }
+
+    /// The items of `line`, which are none past the last line.
+    func items(ofLine line: Int) -> Range<Int> {
+        let days = days
+        guard line >= 0, let day = days.indices.dropLast().last(where: { days[$0].lines <= line }),
+            line < days[day + 1].lines
+        else { return count..<count }
+        let lower = days[day].start + (line - days[day].lines) * columns
+        return lower..<min(lower + columns, days[day + 1].start)
+    }
+
+    /// The line `index` sits in.
+    func line(of index: Int) -> Int {
+        let days = days
+        guard let day = days.indices.dropLast().last(where: { days[$0].start <= index }) else { return 0 }
+        return days[day].lines + (index - days[day].start) / columns
+    }
+
+    /// The item `lines` lines below `index`, or above when `lines` is negative, in the same place along its line, or the
+    /// last of a shorter line. Past the first or the last line, it goes only as far as that line.
+    func item(_ lines: Int, linesFrom index: Int) -> Int {
+        let line = line(of: index)
+        let along = index - items(ofLine: line).lowerBound
+        let reached = items(ofLine: min(max(line + lines, 0), lineCount - 1))
+        guard !reached.isEmpty else { return index }
+        return min(reached.lowerBound + along, reached.upperBound - 1)
+    }
 }
 
 extension PageModel {
-    /// The cards of gallery line `line`, in runs that each begin under their day's heading.
-    ///
-    /// A line holds `columns` rows at fixed places, so which rows a line holds does not depend on the rows above it.
-    /// A day that starts part way along a line therefore starts a new run with its heading, which is shorter than a
-    /// full line. A row not yet read draws no heading, as in the list.
-    func galleryRuns(line: Int, columns: Int, in listing: any ItemListing) -> [GalleryRun] {
-        let start = line * columns
-        let end = min(start + columns, listing.count)
-        guard start < end else { return [] }
-        var runs: [GalleryRun] = []
-        for index in start..<end {
-            if let group = dayGroup(startingAt: index, in: listing) {
-                runs.append(GalleryRun(heading: group, isFirst: index == 0, indices: index..<(index + 1)))
-            } else if var last = runs.popLast() {
-                last.indices = last.indices.lowerBound..<(index + 1)
-                runs.append(last)
-            } else {
-                runs.append(GalleryRun(heading: nil, isFirst: false, indices: index..<(index + 1)))
-            }
-        }
-        return runs
+    /// How the list shown sits in lines laid out as `grid`, from the days it has found where they start.
+    func lines(_ grid: ListGrid) -> ListLines {
+        guard let listing else { return ListLines(count: 0, columns: grid.columns) }
+        guard grid.columns > 1, groupsByDay else { return ListLines(count: listing.count, columns: grid.columns) }
+        // A start is kept only while the item found there still is, which reads no row.
+        let starts = dayStarts.compactMap { index, id in listing.id(at: index) == id ? index : nil }
+        return ListLines(count: listing.count, columns: grid.columns, starts: starts)
+    }
+
+    /// The first item after the first of `items` that starts a day, which the lines do not yet start a line at, or `nil`
+    /// when there is none or its row is not read.
+    func unfoundDayStart(in items: Range<Int>) -> Int? {
+        guard let listing else { return nil }
+        return items.dropFirst().first { dayGroup(startingAt: $0, in: listing) != nil }
     }
 }
