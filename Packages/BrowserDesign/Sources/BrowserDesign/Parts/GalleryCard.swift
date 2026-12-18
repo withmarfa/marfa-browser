@@ -676,6 +676,7 @@ private struct CardPage: View {
             .resizable()
             .aspectRatio(contentMode: .fit)
             .frame(width: sheet.width)
+            .fixedSize(horizontal: false, vertical: true)
             .frame(width: sheet.width, height: sheet.height, alignment: .top)
             .clipShape(OnSheet.shape)
             .onSheet(sheet, mat: mat)
@@ -721,8 +722,9 @@ private struct CardConversation: View {
 }
 
 /// A table's first rows as a spreadsheet: a gray header row of its columns' names, the rows' numbers down the leading
-/// edge, a hairline on every cell, and numbered blank rows down to the mat's foot. Columns past the sheet's edge are
-/// cut there.
+/// edge, a hairline on every cell, and numbered blank rows down to the mat's foot.
+///
+/// Columns past the sheet's edge are cut there.
 private struct CardTable: View {
     let table: CardFace.Table
     let mat: CGSize
@@ -777,7 +779,8 @@ private struct CardTable: View {
     static func widths(of table: CardFace.Table, in room: CGFloat) -> [CGFloat] {
         let font = NSFont.systemFont(ofSize: CardMeasure.sheetText)
         let widths = table.columns.indices.map { column in
-            let longest = ([table.columns[column].name] + table.rows.compactMap { $0.indices.contains(column) ? $0[column] : nil })
+            let longest =
+                ([table.columns[column].name] + table.rows.compactMap { $0.indices.contains(column) ? $0[column] : nil })
                 .max { $0.count < $1.count } ?? ""
             let words = (longest as NSString).size(withAttributes: [.font: font]).width.rounded(.up)
             return min(max(words + 2 * CardMeasure.cellPadding, CardMeasure.columnNarrowest), CardMeasure.columnWidest)
@@ -1009,8 +1012,12 @@ struct GalleryCardGallery: View {
             NSColor(white: 0.93, alpha: 1).setFill()
             rect.fill()
             NSColor.white.setFill()
-            for x in stride(from: 10.0, to: rect.width, by: 34) { NSRect(x: x, y: 0, width: 5, height: rect.height).fill() }
-            for y in stride(from: 8.0, to: rect.height, by: 26) { NSRect(x: 0, y: y, width: rect.width, height: 5).fill() }
+            for x in stride(from: 10.0, to: rect.width, by: 34) {
+                NSRect(x: x, y: 0, width: 5, height: rect.height).fill()
+            }
+            for y in stride(from: 8.0, to: rect.height, by: 26) {
+                NSRect(x: 0, y: y, width: rect.width, height: 5).fill()
+            }
             return true
         }
         return Image(nsImage: image)
