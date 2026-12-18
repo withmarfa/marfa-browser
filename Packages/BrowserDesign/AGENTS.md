@@ -31,9 +31,9 @@ The root `AGENTS.md` governs; read this file before you change a screen or add a
   `ChoiceRow` (the settings rows), `ItemBar` and `ItemHeading`, the palette parts, `QuickAdd`, `PlainTextArea` (text held
   byte for byte: a new item's, before the item exists, and a connector setting that spans lines), and the setup
   window's parts (`SetupWindow`, `LabelField`, `WaitLine`, `Steps`). `GalleryCard` is an item's card in the gallery,
-  on Home and in Collections, with a `CardFace` the caller chooses; its mat, sheet and chip and a calendar page's red
-  are its own color sets, and its face keeps one size at every text size, as a picture does, while its caption grows.
-  The `GalleryRenderTests` gallery lists every part.
+  on Home and in Collections, with a `CardFace` the caller chooses; its mat, sheet and chip, a calendar page's red and
+  a map's pin are its own color sets, and its face keeps one size at every text size, as a picture does, while its
+  caption grows. The `GalleryRenderTests` gallery lists every part.
 - **Use the system's control wherever the system has one.** `StatusPopover` and `FilterEditor` are only the content of
   the system `popover`, and `fixedPanel(isPresented:onCustomise:content:)` uses the system `inspector`. An item page
   shows the floating `Panel` below `PartSize.wideDesk` and the fixed one on a desk at least that wide.
@@ -113,7 +113,7 @@ Render tests draw screens without a window, in light and dark. Set the folder va
 | `BROWSER_DESIGN_RENDER_DIR` | `GalleryRenderTests`, `FloatingNoticeTests` (`BrowserDesign`) | Every part, and the notices at narrow widths |
 | `ITEM_EDITOR_RENDER_DIR` | `FormattingBarRenderTests`, `EditorHeadingRenderTests`, `NoticeRenderTests` (`ItemEditor`) | The formatting bar, the heading and the notices |
 | `APP_SETTINGS_RENDER_DIR` | `SettingsRenderTests` (`AppSettings`) | The settings panes; the sidebar list is not drawn |
-| `BROWSER_SHELL_RENDER_DIR` | `ShellRenderTests`, `SheetRenderTests`, `StatusRenderTests`, `NewItemRenderTests` (`BrowserShell`) | The window's pages and sheets, with made-up items |
+| `BROWSER_SHELL_RENDER_DIR` | `ShellRenderTests`, `SheetRenderTests`, `StatusRenderTests`, `NewItemRenderTests` (`BrowserShell`) | The window's pages and sheets, and every face of a gallery card (`drawsCardFaces`), with made-up items |
 | `BROWSER_SHELL_ITEM_RENDER_DIR` | `ItemRenderTests`, `ItemWindowRenderTests` (`BrowserShell`) | An item's page and its window |
 | `SETUP_RENDER_DIR`, `THIS_MAC_RENDER_DIR` | `SetupRenderTests`, `ThisMacRenderTests` (`Setup`) | Every setup step, every state of This Mac |
 | `OWNER_PAGES_RENDER_DIR` | `OwnerPagesRenderTests`, `PluginPagesRenderTests`, `SidebarRenderTests` (`OwnerPages`) | The Overview, Storage, Jobs, Activity, Settings and Folders pages, You, Sign-ins, Apps and Keys with the New Key and Disconnect sheets, Types (with a parent under the pointer, its subtypes shown and hidden, and the keyboard on a type) with a type's page, the New Type sheet and Tags, the list of Your Marfa's sections with and without focus, and the less-access and offline states of Overview and Storage; Plugins, Browse Plugins (with a search), a plugin's page and Hosts; Webhooks and Backups, each empty, the New Webhook and secret sheets, and a restore's alert and its report; all with a made-up Marfa |

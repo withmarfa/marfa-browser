@@ -78,7 +78,7 @@ private struct HomeLibrary: View {
                 HStack(alignment: .top, spacing: Spacing.step16) {
                     ForEach(0..<PartSize.homeCards, id: \.self) { index in
                         if let row = listing.row(at: index) {
-                            ShellCard(model: model, row: row, index: nil, selectable: false)
+                            ShellCard(model: model, row: row, index: nil, selectable: false, placement: .home)
                                 .id(row.id)
                         } else {
                             Color.clear.frame(maxWidth: .infinity)

@@ -23,17 +23,21 @@ struct CardFacesTests {
         TypeEntry(id: "core.person", label: "Person", plural: "People", icon: "lucide:user"),
         TypeEntry(id: "core.file", label: "File", plural: "Files", icon: "lucide:file", isFile: true),
         TypeEntry(id: "core.table", label: "Table", plural: "Tables", icon: "lucide:table"),
+        TypeEntry(id: "core.collection", label: "Collection", plural: "Collections", icon: "lucide:layers"),
     ])
 
     private func face(
-        _ type: String, _ card: CardContent?, picture: CardPictureRead = .none
+        _ type: String, _ card: CardContent?, picture: CardPictureRead = .none, children: Int? = nil
     ) -> String {
-        Self.name(of: face(of: type, card, picture: picture))
+        Self.name(of: face(of: type, card, picture: picture, children: children))
     }
 
-    private func face(of type: String, _ card: CardContent?, picture: CardPictureRead) -> CardFace {
+    private func face(of type: String, _ card: CardContent?, picture: CardPictureRead, children: Int? = nil)
+        -> CardFace
+    {
         var row = ItemRow.make("a", type: type)
         row.card = card
+        row.childCount = children
         return CardFaces.face(for: row, picture: picture, names: names, now: Self.now, calendar: Self.utc)
     }
 
@@ -44,8 +48,17 @@ struct CardFacesTests {
         case .calendar: "calendar"
         case .sheet(let task, let blocks): "sheet \(task == nil ? "" : "task ")\(blocks.count)"
         case .icon(let icon, _): "icon \(icon ?? "")"
+        case .map: "map"
+        case .page: "page"
+        case .table(let table): "table \(table.columns.count)x\(table.rows.count)"
+        case .conversation(let messages): "conversation \(messages.count)"
+        case .stack(let front, let behind): "stack \(behind) [\(name(of: front))]"
         }
     }
+
+    private static let image = NSImage(size: NSSize(width: 4, height: 3))
+    private static let place = CardPlace(latitude: 38.7, longitude: -9.1)
+    private static let pdf = CardFile(hash: "sha256:pdf", size: 1_000)
 
     private static func date(_ text: String) -> ItemDate? {
         ItemDate.parse(text, calendar: utc)
@@ -60,45 +73,44 @@ struct CardFacesTests {
         #expect(face("core.task", CardContent(text: nil, status: status)) == "blank")
         #expect(
             face("core.event", CardContent(text: nil, start: CardStart(date: Self.now, hasTime: false))) == "calendar")
-        #expect(face("core.table", CardContent(text: nil)) == "icon lucide:table")
+        #expect(face("core.table", CardContent(text: Self.words, rows: .unread)) == "blank")
+        #expect(face("core.collection", CardContent(member: .unread), children: 3) == "blank")
     }
 
     @Test func aPictureComesFirst() {
         let start = CardStart(date: Self.now, hasTime: true)
-        let picture = CardPictureRead.read(NSImage(size: NSSize(width: 4, height: 3)))
+        let picture = CardPictureRead.read(Self.image, .picture)
         #expect(face("core.event", CardContent(start: start), picture: picture) == "picture")
         #expect(face("core.note", CardContent(text: Self.words), picture: picture) == "picture")
         #expect(face("core.note", nil, picture: picture) == "picture")
     }
 
-    @Test func aPictureReadForAnotherRowIsNotShown() {
-        let image = NSImage(size: NSSize(width: 4, height: 3))
-        let before = ItemRow.make("a")
-        var withPicture = before
+    @Test func aPictureReadForAnotherAskIsNotShown() throws {
+        let other = NSImage(size: NSSize(width: 4, height: 3))
+        var withPicture = ItemRow.make("a")
         withPicture.hasThumbnail = true
-        func shown(_ saved: SavedPicture?, _ row: ItemRow, cached: NSImage? = nil) -> String {
-            switch SavedPicture.shown(saved, for: row, cached: cached) {
+        let ask = try #require(self.ask(withPicture))
+        func shown(_ saved: SavedPicture?, _ ask: CardPictureAsk?, cached: NSImage? = nil) -> String {
+            switch SavedPicture.shown(saved, for: ask, cached: cached) {
             case .none: "none"
             case .reading: "reading"
-            case .read(let read): read === image ? "picture" : "other picture"
+            case .read(let read, _): read === Self.image ? "picture" : "other picture"
             }
         }
-        // Read before the row's details said it has a picture.
-        let noneYet = SavedPicture(key: SavedPicture.Key(before), read: .none)
-        #expect(shown(noneYet, before) == "none")
-        #expect(shown(noneYet, withPicture) == "reading")
-        #expect(shown(noneYet, withPicture, cached: image) == "picture")
+        #expect(shown(nil, nil) == "none")
+        #expect(shown(nil, ask) == "reading")
+        #expect(shown(nil, ask, cached: Self.image) == "picture")
         // Read for the item that was in this place before.
-        let other = SavedPicture(key: SavedPicture.Key(ItemRow.make("b")), read: .read(NSImage()))
-        #expect(shown(other, withPicture) == "reading")
-        #expect(shown(other, before) == "none")
+        var b = ItemRow.make("b")
+        b.hasThumbnail = true
+        let before = SavedPicture(ask: try #require(self.ask(b)), read: .read(other, .picture))
+        #expect(shown(before, ask) == "reading")
         // The item changed: its old picture stays until the new one is read.
         var changed = withPicture
         changed.updated = withPicture.updated.addingTimeInterval(60)
-        let old = SavedPicture(key: SavedPicture.Key(withPicture), read: .read(image))
-        #expect(shown(old, changed) == "picture")
-        #expect(shown(nil, withPicture) == "reading")
-        #expect(shown(nil, before, cached: image) == "picture")
+        let old = SavedPicture(ask: ask, read: .read(Self.image, .picture))
+        #expect(shown(old, self.ask(changed)) == "picture")
+        #expect(shown(SavedPicture(ask: ask, read: .none), ask) == "none")
     }
 
     @Test func anEventWithAStartShowsItsDay() {
@@ -114,10 +126,115 @@ struct CardFacesTests {
         #expect(face("core.task", CardContent(status: status)) == "sheet task 0")
     }
 
-    @Test func typesThatDrawTheirOwnSheetShowTheirIcon() {
-        #expect(face("core.table", CardContent(text: Self.words)) == "icon lucide:table")
-        #expect(face("core.conversation.chat", CardContent(text: Self.words)) == "icon ")
-        #expect(face("core.collection", CardContent(text: Self.words)) == "icon ")
+    @Test func aPlaceShowsItsMapBeforeAnEventsDayAndAnEventShowsItsDayWithoutOne() {
+        let start = CardStart(date: Self.now, hasTime: false)
+        let card = CardContent(start: start, place: Self.place)
+        #expect(face("core.event", card, picture: .read(Self.image, .map)) == "map")
+        #expect(face("core.event", card, picture: .none) == "calendar")
+        #expect(face("core.entity.place", CardContent(place: Self.place), picture: .read(Self.image, .map)) == "map")
+    }
+
+    @Test func aDocumentsPageComesAfterAnEventsDayAndBeforeItsWords() {
+        let page = CardPictureRead.read(Self.image, .page)
+        #expect(face("core.file", CardContent(text: Self.words, file: Self.pdf), picture: page) == "page")
+        let start = CardStart(date: Self.now, hasTime: false)
+        #expect(face("core.event", CardContent(start: start), picture: page) == "calendar")
+    }
+
+    @Test func aTableShowsItsRowsAndNotItsWords() {
+        let table = CardTable(
+            columns: [.init("Item"), .init("Cost", isNumber: true)], rows: [[.text("Rent"), .number(1_200)]])
+        #expect(face("core.table", CardContent(text: Self.words, rows: .table(table))) == "table 2x1")
+        let empty = CardTable(columns: [], rows: [])
+        #expect(face("core.table", CardContent(text: [], rows: .table(empty))) == "icon lucide:table")
+    }
+
+    @Test func aTablesCellsReadAsWords() throws {
+        let date = try #require(Self.date("2026-03-02"))
+        let table = CardTable(
+            columns: [.init("A"), .init("B"), .init("C"), .init("D"), .init("E")],
+            rows: [[.text("Rent"), .number(1_234.5), .flag(true), .date(date), .empty]])
+        guard case .table(let shown) = face(of: "core.table", CardContent(rows: .table(table)), picture: .none) else {
+            Issue.record("The table did not show as a table.")
+            return
+        }
+        let day = ShellDates.day(date.date, now: Self.now, calendar: Self.utc)
+        #expect(shown.rows == [["Rent", 1_234.5.formatted(.number), Words.yes.string, day, ""]])
+    }
+
+    @Test func aConversationShowsItsLastMessages() {
+        let messages = [CardMessage(author: "Ana", text: "Lunch?"), CardMessage(author: "Ben", text: "Yes")]
+        #expect(face("core.conversation.chat", CardContent(rows: .messages(messages))) == "conversation 2")
+        #expect(face("core.conversation", CardContent(text: [], rows: .messages([]))) == "icon ")
+    }
+
+    @Test func aCollectionIsAlwaysAStackUnlessItIsEmpty() {
+        var note = ItemRow.make("n", type: "core.note")
+        note.card = CardContent(text: Self.words)
+        let first = CardContent(text: Self.words, member: .first(note))
+        #expect(face("core.collection", first, children: 1) == "stack 1 [sheet 1]")
+        #expect(face("core.collection", first, children: 5) == "stack 2 [sheet 1]")
+        #expect(
+            face("core.collection", first, picture: .read(Self.image, .picture), children: 5) == "stack 2 [picture]")
+        #expect(
+            face("core.collection", CardContent(member: CardMember.none), children: 3) == "stack 2 [icon lucide:layers]"
+        )
+        #expect(
+            face("core.collection", CardContent(text: Self.words, member: CardMember.none), children: 0)
+                == "icon lucide:layers")
+    }
+
+    @Test func aCardReadsTheFirstOfItsPictureItsFilesPictureItsMapAndItsFilesPage() {
+        func source(_ type: String, _ card: CardContent, thumbnail: Bool = false) -> String {
+            var row = ItemRow.make("a", type: type)
+            row.card = card
+            row.hasThumbnail = thumbnail
+            let lineage = ItemPageKind.lineage(of: type, in: names)
+            switch CardSource.of(row, lineage: lineage) {
+            case .thumbnail?: return "thumbnail"
+            case .file(_, _, let isPage)?: return isPage ? "page" : "picture"
+            case .map?: return "map"
+            case nil: return "none"
+            }
+        }
+        let image = CardContent(mimeType: "image/png", file: Self.pdf)
+        #expect(source("core.file", image, thumbnail: true) == "thumbnail")
+        #expect(source("core.file", image) == "picture")
+        #expect(source("core.file", CardContent(mimeType: "video/mp4", file: Self.pdf)) == "picture")
+        #expect(source("core.file", CardContent(mimeType: "application/pdf", file: Self.pdf)) == "page")
+        #expect(source("core.file", CardContent(mimeType: "text/html", file: Self.pdf)) == "page")
+        #expect(source("core.file", CardContent(mimeType: "application/zip", file: Self.pdf)) == "none")
+        #expect(source("core.file", CardContent(mimeType: "application/pdf")) == "none")
+        #expect(source("core.event", CardContent(place: Self.place)) == "map")
+        #expect(source("core.entity.place", CardContent(place: Self.place)) == "map")
+        #expect(source("core.note", CardContent(place: Self.place)) == "none")
+    }
+
+    @Test func aCollectionAsksForItsFirstMembersPicture() {
+        var member = ItemRow.make("m", type: "core.file")
+        member.hasThumbnail = true
+        var collection = ItemRow.make("c", type: "core.collection")
+        collection.card = CardContent(member: .first(member))
+        #expect(ask(collection)?.id == "m")
+        collection.card = CardContent(member: .unread)
+        #expect(ask(collection) == nil)
+    }
+
+    @Test func aMapIsDrawnAtAFewWidthsAndInTheCardsStyle() throws {
+        var event = ItemRow.make("e", type: "core.event")
+        event.card = CardContent(place: Self.place)
+        let narrow = try #require(CardPictureAsk(event, names: names, matWidth: 181, scale: 2, dark: false))
+        let wider = try #require(CardPictureAsk(event, names: names, matWidth: 199, scale: 2, dark: false))
+        let dark = try #require(CardPictureAsk(event, names: names, matWidth: 199, scale: 2, dark: true))
+        #expect(narrow.key == wider.key)
+        #expect(dark.key != wider.key)
+        #expect(narrow.mapSize.width == CardFace.mapSize(matWidth: 200, inStack: false).width.rounded())
+        let unmeasured = try #require(CardPictureAsk(event, names: names, matWidth: 0, scale: 2, dark: false))
+        #expect(unmeasured.mapSize.width == 0)
+    }
+
+    private func ask(_ row: ItemRow) -> CardPictureAsk? {
+        CardPictureAsk(row, names: names, matWidth: 200, scale: 2, dark: false)
     }
 
     @Test func nothingToShowGivesTheTypesIcon() {

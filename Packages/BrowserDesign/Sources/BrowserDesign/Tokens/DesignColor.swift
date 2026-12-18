@@ -89,6 +89,7 @@ enum ColorAsset: String, CaseIterable {
     case cardChip = "CardChip"
     case cardRingIdle = "CardRingIdle"
     case dateRed = "DateRed"
+    case cardPin = "CardPin"
     case typeGold = "TypeGold"
     case typeClay = "TypeClay"
     case typeLeaf = "TypeLeaf"

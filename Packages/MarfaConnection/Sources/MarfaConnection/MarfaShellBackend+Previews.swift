@@ -1,12 +1,44 @@
 import BrowserCore
 import Foundation
 import Marfa
+import UniformTypeIdentifiers
 
 extension MarfaShellBackend {
     // MARK: ItemPreviewing
 
     public func thumbnail(of itemID: String) async throws -> ItemThumbnail? {
         try await reads.thumbnail(of: itemID).map { ItemThumbnail(bytes: $0.bytes) }
+    }
+
+    public func cardMap(of place: CardPlace, size: CGSize, scale: CGFloat, dark: Bool) async -> ItemThumbnail? {
+        let key = CardPictureMaker.mapKey(place, size: size, scale: scale, dark: dark)
+        if let kept = await cardPictures.kept(key) { return ItemThumbnail(bytes: kept) }
+        guard let made = await CardPictureMaker.map(of: place, size: size, scale: scale, dark: dark) else { return nil }
+        await cardPictures.keep(made, as: key)
+        return ItemThumbnail(bytes: made)
+    }
+
+    public func cardPicture(of file: CardFile, mimeType: String, size: CGSize, scale: CGFloat, download: Bool) async
+        -> CardFilePicture
+    {
+        let key = CardPictureMaker.fileKey(file, size: size, scale: scale)
+        if let kept = await cardPictures.kept(key) { return .made(ItemThumbnail(bytes: kept)) }
+        guard let type = UTType(mimeType: mimeType), let held = try? await copy.blobs.isHeld(file.hash) else {
+            return .none
+        }
+        if !held {
+            guard file.isSmallEnoughToDownload else { return .none }
+            guard download else { return .needsDownload }
+        }
+        guard !Task.isCancelled,
+            let made = try? await copy.blobs.withFile(
+                file.hash,
+                { url in
+                    await CardPictureMaker.preview(of: url, type: type, size: size, scale: scale)
+                })
+        else { return .none }
+        await cardPictures.keep(made, as: key)
+        return .made(ItemThumbnail(bytes: made))
     }
 
     // MARK: ItemCounting

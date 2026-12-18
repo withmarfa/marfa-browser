@@ -185,19 +185,25 @@ public final class MarfaShellBackend: ShellBackend {
     var fillPatience = Duration.seconds(30)
     /// Reads the pages people save as bookmarks, with no cookies and no cache.
     let pages: URLSession
+    /// Makes and keeps the maps and file pictures cards show.
+    let cardPictures: CardPictureMaker
 
     /// - Parameters:
     ///   - address: The Marfa's address, which an item's web address is made from.
     ///   - data: The open Marfa's data layer, whose copy, keeper and rows this uses.
     public convenience init(instanceID: String, address: URL, data: MarfaData) {
-        self.init(instanceID: instanceID, address: address, data: data, server: nil)
+        self.init(
+            instanceID: instanceID, address: address, data: data, server: nil,
+            cardPictureFolder: CardPictureMaker.cachesFolder(forInstance: instanceID))
     }
 
     /// - Parameters:
     ///   - server: The server-only calls. The copy's own by default.
     ///   - reads: The reads the package's fake copy cannot make. The copy's own by default.
+    ///   - cardPictureFolder: Where the maps and file pictures cards show are kept; none are kept where `nil`.
     init(
-        instanceID: String, address: URL, data: MarfaData, server: (any ServerItems)?, reads: (any CopyReads)? = nil
+        instanceID: String, address: URL, data: MarfaData, server: (any ServerItems)?, reads: (any CopyReads)? = nil,
+        cardPictureFolder: URL? = nil
     ) {
         self.instanceID = instanceID
         self.address = address
@@ -206,6 +212,7 @@ public final class MarfaShellBackend: ShellBackend {
         details = data.details
         self.server = server ?? CopyServerItems(copy: data.copy, server: data.server)
         self.reads = reads ?? CopyReadCalls(copy: data.copy)
+        cardPictures = CardPictureMaker(folder: cardPictureFolder)
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = Self.pagePatience
         configuration.httpCookieAcceptPolicy = .never
