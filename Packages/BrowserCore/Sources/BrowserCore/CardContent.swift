@@ -14,17 +14,130 @@ public struct CardContent: Hashable, Sendable {
     public var duration: Double?
     /// The type of the file the item holds, such as `application/zip`.
     public var mimeType: String?
+    /// The file the item holds, from which this Mac can make a picture of it.
+    public var file: CardFile?
+    /// Where the item is, from its `latitude` and `longitude`.
+    public var place: CardPlace?
+    /// The rows a table or a conversation shows on its card, or `nil` for an item with none to show.
+    public var rows: CardRows?
+    /// A collection's first member, or `nil` for an item that is not a collection.
+    public var member: CardMember?
 
     public init(
         text: [CardBlock]? = [], status: CardStatus? = nil, start: CardStart? = nil, duration: Double? = nil,
-        mimeType: String? = nil
+        mimeType: String? = nil, file: CardFile? = nil, place: CardPlace? = nil, rows: CardRows? = nil,
+        member: CardMember? = nil
     ) {
         self.text = text
         self.status = status
         self.start = start
         self.duration = duration
         self.mimeType = mimeType
+        self.file = file
+        self.place = place
+        self.rows = rows
+        self.member = member
     }
+}
+
+/// The file an item holds, as a card needs it to make a picture of it.
+public struct CardFile: Hashable, Sendable {
+    /// The hash that names the file's bytes, which stays the same while they do.
+    public var hash: String
+    /// The file's size in bytes, where the item says.
+    public var size: Int64?
+
+    public init(hash: String, size: Int64?) {
+        self.hash = hash
+        self.size = size
+    }
+
+    /// The largest file fetched to make its card's picture, in bytes; a larger one shows its card's icon until its
+    /// bytes are on this Mac for another reason.
+    public static let fetchLimit: Int64 = 25_000_000
+
+    /// Whether a card may use the file: its bytes are on this Mac, or it is known to be small enough to fetch.
+    public func isWorthReading(held: Bool) -> Bool {
+        held || size.map { $0 <= Self.fetchLimit } == true
+    }
+}
+
+/// A point on the Earth, in degrees.
+public struct CardPlace: Hashable, Sendable {
+    public var latitude: Double
+    public var longitude: Double
+
+    /// A place, or `nil` where the degrees are not a point on the Earth.
+    public init?(latitude: Double, longitude: Double) {
+        guard latitude.isFinite, longitude.isFinite, abs(latitude) <= 90, abs(longitude) <= 180 else { return nil }
+        self.latitude = latitude
+        self.longitude = longitude
+    }
+}
+
+/// The rows a card shows of a table or a conversation.
+public enum CardRows: Hashable, Sendable {
+    /// They are being read.
+    case unread
+    /// A table's first rows under its columns.
+    case table(CardTable)
+    /// A conversation's last messages, oldest first.
+    case messages([CardMessage])
+}
+
+/// The start of a table as its card shows it: its first columns and rows.
+public struct CardTable: Hashable, Sendable {
+    public struct Column: Hashable, Sendable {
+        /// The column's label, or its name made readable.
+        public var name: String
+        /// Whether the column holds numbers, which line up on the right.
+        public var isNumber: Bool
+
+        public init(_ name: String, isNumber: Bool = false) {
+            self.name = name
+            self.isNumber = isNumber
+        }
+    }
+
+    public var columns: [Column]
+    /// Each row's cells, in the order of `columns`.
+    public var rows: [[CardCell]]
+
+    public init(columns: [Column], rows: [[CardCell]]) {
+        self.columns = columns
+        self.rows = rows
+    }
+}
+
+/// One cell of a table on a card, by the kind of value it holds.
+public enum CardCell: Hashable, Sendable {
+    case empty
+    case text(String)
+    case number(Double)
+    case flag(Bool)
+    case date(ItemDate)
+}
+
+/// One message of a conversation on its card.
+public struct CardMessage: Hashable, Sendable {
+    /// Who wrote it.
+    public var author: String
+    /// What it says, cleaned of its Markdown, on one line.
+    public var text: String
+
+    public init(author: String, text: String) {
+        self.author = author
+        self.text = text
+    }
+}
+
+/// A collection's first member, which its card shows on the front of its stack.
+public indirect enum CardMember: Hashable, Sendable {
+    /// It is being read.
+    case unread
+    /// The collection holds no member, or its first could not be read.
+    case none
+    case first(ItemRow)
 }
 
 /// One block of an item's text on a card: a heading, a paragraph or an item of a list.

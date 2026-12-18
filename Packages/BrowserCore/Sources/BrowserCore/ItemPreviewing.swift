@@ -1,13 +1,24 @@
 import Foundation
 
-/// Reads the small picture a card shows of an item, beyond what its row holds.
+/// Reads or makes the picture a card shows of an item, beyond what its row holds.
 ///
-/// It changes nothing, and it reads from the copy with no request.
+/// It changes nothing.
 @MainActor
 public protocol ItemPreviewing: AnyObject, Sendable {
     /// The bytes of the item's small picture, read from the copy with no request, or `nil` where the
     /// item has none.
     func thumbnail(of itemID: String) async throws -> ItemThumbnail?
+
+    /// A map of `place` from Apple Maps, `size` points across at `scale`, in the dark style where `dark`, or `nil`
+    /// where none can be made, as when this Mac is offline.
+    func cardMap(of place: CardPlace, size: CGSize, scale: CGFloat, dark: Bool) async -> ItemThumbnail?
+
+    /// The first page or frame of `file`, whose type is `mimeType`, drawn on this Mac to fit `size` points at
+    /// `scale`.
+    ///
+    /// `nil` where the file's bytes are not on this Mac and it is not known to be small enough to fetch, or where it
+    /// cannot be drawn.
+    func cardPicture(of file: CardFile, mimeType: String, size: CGSize, scale: CGFloat) async -> ItemThumbnail?
 }
 
 /// An item's small picture as the copy holds it.

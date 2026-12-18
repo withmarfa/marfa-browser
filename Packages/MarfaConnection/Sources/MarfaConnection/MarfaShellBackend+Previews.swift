@@ -1,12 +1,45 @@
 import BrowserCore
 import Foundation
 import Marfa
+import UniformTypeIdentifiers
 
 extension MarfaShellBackend {
     // MARK: ItemPreviewing
 
     public func thumbnail(of itemID: String) async throws -> ItemThumbnail? {
         try await reads.thumbnail(of: itemID).map { ItemThumbnail(bytes: $0.bytes) }
+    }
+
+    public func cardMap(of place: CardPlace, size: CGSize, scale: CGFloat, dark: Bool) async -> ItemThumbnail? {
+        let key = CardPictureMaker.mapKey(place, size: size, scale: scale, dark: dark)
+        if let kept = await cardPictures.kept(key) { return ItemThumbnail(bytes: kept) }
+        guard let made = await CardPictureMaker.map(of: place, size: size, scale: scale, dark: dark) else { return nil }
+        await keepCardPicture(made, as: key)
+        return ItemThumbnail(bytes: made)
+    }
+
+    public func cardPicture(of file: CardFile, mimeType: String, size: CGSize, scale: CGFloat) async
+        -> ItemThumbnail?
+    {
+        let key = CardPictureMaker.fileKey(file, size: size, scale: scale)
+        if let kept = await cardPictures.kept(key) { return ItemThumbnail(bytes: kept) }
+        guard let type = UTType(mimeType: mimeType), let held = try? await copy.blobs.isHeld(file.hash),
+            file.isWorthReading(held: held), !Task.isCancelled,
+            let made = try? await copy.blobs.withFile(
+                file.hash,
+                { url in
+                    await CardPictureMaker.preview(of: url, type: type, size: size, scale: scale)
+                })
+        else { return nil }
+        await keepCardPicture(made, as: key)
+        return ItemThumbnail(bytes: made)
+    }
+
+    /// Keeps a card's picture, letting the oldest go the first time in each run.
+    private func keepCardPicture(_ bytes: Data, as key: String) async {
+        let trim = !cardPicturesTrimmed
+        cardPicturesTrimmed = true
+        await cardPictures.keep(bytes, as: key, trim: trim)
     }
 
     // MARK: ItemCounting
