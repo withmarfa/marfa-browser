@@ -132,12 +132,10 @@ struct ItemWindowTests {
         #expect(rig.backend.applied.first?.1 == ["a"])
     }
 
-    @Test func addTagOpensThePanelsTagPickerForTheItem() throws {
+    @Test func addTagOpensTheSheetForTheItem() throws {
         let (rig, _) = try window()
         rig.model.perform(.addTag)
-        #expect(rig.model.sheets.infoPanelShown)
-        #expect(rig.model.sheets.panelTagPickerShown)
-        #expect(rig.model.sheets.tagSheet == nil)
+        #expect(rig.model.sheets.tagSheet?.ids == ["a"])
     }
 
     @Test func changeTypeOpensItsSheetForTheItem() throws {

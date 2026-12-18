@@ -41,31 +41,32 @@ import Testing
         #expect(shown(available: 443) == [true, false, true])
     }
 
-    /// The Jobs table's widths: the name's column, then runs, last run, outcome and next run.
-    private let jobsWidths: [CGFloat] = [190, 150, 90, 130, 150]
+    /// The Jobs table's widths: the name's column, then runs, last run, outcome and next run, as `JobsPage` gives them.
+    private let jobsWidths: [CGFloat] = [
+        190, ColumnWidth.access, ColumnWidth.date, ColumnWidth.narrowValue, ColumnWidth.date,
+    ]
     private let jobsPriorities = [2, 1, 3, 4, 3]
-    /// Jobs keeps the room of its one action, Run Now, at the row's end: ``PartSize/tableAction``, as `JobsPage` passes.
+    /// Jobs keeps no room for Run Now, which shows over its last column, and its name keeps the base of a short name.
     private func jobsShown(available: CGFloat) -> [Bool] {
         OwnerTableLayout.shown(
-            widths: jobsWidths, priorities: jobsPriorities, inset: 24, reserved: PartSize.tableAction,
-            available: available, nameBase: PartSize.ownerNameBase)
+            widths: jobsWidths, priorities: jobsPriorities, inset: 24,
+            reserved: OwnerActionRoom.overLastColumn.reservedWidth, available: available,
+            nameBase: PartSize.shortNameMinimum)
     }
 
-    @Test func jobsAt960ShowsEveryColumn() {
-        // 960 less the 24 inset, the 100 for Run Now and the 710 of the columns leaves 126, which is 6 more than the
-        // name's base of 120, so nothing drops.
-        #expect(jobsShown(available: 960) == [true, true, true, true, true])
+    @Test func jobsAtItsPagesWidthShowsEveryColumn() {
+        // 960 less the 24 inset and the 654 of the columns leaves 282 for the name, more than its base of 200.
+        #expect(jobsShown(available: PageWidth.yourMarfaWide.rawValue) == [true, true, true, true, true])
     }
 
     @Test func jobsDropsRunsOnceTheNameIsShortOfItsBase() {
-        // At 954 the room is exactly 0, so every column stays. At 953 it is 1 short, so Runs (the lowest priority) goes
-        // and leaves 149 of room.
-        #expect(jobsShown(available: 954) == [true, true, true, true, true])
-        #expect(jobsShown(available: 953) == [true, false, true, true, true])
+        // At 878 the room is exactly 0, so every column stays. At 877 it is 1 short, so Runs (the lowest priority) goes.
+        #expect(jobsShown(available: 878) == [true, true, true, true, true])
+        #expect(jobsShown(available: 877) == [true, false, true, true, true])
     }
 
     @Test func jobsAt720DropsTheColumnsOfLowestPriorityFirst() {
-        // Dropping Runs leaves the name 84 short of its base, so Job goes too, which leaves 106 of room.
+        // Dropping Runs leaves the name 28 short of its base, so Job goes too.
         #expect(jobsShown(available: 720) == [false, false, true, true, true])
     }
 }

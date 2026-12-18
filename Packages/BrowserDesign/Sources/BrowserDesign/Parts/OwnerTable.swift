@@ -79,6 +79,23 @@ public struct OwnerCell: View {
     }
 }
 
+/// Where an ``OwnerTable`` draws a row's buttons.
+public enum OwnerActionRoom: Sendable, Equatable {
+    /// The rows have no buttons.
+    case none
+    /// A strip this wide at every row's end, kept whether or not a row shows its buttons: ``PartSize/tableActions``,
+    /// ``PartSize/tableTwoActions`` or ``PartSize/tableMore``.
+    case reserved(CGFloat)
+    /// Over the last column, only on the row that shows them, which hides that row's last cell meanwhile. For one small
+    /// button that fits the last column, such as a job's Run Now, so no room is kept while it is hidden.
+    case overLastColumn
+
+    /// The width kept at every row's end.
+    var reservedWidth: CGFloat {
+        if case .reserved(let width) = self { width } else { 0 }
+    }
+}
+
 /// Which columns of an ``OwnerTable`` are shown in a width.
 enum OwnerTableLayout {
     /// Whether each column is shown, in the order of `widths`, in `available` width.
@@ -108,8 +125,8 @@ enum OwnerTableLayout {
 /// A table of Your Marfa's pages: a name column that takes the room left, then columns at fixed widths.
 ///
 /// It is a stack of rows rather than a SwiftUI `Table`, because a row under the pointer, or the selected row from the
-/// keyboard, takes the row fill and shows its own buttons at its end, which `Table` does not draw on macOS. The
-/// arrow keys move the selection. Columns drop as the table narrows (see ``OwnerColumn``). A row's name can carry a
+/// keyboard, takes the row fill and shows its own buttons at its end (see ``OwnerActionRoom``), which `Table` does not
+/// draw on macOS. The arrow keys move the selection. Columns drop as the table narrows (see ``OwnerColumn``). A row's name can carry a
 /// quiet note after it and a second line under it, which wraps, and each row can have a context menu.
 public struct OwnerTable<Row: Identifiable, Title: View, Cell: View, Actions: View, RowMenu: View>: View
 where Row.ID: Hashable {
@@ -120,7 +137,7 @@ where Row.ID: Hashable {
     private let nameTitle: Text
     private let columns: [OwnerColumn]
     private let rows: [Row]
-    private let actionsWidth: CGFloat
+    private let actionRoom: OwnerActionRoom
     private let showsActionsAlways: Bool
     private let nameMinimum: CGFloat
     private let title: (Row) -> Title
@@ -135,8 +152,7 @@ where Row.ID: Hashable {
     ///   - columns: The columns after the name.
     ///   - rows: The rows, in order.
     ///   - selection: The row the keyboard has selected.
-    ///   - actionsWidth: The room kept at the row's end for its buttons: ``PartSize/tableActions``,
-    ///     ``PartSize/tableTwoActions`` or ``PartSize/tableMore`` when the rows have any, 0 when they have none.
+    ///   - actionRoom: Where a row's buttons are drawn, or `.none` when the rows have none.
     ///   - showsActionsAlways: Whether every row shows its buttons, as a More button is shown; otherwise only the row
     ///     under the pointer and the selected row do.
     ///   - nameMinimum: The least width of the name column before a column drops.
@@ -148,7 +164,8 @@ where Row.ID: Hashable {
     ///   - menu: The row's context menu.
     public init(
         nameTitle: Text, columns: [OwnerColumn], rows: [Row], selection: Binding<Row.ID?>,
-        actionsWidth: CGFloat = 0, showsActionsAlways: Bool = false, nameMinimum: CGFloat = PartSize.ownerNameBase,
+        actionRoom: OwnerActionRoom = .none, showsActionsAlways: Bool = false,
+        nameMinimum: CGFloat = PartSize.ownerNameBase,
         @ViewBuilder title: @escaping (Row) -> Title, note: @escaping (Row) -> Text? = { _ in nil },
         detail: @escaping (Row) -> Text? = { _ in nil }, @ViewBuilder cell: @escaping (Row, Int) -> Cell,
         @ViewBuilder actions: @escaping (Row) -> Actions, @ViewBuilder menu: @escaping (Row) -> RowMenu
@@ -157,7 +174,7 @@ where Row.ID: Hashable {
         self.columns = columns
         self.rows = rows
         self._selection = selection
-        self.actionsWidth = actionsWidth
+        self.actionRoom = actionRoom
         self.showsActionsAlways = showsActionsAlways
         self.nameMinimum = nameMinimum
         self.title = title
@@ -178,7 +195,7 @@ where Row.ID: Hashable {
             widths: columns.map { scaled($0.width) },
             priorities: columns.map(\.priority),
             inset: Spacing.textEdge * 2,
-            reserved: scaled(actionsWidth),
+            reserved: scaled(actionRoom.reservedWidth),
             available: width,
             nameBase: scaled(nameMinimum))
     }
@@ -225,8 +242,8 @@ where Row.ID: Hashable {
                         .scaledFrame(width: column.width, alignment: column.alignsTrailing ? .trailing : .leading)
                 }
             }
-            if actionsWidth > 0 {
-                Color.clear.scaledFrame(width: actionsWidth)
+            if case .reserved(let width) = actionRoom {
+                Color.clear.scaledFrame(width: width)
             }
         }
         .textStyle(.subheadline)
@@ -238,30 +255,40 @@ where Row.ID: Hashable {
     private func rowView(_ row: Row, shown: [Bool]) -> some View {
         let isSelected = selection == row.id
         let showsActions = showsActionsAlways || isSelected || hovered == row.id
+        let lastShown = shown.lastIndex(of: true)
+        let coversLast = showsActions && actionRoom == .overLastColumn && lastShown != nil
+        // The colour is set on the words only: a bordered button builds its fill from the foreground style around it.
         return HStack(spacing: 0) {
             name(row)
+                .foregroundStyle(DesignColor.text)
                 .frame(maxWidth: .infinity, alignment: .leading)
             ForEach(Array(columns.enumerated()), id: \.offset) { index, column in
                 if shown[index] {
                     cell(row, index)
+                        .foregroundStyle(DesignColor.text)
                         .figures(column.kind == .numeric)
                         .lineLimit(1)
                         .truncationMode(.tail)
                         .padding(column.alignsTrailing ? .leading : .trailing, Spacing.step12)
                         .scaledFrame(width: column.width, alignment: column.alignsTrailing ? .trailing : .leading)
+                        .opacity(coversLast && index == lastShown ? 0 : 1)
                 }
             }
-            if actionsWidth > 0 {
+            if case .reserved(let width) = actionRoom {
                 HStack(spacing: Spacing.step8) {
                     if showsActions {
                         actions(row)
                     }
                 }
-                .scaledFrame(width: actionsWidth, alignment: .trailing)
+                .scaledFrame(width: width, alignment: .trailing)
+            }
+        }
+        .overlay(alignment: .trailing) {
+            if coversLast {
+                HStack(spacing: Spacing.step8) { actions(row) }
             }
         }
         .textStyle(.body)
-        .foregroundStyle(DesignColor.text)
         .padding(.horizontal, Spacing.textEdge)
         .padding(.vertical, Spacing.step6)
         .scaledFrame(minHeight: RowHeight.compact)
@@ -312,13 +339,14 @@ extension OwnerTable where RowMenu == EmptyView {
     /// Creates a table whose rows have no context menu.
     public init(
         nameTitle: Text, columns: [OwnerColumn], rows: [Row], selection: Binding<Row.ID?>,
-        actionsWidth: CGFloat = 0, showsActionsAlways: Bool = false, nameMinimum: CGFloat = PartSize.ownerNameBase,
+        actionRoom: OwnerActionRoom = .none, showsActionsAlways: Bool = false,
+        nameMinimum: CGFloat = PartSize.ownerNameBase,
         @ViewBuilder title: @escaping (Row) -> Title, note: @escaping (Row) -> Text? = { _ in nil },
         detail: @escaping (Row) -> Text? = { _ in nil }, @ViewBuilder cell: @escaping (Row, Int) -> Cell,
         @ViewBuilder actions: @escaping (Row) -> Actions
     ) {
         self.init(
-            nameTitle: nameTitle, columns: columns, rows: rows, selection: selection, actionsWidth: actionsWidth,
+            nameTitle: nameTitle, columns: columns, rows: rows, selection: selection, actionRoom: actionRoom,
             showsActionsAlways: showsActionsAlways, nameMinimum: nameMinimum, title: title, note: note,
             detail: detail, cell: cell, actions: actions, menu: { _ in EmptyView() })
     }
@@ -364,7 +392,7 @@ struct OwnerTableGallery: View {
                 OwnerColumn(Text(verbatim: "Key"), width: ColumnWidth.shortValue, priority: 1),
                 OwnerColumn(Text(verbatim: "Runs On"), width: ColumnWidth.lastUsed, priority: 3, alignsTrailing: true),
             ],
-            rows: rows, selection: .constant("b"), actionsWidth: PartSize.tableActions,
+            rows: rows, selection: .constant("b"), actionRoom: .reserved(PartSize.tableActions),
             title: { Text(verbatim: $0.name) }, note: { $0.note.map { Text(verbatim: $0) } },
             detail: { Text(verbatim: $0.approved) },
             cell: { row, index in

@@ -47,14 +47,16 @@ struct JobsPage: View {
             nameTitle: Text(Words.jobsColumnJob.string),
             columns: [
                 OwnerColumn(Text(Words.jobsColumnName.string), width: 190, priority: 2),
-                OwnerColumn(Text(Words.jobsColumnRuns.string), width: 150, priority: 1),
-                OwnerColumn(Text(Words.jobsColumnLastRun.string), width: 90, priority: 3, kind: .numeric),
-                OwnerColumn(Text(Words.jobsColumnOutcome.string), width: 130, priority: 4),
-                OwnerColumn(Text(Words.jobsColumnNextRun.string), width: 150, priority: 3, kind: .numeric),
+                OwnerColumn(Text(Words.jobsColumnRuns.string), width: ColumnWidth.access, priority: 1),
+                OwnerColumn(Text(Words.jobsColumnLastRun.string), width: ColumnWidth.date, priority: 3, kind: .numeric),
+                OwnerColumn(Text(Words.jobsColumnOutcome.string), width: ColumnWidth.narrowValue, priority: 4),
+                OwnerColumn(Text(Words.jobsColumnNextRun.string), width: ColumnWidth.date, priority: 3, kind: .numeric),
             ],
             rows: health.jobs,
             selection: $selection,
-            actionsWidth: PartSize.tableAction,
+            // Run Now shows over Next Run on the row under the pointer or selected, so no room is kept for it.
+            actionRoom: .overLastColumn,
+            nameMinimum: PartSize.shortNameMinimum,
             title: { Text(verbatim: JobWords.title($0.name)) },
             cell: { job, index in
                 switch index {

@@ -23,9 +23,12 @@ struct TagPickerHost: View {
 }
 
 /// The tag picker part over its model.
+///
+/// Return with nothing typed and no row moved to ends the popover or sheet the picker is in, as Done does.
 struct TagPickerHostView: View {
     let model: TagPickerModel
     var placement = TagPicker.Placement.popover
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         @Bindable var model = model
@@ -35,7 +38,7 @@ struct TagPickerHostView: View {
             showAllWords: Text(verbatim: Words.showAllTags.string),
             problem: (model.problem ?? model.nameProblem).map { Text(verbatim: $0) },
             onChoose: { row in Task { await model.choose(row) } }, onMove: { model.move($0) },
-            onReturn: { Task { await model.returnKey() } }, placement: placement
+            onReturn: { Task { await model.returnKey(finish: { dismiss() }) } }, placement: placement
         )
     }
 }

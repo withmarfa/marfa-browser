@@ -306,6 +306,9 @@ private let renderRestoreReport =
         try draw(
             AnyView(TypesPage(surface: live, collapsed: ["core.file"], hoveredID: "core.file")),
             "V3e-Types-Closed-Hovered", folder, name, colorScheme)
+        // With the keyboard, the row it is on is filled as current and ringed.
+        try await drawHoldingKeyboard(
+            TypesPage(surface: live, keyboardOn: "core.file"), "V3e-Types-Keyboard", folder, name, colorScheme)
         try draw(AnyView(TypePage(surface: live, id: "user.plant", back: {})), "K18-Type", folder, name, colorScheme)
         try draw(AnyView(TypePage(surface: readOnly, id: "user.plant", back: {})), "N4-Type", folder, name, colorScheme)
         try draw(
@@ -451,6 +454,27 @@ private let renderRestoreReport =
         try OffscreenRender.writeAtEachTextSize(
             to: folder.appending(path: "\(page)-\(name).png"), in: colorScheme, size: size
         ) { view.interfaceTextSize($0).background(DesignColor.sheet) }
+    }
+
+    /// Draws `view` as `draw` does, in a window that takes the keyboard, once the view has taken it.
+    private func drawHoldingKeyboard(
+        _ view: some View, _ page: String, _ folder: URL, _ name: String, _ colorScheme: ColorScheme
+    ) async throws {
+        for textSize in OffscreenRender.textSizes {
+            let host = NSHostingView(
+                rootView: view.interfaceTextSize(textSize).background(DesignColor.sheet)
+                    .environment(\.colorScheme, colorScheme).environment(\.locale, Locale(identifier: "en_GB")))
+            host.appearance = NSAppearance(named: colorScheme == .dark ? .darkAqua : .aqua)
+            let window = KeyWindow(
+                contentRect: NSRect(origin: .zero, size: Self.size), styleMask: [.borderless], backing: .buffered,
+                defer: false)
+            window.isReleasedWhenClosed = false
+            window.contentView = host
+            defer { window.close() }
+            try await settle(window) { window.firstResponder !== window }
+            try OffscreenRender.png(OffscreenRender.bitmap(of: host)).write(
+                to: OffscreenRender.url(folder.appending(path: "\(page)-\(name).png"), at: textSize))
+        }
     }
 
     @Test(arguments: [ColorScheme.light, .dark])

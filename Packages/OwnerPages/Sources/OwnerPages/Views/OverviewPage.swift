@@ -164,20 +164,25 @@ struct OverviewPage: View {
 
     // MARK: Usage
 
-    private var usage: some View {
+    @ViewBuilder private var usage: some View {
         let overview = surface.models.overview
-        let health = surface.models.health
-        return SurfaceSection(
-            Text(Words.usageTitle.string),
-            action: Text(Words.actionShowStorage.string),
-            onAction: { surface.navigation.go(to: .yourMarfa(.storage)) },
-            grouped: false,
-            content: {
-                UsageMeter(
-                    figures: Self.figures(usage: overview.usage, items: health.metrics?.itemCount),
-                    parts: Self.parts(usage: overview.usage))
-            })
+        let figures = Self.figures(usage: overview.usage, items: surface.models.health.metrics?.itemCount)
+        let failure = overview.failures[.usage]
+        if Self.showsUsage(figures: figures, failed: failure != nil) {
+            SurfaceSection(
+                Text(Words.usageTitle.string),
+                caption: failure.map { Text(verbatim: $0.message(keepingDraft: false)) },
+                action: Text(Words.actionShowStorage.string),
+                onAction: { surface.navigation.go(to: .yourMarfa(.storage)) },
+                grouped: false,
+                content: {
+                    if !figures.isEmpty { UsageMeter(figures: figures, parts: Self.parts(usage: overview.usage)) }
+                })
+        }
     }
+
+    /// Whether Usage shows: once it has a figure to show, or the reason it has none.
+    static func showsUsage(figures: [UsageFigure], failed: Bool) -> Bool { !figures.isEmpty || failed }
 
     static func figures(usage: StorageUsage?, items: Int?) -> [UsageFigure] {
         var figures: [UsageFigure] = []

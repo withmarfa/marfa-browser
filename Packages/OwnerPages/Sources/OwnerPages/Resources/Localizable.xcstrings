@@ -2153,7 +2153,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "New Type"
+            "value" : "New Type…"
           }
         }
       }
@@ -2677,6 +2677,7 @@
     "apps.dataTypeCount" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%1$@: %2$@" } } } },
     "apps.empty" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "You haven’t approved any apps yet." } } } },
     "keys.newKey" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "New Key" } } } },
+    "keys.newKeyButton" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "New Key…" } } } },
     "keys.newKeyMessage" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The key is yours, so it keeps working if this app is disconnected. It’s shown once, when you create it." } } } },
     "keys.ownerKeyNeedsManage" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Making a key that’s yours needs managing every key, which you haven’t allowed yet." } } } },
     "keys.label" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Label" } } } },

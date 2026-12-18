@@ -154,7 +154,7 @@ struct BackupsPage: View {
                             alignsTrailing: true)
                     ],
                     rows: backups.backups.map(BackupLine.init), selection: $selection,
-                    actionsWidth: PartSize.tableActions,
+                    actionRoom: .reserved(PartSize.tableActions),
                     title: { line in
                         VStack(alignment: .leading, spacing: Spacing.tight) {
                             Text(verbatim: Words.moment(line.backup.createdAt))

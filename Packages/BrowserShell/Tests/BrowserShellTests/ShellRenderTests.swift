@@ -83,6 +83,8 @@ import enum Marfa.Tier
             "A01-Collection-Open", at: .collection("c2"), folder: folder, name: name, colorScheme: colorScheme)
         try await draw(
             "A01-Collection-Plain", at: .collection("c3"), folder: folder, name: name, colorScheme: colorScheme)
+        try await draw(
+            "A01-Collection-Empty", at: .collection("c5"), folder: folder, name: name, colorScheme: colorScheme)
         try await draw("K15-Bin", at: .bin, folder: folder, name: name, colorScheme: colorScheme) {
             $0.page.selection.select(only: "t1", at: 1)
         }

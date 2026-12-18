@@ -34,8 +34,8 @@ struct ItemPageView: View {
     /// Whether the item sits beside the list, where the item can be closed.
     let besideList: Bool
     @Binding var panelShown: Bool
-    /// Whether the panel shows its tag picker.
-    @Binding var tagPickerShown: Bool
+    /// Whether the panel shows its tag picker, which another item does not keep.
+    @State private var tagPickerShown = false
     @State private var detail = ItemDetailModel()
     @State private var fileFacts = ItemFileFactsModel()
     @State private var favourite = FavouriteToggle()
@@ -60,7 +60,10 @@ struct ItemPageView: View {
         .readsScrolledItemTitle(into: $scrolledTitle)
         .modifier(PanelPlacement(isShown: $panelShown) { panel })
         // A value typed in the panel is saved when its item is no longer shown; one that cannot be is set aside.
-        .onChange(of: watcher.itemID) { [edits = context.editing.properties] in Task { await edits.leave() } }
+        .onChange(of: watcher.itemID) { [edits = context.editing.properties] in
+            tagPickerShown = false
+            Task { await edits.leave() }
+        }
         .onDisappear { [edits = context.editing.properties] in Task { await edits.leave() } }
         .task(id: DetailKey(itemID: watcher.itemID, updated: watcher.row?.updated, basis: detailBasis)) {
             guard let row = watcher.row, let basis = detailBasis else { return }

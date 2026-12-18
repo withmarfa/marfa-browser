@@ -162,7 +162,7 @@ struct DayGroupTests {
 }
 
 @MainActor
-struct GalleryRunTests {
+struct GalleryLineTests {
     private func rig(_ ages: [Int], now: Date) throws -> (ShellModel, any ItemListing) {
         let rows = ages.enumerated().map { index, days in
             ItemRow.make("r\(index)", updated: now.addingTimeInterval(-86_400 * Double(days)))
@@ -175,30 +175,49 @@ struct GalleryRunTests {
         return (rig.model, listing)
     }
 
-    @Test func aDayThatStartsPartWayAlongALineStartsARunUnderItsHeading() throws {
-        let now = Date()
-        // Three today, then two yesterday, in a line of five; then three more from a month ago.
-        let (model, listing) = try rig([0, 0, 0, 1, 1, 30, 30, 30], now: now)
-        let first = model.page.galleryRuns(line: 0, columns: 5, in: listing)
-        #expect(first.map(\.heading) == [.today, .yesterday])
-        #expect(first.map(\.indices) == [0..<3, 3..<5])
-        #expect(first.map(\.isFirst) == [true, false])
-        let second = model.page.galleryRuns(line: 1, columns: 5, in: listing)
-        #expect(second.map(\.heading) == [.earlier])
-        #expect(second.map(\.indices) == [5..<8])
+    /// Finds the days in each line as the gallery draws it, from the top.
+    private func draw(_ model: ShellModel) {
+        var line = 0
+        while line < model.page.lines(.gallery).lineCount {
+            let items = model.page.lines(.gallery).items(ofLine: line)
+            if let start = model.page.unfoundDayStart(in: items) { model.page.foundDayStart(start) }
+            line += 1
+        }
     }
 
-    @Test func aLineThatContinuesADayHasNoHeadingAndAGroupedOffListHasNone() throws {
+    @Test func aDayThatStartsPartWayAlongALineStartsTheNextLine() throws {
         let now = Date()
-        let (model, listing) = try rig(Array(repeating: 0, count: 8), now: now)
-        let second = model.page.galleryRuns(line: 1, columns: 5, in: listing)
-        #expect(second.map(\.heading) == [nil])
-        #expect(second.map(\.indices) == [5..<8])
+        // Three today, then two yesterday, then three from a month ago, in lines of five.
+        let (model, listing) = try rig([0, 0, 0, 1, 1, 30, 30, 30], now: now)
+        let columns = ListGrid.gallery.columns
+        #expect(columns == 5)
+        #expect(model.page.unfoundDayStart(in: 0..<5) == 3)
+        draw(model)
+        let lines = model.page.lines(.gallery)
+        #expect((0..<lines.lineCount).map(lines.items(ofLine:)) == [0..<3, 3..<5, 5..<8])
+        #expect([0, 3, 5].map { model.page.dayGroup(startingAt: $0, in: listing) } == [.today, .yesterday, .earlier])
+    }
+
+    @Test func aLineThatContinuesADayStaysWholeAndAnUngroupedGalleryHasEvenLines() throws {
+        let now = Date()
+        let (model, _) = try rig([0, 0, 0, 0, 0, 0, 0, 1], now: now)
+        draw(model)
+        #expect(model.page.lines(.gallery).items(ofLine: 1) == 5..<7)
+        #expect(model.page.lines(.gallery).items(ofLine: 2) == 7..<8)
         var layout = model.page.layout
         layout.groupsByDay = false
         model.page.setLayout(layout)
-        #expect(model.page.galleryRuns(line: 0, columns: 5, in: listing).map(\.heading) == [nil])
-        #expect(model.page.galleryRuns(line: 4, columns: 5, in: listing).isEmpty)
+        #expect(model.page.lines(.gallery).lineCount == 2)
+        #expect(model.page.lines(.list).lineCount == 8)
+    }
+
+    @Test func aDayFoundAtAnItemNoLongerThereIsForgotten() throws {
+        let now = Date()
+        let (model, _) = try rig([0, 0, 1, 1], now: now)
+        model.page.foundDayStart(2)
+        #expect(model.page.lines(.gallery).items(ofLine: 0) == 0..<2)
+        model.page.setNarrowing(ListNarrowing(sort: .edited, ascending: true))
+        #expect(model.page.lines(.gallery).items(ofLine: 0) == 0..<4, "A new order forgets the days found.")
     }
 }
 

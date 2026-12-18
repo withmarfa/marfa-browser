@@ -5,7 +5,8 @@ import Testing
 
 @testable import BrowserDesign
 
-/// A page's head draws its commands as a command is drawn anywhere else: the same fill, at the large size.
+/// A page's head, and a row of Your Marfa's tables, draw their commands as a command is drawn anywhere else: the same
+/// fill at rest, and in a head at the large size.
 @MainActor
 struct PageHeadTests {
     private static let width: CGFloat = 400
@@ -19,6 +20,21 @@ struct PageHeadTests {
             of: PageTitle(Text(verbatim: "Bin")) { CommandButton(action: {}) { Text(verbatim: "New") } }, in: scheme)
         #expect(marfa.fill == bare.fill)
         #expect(page.fill == bare.fill)
+    }
+
+    /// A row's words take the text colour, and its buttons do not: a bordered button built on that colour looks pressed.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func aRowsButtonIsFilledAsABareOne(in scheme: ColorScheme) throws {
+        struct Row: Identifiable {
+            let id = "a"
+        }
+        let small = { CommandButton(isSmall: true, action: {}, label: { Text(verbatim: "Run Now") }) }
+        let bare = try capsule(of: small(), in: scheme)
+        let table = OwnerTable(
+            nameTitle: Text(verbatim: "Job"), columns: [], rows: [Row()], selection: .constant(nil),
+            actionRoom: .reserved(PartSize.tableActions), showsActionsAlways: true,
+            title: { _ in Text(verbatim: "Audit") }, cell: { _, _ in EmptyView() }, actions: { _ in small() })
+        #expect(try capsule(of: table, in: scheme).fill == bare.fill)
     }
 
     @Test func aHeadsCommandIsLargeAndEndsOnItsEdge() throws {

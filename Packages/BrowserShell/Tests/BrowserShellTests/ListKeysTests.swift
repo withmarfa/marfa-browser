@@ -108,37 +108,34 @@ struct ListMoveTests {
     }
 }
 
-struct GalleryRowsTests {
-    /// Five cards to a line, over days of 3, 2, 7, 1 and 6 cards: the stretches of one day in each line as the gallery
-    /// draws them.
-    private static let groups = [3, 2, 7, 1, 6]
-    private static let columns = 5
-    private static let count = groups.reduce(0, +)
+struct ListLinesTests {
+    /// Five cards to a line, over days of 3, 2, 7, 1 and 6 cards.
+    private static let lines = ListLines(count: 19, columns: 5, starts: [3, 5, 12, 13])
 
-    private static func runs(_ line: Int) -> [Range<Int>] {
-        let start = line * columns
-        let end = min(start + columns, count)
-        var bounds = [0]
-        for size in groups { bounds.append(bounds.last! + size) }
-        var runs: [Range<Int>] = []
-        var from = start
-        for edge in bounds where edge > start && edge < end {
-            runs.append(from..<edge)
-            from = edge
-        }
-        return start < end ? runs + [from..<end] : []
+    @Test func eachDayStartsALineFilledFromTheLeft() {
+        let lines = (0...Self.lines.lineCount).map(Self.lines.items(ofLine:))
+        #expect(lines == [0..<3, 3..<5, 5..<10, 10..<12, 12..<13, 13..<18, 18..<19, 19..<19])
+        #expect([0, 4, 9, 11, 12, 18].map(Self.lines.line(of:)) == [0, 1, 2, 3, 4, 6])
+    }
+
+    @Test func withNoDaysFoundTheLinesAreEven() {
+        let lines = ListLines(count: 12, columns: 5, starts: [0, 12, 40])
+        #expect(lines.lineCount == 3)
+        #expect(lines.items(ofLine: 2) == 10..<12)
+        #expect(ListLines(count: 0, columns: 5).lineCount == 0)
     }
 
     private func down(_ index: Int, by rows: Int = 1) -> Int {
-        GalleryRows.target(from: index, rows: rows, columns: Self.columns, count: Self.count, runs: Self.runs)
+        Self.lines.item(rows, linesFrom: index)
     }
 
-    @Test func downGoesToTheSameColumnOfTheRowBelowAcrossDays() {
-        #expect(down(3) == 5, "From the first card of a day to the first of the next row.")
-        #expect(down(7) == 11, "The third card of a row goes to the nearest card of a shorter row below.")
-        #expect(down(11) == 12, "A one-card row below takes its only card.")
-        #expect(down(12) == 13, "From a single card, the next row's first card: no row is skipped.")
+    @Test func downGoesToTheSamePlaceInTheLineBelowAcrossDays() {
         #expect(down(1) == 4, "From a day of three cards to the second card of the day under it.")
+        #expect(down(2) == 4, "A shorter line below takes its last card.")
+        #expect(down(3) == 5, "From the first card of a day to the first of the next.")
+        #expect(down(7) == 11)
+        #expect(down(11) == 12, "A one-card line below takes its only card.")
+        #expect(down(12) == 13, "From a single card, the next line's first card: no line is skipped.")
     }
 
     @Test func upIsTheWayBackFromDown() {
@@ -150,7 +147,7 @@ struct GalleryRowsTests {
 
     @Test func theEndsStayWhereTheyAre() {
         #expect(down(0, by: -1) == 0)
-        #expect(down(Self.count - 1) == Self.count - 1)
+        #expect(down(18) == 18)
     }
 }
 

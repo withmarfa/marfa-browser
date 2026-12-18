@@ -15,8 +15,6 @@ final class ShellSheets {
     struct Window {
         /// The items an action applies to.
         var targets: @MainActor () -> [String] = { [] }
-        /// The item the window's item commands change when it is open, which the info panel then shows.
-        var openItemID: @MainActor () -> String? = { nil }
         /// Closes the palette, which a new item's page replaces.
         var hidePalette: @MainActor () -> Void = {}
         /// Says what became of an action on items, as the window's other actions do.
@@ -44,8 +42,6 @@ final class ShellSheets {
     var nameSheet: NameSheetKind?
     /// The items the Add Tag sheet's tag picker changes, while it is open.
     var tagSheet: TagSheetTarget?
-    /// Whether the open item's panel shows its tag picker.
-    var panelTagPickerShown = false
     /// The item the Change Type sheet is open for, if it is.
     var changeTypeTarget: ChangeTypeTarget?
     /// A new item's page, while it shows.
@@ -96,16 +92,14 @@ final class ShellSheets {
 
     // MARK: Tags
 
-    /// Opens the tag picker: in the open item's panel where the open item is what the command changes, else in a sheet
-    /// for the selected items.
+    /// Opens the Add Tag sheet for the items the command changes: the selected items, or the open item.
+    ///
+    /// The open item's panel has its own picker under its Tags row, which a sheet does not depend on: the row can be
+    /// scrolled out of view, or the panel closed.
     func openTagPicker() {
         let ids = window.targets()
-        if let open = window.openItemID(), ids == [open] {
-            infoPanelShown = true
-            panelTagPickerShown = true
-        } else if !ids.isEmpty {
-            tagSheet = TagSheetTarget(ids: ids)
-        }
+        guard !ids.isEmpty else { return }
+        tagSheet = TagSheetTarget(ids: ids)
     }
 
     /// The most items whose tags are read to mark which tags they carry; for more, no tag is marked.

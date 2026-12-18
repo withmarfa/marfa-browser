@@ -541,6 +541,7 @@ struct ControlsGallery: View {
                 }
                 BoxedTextField(Text(Words.search), text: $text).scaledFrame(width: ControlWidth.choice)
             }
+            PageSearchField(text: $text, prompt: Words.search.string).scaledFrame(width: ControlWidth.choice)
         }
         .padding(Spacing.step32)
         .background(DesignColor.sheet)

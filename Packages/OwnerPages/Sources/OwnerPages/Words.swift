@@ -643,6 +643,7 @@ enum Words: String, CaseIterable, Sendable {
 
     // MARK: keys
     case keysNewKey = "keys.newKey"
+    case keysNewKeyButton = "keys.newKeyButton"
     case keysNewKeyMessage = "keys.newKeyMessage"
     case keysOwnerKeyNeedsManage = "keys.ownerKeyNeedsManage"
     case keysLabel = "keys.label"

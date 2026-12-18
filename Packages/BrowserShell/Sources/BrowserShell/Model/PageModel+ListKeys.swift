@@ -28,9 +28,7 @@ extension PageModel {
         var target = move.target(
             from: current, count: count, grid: grid, page: viewport.pageItems(columns: grid.columns))
         if case .rows(let rows) = move, let current {
-            target = GalleryRows.target(from: current, rows: rows, columns: grid.columns, count: count) { line in
-                galleryRuns(line: line, columns: grid.columns, in: listing).map(\.indices)
-            }
+            target = lines(grid).item(rows, linesFrom: current)
         }
         return selection.move(to: target, extending: extending, count: count, idAt: listing.id(at:))
     }
@@ -91,9 +89,9 @@ extension PageModel {
     }
 
     /// Keeps the row the selection ends at as where this place's list was left, when that row is on screen or a line
-    /// from it in a list of lines `columns` rows wide.
-    func keepSelectedRowInView(columns: Int) {
-        guard selectedRowIsNearView(columns: columns), let listing,
+    /// from it in a list laid out as `grid`.
+    func keepSelectedRowInView(grid: ListGrid) {
+        guard selectedRowIsNearView(grid: grid), let listing,
             let index = selection.cursorIndex(count: listing.count, idAt: listing.id(at:)),
             let id = listing.id(at: index)
         else { return }
@@ -168,13 +166,14 @@ extension PageModel {
     func rowPlaced(_ index: Int, at place: ListViewport.RowPlace?) { viewport.place(index, at: place) }
 
     /// Whether the row the selection ends at is on screen or a line from it, where it can be partly under the selection
-    /// bar, for a list of lines `columns` rows wide.
-    func selectedRowIsNearView(columns: Int) -> Bool {
+    /// bar, for a list laid out as `grid`.
+    func selectedRowIsNearView(grid: ListGrid) -> Bool {
         guard let listing,
             let index = selection.cursorIndex(count: listing.count, idAt: listing.id(at:)),
             let first = viewport.top, let last = viewport.visible.max()
         else { return false }
-        return (first / columns - 1)...(last / columns + 1) ~= index / columns
+        let lines = lines(grid)
+        return (lines.line(of: first) - 1)...(lines.line(of: last) + 1) ~= lines.line(of: index)
     }
 
     /// Where the row the selection ends at sits, once it is drawn, and whether it shows above the selection bar.

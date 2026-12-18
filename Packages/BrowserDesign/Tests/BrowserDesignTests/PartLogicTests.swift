@@ -38,9 +38,10 @@ import Testing
         #expect(FilterEditor<Condition, EmptyView>.showsMatch(count: 2))
     }
 
-    @Test func theOnlyConditionCannotBeRemoved() {
-        #expect(!FilterEditor<Condition, EmptyView>.canRemove(count: 1))
-        #expect(FilterEditor<Condition, EmptyView>.canRemove(count: 2))
+    @Test func theOnlyConditionCanBeRemovedInASheetButNotInAPopover() {
+        #expect(!FilterEditor<Condition, EmptyView>.canRemove(count: 1, in: .popover))
+        #expect(FilterEditor<Condition, EmptyView>.canRemove(count: 2, in: .popover))
+        #expect(FilterEditor<Condition, EmptyView>.canRemove(count: 1, in: .sheet))
     }
 
     @Test func aViewTakesTenConditionsAtMost() {
@@ -66,14 +67,35 @@ import Testing
         #expect(TypeTabs.fitting(widths: widths, selected: 0, available: 10, more: 28) == [0])
     }
 
-    @Test func theTagPickerGivesItsRowsTheirOwnHeightUpToTheMost() {
+    @Test func theTagPickerGivesItsTagsTheirOwnHeightUpToTheMost() {
         let tags = (0..<3).map { TagPickerRow(id: "t\($0)", kind: .tag(name: "t\($0)", count: nil, mark: .off)) }
         #expect(TagPicker.rowsHeight([]) == 0)
         #expect(TagPicker.rowsHeight(tags) == 3 * RowHeight.small)
-        let withNew = tags + [TagPickerRow(id: "new", kind: .new(name: "x"))]
-        #expect(TagPicker.rowsHeight(withNew) == 4 * RowHeight.small + Spacing.step8 + 1)
+        #expect(!TagPicker.scrolls(tags))
         let many = (0..<40).map { TagPickerRow(id: "m\($0)", kind: .tag(name: "m", count: nil, mark: .off)) }
         #expect(TagPicker.rowsHeight(many) == PartSize.tagPickerRows)
+        #expect(TagPicker.scrolls(many))
+    }
+
+    /// Show All Tags and the new tag sit under the tags, outside their scrolling, so many tags never hide them.
+    @Test func theTagPickersActionsSitOutsideItsScrollingTags() {
+        #expect(TagPicker.isFooter(TagPickerRow(id: "all", kind: .showAll)))
+        #expect(TagPicker.isFooter(TagPickerRow(id: "new", kind: .new(name: "x"))))
+        #expect(!TagPicker.isFooter(TagPickerRow(id: "t", kind: .tag(name: "t", count: nil, mark: .off))))
+        let many = (0..<40).map { TagPickerRow(id: "m\($0)", kind: .tag(name: "m", count: nil, mark: .off)) }
+        let showAll = TagPickerRow(id: "all", kind: .showAll)
+        let picker = TagPicker(
+            placeholder: Text(verbatim: "Search"), query: .constant(""), rows: many + [showAll], highlighted: nil,
+            newWords: { Text(verbatim: "Add \($0)") }, showAllWords: Text(verbatim: "All"), onChoose: { _ in },
+            onMove: { _ in }, onReturn: {})
+        let bare = TagPicker(
+            placeholder: Text(verbatim: "Search"), query: .constant(""), rows: many, highlighted: nil,
+            newWords: { Text(verbatim: "Add \($0)") }, showAllWords: Text(verbatim: "All"), onChoose: { _ in },
+            onMove: { _ in }, onReturn: {})
+        let offered = CGSize(width: PartSize.tagPicker, height: 0)
+        let withFooter = NSHostingController(rootView: picker).sizeThatFits(in: offered).height
+        let withoutFooter = NSHostingController(rootView: bare).sizeThatFits(in: offered).height
+        #expect(withFooter >= withoutFooter + RowHeight.small)
     }
 
     @Test func theTagPickerSizedByItsContentShowsItsRows() {
@@ -188,5 +210,55 @@ import Testing
         let size = host.fittingSize
         #expect(size.width > 0)
         #expect(size.height == size.width, "\(size) at \(textSize)")
+    }
+}
+
+@MainActor
+struct PageSearchFieldTests {
+    /// A field drawn for words `points` high, as `PageSearchField` sizes it.
+    private func field(_ points: CGFloat) -> (ScaledSearchField, ScaledSearchFieldCell) {
+        let field = ScaledSearchField()
+        field.controlSize = .extraLarge
+        field.font = .systemFont(ofSize: points)
+        let cell = field.cell as? ScaledSearchFieldCell
+        cell?.magnifierPoints = points
+        field.sizeToFit()
+        field.frame.size.width = 300
+        return (field, cell ?? ScaledSearchFieldCell())
+    }
+
+    private func searchField(in view: NSView) -> NSSearchField? {
+        view as? NSSearchField ?? view.subviews.lazy.compactMap { searchField(in: $0) }.first
+    }
+
+    @Test func theMagnifierIsCentredDownTheFieldAndTheWordsStartAfterIt() throws {
+        let (field, cell) = field(TextScale.points(TextStyle.baseSize, textSize: 24))
+        #expect(field.cell === cell)
+        let bounds = field.bounds
+        let button = cell.searchButtonRect(forBounds: bounds)
+        #expect(abs(button.midY - bounds.midY) < 0.5)
+        #expect(cell.searchTextRect(forBounds: bounds).minX >= button.maxX)
+    }
+
+    @Test func theMagnifierGrowsWithTheWordsAndStaysThroughAControlSizeChange() throws {
+        let small = try #require(field(TextStyle.baseSize).1.searchButtonCell?.image?.size.height)
+        let (field, cell) = field(TextScale.points(TextStyle.baseSize, textSize: 24))
+        field.controlSize = .regular
+        field.controlSize = .extraLarge
+        let large = try #require(cell.searchButtonCell?.image?.size.height)
+        #expect(large > small * 1.5)
+    }
+
+    /// SwiftUI gives a hosted control the environment's control size, which the field's own words then outgrow.
+    @Test func theFieldInAPageIsAsTallAsItsWordsNeed() throws {
+        let host = OffscreenHost(
+            VStack {
+                PageSearchField(text: .constant(""), prompt: "Search").frame(width: 300)
+            }
+            .controlSize(.regular).interfaceTextSize(24), in: .light)
+        let field = try #require(searchField(in: host.view))
+        #expect(field.controlSize == .extraLarge)
+        #expect(field.frame.height >= field.cell?.cellSize.height ?? .infinity)
+        #expect(field.frame.height > 30)
     }
 }

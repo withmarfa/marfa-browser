@@ -27,7 +27,7 @@ struct KeysPage: View {
                 CommandButton(symbol: .plus) {
                     creating = true
                 } label: {
-                    Text(Words.keysNewKey.string)
+                    Text(Words.keysNewKeyButton.string)
                 }
                 .disabled(!keys.canMake)
                 .ownerWriteControl(needs: keys.writeNeeds)
@@ -35,7 +35,7 @@ struct KeysPage: View {
         } content: {
             if keys.keys.isEmpty {
                 EmptyState(
-                    Text(Words.keysEmpty.string), actionTitle: Text(Words.keysNewKey.string),
+                    Text(Words.keysEmpty.string), actionTitle: Text(Words.keysNewKeyButton.string),
                     onAction: keys.canMake ? { @MainActor in creating = true } : nil)
             } else {
                 table
@@ -78,7 +78,7 @@ struct KeysPage: View {
                 OwnerColumn(Text(Words.columnExpires.string), width: ColumnWidth.narrowValue, priority: 4),
                 OwnerColumn(Text(Words.columnLastUsed.string), width: ColumnWidth.lastUsed, priority: 3),
             ],
-            rows: keys.keys, selection: $selection, actionsWidth: PartSize.tableMore, showsActionsAlways: true,
+            rows: keys.keys, selection: $selection, actionRoom: .reserved(PartSize.tableMore), showsActionsAlways: true,
             nameMinimum: PartSize.shortNameMinimum,
             title: { Text(verbatim: $0.label) },
             note: { keys.isOwn($0) ? Text(Words.signInsThisApp.string) : nil },

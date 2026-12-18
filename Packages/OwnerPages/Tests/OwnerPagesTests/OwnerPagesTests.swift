@@ -16,3 +16,14 @@ struct OwnerPagesTests {
         }
     }
 }
+
+@MainActor
+struct OverviewUsageTests {
+    @Test func usageShowsOnlyOnceItHasAFigureOrAReason() {
+        let none = OverviewPage.figures(usage: nil, items: nil)
+        #expect(none.isEmpty)
+        #expect(!OverviewPage.showsUsage(figures: none, failed: false), "Still reading, so no empty heading.")
+        #expect(OverviewPage.showsUsage(figures: none, failed: true), "A failed read says why.")
+        #expect(OverviewPage.showsUsage(figures: OverviewPage.figures(usage: nil, items: 3), failed: false))
+    }
+}
