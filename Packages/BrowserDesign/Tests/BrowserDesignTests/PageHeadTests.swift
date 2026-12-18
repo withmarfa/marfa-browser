@@ -31,6 +31,16 @@ struct PageHeadTests {
         #expect(abs(page.frame.maxX - Self.width) <= 1)
     }
 
+    /// The head ends at its last line, so the page's section gap is the only room between it and the first section.
+    @Test func aHeadKeepsNoRoomUnderItsLastLine() {
+        func height(_ view: some View) -> CGFloat {
+            NSHostingView(rootView: view.frame(width: Self.width)).fittingSize.height
+        }
+        let head = height(MarfaHead(Text(verbatim: "Types")) { EmptyView() })
+        let title = height(PageTitle(Text(verbatim: "Types"), bottomSpace: 0))
+        #expect(head == title)
+    }
+
     /// The commonest colour that is not the page's, and the points it covers.
     private func capsule(of view: some View, in scheme: ColorScheme) throws -> (fill: UInt32, frame: CGRect) {
         let bitmap = try OffscreenHost(
