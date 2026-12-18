@@ -538,6 +538,9 @@ final class RowDetails {
     }
 
     /// The collection's first member that is not itself a collection, from the first ``memberLinks`` links to it.
+    ///
+    /// The copy reads links oldest first and cannot start from the newest, so in a collection with more links and
+    /// none placed, the member is the newest of the oldest ``memberLinks``.
     private func firstMember(of id: String) async -> Item? {
         guard let page = try? await copy.edges.to(id, types: [MarfaShellBackend.inCollection], limit: Self.memberLinks)
         else {
