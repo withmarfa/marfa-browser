@@ -60,6 +60,7 @@ public enum Words: String, CaseIterable, Sendable {
     case moveToFeed = "menu.moveToFeed"
     case moveToLibrary = "menu.moveToLibrary"
     case newCollectionCommand = "menu.newCollection"
+    case newViewCommand = "menu.newView"
     case open = "menu.open"
     case openBesideTheList = "menu.openBesideTheList"
     case openInNewWindow = "menu.openInNewWindow"

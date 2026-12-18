@@ -2,7 +2,7 @@ import BrowserCore
 import BrowserDesign
 import SwiftUI
 
-/// A small sheet that asks for one line of text: a name or a web address.
+/// A small sheet that asks for one line of text, a name or a web address, and for New View the view's conditions.
 ///
 /// The sheet, its text field and its buttons are the system's, set to the design's words and sizes. It registers its
 /// text with `UnsavedText` while it is open, and Escape cancels it as Cancel does.
@@ -17,7 +17,7 @@ struct NameSheet: View {
     }
 
     var body: some View {
-        NameSheetForm(model: model, focused: $focused)
+        NameSheetForm(model: model, catalog: sheets.marfa.catalog, focused: $focused)
             .sheetText(model, shown: sheets.shownSheet, isSaving: model.isSaving)
             .onAppear { focused = true }
     }
@@ -26,6 +26,8 @@ struct NameSheet: View {
 /// The layout of a small sheet over its model, so a picture can draw it without a window.
 struct NameSheetForm: View {
     @Bindable var model: NameSheetModel
+    /// The tags and types a condition can name.
+    let catalog: MarfaCatalog
     var focused: FocusState<Bool>.Binding
 
     var body: some View {
@@ -36,6 +38,10 @@ struct NameSheetForm: View {
                     .focused(focused)
                     .disabled(model.isSaving)
                     .onSubmit { Task { await model.submit() } }
+                if let conditions = Binding($model.conditions) {
+                    FilterConditionsEditor(draft: conditions, catalog: catalog, placement: .sheet)
+                        .disabled(model.isSaving)
+                }
                 if let message = model.message {
                     Text(message).textStyle(.callout).foregroundStyle(DesignColor.destructive)
                 } else if let note = model.note {

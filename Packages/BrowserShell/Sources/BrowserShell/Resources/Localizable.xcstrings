@@ -3562,6 +3562,28 @@
         }
       }
     },
+    "sheets.newView" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New View"
+          }
+        }
+      }
+    },
+    "sheets.newViewMessage" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It lists the items that meet its conditions, or every item if it has none. Every app signed in to your Marfa sees it."
+          }
+        }
+      }
+    },
     "sheets.notAWebAddress" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3909,7 +3931,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A view keeps a list’s filters and order. Filter any list, then choose Save as View."
+            "value" : "A view keeps a list’s filters and order. Choose New View to make one, or filter any list and choose Save as View."
           }
         }
       }

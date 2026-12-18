@@ -187,56 +187,58 @@ final class ShellSheets {
             open: { [weak self] id in self?.window.open(id) })
     }
 
-    /// What saving a small sheet does: it writes the cleaned text under the idempotency key through the backend, and
-    /// gives the reason when it could not.
+    /// What saving a small sheet does: it writes the entry under the idempotency key through the backend, and gives the
+    /// reason when it could not.
     ///
     /// A new collection or bookmark takes the key as its item ID.
     ///
     /// A sheet can save after its window and this model have gone, so the write holds the backend and the values it
     /// needs, and only what the window shows afterwards, such as the place it goes to, waits on this model.
-    func nameSheetSave(for kind: NameSheetKind) -> @MainActor (String, String) async -> String? {
+    func nameSheetSave(for kind: NameSheetKind) -> @MainActor (NameSheetEntry, String) async -> String? {
         let backend = backend
         let catalog = marfa.catalog
         switch kind {
-        case .saveAsView:
+        case .saveAsView, .newView:
             // A retry under the same key answers the view the first try made, if the first answer was lost.
-            let query = page.shownQuery
-            return { [weak self] title, key in
-                guard let query else { return Words.nothingToSaveAsView.string }
+            let shown = page.shownQuery
+            return { [weak self] entry, key in
+                guard let query = kind == .newView ? entry.query : shown else {
+                    return Words.nothingToSaveAsView.string
+                }
                 return await Self.attempt {
-                    let view = try await backend.saveView(titled: title, as: query, idempotencyKey: key)
+                    let view = try await backend.saveView(titled: entry.text, as: query, idempotencyKey: key)
                     // The window's tabs and title read the view at once.
                     await catalog.read(.views)
                     self?.window.go(.view(view.id))
                 }
             }
         case .newCollection:
-            return { [weak self] title, id in
+            return { [weak self] entry, id in
                 await Self.attempt {
-                    try await backend.createCollection(titled: title, id: id)
+                    try await backend.createCollection(titled: entry.text, id: id)
                     self?.window.go(.collection(id))
                 }
             }
         case .newCollectionToJoin:
             // The new item joins it on the page it was made from, which stays where it is.
             let newItemPage = newItem
-            return { title, id in
+            return { entry, id in
                 await Self.attempt {
-                    try await backend.createCollection(titled: title, id: id)
-                    newItemPage?.join(collection: id, name: title)
+                    try await backend.createCollection(titled: entry.text, id: id)
+                    newItemPage?.join(collection: id, name: entry.text)
                 }
             }
         case .renameCollection(let id, _, let version):
             // The rename is made only if nothing renamed the collection since `version`.
-            return { title, _ in
-                await Self.attempt { try await backend.renameCollection(id, to: title, at: version) }
+            return { entry, _ in
+                await Self.attempt { try await backend.renameCollection(id, to: entry.text, at: version) }
             }
         case .addWebAddress:
             // A quit does not wait on the web: the bookmark is named by its host then.
             let unsaved = services.unsavedText
             let patience = titlePatience
-            return { [weak self] text, id in
-                guard let address = WebAddress(typed: text) else { return Words.notAWebAddress.string }
+            return { [weak self] entry, id in
+                guard let address = WebAddress(typed: entry.text) else { return Words.notAWebAddress.string }
                 let title =
                     unsaved.quitting
                     ? nil : await Self.first(within: patience) { await backend.pageTitle(of: address.url) }

@@ -35,8 +35,30 @@ import Testing
             try await draw(
                 page, kind: kind, text: text, failure: false, folder: folder, name: name, colorScheme: colorScheme)
         }
+        try await drawNewView(folder: folder, name: name, colorScheme: colorScheme)
         try await drawChangeType(folder: folder, name: name, colorScheme: colorScheme)
         try await drawAddTag(folder: folder, name: name, colorScheme: colorScheme)
+    }
+
+    /// New View as it opens, with no conditions, and with a name and two conditions.
+    private func drawNewView(folder: URL, name: String, colorScheme: ColorScheme) async throws {
+        let backend = FakeBackend()
+        backend.tagList = [TagUse(name: "lisbon-2027", count: 23)]
+        let catalog = MarfaCatalog(backend: backend)
+        await catalog.read()
+        let model = NameSheetModel(.newView, unsaved: UnsavedText(), save: { _, _ in nil }, close: {})
+        try await render(
+            SheetRenderView(model: model, catalog: catalog), page: "N12-New-View", folder: folder, name: name,
+            colorScheme: colorScheme, height: 320)
+        model.text = "Lisbon trip"
+        model.conditions?.add(.tag)
+        model.conditions?.conditions[0].value = "lisbon-2027"
+        model.conditions?.add(.type)
+        model.conditions?.conditions[1].isNegated = true
+        model.conditions?.conditions[1].value = "core.file"
+        try await render(
+            SheetRenderView(model: model, catalog: catalog), page: "N12-New-View-Conditions", folder: folder,
+            name: name, colorScheme: colorScheme, height: 400)
     }
 
     /// Add Tag for three items, one of which carries a tag, with a few letters typed.
@@ -71,12 +93,13 @@ import Testing
     }
 
     private func render(
-        _ content: some View, page: String, folder: URL, name: String, colorScheme: ColorScheme
+        _ content: some View, page: String, folder: URL, name: String, colorScheme: ColorScheme,
+        height: CGFloat = 280
     ) async throws {
         for textSize in OffscreenRender.textSizes {
             // The dialog is as wide as its width at the text size, and as tall as it needs, in the room round it.
             let size = NSSize(
-                width: TextScale.points(PartSize.dialog, textSize: textSize) + 48, height: 280 * textSize / 13)
+                width: TextScale.points(PartSize.dialog, textSize: textSize) + 48, height: height * textSize / 13)
             try OffscreenRender.write(
                 content.frame(width: size.width, height: size.height).background(DesignColor.desk)
                     .interfaceTextSize(textSize),
@@ -94,16 +117,18 @@ import Testing
         model.text = text
         if failure { await model.submit() }
         try await render(
-            SheetRenderView(model: model), page: page, folder: folder, name: name, colorScheme: colorScheme)
+            SheetRenderView(model: model, catalog: MarfaCatalog(backend: FakeBackend())), page: page, folder: folder,
+            name: name, colorScheme: colorScheme)
     }
 }
 
 private struct SheetRenderView: View {
     let model: NameSheetModel
+    let catalog: MarfaCatalog
     @FocusState private var focused: Bool
 
     var body: some View {
-        NameSheetForm(model: model, focused: $focused)
+        NameSheetForm(model: model, catalog: catalog, focused: $focused)
             .clipShape(.rect(cornerRadius: Radius.float))
             .shadow(color: .black.opacity(0.18), radius: 24, y: 8)
     }

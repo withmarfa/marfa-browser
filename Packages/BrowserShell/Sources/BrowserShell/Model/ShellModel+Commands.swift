@@ -38,7 +38,7 @@ extension ShellModel {
         case .toggleArchived: return page.listing != nil && place != .bin
         case .toggleInfo: return navigation.openItemID != nil
         case .closeItem: return navigation.openItemID != nil || sheets.newItem != nil
-        case .newItem, .quickAdd, .addFiles, .newCollection, .addWebAddress: return true
+        case .newItem, .quickAdd, .addFiles, .newCollection, .newView, .addWebAddress: return true
         case .saveAsView: return page.canSaveAsView
         case .deleteView: return page.viewID != nil && marfa.link.canAskServer
         case .renameCollection: return page.collectionID != nil
@@ -89,6 +89,7 @@ extension ShellModel {
         case .emptyBin: deletes.requestEmptyBin()
         case .closeItem: closeItem()
         case .saveAsView: sheets.nameSheet = .saveAsView
+        case .newView: sheets.nameSheet = .newView
         case .deleteView: requestDeleteView()
         case .newCollection: sheets.nameSheet = .newCollection
         case .renameCollection: Task { await sheets.openRenameCollection() }

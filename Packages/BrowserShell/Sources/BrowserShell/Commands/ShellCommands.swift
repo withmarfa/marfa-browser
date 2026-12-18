@@ -90,6 +90,8 @@ extension BrowserCommand {
         defaultShortcut: CommandShortcut("i"), menu: .view)
     public static let emptyBin = BrowserCommand(
         id: "bin.empty", title: Words.commandEmptyBin.string, menu: .file)
+    public static let newView = BrowserCommand(
+        id: "view.new", title: DesignWords.newViewCommand.string, menu: .view)
     public static let saveAsView = BrowserCommand(
         id: "view.save", title: DesignWords.saveAsViewCommand.string, menu: .view)
     public static let deleteView = BrowserCommand(
@@ -129,8 +131,9 @@ extension BrowserShell {
         .showAsGallery,
         .toggleArchived, .openItem, .quickLook, .openWith, .saveCopy, .print, .copyLink, .keepInLibrary, .moveToFeed,
         .archive, .unarchive, .addTag,
-        .moveToBin, .restore, .toggleInfo, .emptyBin, .closeItem, .saveAsView, .deleteView,
-        .newCollection, .renameCollection, .deleteCollection, .changeType, .addWebAddress, .find, .findNext,
+        .moveToBin, .restore, .toggleInfo, .emptyBin, .closeItem, .newView, .saveAsView,
+        .deleteView, .newCollection, .renameCollection, .deleteCollection, .changeType, .addWebAddress, .find,
+        .findNext,
         .findPrevious,
     ]
 
@@ -145,7 +148,7 @@ extension BrowserShell {
     /// The commands that change items.
     static let itemChanges: [BrowserCommand] = [
         .keepInLibrary, .moveToFeed, .archive, .unarchive, .addTag, .moveToBin, .restore, .emptyBin, .newItem,
-        .deleteView, .deleteCollection, .changeType, .addWebAddress, .newCollection,
+        .newView, .deleteView, .deleteCollection, .changeType, .addWebAddress, .newCollection,
     ]
 
     /// Whether a shortcut held down runs the command once, and not again for each repeat of the key.

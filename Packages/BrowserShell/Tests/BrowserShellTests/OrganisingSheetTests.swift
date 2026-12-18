@@ -127,6 +127,101 @@ struct OrganisingSheetTests {
         #expect(try self.rig(.allItems).model.isEnabled(.saveAsView))
     }
 
+    // MARK: New View
+
+    @Test func newViewRunsFromEveryPlaceAndOpensItsSheet() throws {
+        for place in [Place.views, .allItems, .bin, .view("v1")] {
+            let rig = try rig(place, views: [NamedItem(id: "v1", title: "Reading")])
+            #expect(rig.model.isEnabled(.newView), "New View is unavailable on \(place).")
+            rig.model.perform(.newView)
+            #expect(rig.model.sheets.nameSheet == .newView)
+        }
+        #expect(ShellCommands.viewSections.joined().contains(.newView))
+        #expect(BrowserCommand.newView.menu == .view)
+        #expect(PaletteCommands.add.contains(.newView))
+        #expect(PaletteCommands.design(of: .newView) == .newView)
+    }
+
+    @Test func aNewViewNeedsANameAndStartsWithNoConditions() throws {
+        let rig = try rig()
+        let sheet = sheet(rig, .newView, text: "")
+        #expect(sheet.conditions?.conditions.isEmpty == true)
+        #expect(!sheet.canSubmit)
+        sheet.text = "  \n "
+        #expect(!sheet.canSubmit)
+        sheet.text = "Reading"
+        #expect(sheet.canSubmit)
+        #expect(self.sheet(rig, .saveAsView, text: "").conditions == nil)
+    }
+
+    @Test func aNewViewWithNoConditionsListsWhatAllItemsLists() async throws {
+        let rig = try rig()
+        let allItems = try #require(rig.model.page.shownQuery)
+        let sheet = sheet(rig, .newView, text: " Everything ")
+        await sheet.submit()
+        let saved = try #require(rig.backend.savedViews.first)
+        #expect(saved.title == "Everything")
+        #expect(saved.query == allItems)
+        #expect(saved.query.filters.filter == nil)
+        #expect(rig.model.place == .view("view-1"))
+        #expect(rig.marfa.catalog.savedViews.map(\.title) == ["Everything"])
+        #expect(rig.model.sheets.nameSheet == nil)
+        #expect(rig.model.services.unsavedText.count == 0)
+    }
+
+    @Test func aNewViewSavesItsConditionsAndNotThePagesFilters() async throws {
+        let rig = try rig()
+        var narrowing = rig.model.page.narrowing
+        narrowing.tags = ["porto"]
+        rig.model.page.setNarrowing(narrowing)
+        let sheet = sheet(rig, .newView, text: "Lisbon notes")
+        sheet.conditions?.add(.tag)
+        sheet.conditions?.conditions[0].value = "lisbon"
+        sheet.conditions?.add(.type)
+        sheet.conditions?.conditions[1].isNegated = true
+        sheet.conditions?.conditions[1].value = "core.file"
+        sheet.conditions?.add(.tier)
+        await sheet.submit()
+        let query = try #require(rig.backend.savedViews.first).query
+        #expect(query.filters.tags == ["lisbon"])
+        #expect(query.filters.filter == #"type neq "core.file""#)
+        #expect(query.filters.tier == nil, "A condition with no value is left out.")
+        #expect(rig.model.place == .view("view-1"))
+    }
+
+    @Test func aNewViewThatCannotBeSavedKeepsItsNameAndConditionsAndRetriesUnderTheSameKey() async throws {
+        let rig = try rig()
+        rig.backend.organiseRefusal = "Marfa can’t be reached."
+        let sheet = sheet(rig, .newView, text: "Lisbon")
+        sheet.conditions?.add(.tag)
+        sheet.conditions?.conditions[0].value = "lisbon"
+        await sheet.submit()
+        #expect(sheet.message == "Marfa can’t be reached.")
+        #expect(sheet.text == "Lisbon")
+        #expect(sheet.conditions?.conditions.map(\.value) == ["lisbon"])
+        #expect(rig.model.place == .allItems)
+        #expect(rig.model.services.unsavedText.count == 1)
+
+        await sheet.submit()
+        sheet.conditions?.conditions[0].value = "porto"
+        rig.backend.organiseRefusal = nil
+        await sheet.submit()
+        #expect(rig.backend.viewKeys.count == 3)
+        #expect(rig.backend.viewKeys[0] == rig.backend.viewKeys[1], "The same name and conditions keep the key.")
+        #expect(rig.backend.viewKeys[2] != rig.backend.viewKeys[1], "Changed conditions take a new key.")
+        #expect(rig.backend.savedViews.map(\.query.filters.tags) == [["porto"]])
+    }
+
+    @Test func aQuitSavesANewViewWithItsConditions() async throws {
+        let rig = try rig()
+        let sheet = sheet(rig, .newView, text: "Lisbon")
+        sheet.conditions?.add(.tag)
+        sheet.conditions?.conditions[0].value = "lisbon"
+        #expect(await rig.model.services.unsavedText.flushAll(reportShown: true).canProceed)
+        #expect(rig.backend.savedViews.map(\.title) == ["Lisbon"])
+        #expect(rig.backend.savedViews.map(\.query.filters.tags) == [["lisbon"]])
+    }
+
     // MARK: Collections
 
     @Test func aNewCollectionIsMadeWithItsNameAndOpened() async throws {
