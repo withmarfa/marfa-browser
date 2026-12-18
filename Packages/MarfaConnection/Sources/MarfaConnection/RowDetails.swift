@@ -203,8 +203,9 @@ final class RowDetails {
     /// The row to draw for `item`, and a read of what the copy adds when it has not been read for this item as it is.
     ///
     /// A row that is never drawn as a card, such as a hit in the palette, passes `card: false`, and its card's text is
-    /// not cleaned for it.
-    func row(for item: Item, card wantsCard: Bool = true) -> ItemRow {
+    /// not cleaned for it. A collection's first member is drawn with `isMember` set, so its own member is never followed,
+    /// whatever links the collections hold.
+    func row(for item: Item, card wantsCard: Bool = true, isMember: Bool = false) -> ItemRow {
         sources.loadOnce()
         let stamp = Stamp(item)
         let detail = details[item.id]
@@ -220,9 +221,10 @@ final class RowDetails {
             wantMore(item.id, more)
         }
         var card = detail?.card
-        if let detail, detail.more == .member {
+        if let detail, detail.more == .member, !isMember {
             card?.member =
-                detail.member.map { .first(row(for: $0)) } ?? (detail.moreRead == nil ? .unread : CardMember.none)
+                detail.member.map { .first(row(for: $0, isMember: true)) }
+                ?? (detail.moreRead == nil ? .unread : CardMember.none)
         }
         let created = item.createdDate ?? .distantPast
         return ItemRow(
@@ -530,7 +532,10 @@ final class RowDetails {
         }
         let order = Self.memberOrder(page.edges)
         guard let found = try? await copy.items.get(order).rows else { return nil }
-        return found.first { $0.type != Self.collectionType }
+        for member in found where member.id != id {
+            if !(await lineage(of: member.type)).contains(Self.collectionType) { return member }
+        }
+        return nil
     }
 
     /// The members the links name, by the `position` each link holds, then the most recently added first.

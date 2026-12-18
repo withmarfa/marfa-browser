@@ -12,12 +12,30 @@ import Testing
 @MainActor
 struct CardRowsTests {
     private static let collection = ItemType(id: RowDetails.collectionType, label: "Collection")
+    private static let trip = ItemType(id: "user.trip", label: "Trip", parent: RowDetails.collectionType)
 
-    private static func link(_ member: String, position: Double?, added: String) -> Edge {
-        var edge = ReadFixtures.edge("l-\(member)", member, "c", MarfaShellBackend.inCollection)
+    private static func link(
+        _ member: String, to collection: String = "c", position: Double? = nil, added: String = "2026-01-01T00:00:00Z"
+    ) -> Edge {
+        var edge = ReadFixtures.edge("l-\(member)-\(collection)", member, collection, MarfaShellBackend.inCollection)
         edge.properties = position.map { ["position": .number($0)] } ?? [:]
         edge.createdAt = added
         return edge
+    }
+
+    private static func collection(_ id: String, type: String = RowDetails.collectionType) -> Item {
+        var item = Fixtures.item(id, title: id)
+        item.type = type
+        return item
+    }
+
+    private static func details(_ items: [Item], _ edges: [Edge]) -> RowDetails {
+        let fake = WorkingCopy.fake(items: items, edges: edges, itemTypes: [Fixtures.note, collection, trip])
+        return RowDetails(copy: fake.copy, sources: SourceNames(load: nil))
+    }
+
+    private static func member(of row: ItemRow) -> String? {
+        if case .first(let member) = row.card?.member { member.id } else { nil }
     }
 
     @Test func whatACardReadsMoreOfFollowsItsTypesLineage() {
@@ -29,39 +47,50 @@ struct CardRowsTests {
 
     @Test func membersGoInTheOrderOfTheirPositionThenTheMostRecentlyAdded() {
         let links = [
-            Self.link("late", position: nil, added: "2026-03-01T00:00:00Z"),
+            Self.link("late", added: "2026-03-01T00:00:00Z"),
             Self.link("second", position: 2, added: "2026-01-01T00:00:00Z"),
-            Self.link("early", position: nil, added: "2026-02-01T00:00:00Z"),
+            Self.link("early", added: "2026-02-01T00:00:00Z"),
             Self.link("first", position: 1, added: "2026-01-02T00:00:00Z"),
         ]
         #expect(RowDetails.memberOrder(links) == ["first", "second", "late", "early"])
     }
 
-    @Test func aCollectionsCardShowsItsFirstMemberThatIsNotACollection() async throws {
-        var trip = Fixtures.item("c", title: "Trip")
-        trip.type = RowDetails.collectionType
-        var nested = Fixtures.item("n", title: "Nested")
-        nested.type = RowDetails.collectionType
-        let photo = Fixtures.item("p", title: "Photo")
-        let fake = WorkingCopy.fake(
-            items: [trip, nested, photo],
-            edges: [
-                Self.link("n", position: 1, added: "2026-01-01T00:00:00Z"),
-                Self.link("p", position: 2, added: "2026-01-01T00:00:00Z"),
-            ],
-            itemTypes: [Fixtures.note, Self.collection])
-        let details = RowDetails(copy: fake.copy, sources: SourceNames(load: nil))
+    @Test func aCollectionsCardShowsItsFirstMemberThatIsNotACollectionOfAnyKind() async throws {
+        let trip = Self.collection("c")
+        let details = Self.details(
+            [trip, Self.collection("n"), Self.collection("t", type: "user.trip"), Fixtures.item("p", title: "Photo")],
+            [Self.link("n", position: 1), Self.link("t", position: 2), Self.link("p", position: 3)])
+        #expect(await eventually { Self.member(of: details.row(for: trip)) == "p" })
+    }
+
+    @Test func aCollectionInItselfIsNotItsOwnMember() async throws {
+        let trip = Self.collection("c", type: "user.trip")
+        let details = Self.details(
+            [trip, Fixtures.item("p", title: "Photo")], [Self.link("c", position: 1), Self.link("p", position: 2)])
+        #expect(await eventually { Self.member(of: details.row(for: trip)) == "p" })
+    }
+
+    @Test func twoCollectionsInEachOtherHaveNoMember() async throws {
+        let one = Self.collection("c", type: "user.trip")
+        let other = Self.collection("d", type: "user.trip")
+        let details = Self.details([one, other], [Self.link("d", to: "c"), Self.link("c", to: "d")])
         #expect(
             await eventually {
-                if case .first(let member) = details.row(for: trip).card?.member { member.id == "p" } else { false }
+                details.row(for: one).card?.member == CardMember.none
+                    && details.row(for: other).card?.member == CardMember.none
             })
     }
 
+    @Test func aMembersOwnMemberIsNeverFollowed() async throws {
+        let trip = Self.collection("c")
+        let details = Self.details([trip, Fixtures.item("p", title: "Photo")], [Self.link("p")])
+        #expect(await eventually { Self.member(of: details.row(for: trip)) == "p" })
+        #expect(details.row(for: trip, isMember: true).card?.member == nil)
+    }
+
     @Test func aCollectionWithNoMembersReadsAsHavingNone() async throws {
-        var trip = Fixtures.item("c", title: "Trip")
-        trip.type = RowDetails.collectionType
-        let fake = WorkingCopy.fake(items: [trip], itemTypes: [Fixtures.note, Self.collection])
-        let details = RowDetails(copy: fake.copy, sources: SourceNames(load: nil))
+        let trip = Self.collection("c")
+        let details = Self.details([trip], [])
         #expect(await eventually { details.row(for: trip).card?.member == CardMember.none })
     }
 
