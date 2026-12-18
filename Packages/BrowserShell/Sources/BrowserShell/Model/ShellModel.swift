@@ -142,10 +142,7 @@ final class ShellModel {
 
         let changes = page.sync()
         if changes.placeMoved { quickLook.close() }
-        if changes.placeMoved || changes.itemChanged {
-            sheets.infoPanelShown = false
-            sheets.panelTagPickerShown = false
-        }
+        if changes.placeMoved || changes.itemChanged { sheets.infoPanelShown = false }
         // The item's page held the keyboard, or its Close button did, so the list takes it back as the item goes.
         if changes.itemClosed, !placeIsHidden, !overlayIsOpen { listKeyboardReturns += 1 }
     }

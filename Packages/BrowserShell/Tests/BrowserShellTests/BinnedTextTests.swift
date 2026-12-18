@@ -117,7 +117,7 @@ struct BinnedTextTests {
         let host = NSHostingView(
             rootView: ItemPageView(
                 watcher: ItemWatcher(itemID: "x", source: source), context: context, besideList: false,
-                panelShown: .constant(false), tagPickerShown: .constant(false))
+                panelShown: .constant(false))
         )
         host.frame = NSRect(x: 0, y: 0, width: 800, height: 600)
         let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: true)

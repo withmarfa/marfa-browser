@@ -5,17 +5,16 @@ import Testing
 
 @testable import BrowserShell
 
-/// Add Tag opens the tag picker: the open item's, in its panel, or one for the selected items.
+/// Add Tag opens the Add Tag sheet for the items it changes: the open item, or the selected items.
 @MainActor
 struct TagCommandTests {
-    @Test func addTagOnTheOpenItemOpensThePickerInItsPanel() throws {
+    @Test func addTagOnTheOpenItemOpensTheSheetForItWithoutOpeningThePanel() throws {
         let rig = try Rig(world: [.make("a"), .make("b")])
         rig.model.sync()
         rig.model.open("a")
         rig.model.perform(.addTag)
-        #expect(rig.model.sheets.infoPanelShown)
-        #expect(rig.model.sheets.panelTagPickerShown)
-        #expect(rig.model.sheets.tagSheet == nil)
+        #expect(rig.model.sheets.tagSheet?.ids == ["a"])
+        #expect(!rig.model.sheets.infoPanelShown)
     }
 
     @Test func addTagOnSeveralItemsOpensThePickerForThem() throws {
@@ -24,7 +23,6 @@ struct TagCommandTests {
         rig.model.page.selectAll()
         rig.model.perform(.addTag)
         #expect(rig.model.sheets.tagSheet?.ids == ["a", "b"])
-        #expect(!rig.model.sheets.panelTagPickerShown)
     }
 
     /// A tag some of the items carry shows a dash; choosing it gives it to all, and choosing it again takes it off all.
