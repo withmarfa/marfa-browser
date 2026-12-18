@@ -25,11 +25,27 @@ struct CardPictureMakerTests {
         let size = CGSize(width: 176, height: 108)
         let light = CardPictureMaker.mapKey(place, size: size, scale: 2, dark: false)
 
-        await maker.keep(Data("map".utf8), as: light, trim: true)
+        await maker.keep(Data("map".utf8), as: light)
         #expect(await maker.kept(light) == Data("map".utf8))
         #expect(await maker.kept(CardPictureMaker.mapKey(place, size: size, scale: 2, dark: true)) == nil)
         #expect(await maker.kept(CardPictureMaker.mapKey(place, size: size, scale: 1, dark: false)) == nil)
         #expect(await CardPictureMaker(folder: nil).kept(light) == nil)
+    }
+
+    @Test func theKeptPicturesAreTrimmedWheneverTheyPassTheLimitNotOnlyOnce() async throws {
+        let root = try scratch()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let maker = CardPictureMaker(folder: root, limit: 1_000)
+        for index in 0..<10 {
+            await maker.keep(Data(repeating: UInt8(index), count: 300), as: "picture \(index)")
+            let sizes = try FileManager.default.contentsOfDirectory(
+                at: root, includingPropertiesForKeys: [.fileSizeKey]
+            )
+            .map { try $0.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0 }
+            #expect(sizes.reduce(0, +) <= 1_000, "after keeping picture \(index)")
+        }
+        #expect(await maker.kept("picture 9") != nil)
+        #expect(await maker.kept("picture 0") == nil)
     }
 
     @Test func quickLookDrawsTheFirstPageOfATextFile() async throws {

@@ -187,8 +187,6 @@ public final class MarfaShellBackend: ShellBackend {
     let pages: URLSession
     /// Makes and keeps the maps and file pictures cards show.
     let cardPictures: CardPictureMaker
-    /// Whether the kept card pictures have been trimmed since this backend began.
-    var cardPicturesTrimmed = false
 
     /// - Parameters:
     ///   - address: The Marfa's address, which an item's web address is made from.

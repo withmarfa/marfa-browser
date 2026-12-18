@@ -13,12 +13,20 @@ import UniformTypeIdentifiers
 ///
 /// A map is drawn by Apple Maps, which is sent the place's coordinates. A file's picture is drawn on this Mac by Quick
 /// Look, which loads nothing from the web for a web page.
-struct CardPictureMaker: Sendable {
+final class CardPictureMaker: Sendable {
     /// Where the pictures are kept, or `nil` to keep none.
     let folder: URL?
+    /// The most the kept pictures may take on disk, in bytes; past it, those used longest ago go until they take
+    /// three quarters of it.
+    let limit: Int
+    /// What the kept pictures take on disk, as last counted plus what was kept since, or `nil` until they are first
+    /// counted.
+    private let held = Mutex<Int?>(nil)
 
-    /// The most the kept pictures may take on disk, in bytes; past it, those used longest ago go.
-    static let keptLimit = 200 * 1024 * 1024
+    init(folder: URL?, limit: Int = 200 * 1024 * 1024) {
+        self.folder = folder
+        self.limit = limit
+    }
     /// The height of the ground a map shows, in meters: a few streets.
     static let mapMeters = 500.0
 
@@ -46,10 +54,19 @@ struct CardPictureMaker: Sendable {
         return await Self.read(Self.place(of: key, in: folder))
     }
 
-    /// Keeps `bytes` under `key`, and lets the oldest pictures go when `trim` is set and the folder holds too many.
-    func keep(_ bytes: Data, as key: String, trim: Bool) async {
+    /// Keeps `bytes` under `key`, and lets the oldest pictures go once they take more than ``limit``.
+    ///
+    /// The folder is counted only on the first keep and once the pictures kept since take it past the limit.
+    func keep(_ bytes: Data, as key: String) async {
         guard let folder else { return }
-        await Self.write(bytes, to: Self.place(of: key, in: folder), trimming: trim ? folder : nil)
+        let total = held.withLock { held -> Int? in
+            held = held.map { $0 + bytes.count }
+            return held
+        }
+        let counts = total.map { $0 > limit } ?? true
+        let counted = await Self.write(
+            bytes, to: Self.place(of: key, in: folder), counting: counts ? folder : nil, limit: limit)
+        if let counted { held.withLock { $0 = counted } }
     }
 
     /// A map of `place`, `size` points across, with its streets named and no shops or sights, or `nil` where Apple
@@ -133,14 +150,18 @@ struct CardPictureMaker: Sendable {
         return bytes
     }
 
-    @concurrent private static func write(_ bytes: Data, to file: URL, trimming folder: URL?) async {
+    /// Writes `bytes` to `file`, then, where `folder` is given, counts what it holds, lets those used longest ago go
+    /// while it holds more than `limit`, and returns what it holds then.
+    @concurrent private static func write(_ bytes: Data, to file: URL, counting folder: URL?, limit: Int) async
+        -> Int?
+    {
         let files = FileManager.default
         try? files.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? bytes.write(to: file, options: .atomic)
         guard let folder,
             let kept = try? files.contentsOfDirectory(
                 at: folder, includingPropertiesForKeys: [.fileSizeKey, .contentModificationDateKey])
-        else { return }
+        else { return nil }
         let sized = kept.compactMap { url -> (url: URL, size: Int, used: Date)? in
             guard let values = try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey]) else {
                 return nil
@@ -148,10 +169,12 @@ struct CardPictureMaker: Sendable {
             return (url, values.fileSize ?? 0, values.contentModificationDate ?? .distantPast)
         }
         var total = sized.reduce(0) { $0 + $1.size }
-        for old in sized.sorted(by: { $0.used < $1.used }) where total > keptLimit {
+        guard total > limit else { return total }
+        for old in sized.sorted(by: { $0.used < $1.used }) where total > limit / 4 * 3 {
             try? files.removeItem(at: old.url)
             total -= old.size
         }
+        return total
     }
 }
 

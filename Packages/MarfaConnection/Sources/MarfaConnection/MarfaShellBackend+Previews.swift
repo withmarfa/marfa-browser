@@ -14,7 +14,7 @@ extension MarfaShellBackend {
         let key = CardPictureMaker.mapKey(place, size: size, scale: scale, dark: dark)
         if let kept = await cardPictures.kept(key) { return ItemThumbnail(bytes: kept) }
         guard let made = await CardPictureMaker.map(of: place, size: size, scale: scale, dark: dark) else { return nil }
-        await keepCardPicture(made, as: key)
+        await cardPictures.keep(made, as: key)
         return ItemThumbnail(bytes: made)
     }
 
@@ -37,15 +37,8 @@ extension MarfaShellBackend {
                     await CardPictureMaker.preview(of: url, type: type, size: size, scale: scale)
                 })
         else { return .none }
-        await keepCardPicture(made, as: key)
+        await cardPictures.keep(made, as: key)
         return .made(ItemThumbnail(bytes: made))
-    }
-
-    /// Keeps a card's picture, letting the oldest go the first time in each run.
-    private func keepCardPicture(_ bytes: Data, as key: String) async {
-        let trim = !cardPicturesTrimmed
-        cardPicturesTrimmed = true
-        await cardPictures.keep(bytes, as: key, trim: trim)
     }
 
     // MARK: ItemCounting
