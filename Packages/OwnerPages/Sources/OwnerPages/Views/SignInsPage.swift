@@ -79,7 +79,7 @@ struct SignInsPage: View {
                     OwnerColumn(Text(Words.columnSince.string), width: ColumnWidth.narrowValue, priority: 1),
                     OwnerColumn(Text(Words.columnExpires.string), width: ColumnWidth.expires, priority: 2),
                 ],
-                rows: group.rows, selection: $selection, actionsWidth: PartSize.tableTwoActions,
+                rows: group.rows, selection: $selection, actionRoom: .reserved(PartSize.tableTwoActions),
                 nameMinimum: PartSize.shortNameMinimum,
                 title: { Text(verbatim: $0.name) },
                 note: { account.isOwn($0) ? Text(Words.signInsThisApp.string) : nil },

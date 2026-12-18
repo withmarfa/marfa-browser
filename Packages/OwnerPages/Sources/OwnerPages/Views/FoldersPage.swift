@@ -58,7 +58,7 @@ struct FoldersPage: View {
             ],
             rows: folders.folders,
             selection: $selection,
-            actionsWidth: PartSize.tableActions,
+            actionRoom: .reserved(PartSize.tableActions),
             title: { Text(verbatim: $0.directory.lastPathComponent) },
             cell: { folder, index in
                 switch index {

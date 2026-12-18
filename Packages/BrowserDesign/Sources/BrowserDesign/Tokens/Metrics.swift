@@ -391,8 +391,6 @@ public enum PartSize {
     public static let wideDialog: CGFloat = 520
     /// The tallest a list in a dialog grows before it scrolls, such as an app's items or its scopes.
     public static let dialogList: CGFloat = 320
-    /// The room a table keeps for a row's one button, such as a job's Run Now.
-    public static let tableAction: CGFloat = 100
     /// The dot of a row's status.
     public static let statusDot: CGFloat = 7
 }

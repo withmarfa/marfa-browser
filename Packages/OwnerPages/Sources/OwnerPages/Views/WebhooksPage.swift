@@ -222,7 +222,7 @@ private struct WebhookDeliveries: View {
                                 Text(Words.deliveriesTries.string), width: 60, priority: 2, kind: .numeric,
                                 alignsTrailing: true),
                         ],
-                        rows: webhooks.deliveries, selection: $selection, actionsWidth: PartSize.tableActions,
+                        rows: webhooks.deliveries, selection: $selection, actionRoom: .reserved(PartSize.tableActions),
                         title: { Text(verbatim: Words.moment($0.createdAt)) },
                         cell: { delivery, index in
                             switch index {
