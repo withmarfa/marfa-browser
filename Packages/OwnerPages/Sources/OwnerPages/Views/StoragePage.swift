@@ -144,8 +144,7 @@ struct StoragePage: View {
             } else if let problem = files.orphansProblem {
                 SurfaceRow(Text(verbatim: problem.message(keepingDraft: false)))
             } else if files.canManage {
-                // Without the read, nothing is known about unused files, so nothing is said; the page's notice says why.
-                SurfaceRow(Text(Words.storageNoneUnused.string))
+                SurfaceRow(Text((files.noUnusedFiles ? Words.storageNoneUnused : Words.storageNoScanResult).string))
             }
         }
     }

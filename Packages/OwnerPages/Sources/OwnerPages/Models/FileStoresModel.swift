@@ -29,6 +29,12 @@ final class FileStoresModel {
         self.context = context
     }
 
+    /// Whether a scan finished and found nothing; a scan that failed or never ran is not a clean one.
+    var noUnusedFiles: Bool {
+        guard let unused else { return false }
+        return unused.count == 0 && unused.foundAt != nil
+    }
+
     /// Reading where files are kept, the files nothing uses and the usage needs `instance.read`.
     var allowance: OwnerAllowance { context.allowance(of: .instanceRead) }
     var canManage: Bool { allowance.isAllowed }

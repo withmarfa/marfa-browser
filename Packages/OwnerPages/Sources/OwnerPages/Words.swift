@@ -381,6 +381,7 @@ enum Words: String, CaseIterable, Sendable {
     case storageCopyOne = "storage.copyOne"
     case storageUnused = "storage.unused"
     case storageNoneUnused = "storage.noneUnused"
+    case storageNoScanResult = "storage.noScanResult"
 
     // MARK: action, for plugins and hosts
     case actionAddHost = "action.addHost"

@@ -164,8 +164,9 @@ final class AppsModel {
         problem = nil
         problemRow = nil
         let data: AppDataOnDisconnect = removingData ? .remove(.ownerConfirmed) : .keep
+        let instance = context.instanceID
         switch await context.call({ server throws(MarfaError) in
-            try await server.disconnect(grant: grant.id, revokingKeys: revokingKeys, data: data)
+            try await server.disconnect(grant: grant.id, revokingKeys: revokingKeys, data: data, expecting: instance)
         }) {
         case .success(let ending):
             grants.removeAll { $0.id == grant.id }

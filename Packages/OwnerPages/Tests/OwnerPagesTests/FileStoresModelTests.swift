@@ -55,6 +55,28 @@ struct FileStoresModelTests {
         #expect(scripted.requests(to: "/blobs/orphans").map(\.query) == ["limit=1"], "One file is read, not the list.")
     }
 
+    @Test(arguments: [
+        ("\"found_at\":null", false),
+        ("\"found_at\":\"2026-12-12T04:00:00Z\"", true),
+    ])
+    func aScanThatFailedOrNeverRanIsNotReadAsNoUnusedFiles(foundAt: String, clean: Bool) async throws {
+        let scripted = try await ScriptedMarfa.start { request in
+            switch request.path {
+            case "/blobs/stores": .ok("{\"data\":[],\"min_copies\":1}")
+            case "/blobs/orphans": .ok("{\"data\":[],\"next\":null,\"count\":0,\"size_bytes\":0,\(foundAt)}")
+            default: .refusal(500, "internal_error", "the disk is unreadable")
+            }
+        }
+        defer { scripted.stop() }
+        let stores = FileStoresModel(
+            context: OwnerContext(server: try scripted.server(), grants: FixedGrants([.instanceRead])))
+        #expect(!stores.noUnusedFiles)
+
+        await stores.reload()
+
+        #expect(stores.noUnusedFiles == clean)
+    }
+
     @Test func nothingLoadedLeavesThePageFailedWithTheReason() async throws {
         let scripted = try await ScriptedMarfa.start { _ in .refusal(500, "internal_error", "the disk is unreadable") }
         defer { scripted.stop() }

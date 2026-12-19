@@ -2359,6 +2359,7 @@
     "storage.minCopies" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Minimum copies of each file" } } } },
     "storage.removed" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Removed %@" } } } },
     "storage.noneUnused" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "No unused files." } } } },
+    "storage.noScanResult" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "No scan result yet." } } } },
     "storage.underOneDay" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Under one day" } } } },
     "storage.unused" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Unused Files" } } } },
     "storage.unusedOne" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "1 unused file, %@" } } } },
