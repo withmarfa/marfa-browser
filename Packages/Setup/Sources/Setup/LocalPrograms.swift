@@ -5,8 +5,10 @@ import Observation
 /// What installs and looks after Marfa on this Mac: `LocalMarfa`, or a stand-in in a test.
 protocol MarfaInstalling: Sendable {
     var configuration: InstallConfiguration { get }
-    func install(progress: @escaping @Sendable (LocalMarfa.Progress) -> Void) async throws(InstallFailure)
-        -> InstallReport
+    /// Installs Marfa and starts it, running nothing until the release's proof of who made it is checked, unless
+    /// `requiringProof` is off.
+    func install(requiringProof: Bool, progress: @escaping @Sendable (LocalMarfa.Progress) -> Void)
+        async throws(InstallFailure) -> InstallReport
     func setupLink() async throws(InstallFailure) -> SetupLink?
     func status() async throws(InstallFailure) -> LocalMarfa.Status
     func start() async throws(InstallFailure)
@@ -16,8 +18,23 @@ protocol MarfaInstalling: Sendable {
 }
 
 extension LocalMarfa: MarfaInstalling {
+    func install(requiringProof: Bool, progress: @escaping @Sendable (Progress) -> Void)
+        async throws(InstallFailure) -> InstallReport
+    {
+        try await LocalMarfa(configuration: configuration.requiringProof(requiringProof)).install(progress: progress)
+    }
+
     func removeKeepingData() async throws(InstallFailure) {
         try await remove()
+    }
+}
+
+extension InstallConfiguration {
+    /// The same place to install, asking for the release's proof of who made it or not.
+    func requiringProof(_ required: Bool) -> InstallConfiguration {
+        var configuration = self
+        configuration.requireReleaseProof = required
+        return configuration
     }
 }
 
@@ -83,6 +100,8 @@ public final class LocalPrograms {
     public internal(set) var serverUpdate: ServerUpdate?
     /// The connector host on this Mac as This Mac last read it, and the work under way on it.
     var connectorHost = HostState.unknown
+    /// What the connector host's install under way warned of last, such as that it runs without the release's proof.
+    var hostWarning: String?
     /// The connector host's newest release, as the last check found it.
     public internal(set) var hostCheck: HostUpdateCheck?
     /// Why the last thing asked of the connector host did not happen.
@@ -138,8 +157,10 @@ public final class LocalPrograms {
 
     /// Installs Marfa and starts it, or waits for the install already under way.
     ///
-    /// An install of a build that may not install returns a refusal and changes nothing.
-    func installMarfa() async -> Result<InstallReport, InstallFailure> {
+    /// It runs nothing until the release's proof of who made it is checked, unless `requiringProof` is off: only when
+    /// the person chose to install a release whose proof could not be downloaded. An install of a build that may not
+    /// install returns a refusal and changes nothing.
+    func installMarfa(requiringProof: Bool = true) async -> Result<InstallReport, InstallFailure> {
         if let run { return await run.task.value }
         if let job = jobs[.marfa], job.work == .removingMarfa { await job.task.value }
         if let run { return await run.task.value }
@@ -151,7 +172,7 @@ public final class LocalPrograms {
         warnings = []
         let task = Task { [weak self] () -> Result<InstallReport, InstallFailure> in
             do throws(InstallFailure) {
-                let report = try await installer.install { progress in
+                let report = try await installer.install(requiringProof: requiringProof) { progress in
                     Task { @MainActor in self?.report(progress, run: id) }
                 }
                 return .success(report)

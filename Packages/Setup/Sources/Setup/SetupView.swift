@@ -80,6 +80,7 @@ struct SetupStepView: View {
         case .thisMac: thisMac
         case .installing: installing
         case .notInstalled(let failure): notInstalled(failure)
+        case .proofUnavailable(let failure): proofUnavailable(failure)
         case .ready(let report): ready(report)
         }
     }
@@ -249,14 +250,16 @@ struct SetupStepView: View {
         return .downloading
     }
 
-    // MARK: S13
+    // MARK: S13, S13d
 
     private func notInstalled(_ failure: InstallFailure) -> some View {
         let stage = LocalPrograms.Stage(failure.stage)
         let started = stage == .starting
+        let say =
+            started ? Words.notStartedSay : failure.kind == .proofFailed ? Words.proofFailedSay : Words.notInstalledSay
         return SetupWindow(
             title: Text(verbatim: started ? Words.notStartedTitle.string : Words.notInstalledTitle.string),
-            say: Text(verbatim: started ? Words.notStartedSay.string : Words.notInstalledSay.string), step: key,
+            say: Text(verbatim: say.string), step: key,
             under: flow.programs.warnings.last,
             last: SetupLastLine(link: Text(verbatim: Words.actionBack.string), isCancel: true) { flow.back() }
         ) {
@@ -269,10 +272,35 @@ struct SetupStepView: View {
                     Text(verbatim: Words.actionShowLog.string)
                 }
             }
-            CommandButton(.main, minimumWidth: PartSize.setupCommand, action: install) {
-                Text(verbatim: Words.actionTryAgain.string)
+            if flow.canTryAgain {
+                CommandButton(.main, minimumWidth: PartSize.setupCommand, action: install) {
+                    Text(verbatim: Words.actionTryAgain.string)
+                }
+                .keyboardShortcut(.defaultAction)
             }
-            .keyboardShortcut(.defaultAction)
+        }
+    }
+
+    // MARK: S13c
+
+    /// Asks whether to install a release whose proof of who made it could not be downloaded. Neither choice is the
+    /// default: Return chooses nothing.
+    private func proofUnavailable(_ failure: InstallFailure) -> some View {
+        SetupWindow(
+            title: Text(verbatim: Words.proofUnavailableTitle.string),
+            say: Text(verbatim: Words.proofUnavailableSay.string), step: key
+        ) {
+            Steps(Self.steps(at: .downloading, stopped: failure.summary))
+        } actions: {
+            CommandButton(.standard, minimumWidth: PartSize.setupCommand, action: flow.back) {
+                Text(verbatim: Words.actionCancel.string)
+            }
+            .keyboardShortcut(.cancelAction)
+            CommandButton(.standard, minimumWidth: PartSize.setupCommand) {
+                Task { await flow.installAnyway(using: browser) }
+            } label: {
+                Text(verbatim: Words.actionInstallAnyway.string)
+            }
         }
     }
 
@@ -326,6 +354,7 @@ struct SetupStepView: View {
         case .thisMac: "thisMac"
         case .installing: "installing"
         case .notInstalled: "notInstalled"
+        case .proofUnavailable: "proofUnavailable"
         case .chooseOwner: "chooseOwner"
         case .ready: "ready"
         case .claim: "claim"

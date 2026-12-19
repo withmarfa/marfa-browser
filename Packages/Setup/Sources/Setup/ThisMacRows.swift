@@ -38,6 +38,10 @@ enum RowAction: Hashable {
     case update
     case showMarfaLog
     case install
+    /// Installs the host without the release's proof of who made it, which could not be downloaded.
+    case installAnyway
+    /// Installs nothing, at the question whether to install without the release's proof.
+    case declineInstall
     case showHostLog
     case tryAgain
     case checkForUpdates
@@ -214,13 +218,25 @@ struct ThisMacRows {
                 end: .buttons([RowButton(action: .install, isEnabled: context.control != nil)]))
         case .installing:
             return ProgramRow(
-                name: name, line: RowLine(words: Words.hostWhat.string), end: .working(Words.workInstalling.string))
+                name: name, line: RowLine(words: programs.hostWarning ?? Words.hostWhat.string),
+                end: .working(Words.workInstalling.string))
         case .failed:
             return ProgramRow(
                 name: name, line: RowLine(words: Words.hostFailed.string, needsYou: true),
                 end: .buttons([
                     RowButton(action: .showHostLog), RowButton(action: .tryAgain, isEnabled: context.control != nil),
                 ]))
+        case .proofUnavailable:
+            return ProgramRow(
+                name: name, line: RowLine(words: Words.hostProofUnavailable.string, needsYou: true),
+                end: .buttons([
+                    RowButton(action: .declineInstall),
+                    RowButton(action: .installAnyway, isEnabled: context.control != nil),
+                ]))
+        case .proofFailed:
+            return ProgramRow(
+                name: name, line: RowLine(words: Words.hostProofFailed.string, needsYou: true),
+                end: .buttons([RowButton(action: .showHostLog)]))
         case .unreadable(let failure):
             let words = programs.hostProblem.map { words(for: $0) } ?? Words.unreadable(failure.summary)
             return ProgramRow(name: name, line: RowLine(words: words, needsYou: true), end: .buttons([]))

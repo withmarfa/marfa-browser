@@ -33,6 +33,11 @@ file before you change signing in, setting up or claiming a Marfa, or `LocalProg
 - **Every install, update, stop and removal runs in `LocalPrograms`, never in the view,** so leaving the page or closing
   the window does not stop it. A quit during work that must finish (installing, updating or removing a program) asks
   first, then stops it and waits for it to end.
+- **An install checks the release's proof of who made it before anything runs** (`requireReleaseProof`, on by
+  default), for Marfa in the setup window and for the connector host on This Mac. When the proof could not be
+  downloaded (`proofUnavailable`), nothing is installed and the person is asked: Install Anyway runs that one install
+  again with the proof off, and Cancel installs nothing. A proof that does not hold (`proofFailed`) is refused, with no
+  way past it. Updates do not go through this check: Marfa's is the server's own, and the host's is its own `update`.
 - **Marfa updates through the server's own update,** offered only when the Marfa open in the window is this Mac's.
 - **Removing the Marfa open in the window closes it first,** as "Use a Different Marfa…" does, and the setup window
   shows once it is removed.

@@ -24,8 +24,11 @@ public final class SetupFlow {
         case thisMac
         /// Installing on this Mac (S12).
         case installing
-        /// The install did not finish (S13).
+        /// The install did not finish (S13), or the release's proof of who made it does not hold (S13d).
         case notInstalled(InstallFailure)
+        /// The release's proof of who made it could not be downloaded, so nothing was installed: asks whether to install
+        /// without it (S13c).
+        case proofUnavailable(InstallFailure)
         /// Waiting for the owner to be chosen on Marfa's page in the browser (S14).
         case chooseOwner
         /// The Marfa on this Mac is set up and open (S15).
@@ -143,11 +146,11 @@ public final class SetupFlow {
     /// On another computer (S10 to S16).
     func chooseAnotherComputer() { move(to: .claim) }
 
-    /// Back, from S11, S13 or S16.
+    /// Back, from S11, S13 or S16, or Cancel at S13c.
     func back() {
         switch step {
         case .thisMac, .claim: move(to: .setUp)
-        case .notInstalled: move(to: .thisMac)
+        case .notInstalled, .proofUnavailable: move(to: .thisMac)
         default: break
         }
     }
@@ -229,16 +232,29 @@ public final class SetupFlow {
         return services.isInApplications() ? nil : .notInApplications
     }
 
+    /// Whether S13 offers Try Again: not after a release whose proof does not hold.
+    var canTryAgain: Bool {
+        guard case .notInstalled(let failure) = step else { return false }
+        return failure.kind != .proofFailed
+    }
+
     /// Install (S11) or Try Again (S13): installs Marfa, then opens its setup link in the browser.
     public func install(using browser: @escaping SignInBrowser) async {
-        switch step {
-        case .thisMac, .notInstalled: break
-        default: return
-        }
+        guard step == .thisMac || canTryAgain else { return }
+        await runInstall(requiringProof: true, using: browser)
+    }
+
+    /// Install Anyway (S13c): installs Marfa without the release's proof of who made it, this once.
+    func installAnyway(using browser: @escaping SignInBrowser) async {
+        guard case .proofUnavailable = step else { return }
+        await runInstall(requiringProof: false, using: browser)
+    }
+
+    private func runInstall(requiringProof: Bool, using browser: @escaping SignInBrowser) async {
         guard installBlock == nil else { return }
         refusal = nil
         step = .installing
-        let result = await programs.installMarfa()
+        let result = await programs.installMarfa(requiringProof: requiringProof)
         guard step == .installing else { return }
         switch result {
         case .success(let report):
@@ -252,6 +268,8 @@ public final class SetupFlow {
             }
         case .failure(let failure) where failure.kind == .canceled:
             step = .thisMac
+        case .failure(let failure) where failure.kind == .proofUnavailable:
+            step = .proofUnavailable(failure)
         case .failure(let failure):
             step = .notInstalled(failure)
         }

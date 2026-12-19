@@ -89,6 +89,17 @@
         }
       }
     },
+    "action.installAnyway" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Install Anyway"
+          }
+        }
+      }
+    },
     "action.keepInstalling" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -481,6 +492,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This build doesn’t remove a connector host while your own connector host runs."
+          }
+        }
+      }
+    },
+    "host.proofFailed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not installed. The check of who made this release failed."
+          }
+        }
+      }
+    },
+    "host.proofUnavailable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not installed. This release couldn’t be checked, because the proof of who made it couldn’t be downloaded."
           }
         }
       }
@@ -921,6 +954,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The update to %@ didn’t finish. The log says why."
+          }
+        }
+      }
+    },
+    "proofFailed.say" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The check of who made this release failed. Nothing was changed on this Mac."
+          }
+        }
+      }
+    },
+    "proofUnavailable.say" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The proof of who made this release of Marfa couldn’t be downloaded. This can happen when you’re offline or GitHub is busy. Nothing was installed."
+          }
+        }
+      }
+    },
+    "proofUnavailable.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This release couldn’t be checked"
           }
         }
       }

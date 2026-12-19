@@ -40,6 +40,13 @@ import Testing
             ),
             ("Y10b-1-Not-Installed", { $0.connectorHost = .notInstalled }),
             ("Y10b-2-Installing", { $0.connectorHost = .installing }),
+            (
+                "Y10b-2b-Installing-Unchecked",
+                {
+                    $0.connectorHost = .installing
+                    $0.hostWarning = hostRunsUnchecked
+                }
+            ),
             ("Y10b-3-Could-Not-Install", { $0.connectorHost = .failed(HostFailure(log: "the link has expired")) }),
             (
                 "Y10b-4-Installed",
@@ -56,6 +63,8 @@ import Testing
                 }
             ),
             ("Y10b-6-Updating", { $0.connectorHost = .updating(older, to: "0.4.2") }),
+            ("Y10b-7-Not-Checked", { $0.connectorHost = .proofUnavailable }),
+            ("Y10b-8-Check-Failed", { $0.connectorHost = .proofFailed(HostFailure(log: hostProofFailed.reason)) }),
             (
                 "Y10c-Host-Linked-Elsewhere",
                 { $0.connectorHost = .installed(elsewhere) }
