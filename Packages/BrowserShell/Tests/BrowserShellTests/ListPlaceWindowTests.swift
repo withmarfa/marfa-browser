@@ -471,7 +471,9 @@ extension RealWindowTests {
             let collections = (0..<5).map {
                 ItemRow.make("c\($0)", title: "Collection \($0)", type: BarPlace.collectionType)
             }
-            let rig = try Rig(world: collections, place: .type(BarPlace.collectionType))
+            // A collection opens as its own page, so the item that fills this one is a note.
+            let note = ItemRow.make("n1", title: "Note", type: "core.note")
+            let rig = try Rig(world: collections + [note], place: .type(BarPlace.collectionType))
             rig.preferences.itemOpening = .fullPane
             rig.marfa.recent.record("c1")
             let window = ListWindow(rig)
@@ -484,7 +486,7 @@ extension RealWindowTests {
             try await window.settle { recentReads() == 1 }
             #expect(recentReads() == 1, "The recent collections are read once the page shows.")
 
-            rig.model.open("c3")
+            rig.model.open("n1")
             try await window.settle { rig.model.placeIsHidden }
             try await window.settle()
             #expect(recentReads() == 1, "Nothing is read while the item fills the page.")
