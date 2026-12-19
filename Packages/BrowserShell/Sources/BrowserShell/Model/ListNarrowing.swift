@@ -195,8 +195,8 @@ enum PlaceQuery {
         case .type(let id): types = [id]
         case .tag(let name): tags.insert(name, at: 0)
         case .collection(let id):
-            guard let member = FilterText.condition("edge[in-collection]", "eq", id) else { return nil }
-            filters.filter = member
+            guard let members = ItemQuery.collectionPage(id)?.filters.filter else { return nil }
+            filters.filter = members
         default: break
         }
         if let conditions = FilterCondition.joined(narrowing.conditions, any: narrowing.matchesAny) {

@@ -136,7 +136,7 @@ final class RowDetails {
     static let tableColumns = 8
     /// How many messages a conversation's card reads, from the newest.
     static let messageCount = 6
-    /// How many links to a collection its card reads to find its first member.
+    /// How many links to a collection are read at a time to find when its newest member was made.
     static let memberLinks = 50
     /// How many of an item's links to collections are read at a time to find the album that lends it a cover.
     static let coverLinks = 50
@@ -601,21 +601,35 @@ final class RowDetails {
         }
     }
 
-    /// The collection's first member that is not itself a collection, from the first ``memberLinks`` links to it.
+    /// The first member the collection's page lists as it opens, read with the page's own query so the two agree.
     ///
-    /// The copy reads links oldest first and cannot start from the newest, so in a collection with more links and
-    /// none placed, the member is the newest of the oldest ``memberLinks``.
+    /// The copy answers that query by walking its items from the newest made until one is a member, which costs as
+    /// much as the copy is large. So the query also asks for items made no later than the newest linked item in a
+    /// state the page lists, which the first member is, and the walk starts there.
     private func firstMember(of id: String) async -> Item? {
-        guard let page = try? await copy.edges.to(id, types: [MarfaShellBackend.inCollection], limit: Self.memberLinks)
-        else {
-            return nil
-        }
-        let order = Self.memberOrder(page.edges)
-        guard let found = try? await copy.items.get(order).rows else { return nil }
-        for member in found where member.id != id {
-            if !(await lineage(of: member.type)).contains(Self.collectionType) { return member }
-        }
-        return nil
+        guard let page = ItemQuery.collectionPage(id), let members = page.filters.filter else { return nil }
+        let listed = page.filters.states ?? [.active]
+        var newest: String?
+        var cursor: String?
+        repeat {
+            guard
+                let links = try? await copy.edges.to(
+                    id, types: [MarfaShellBackend.inCollection], limit: Self.memberLinks, after: cursor),
+                let linked = try? await copy.items.get(links.edges.map(\.fromId)).rows
+            else { return nil }
+            for item in linked where listed.contains(item.state) && newest.map({ item.createdAt > $0 }) ?? true {
+                newest = item.createdAt
+            }
+            cursor = links.nextCursor
+        } while cursor != nil
+        guard let newest, var bounded = try? FilterExpression(decoding: members) else { return nil }
+        bounded.conditions.append(
+            .condition(FilterCondition(field: .system(.createdAt), operator: .lte, value: .text(newest))))
+        guard let filter = try? bounded.encoded() else { return nil }
+        var filters = page.filters
+        filters.filter = filter
+        filters.limit = 1
+        return try? await copy.items.list(filters, sort: page.sort).rows.first
     }
 
     /// The album that lends `id` its cover, and every item the links read lead to up to it.
@@ -645,18 +659,6 @@ final class RowDetails {
             cursor = page.nextCursor
         } while cursor != nil
         return (.none, from)
-    }
-
-    /// The members the links name, by the `position` each link holds, then the most recently added first.
-    nonisolated static func memberOrder(_ links: [Edge]) -> [String] {
-        links.sorted { first, second in
-            switch (first.properties["position"]?.number, second.properties["position"]?.number) {
-            case (let one?, let other?) where one != other: one < other
-            case (.some, nil): true
-            case (nil, .some): false
-            default: first.createdAt > second.createdAt
-            }
-        }.map(\.fromId)
     }
 
     /// Each text cleaned for a card, away from the main actor, with one set of patterns for the batch.
