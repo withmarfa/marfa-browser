@@ -40,6 +40,11 @@ public protocol CopyKeeping: Sendable {
     /// The counts now and again each time they change, until the copy closes.
     func countChanges() -> AsyncStream<SyncCounts>
 
+    /// Where each unsent write in `writes` stands, keyed by its ID, by the same reckoning as ``counts``.
+    ///
+    /// Pass every write of one read of the queue: a write held behind one that is not in `writes` is not held.
+    func standings(of writes: [QueuedWrite]) -> [String: WriteStanding]
+
     /// Sends the queue, then asks the Marfa for what changed, or hydrates a copy that needs it.
     ///
     /// Answers the time the copy last caught up, or `nil` when it could not or hydrates instead.

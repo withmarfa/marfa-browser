@@ -139,7 +139,8 @@ extension Words {
     static let formattedKeys: Set<String> = [
         "account.exportLacking", "account.exportLackingOne", "account.exportUnchecked", "address.plainHTTP",
         "connection.differentMarfa", "connection.firstOpen", "data.filter",
-        "grant.changingExtension", "grant.changingLinks", "grant.changingType", "grant.readingExtension",
+        "grant.addingFrom", "grant.changingExtension", "grant.changingLinks", "grant.changingType",
+        "grant.readingExtension",
         "grant.readingLinks", "grant.readingType", "held.discardRemoves", "held.discardRemovesKeeping",
         "held.forSignIn", "held.permission", "held.waiting", "held.sentInstead", "held.stay", "held.titleWaiting",
         "held.refused", "held.setAside", "held.behind", "organise.fieldNotText", "organise.needsField",
@@ -212,6 +213,12 @@ extension Words {
     }
 
     // MARK: Grants
+
+    static func grantAddingFrom(_ source: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "grant.addingFrom", defaultValue: "adding items from \(source)", bundle: bundle))
+    }
 
     static func grantChangingExtension(_ name: String) -> String {
         String(

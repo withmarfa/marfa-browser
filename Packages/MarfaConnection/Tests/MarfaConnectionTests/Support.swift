@@ -106,6 +106,9 @@ final class RecordingKeeper: CopyKeeping {
         return stream
     }
 
+    /// Places no write: a test that reads where writes stand uses the package's driver.
+    func standings(of writes: [QueuedWrite]) -> [String: WriteStanding] { [:] }
+
     @concurrent func catchUpNow() async -> Date? {
         _ = await sendNow()
         return state.withLock {

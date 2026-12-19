@@ -450,8 +450,7 @@ struct MarfaDocumentTests {
         let write = Self.answered(
             item: "copy-1", verdict: .accepted, version: 1, properties: ["body": .string("typed")])
         let outcome = MarfaDocument.outcome(
-            of: write, edit: DocumentEdit(body: "typed"), fields: PartFields(), item: "a", readAt: 3,
-            queuedKey: write.idempotencyKey)
+            of: write, standing: nil, edit: DocumentEdit(body: "typed"), fields: PartFields(), item: "a", readAt: 3)
         #expect(
             outcome
                 == .keptAsCopy(copyID: "copy-1", fields: ["body"], copied: DocumentEdit(body: "typed"), version: 3))
@@ -469,8 +468,7 @@ struct MarfaDocumentTests {
     @Test func aMergedVersionIsTheOneTheWriteItselfMade() throws {
         let write = Self.answered(item: "a", verdict: .merged(fields: ["body"]), version: 7)
         let outcome = MarfaDocument.outcome(
-            of: write, edit: DocumentEdit(body: "x"), fields: PartFields(), item: "a", readAt: 5,
-            queuedKey: write.idempotencyKey)
+            of: write, standing: nil, edit: DocumentEdit(body: "x"), fields: PartFields(), item: "a", readAt: 5)
         #expect(outcome == .merged(version: 7, fields: ["body"]))
     }
 
@@ -478,9 +476,28 @@ struct MarfaDocumentTests {
         var write = Self.answered(item: "a", verdict: .accepted, version: 9)
         write.answer = nil
         let outcome = MarfaDocument.outcome(
-            of: write, edit: DocumentEdit(body: "x"), fields: PartFields(), item: "a", readAt: 4,
-            queuedKey: write.idempotencyKey)
+            of: write, standing: nil, edit: DocumentEdit(body: "x"), fields: PartFields(), item: "a", readAt: 4)
         #expect(outcome == .saved(version: 4))
+    }
+
+    /// A blocked save is queued while the driver will still send it, and held with its text once the driver says it
+    /// will not.
+    @Test(arguments: [
+        (Verdict.blocked(reason: .keySpent), WriteStanding.willRelease, nil as String?),
+        (.blocked(reason: .credentialRefused), .waitsForSignIn, nil),
+        (.blocked(reason: .keySpent), .waitsForSignIn, nil),
+        (.blocked(reason: .keySpent), .blocked(.keySpent), SaveWords.blocked(.keySpent)),
+        (.blocked(reason: .failingAlone), .blocked(.failingAlone), SaveWords.blocked(.failingAlone)),
+        (.blocked(reason: .credentialRefused), .waitsOn("create"), Words.heldWaitingOn.string),
+    ])
+    func aBlockedSaveIsQueuedOnlyWhileTheDriverWillStillSendIt(
+        verdict: Verdict, standing: WriteStanding, held: String?
+    ) {
+        let write = Self.answered(item: "a", verdict: verdict, version: 2)
+        let edit = DocumentEdit(body: "typed")
+        let outcome = MarfaDocument.outcome(
+            of: write, standing: standing, edit: edit, fields: PartFields(), item: "a", readAt: 1)
+        #expect(outcome == held.map { .held(UnsentEdit(edit: edit, reason: $0)) })
     }
 
     @Test func aQueueThatCannotBeReadAfterTheSendLeavesTheSaveQueued() async throws {
@@ -586,8 +603,7 @@ struct MarfaDocumentTests {
             "content": .string("keep_both_copies"), "name": .string("last_writer_wins"),
         ])
         let outcome = MarfaDocument.outcome(
-            of: write, edit: edit, fields: fields, item: "a", readAt: 3,
-            queuedKey: write.idempotencyKey)
+            of: write, standing: nil, edit: edit, fields: fields, item: "a", readAt: 3)
         #expect(
             outcome
                 == .keptAsCopy(
@@ -600,8 +616,7 @@ struct MarfaDocumentTests {
             "content": .string("keep_both_copies"), "name": .string("keep_both_copies"),
         ])
         let outcome = MarfaDocument.outcome(
-            of: write, edit: edit, fields: fields, item: "a", readAt: 3,
-            queuedKey: write.idempotencyKey)
+            of: write, standing: nil, edit: edit, fields: fields, item: "a", readAt: 3)
         #expect(outcome == .keptAsCopy(copyID: "copy-1", fields: ["content", "name"], copied: edit, version: 7))
     }
 
@@ -611,8 +626,7 @@ struct MarfaDocumentTests {
         let noVersion = Self.conflicted(strategy: ["content": .string("keep_both_copies")], version: nil)
         for (write, edit, fields) in [noStrategy, otherNames, noVersion] {
             let outcome = MarfaDocument.outcome(
-                of: write, edit: edit, fields: fields, item: "a", readAt: 3,
-                queuedKey: write.idempotencyKey)
+                of: write, standing: nil, edit: edit, fields: fields, item: "a", readAt: 3)
             #expect(outcome == .keptAsCopy(copyID: "copy-1", fields: ["content", "name"], copied: edit, version: 3))
         }
     }
@@ -694,6 +708,7 @@ private class WritingKeeper: CopyKeeping, @unchecked Sendable {
 
     var counts: SyncCounts { .none }
     func countChanges() -> AsyncStream<SyncCounts> { AsyncStream { $0.finish() } }
+    func standings(of writes: [QueuedWrite]) -> [String: WriteStanding] { [:] }
     @concurrent func catchUpNow() async -> Date? { nil }
 }
 

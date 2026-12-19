@@ -419,6 +419,17 @@
         }
       }
     },
+    "grant.addingFrom": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "adding items from %@"
+          }
+        }
+      }
+    },
     "grant.changingExtension": {
       "extractionState": "manual",
       "localizations": {

@@ -60,6 +60,7 @@ final class StopCountingKeeper: CopyKeeping {
 
     var counts: SyncCounts { driver.counts }
     func countChanges() -> AsyncStream<SyncCounts> { driver.countChanges() }
+    func standings(of writes: [QueuedWrite]) -> [String: WriteStanding] { driver.standings(of: writes) }
     @concurrent func catchUpNow() async -> Date? { await driver.catchUpNow() }
 }
 
@@ -229,6 +230,7 @@ struct KeptAnswersTests {
 
         var counts: SyncCounts { counting.counts }
         func countChanges() -> AsyncStream<SyncCounts> { counting.countChanges() }
+        func standings(of writes: [QueuedWrite]) -> [String: WriteStanding] { counting.standings(of: writes) }
         @concurrent func catchUpNow() async -> Date? { await counting.catchUpNow() }
     }
 
