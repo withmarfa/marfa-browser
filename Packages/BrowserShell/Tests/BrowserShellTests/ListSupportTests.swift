@@ -3,6 +3,7 @@ import BrowserDesign
 import Foundation
 import Testing
 
+import struct Marfa.FilterExpression
 import enum Marfa.ItemState
 import struct Marfa.ListFilters
 import struct Marfa.Sort
@@ -38,8 +39,28 @@ struct PlaceQueryTests {
         #expect(query?.filters.filter == "edge[in-collection] eq \"c1\"")
     }
 
-    @Test func aCollectionWithAnIDThatCannotBeQuotedListsNothingInsteadOfEverything() {
-        #expect(PlaceQuery.query(for: .collection("a\"b"), narrowing: ListNarrowing()) == nil)
+    @Test func aCollectionsIDIsOneValueOfItsFilterWhateverItHolds() throws {
+        let query = PlaceQuery.query(for: .collection("a\"b"), narrowing: ListNarrowing())
+        let filter = try #require(query?.filters.filter)
+        let expression = try FilterExpression(decoding: filter)
+        #expect(expression.conditions.count == 1)
+        guard case .condition(let member)? = expression.conditions.first else { return }
+        #expect(member.field == .edge(type: "in-collection", direction: .outbound))
+        #expect(member.value == .text("a\"b"))
+    }
+
+    @Test func aCollectionsPageOpensWithTheQueryItsCardReads() {
+        let opening = PlaceQuery.query(for: .collection("c1"), narrowing: ListNarrowing())
+        #expect(opening != nil)
+        #expect(opening == ItemQuery.collectionPage("c1"))
+    }
+
+    @Test func aSortChosenOnACollectionsPageChangesOnlyThePagesOrder() {
+        var narrowing = ListNarrowing()
+        narrowing.sort = .edited
+        let chosen = PlaceQuery.query(for: .collection("c1"), narrowing: narrowing)
+        #expect(chosen?.filters == ItemQuery.collectionPage("c1")?.filters)
+        #expect(chosen?.sort == Sort(field: .updatedAt, direction: .descending))
     }
 
     @Test func archivedItemsAreHiddenByDefaultAndAddedOrAloneWhenAsked() {

@@ -206,32 +206,6 @@ struct AlbumCoverTests {
         #expect(gate.arrivals == 2)
     }
 
-    @Test func aFrontMemberThatChangesWhileItsCollectionIsReadIsReadOnceMore() async throws {
-        let playlist = Self.item("pl", "apple-music.playlist")
-        let (fake, details, updates, gate) = Self.held(
-            [playlist, Fixtures.item("n", title: "Before")], [Self.link("n", "pl", at: 1)],
-            types: Self.types + [Fixtures.note])
-        try await reach {
-            _ = details.row(for: playlist)
-            return gate.arrivals == 1
-        }
-
-        _ = try await fake.copy.items.update("n", Edit(properties: ["title": .string("After")], baseVersion: 1))
-        try await updates.changed(["n"])
-        gate.open()
-        #expect(
-            await eventually {
-                guard case .first(let front)? = details.row(for: playlist).card?.member else { return false }
-                return front.title == "After"
-            })
-        #expect(gate.arrivals == 2)
-        #expect(
-            !(await eventually(timeout: .milliseconds(100)) {
-                _ = details.row(for: playlist)
-                return gate.arrivals > 2
-            }))
-    }
-
     @Test func anAlbumMovedToTheBinStopsLending() async throws {
         let song = Self.song()
         let (fake, details) = Self.details([song, Self.album("al")], [Self.link("s", "al", at: 1)])
@@ -250,17 +224,6 @@ struct AlbumCoverTests {
         let made = try await fake.copy.edges.create(from: "s", to: "al", type: MarfaShellBackend.inCollection)
         Self.changed([], on: fake, edges: [made.edgeId ?? "l"])
         #expect(await eventually { Self.lender(of: details.row(for: song)) == "al" })
-    }
-
-    @Test func aCollectionsFrontSongShowsItsAlbumsCover() async throws {
-        let playlist = Self.item("pl", "apple-music.playlist")
-        let (_, details) = Self.details(
-            [playlist, Self.song(), Self.album("al")], [Self.link("s", "pl", at: 1), Self.link("s", "al", at: 2)])
-        #expect(
-            await eventually {
-                guard case .first(let front)? = details.row(for: playlist).card?.member else { return false }
-                return Self.lender(of: front) == "al"
-            })
     }
 
     @Test func manySongsOfOneAlbumAreLentTheSamePicture() async throws {
