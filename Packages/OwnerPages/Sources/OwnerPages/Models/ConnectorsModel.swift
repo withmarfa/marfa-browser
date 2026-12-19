@@ -105,11 +105,18 @@ final class ConnectorModel: OwnerDraftHolding {
         await reloadRegistration()
     }
 
+    /// Reads the registration the connector's current key made, by its ID, and its runs.
+    ///
+    /// A read that fails keeps what the last one found.
     private func reloadRegistration() async {
-        if case .success(let read) = await context.call({ server throws(MarfaError) in
-            try await server.connectors()
-        }) {
-            connector = read.first { $0.source == control?.source }
+        if let id = control?.registration {
+            switch await context.call({ server throws(MarfaError) in try await server.connector(id: id) }) {
+            case .success(let read): connector = read
+            case .failure(.notFound): connector = nil
+            case .failure: break
+            }
+        } else {
+            connector = nil
         }
         if let connector {
             await reloadRuns(of: connector.id)

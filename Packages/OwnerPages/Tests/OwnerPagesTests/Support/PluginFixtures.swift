@@ -84,11 +84,15 @@ enum PluginFixtures {
 
     static func hosts(_ hosts: [String]) -> String { "{\"data\":[\(hosts.joined(separator: ","))]}" }
 
-    /// A connector's controls; `runAsked` is when the owner asked it to run, until that run is reported.
-    static func control(_ plugin: String, paused: Bool, host: String? = nil, runAsked: String? = nil) -> String {
+    /// A connector's controls; `runAsked` is when the owner asked it to run, until that run is reported, and
+    /// `registration` the one its current key made.
+    static func control(
+        _ plugin: String, paused: Bool, host: String? = nil, runAsked: String? = nil, registration: String? = nil
+    ) -> String {
         let quoted = { (text: String?) in text.map { "\"\($0)\"" } ?? "null" }
         return
-            "{\"plugin\":\"\(plugin)\",\"source\":\"\(plugin)\",\"host\":\(quoted(host)),\"registration\":null,"
+            "{\"plugin\":\"\(plugin)\",\"source\":\"\(plugin)\",\"host\":\(quoted(host)),"
+            + "\"registration\":\(quoted(registration)),"
             + "\"paused\":\(paused),\"run_requested_at\":\(quoted(runAsked)),\"mapping_version\":1,\"rewrites\":0,"
             + "\"previews\":0,\"run_every_minutes\":15,\"run_every_minutes_default\":15,\"run_every_minutes_set\":null}"
     }

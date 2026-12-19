@@ -88,6 +88,14 @@ struct PluginPathTests {
             signOut: {}, signInAgain: { _ in })
     }
 
+    /// RSS's page.
+    private func rss(_ scripted: ScriptedMarfa) throws -> ConnectorModel {
+        ConnectorModel(
+            context: OwnerContext(
+                server: try scripted.server(), grants: FixedGrants.everything, instanceID: F.instance),
+            plugin: "rss")
+    }
+
     private func assignments(_ scripted: ScriptedMarfa) -> [String?] {
         scripted.writes.filter { $0.method == "PUT" }.map { $0.json?["host"] as? String }
     }
@@ -358,14 +366,56 @@ struct PluginPathTests {
 
     // MARK: Runs
 
+    @Test func thePageReadsTheRegistrationItsConnectorsKeyMadeByItsIDAndNeverTheList() async throws {
+        let current = Mutex<String?>(registrationID)
+        let failing = Mutex(false)
+        let scripted = try await ScriptedMarfa.start { request in
+            switch (request.method, request.path) {
+            case ("GET", "/plugins/rss/connector"):
+                return .ok(F.control("rss", paused: false, host: F.studioID, registration: current.withLock { $0 }))
+            case ("GET", "/connectors/\(registrationID)"):
+                return failing.withLock { $0 }
+                    ? .refusal(500, "internal") : .ok(F.registration(registrationID, source: "rss"))
+            case ("GET", "/connectors/\(registrationID)/runs"):
+                return .ok("{\"data\":[\(F.run("run-0", connector: registrationID))],\"next_cursor\":null}")
+            case ("GET", "/connectors"):
+                return .ok("{\"data\":[\(F.registration(registrationID, source: "rss"))]}")
+            default:
+                return .refusal(404, "connector_not_found")
+            }
+        }
+        defer { scripted.stop() }
+        let connector = try rss(scripted)
+
+        await connector.reload()
+        #expect(connector.connector?.id == registrationID)
+        #expect(connector.runs.map(\.id) == ["run-0"])
+
+        failing.withLock { $0 = true }
+        await connector.reload()
+        #expect(connector.connector?.id == registrationID)
+        #expect(connector.runs.map(\.id) == ["run-0"])
+
+        current.withLock { $0 = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a61" }
+        await connector.reload()
+        #expect(connector.connector == nil)
+        #expect(connector.runs.isEmpty)
+
+        failing.withLock { $0 = false }
+        current.withLock { $0 = registrationID }
+        await connector.reload()
+        current.withLock { $0 = nil }
+        await connector.reload()
+        #expect(connector.connector == nil)
+        #expect(connector.runs.isEmpty)
+        #expect(scripted.requests(to: "/connectors").isEmpty)
+    }
+
     @Test func theRunsAreTheNewestFiveThenTwentyMoreAtATime() async throws {
         let marfa = PathMarfa(runs: 27)
         let scripted = try await ScriptedMarfa.start { marfa.answer($0) }
         defer { scripted.stop() }
-        let connector = ConnectorModel(
-            context: OwnerContext(
-                server: try scripted.server(), grants: FixedGrants.everything, instanceID: F.instance),
-            plugin: "rss")
+        let connector = try rss(scripted)
 
         await connector.reloadRuns(of: registrationID)
         #expect(connector.runs.map(\.id) == (0..<5).map { "run-\($0)" })

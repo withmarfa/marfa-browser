@@ -34,8 +34,10 @@ private struct RenderConnector {
             + "\"installed_by\":null,\"updated_at\":\"2026-12-01T10:00:00Z\"}"
     }
 
+    static func registrationID(_ index: Int) -> String { "0190a1b2-c3d4-7e5f-8a9b-00000000000\(index)" }
+
     func registration(_ index: Int, lastRun: String) -> String {
-        let id = "0190a1b2-c3d4-7e5f-8a9b-00000000000\(index)"
+        let id = Self.registrationID(index)
         return
             "{\"id\":\"\(id)\",\"key_id\":\"key-\(name)\",\"source\":\"\(name)\",\"name\":\"\(title)\",\"description\":null,"
             + "\"registered_at\":\"2026-12-01T10:00:00Z\",\"updated_at\":\"2026-12-01T10:00:00Z\","
@@ -116,7 +118,13 @@ private func answer(_ request: ScriptedMarfa.Request) -> ScriptedMarfa.Reply {
         return .ok(F.hosts([F.host(F.studioID, name: "Mac mini", connectors: hosted)]))
     case ("GET", let path) where path.hasPrefix("/plugins/") && path.hasSuffix("/connector"):
         let name = path.split(separator: "/")[1]
-        return .ok(F.control(String(name), paused: name == "rss"))
+        let index = connectors.firstIndex { $0.name == name }
+        return .ok(
+            F.control(String(name), paused: name == "rss", registration: index.map(RenderConnector.registrationID)))
+    case ("GET", let path) where path.hasPrefix("/connectors/"):
+        let id = path.dropFirst("/connectors/".count)
+        guard let index = connectors.indices.first(where: { RenderConnector.registrationID($0) == id }) else { break }
+        return .ok(connectors[index].registration(index, lastRun: "succeeded"))
     case ("GET", "/plugins/raindrop/connector/settings"): return .ok(raindropSettings)
     case ("GET", let path) where path.hasSuffix("/connector/sign-in"):
         return .refusal(409, "connector_sign_in_not_declared")
@@ -134,6 +142,7 @@ private func answer(_ request: ScriptedMarfa.Request) -> ScriptedMarfa.Reply {
 
 private let thisMacID = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5d"
 private let rssRegistration = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a60"
+private let githubRegistration = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a61"
 
 /// A time `minutes` before now, as the Marfa writes one.
 private func ago(_ minutes: Int) -> String {
@@ -176,15 +185,11 @@ private final class RSSPath: Sendable {
                     F.plugin("tickets", title: "Tickets", version: "0.0.14", types: ["tickets.ticket"]),
                 ]))
         case ("GET", "/connectors"):
-            var registrations = [
-                F.registration(
-                    "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a61", source: "github",
-                    lastRun: F.run("github-run", connector: "github", finished: ago(42)))
-            ]
-            if let last = now.runs.first {
-                registrations.append(F.registration(rssRegistration, source: "rss", lastRun: last))
-            }
-            return .ok("{\"data\":[\(registrations.joined(separator: ","))]}")
+            return .ok("{\"data\":[\(([github] + (rss(now).map { [$0] } ?? [])).joined(separator: ","))]}")
+        case ("GET", "/connectors/\(githubRegistration)"): return .ok(github)
+        case ("GET", "/connectors/\(rssRegistration)"):
+            guard let rss = rss(now) else { break }
+            return .ok(rss)
         case ("GET", "/connector-hosts"):
             let onThisMac = [("github", false)] + (now.host == thisMacID ? [("rss", false)] : [])
             return .ok(
@@ -193,10 +198,14 @@ private final class RSSPath: Sendable {
                     F.host(F.studioID, name: "Mac mini", connectors: [("readwise", true)]),
                 ]))
         case ("GET", "/plugins/rss/connector"):
-            return .ok(F.control("rss", paused: false, host: now.host, runAsked: now.runAsked))
+            return .ok(
+                F.control(
+                    "rss", paused: false, host: now.host, runAsked: now.runAsked,
+                    registration: now.runs.isEmpty ? nil : rssRegistration))
+        case ("GET", "/plugins/github/connector"):
+            return .ok(F.control("github", paused: false, host: thisMacID, registration: githubRegistration))
         case ("GET", let path) where path.hasPrefix("/plugins/") && path.hasSuffix("/connector"):
-            let name = String(path.split(separator: "/")[1])
-            return .ok(F.control(name, paused: false, host: name == "github" ? thisMacID : F.studioID))
+            return .ok(F.control(String(path.split(separator: "/")[1]), paused: false, host: F.studioID))
         case ("GET", "/plugins/rss/connector/settings"):
             return .ok(
                 "{\"plugin\":\"rss\",\"missing\":\(now.feedsSet ? "[]" : "[\"feeds\"]"),\"settings\":["
@@ -214,8 +223,17 @@ private final class RSSPath: Sendable {
             let next = shown < now.runs.count ? "\"\(shown)\"" : "null"
             return .ok("{\"data\":[\(now.runs.prefix(shown).joined(separator: ","))],\"next_cursor\":\(next)}")
         case ("GET", "/release/plugins.json"): return .ok(F.index(published))
-        default: return .refusal(404, "not_found")
+        default: break
         }
+        return .refusal(404, "not_found")
+    }
+
+    private let github = F.registration(
+        githubRegistration, source: "github", lastRun: F.run("github-run", connector: "github", finished: ago(42)))
+
+    /// RSS's registration once it has reported a run.
+    private func rss(_ now: Step) -> String? {
+        now.runs.first.map { F.registration(rssRegistration, source: "rss", lastRun: $0) }
     }
 }
 
