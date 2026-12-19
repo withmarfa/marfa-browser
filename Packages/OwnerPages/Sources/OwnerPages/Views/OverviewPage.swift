@@ -49,7 +49,7 @@ struct OverviewPage: View {
                 SurfaceRow(Text(Words.overviewNothingNeeds.string))
             }
             ForEach(overview.needsAttention, id: \.id) { item in
-                SurfaceRow(Text(verbatim: item.title), detail: Text(verbatim: item.description)) {
+                SurfaceRow(Text(verbatim: item.title), detail: Text(marfaWords: item.description)) {
                     if let section = Self.section(for: item.kind) {
                         CommandButton(isSmall: true) {
                             surface.navigation.go(to: .yourMarfa(section))
@@ -60,7 +60,7 @@ struct OverviewPage: View {
                 }
                 // The Marfa's own description can run long; the row keeps to two lines and the tip holds the rest.
                 .lineLimit(2)
-                .help(item.description)
+                .help(Text(marfaWords: item.description))
                 .contextMenu {
                     Button(Words.actionDismiss.string) { overview.dismiss(item) }
                 }

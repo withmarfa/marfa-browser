@@ -1,5 +1,6 @@
 import AppKit
 import AuthenticationServices
+import BrowserCore
 import BrowserDesign
 import Marfa
 import MarfaAPI
@@ -101,7 +102,13 @@ struct BackupsPage: View {
                     EmptyView()
                 }
             case .nowhere:
-                SurfaceRow(Text(Words.backupsNowhere.string), detail: Text(Words.backupsNowhereDetail.string))
+                SurfaceRow(Text(Words.backupsNowhere.string), detail: Text(Words.backupsNowhereDetail.string)) {
+                    CommandButton(isSmall: true) {
+                        surface.navigation.go(to: .yourMarfa(.settings))
+                    } label: {
+                        Text(Words.backupsShowSettings.string)
+                    }
+                }
             case .notKnown(let failure):
                 SurfaceRow(Text(Words.backupsWhereUnknown.string)) {
                     if let failure {

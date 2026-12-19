@@ -233,6 +233,10 @@ final class AppRoot {
                     try await backend.typeCounts(for: ItemQuery(filters: ListFilters(allStates: true)))
                 },
                 tags: { try await backend.tagReading() },
+                itemTitles: { ids in
+                    let items = try await copy.items.get(ids, includingBin: true).rows
+                    return Dictionary(items.map { ($0.id, $0.title ?? "") }, uniquingKeysWith: { first, _ in first })
+                },
                 folders: MarfaFolders(server: server),
                 signOut: { [weak self] in await self?.signOut() },
                 signInAgain: { [weak self] session in await self?.allowMore(using: session) })

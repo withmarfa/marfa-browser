@@ -100,6 +100,8 @@ public final class OwnerSurface {
     ///   - types: Reads the copy's item types.
     ///   - typeCounts: Reads how many items of each type the copy holds.
     ///   - tags: Reads the tags in use and how many items carry each.
+    ///   - itemTitles: Reads the titles of the items with these IDs, the Bin's included; an item the copy does not hold
+    ///     is left out.
     ///   - folders: The folders this Mac keeps in step with the Marfa.
     ///   - signOut: Signs out as the app's Sign Out does, asking first about changes waiting to send.
     ///   - signInAgain: Signs in again through the session, so the owner can allow more.
@@ -108,15 +110,16 @@ public final class OwnerSurface {
         instanceHost: String, unsaved: UnsavedText?, navigation: NavigationHub, sync: any OwnerSync,
         types: @escaping @Sendable () async throws -> [ItemType],
         typeCounts: @escaping @Sendable () async throws -> [String: Int],
-        tags: @escaping @Sendable () async throws -> TagReading, folders: any OwnerFolders,
+        tags: @escaping @Sendable () async throws -> TagReading,
+        itemTitles: @escaping @Sendable ([String]) async throws -> [String: String], folders: any OwnerFolders,
         signOut: @escaping @MainActor () async -> Void,
         signInAgain: @escaping @MainActor (WebAuthenticationSession) async -> Void
     ) {
         self.init(
             server: server, held: held, scopes: scopes, instanceID: instanceID, clientID: clientID,
             instanceHost: instanceHost, unsaved: unsaved, navigation: navigation, sync: sync, types: types,
-            typeCounts: typeCounts, tags: tags, plugins: PublishedPlugins(), folders: folders, signOut: signOut,
-            signInAgain: signInAgain)
+            typeCounts: typeCounts, tags: tags, itemTitles: itemTitles, plugins: PublishedPlugins(), folders: folders,
+            signOut: signOut, signInAgain: signInAgain)
     }
 
     /// Makes the pages with the published plugins read from `plugins`, as a test gives them.
@@ -125,7 +128,8 @@ public final class OwnerSurface {
         instanceHost: String, unsaved: UnsavedText?, navigation: NavigationHub, sync: any OwnerSync,
         types: @escaping @Sendable () async throws -> [ItemType],
         typeCounts: @escaping @Sendable () async throws -> [String: Int],
-        tags: @escaping @Sendable () async throws -> TagReading, plugins: any PluginCatalog,
+        tags: @escaping @Sendable () async throws -> TagReading,
+        itemTitles: (@Sendable ([String]) async throws -> [String: String])? = nil, plugins: any PluginCatalog,
         folders: any OwnerFolders,
         signOut: @escaping @MainActor () async -> Void,
         signInAgain: @escaping @MainActor (WebAuthenticationSession) async -> Void
@@ -148,6 +152,7 @@ public final class OwnerSurface {
             sources: OwnerSources(
                 types: CopyTypes(read: types), counts: CopyCounts(read: typeCounts),
                 definitions: MarfaTypeDefinitions(), tags: CopyTags(read: tags),
+                titles: itemTitles.map(CopyTitles.init(read:)),
                 plugins: plugins, folders: folders))
         models.registerDrafts()
         wasConnected = sync.state == .connected

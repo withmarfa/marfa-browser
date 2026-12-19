@@ -108,7 +108,7 @@ struct BrowsePluginsPage: View {
             if case .failed(let reason) = progress {
                 RowDetail(Text(verbatim: reason), tone: .needsYou)
             } else {
-                RowDetail(Text(verbatim: plugin.entry.description))
+                RowDetail(Text(marfaWords: plugin.entry.description))
             }
         } trailing: {
             trailing(plugin, progress: progress)

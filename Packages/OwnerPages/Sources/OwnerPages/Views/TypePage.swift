@@ -119,7 +119,7 @@ struct TypePage: View {
                 SurfaceRow(Text(Words.typeName.string), detail: Text(verbatim: row.type.label ?? ""))
                 SurfaceRow(Text(Words.typePlural.string), detail: Text(verbatim: row.type.plural))
                 SurfaceRow(
-                    Text(Words.typeDescription.string), detail: Text(verbatim: row.type.description ?? ""))
+                    Text(Words.typeDescription.string), detail: Text(marfaWords: row.type.description ?? ""))
                 SurfaceRow(Text(Words.typeIcon.string)) {
                     TypeIcon(
                         row.type.icon, family: TypesModel.family(of: row.type, in: types.rows), size: PartSize.icon)
