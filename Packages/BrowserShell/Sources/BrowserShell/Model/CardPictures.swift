@@ -11,6 +11,9 @@ enum CardSource: Hashable {
     /// A picture this Mac draws of the item's file: an image or a video's frame, or, where `isPage`, a document's
     /// first page.
     case file(CardFile, mimeType: String, isPage: Bool)
+    /// The picture of the album the item is in, lent to an item with none of its own, and when the album last
+    /// changed.
+    case cover(id: String, updated: Date)
     /// A map of where the item is.
     case map(CardPlace)
 
@@ -29,6 +32,7 @@ enum CardSource: Hashable {
         if let file, file.type.conforms(to: .image) || file.type.conforms(to: .movie) {
             return .file(file.file, mimeType: file.mime, isPage: false)
         }
+        if case .album(let album, let updated)? = card.cover { return .cover(id: album, updated: updated) }
         if let place = card.place, lineage.contains("core.event") || lineage.contains("core.entity.place") {
             return .map(place)
         }
@@ -92,16 +96,19 @@ struct CardPictureAsk: Hashable {
     /// What the card shows the picture as.
     var kind: CardPictureKind {
         switch source {
-        case .thumbnail: .picture
+        case .thumbnail, .cover: .picture
         case .file(_, _, let isPage): isPage ? .page : .picture
         case .map: .map
         }
     }
 
     /// The name the picture is kept under: one item's version, one file, or one map.
+    ///
+    /// A lent cover is kept under the album's version, so the album's card and its songs' share one picture.
     var key: String {
         switch source {
         case .thumbnail: "\(id)@\(updated.timeIntervalSinceReferenceDate)"
+        case .cover(let album, let updated): "\(album)@\(updated.timeIntervalSinceReferenceDate)"
         case .file(let file, _, let isPage): "\(file.hash) \(isPage ? "page" : "picture")"
         case .map(let place):
             "\(place.latitude),\(place.longitude) \(mapSize.width)x\(mapSize.height)@\(scale)\(dark ? " dark" : "")"
@@ -136,7 +143,8 @@ enum CardPictureKind {
     case map
 }
 
-/// The pictures on the cards on screen, kept small: an item's own, one this Mac draws of its file, or a map.
+/// The pictures on the cards on screen, kept small: an item's own, one this Mac draws of its file, its album's, or a
+/// map.
 ///
 /// A picture is read when its card appears and dropped when the cache is full, so a gallery of any length holds only
 /// a few hundred small pictures.
@@ -161,6 +169,8 @@ final class CardPictures {
     /// pictures never wait behind it.
     let downloads = LoadGate(limit: 1)
     private var failed: [String: ContinuousClock.Instant] = [:]
+    /// The cards waiting on a picture another card is reading, by the picture's key.
+    private var reading: [String: [CheckedContinuation<NSImage??, Never>]] = [:]
     /// The width the cards in each place were last measured at.
     private var matWidths: [CardPlacement: CGFloat] = [:]
 
@@ -186,13 +196,37 @@ final class CardPictures {
     /// The picture a card asks for, from the cache or read for it, or `nil` where there is none, it cannot be read
     /// or the caller's task was cancelled first.
     ///
-    /// One that cannot be read is not asked for again for ``retryAfter``.
+    /// One that cannot be read is not asked for again for ``retryAfter``. Cards asking for one picture at once, such
+    /// as the songs of one album, share one read; where the card reading it leaves first, the next reads it.
     func picture(for ask: CardPictureAsk, from previews: any ItemPreviewing) async -> NSImage? {
         let key = ask.key
         if let kept = cache.object(forKey: key as NSString) { return kept }
         if case .map = ask.source, ask.mapSize.width <= 0 { return nil }
-        if let at = failed[key], at.duration(to: .now) < Self.retryAfter { return nil }
+        if hasFailed(key) { return nil }
         if settle > .zero { try? await Task.sleep(for: settle) }
+        while !Task.isCancelled {
+            if let kept = cache.object(forKey: key as NSString) { return kept }
+            if hasFailed(key) { return nil }
+            guard reading[key] != nil else { break }
+            let shared = await withCheckedContinuation { reading[key]?.append($0) }
+            if let shared { return shared }
+        }
+        guard !Task.isCancelled else { return nil }
+        reading[key] = []
+        let image = await load(ask, key: key, from: previews)
+        let finished = !Task.isCancelled
+        for waiting in reading.removeValue(forKey: key) ?? [] {
+            waiting.resume(returning: finished ? .some(image) : .none)
+        }
+        return image
+    }
+
+    private func hasFailed(_ key: String) -> Bool {
+        failed[key].map { $0.duration(to: .now) < Self.retryAfter } ?? false
+    }
+
+    /// The picture read and kept, or `nil` where it cannot be read or the caller's task was cancelled first.
+    private func load(_ ask: CardPictureAsk, key: String, from previews: any ItemPreviewing) async -> NSImage? {
         guard !Task.isCancelled,
             var read = await gate.run({ await Self.read(ask, from: previews, download: false) })
         else { return nil }
@@ -227,6 +261,8 @@ final class CardPictures {
         switch ask.source {
         case .thumbnail:
             picture = try? await previews.thumbnail(of: ask.id)
+        case .cover(let album, _):
+            picture = try? await previews.thumbnail(of: album)
         case .file(let file, let mimeType, let isPage):
             return await previews.cardPicture(
                 of: file, mimeType: mimeType, size: isPage ? pageSize : pictureSize, scale: fileScale,

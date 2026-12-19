@@ -31,9 +31,9 @@ struct SavedPicture {
     }
 }
 
-/// What a card's mat shows of its item: the first that applies of its own picture or one of its file, a map of where
-/// it is, an event's day, a document's first page, a table's or a conversation's rows, its text on a sheet, and its
-/// type's icon with at most one fact.
+/// What a card's mat shows of its item: the first that applies of its own picture or one of its file, its album's
+/// cover, a map of where it is, an event's day, a document's first page, a table's or a conversation's rows, its text
+/// on a sheet, and its type's icon with at most one fact.
 ///
 /// A collection shows its first member's face on a stack.
 enum CardFaces {
@@ -68,6 +68,8 @@ enum CardFaces {
             break
         }
         guard let card = row.card else { return .blank }
+        // A song waits for its albums, so it never shows its icon before its album's cover.
+        if card.cover == .unread { return .blank }
         if isEvent, let start = card.start {
             let day = ShellDates.calendarPage(start.date, calendar: calendar)
             return .calendar(
