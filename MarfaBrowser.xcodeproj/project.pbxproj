@@ -550,8 +550,8 @@
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/withmarfa/apple-bridge";
 			requirement = {
-				kind = revision;
-				revision = ea3e8eb65171350ff97130b80dfa8b0a0fa0f015;
+				kind = exactVersion;
+				version = 0.0.6;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */

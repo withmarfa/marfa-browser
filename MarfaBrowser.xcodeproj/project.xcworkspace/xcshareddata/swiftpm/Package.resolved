@@ -6,7 +6,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/withmarfa/apple-bridge",
       "state" : {
-        "revision" : "ea3e8eb65171350ff97130b80dfa8b0a0fa0f015"
+        "revision" : "cffd8d95de46269fd1e733e7d143f41435d6cb4f",
+        "version" : "0.0.6"
       }
     },
     {

@@ -1,12 +1,13 @@
 {
-  "originHash" : "7a8429497f5a9f4477210fe1731b46d4558780e7224751fd03e5d602b5e9128a",
+  "originHash" : "d2f2204e80f1f1c53237007e33612f2a97b78c66aeca965e46b11fc2ac44ea71",
   "pins" : [
     {
       "identity" : "apple-bridge",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/withmarfa/apple-bridge",
       "state" : {
-        "revision" : "ea3e8eb65171350ff97130b80dfa8b0a0fa0f015"
+        "revision" : "cffd8d95de46269fd1e733e7d143f41435d6cb4f",
+        "version" : "0.0.6"
       }
     },
     {
