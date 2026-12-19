@@ -42,6 +42,8 @@ struct WhereItRunsSection: View {
                 RowStatus(Text(Words.hostInstallingHere.string), tone: .working)
             } else if let line = line(current: current, thisMac: thisMac) {
                 RowDetail(Text(verbatim: line), tone: .needsYou)
+            } else if let current, connectors.movedWhileInstalling[plugin.name] == current.id {
+                RowDetail(Text(verbatim: Words.movedWhileInstalling(current.name)))
             } else if current == nil {
                 RowStatus(Text(Words.pluginRunsOnNoHost.string), tone: .needsYou, says: true)
             }

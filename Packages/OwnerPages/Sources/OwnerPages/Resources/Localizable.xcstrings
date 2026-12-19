@@ -2456,6 +2456,7 @@
     "plugin.runsOn" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Runs on" } } } },
     "plugin.hostInstalling" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Installing the connector host on this Mac" } } } },
     "plugin.hostNotLinked" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ isn’t linked yet." } } } },
+    "plugin.movedWhileInstalling" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "It now runs on %@, chosen while this Mac’s host was being installed." } } } },
     "interval.hour" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Every Hour" } } } },
     "interval.day" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Every Day" } } } },
     "plugin.settingRequired" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Required" } } } },

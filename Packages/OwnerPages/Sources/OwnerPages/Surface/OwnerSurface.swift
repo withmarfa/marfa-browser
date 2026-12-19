@@ -315,6 +315,16 @@ public final class OwnerSurface {
         await connectors.reloadControls(for: models.plugins.installed.filter { $0.connector != nil }.map(\.name))
     }
 
+    /// Runs a plugin's connector on this Mac's host, then reads the connector and the plugins again.
+    ///
+    /// They are read whatever came of it, since the install can take long enough for the connector to be put elsewhere.
+    func runOnThisMac(plugin name: String) async {
+        let connectors = models.connectors
+        await connectors.runOnThisMac(plugin: name, host: thisMacHost)
+        await connectors.openModel(forPlugin: name)?.reload()
+        await models.plugins.refreshInstalled()
+    }
+
     /// Whether a page's access lets it show its content, and its write controls act now.
     func access(_ page: OwnerPage) -> OwnerPageAccess {
         OwnerPageAccess.of(page, connection: sync.state, grants: grants)

@@ -48,6 +48,9 @@ private final class PathMarfa: Sendable {
             put(plugin, on: host)
             let shown = host.map { "\"\($0)\"" } ?? "null"
             return .ok("{\"plugin\":\"\(plugin)\",\"source\":\"\(plugin)\",\"host\":\(shown),\"key_minted\":false}")
+        case ("GET", "/plugins"):
+            let host = hosts.withLock { all in all.first { $0.connectors.contains("rss") }?.id }
+            return .ok(F.list([F.plugin("rss", title: "RSS", connector: true, host: host)]))
         case ("GET", "/connectors/\(registrationID)/runs"):
             return runPage(request.query)
         default:
@@ -74,6 +77,15 @@ struct PluginPathTests {
         ConnectorsModel(
             context: OwnerContext(server: try scripted.server(), grants: FixedGrants.everything, instanceID: F.instance)
         )
+    }
+
+    private func surface(_ scripted: ScriptedMarfa, host: FakeThisMacHost) throws -> OwnerSurface {
+        OwnerSurface(
+            server: try scripted.server(), held: Set(InstancePermission.allCases), scopes: nil, instanceID: F.instance,
+            clientID: nil, instanceHost: "mine.test.marfa.so", unsaved: nil, navigation: NavigationHub(),
+            sync: RenderSync(state: .connected), types: { [] }, typeCounts: { [:] },
+            tags: { TagReading(tags: [], completeness: .complete) }, folders: NoFolders(), thisMacHost: host,
+            signOut: {}, signInAgain: { _ in })
     }
 
     private func assignments(_ scripted: ScriptedMarfa) -> [String?] {
@@ -260,12 +272,10 @@ struct PluginPathTests {
         #expect(assignments(scripted).isEmpty)
     }
 
-    @Test func aConnectorAssignedElsewhereDuringTheInstallStaysThere() async throws {
+    @Test func aConnectorPutOnAnotherHostDuringTheInstallStaysThereAndThePageSaysSo() async throws {
         let marfa = PathMarfa()
         let scripted = try await ScriptedMarfa.start { marfa.answer($0) }
         defer { scripted.stop() }
-        let connectors = try connectors(scripted)
-        await connectors.reloadHosts()
         let host = FakeThisMacHost(.canInstall)
         host.install = {
             marfa.add(thisMacID, "MacBook Pro")
@@ -273,11 +283,17 @@ struct PluginPathTests {
             return thisMacID
         }
         host.installing.open()
+        let surface = try surface(scripted, host: host)
+        let connectors = surface.models.connectors
+        await surface.models.plugins.refreshInstalled()
+        await connectors.reloadHosts()
 
-        #expect(!(await connectors.runOnThisMac(plugin: "rss", host: host)))
+        await surface.runOnThisMac(plugin: "rss")
 
         #expect(assignments(scripted).isEmpty)
         #expect(connectors.host(ofPlugin: "rss")?.id == F.serverID)
+        #expect(surface.models.plugins.installed.first?.connectorHost == F.serverID)
+        #expect(connectors.movedWhileInstalling["rss"] == F.serverID)
     }
 
     @Test func runOnThisMacRunsOnceAtATimeForAPlugin() async throws {

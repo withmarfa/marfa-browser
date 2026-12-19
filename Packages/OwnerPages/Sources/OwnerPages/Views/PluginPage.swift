@@ -654,11 +654,7 @@ struct PluginPage: View {
             pendingMove = id
             return
         }
-        Task {
-            guard await surface.models.connectors.runOnThisMac(plugin: name, host: surface.thisMacHost) else { return }
-            await surface.models.connectors.openModel(forPlugin: name)?.reload()
-            await surface.models.plugins.refreshInstalled()
-        }
+        Task { await surface.runOnThisMac(plugin: name) }
     }
 
     private func move(to destination: String) async {

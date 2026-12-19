@@ -913,8 +913,12 @@ final class ConnectorsModel: OwnerDraftHolding {
         }
     }
 
-    /// Forgets why the last change to a host or a connector's host was refused.
-    func clearRowProblem(_ id: String) { rowProblems[id] = nil }
+    /// Forgets why the last change to a host or a connector's host was refused, and where a connector was put while
+    /// this Mac's host installed.
+    func clearRowProblem(_ id: String) {
+        rowProblems[id] = nil
+        movedWhileInstalling[id] = nil
+    }
 
     /// The host a plugin's connector runs on, or `nil` for none.
     func host(ofPlugin name: String) -> ConnectorHost? {
@@ -928,6 +932,9 @@ final class ConnectorsModel: OwnerDraftHolding {
         return current.connectors.contains { $0.plugin == name && $0.keyMinted }
     }
 
+    /// The host each plugin's connector was put on while Run on This Mac installed this Mac's host, by plugin.
+    private(set) var movedWhileInstalling: [String: String] = [:]
+
     /// The plugins whose Run on This Mac is under way.
     private var runningOnThisMac: Set<String> = []
 
@@ -938,18 +945,23 @@ final class ConnectorsModel: OwnerDraftHolding {
     /// assigns the connector to it, once at a time for each plugin.
     ///
     /// A host this Mac cannot link, or a connector the owner put on another host while the install ran, assigns
-    /// nothing. The install runs in `host`, so leaving the page does not stop it.
+    /// nothing; ``movedWhileInstalling`` keeps the other host. The install runs in `host`, so leaving the page does not
+    /// stop it.
+    @discardableResult
     func runOnThisMac(plugin name: String, host: any ThisMacConnectorHost) async -> Bool {
         guard canManage, !runningOnThisMac.contains(name) else { return false }
         runningOnThisMac.insert(name)
         defer { runningOnThisMac.remove(name) }
-        rowProblems[name] = nil
+        clearRowProblem(name)
         let before = self.host(ofPlugin: name)?.id
         guard let id = await host.link() else { return false }
         await reloadHosts()
         let now = self.host(ofPlugin: name)?.id
         if now == id { return true }
-        guard now == before else { return false }
+        guard now == before else {
+            movedWhileInstalling[name] = now
+            return false
+        }
         return await assign(plugin: name, toHost: id) != nil
     }
 
@@ -960,7 +972,7 @@ final class ConnectorsModel: OwnerDraftHolding {
     @discardableResult
     func assign(plugin name: String, toHost destination: String?) async -> ConnectorAssignment? {
         guard canManage else { return nil }
-        rowProblems[name] = nil
+        clearRowProblem(name)
         let instance = context.instanceID
         switch await context.call({ server throws(MarfaError) in
             try await server.assignConnector(ofPlugin: name, toHost: destination, expecting: instance)

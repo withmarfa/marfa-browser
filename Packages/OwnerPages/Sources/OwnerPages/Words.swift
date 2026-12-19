@@ -854,6 +854,7 @@ extension Words {
         "plugin.next.fillIn",
         "plugin.next.signIn",
         "plugin.hostNotLinked",
+        "plugin.movedWhileInstalling",
         "install.needsNewerServer",
         "remove.keeps",
         "remove.kept",
@@ -1230,6 +1231,16 @@ extension Words {
         String(
             localized: LocalizedStringResource(
                 "plugin.hostNotLinked", defaultValue: "\(host) isn’t linked yet.", bundle: bundle))
+    }
+
+    /// "It now runs on Server, chosen while this Mac’s host was being installed.", when Run on This Mac found its
+    /// connector put on another host.
+    static func movedWhileInstalling(_ host: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "plugin.movedWhileInstalling",
+                defaultValue: "It now runs on \(host), chosen while this Mac’s host was being installed.",
+                bundle: bundle))
     }
 
     /// Why a plugin was not installed: it needs a later Marfa than the one running.
