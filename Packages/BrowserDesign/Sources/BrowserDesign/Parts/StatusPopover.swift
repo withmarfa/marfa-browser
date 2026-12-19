@@ -267,7 +267,10 @@ public struct StatusPopover: View {
                 }
             }
             if !change.actions.isEmpty {
-                IconMenu(.more, .more, size: .small, iconSize: PartSize.smallIcon) {
+                IconMenu(
+                    .more, .more, size: .small, iconSize: PartSize.smallIcon,
+                    spokenName: Text(Words.moreFor(change.name))
+                ) {
                     ForEach(change.actions) { action in
                         Button(action.title) { onRefused(change.id, action.id) }
                     }
