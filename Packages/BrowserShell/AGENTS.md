@@ -43,8 +43,8 @@ The browser window, its lists, commands, item windows and the panel over another
 ## Selection and the bar
 
 - **A selected row stays clear of the selection bar.** As the bar comes up or the list is put back,
-  `RowScroll.clearSelected` scrolls a selected row under the bar just clear of it (after a click, once a double-click
-  is over). Clearing the selection from the bar goes through the same room.
+  `RowScroll.clearSelected` scrolls a selected row under the bar to `Spacing.step8` above it (after a click, once a
+  double-click is over). Clearing the selection from the bar goes through the same room.
 
 ## Deleting
 

@@ -47,9 +47,9 @@ struct ListPage: View {
             isScrolledAway ? nil : Motion.animation(reduceMotion: reduceMotion),
             value: ListHeader.showsFilters(model: model, filtersShown: model.page.filtersShown)
         )
-        // The selection bar floats over the list, which keeps no scroll edge effect under it, and the list's foot is as
-        // far up as the bar reaches, so the last rows can scroll clear of it.
-        .contentMargins(.bottom, keepsBarRoom ? selectionBarHeight : 0, for: .scrollContent)
+        // The selection bar floats over the list, which keeps no scroll edge effect under it, and the list's foot is
+        // `barRoom` up, so the last rows can scroll clear of it.
+        .contentMargins(.bottom, keepsBarRoom ? barRoom : 0, for: .scrollContent)
         // Taking the bar's room from a list at its end would pull the rows down, so the room stays until the list is
         // scrolled up by at least that much.
         .onScrollGeometryChange(for: ListFoot.self) {
@@ -58,10 +58,10 @@ struct ListPage: View {
                 below: $0.contentSize.height + $0.contentInsets.bottom - $0.contentOffset.y - $0.containerSize.height)
         } action: {
             foot = $1
-            if let keptAt = barRoomKeptAt, foot.offset < keptAt - selectionBarHeight { barRoomKeptAt = nil }
+            if let keptAt = barRoomKeptAt, foot.offset < keptAt - barRoom { barRoomKeptAt = nil }
         }
         .onChange(of: showsSelectionBar) { _, shows in
-            barRoomKeptAt = !shows && foot.below < selectionBarHeight ? foot.offset : nil
+            barRoomKeptAt = !shows && foot.below < barRoom ? foot.offset : nil
         }
         .overlay(alignment: .bottom) {
             if showsSelectionBar {
@@ -76,12 +76,16 @@ struct ListPage: View {
                     .transition(.motion(from: .bottom))
             }
         }
-        .onChange(of: showsSelectionBar ? selectionBarHeight : 0, initial: true) { model.page.selectionBarCovers($1) }
+        .onChange(of: showsSelectionBar ? barRoom : 0, initial: true) { model.page.selectionBarCovers($1) }
         // The selection bar moves the list's foot, so the rows move with it.
         .motion(value: showsSelectionBar)
     }
 
     private var showsSelectionBar: Bool { !model.page.selection.isEmpty && model.page.listing != nil }
+
+    /// The room the list keeps clear at its foot for the selection bar: the bar, and a gap above it, so a row moved clear
+    /// of the bar does not touch it.
+    private var barRoom: CGFloat { selectionBarHeight > 0 ? selectionBarHeight + Spacing.step8 : 0 }
 
     /// Whether the list keeps room at its foot for the selection bar: while it shows, and at the list's end after it went.
     private var keepsBarRoom: Bool { showsSelectionBar || barRoomKeptAt != nil }
