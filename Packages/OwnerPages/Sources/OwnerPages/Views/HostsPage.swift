@@ -209,7 +209,9 @@ struct HostsPage: View {
                 columns: [
                     OwnerColumn(Text(Words.columnVersion.string), width: 120, priority: 1, kind: .numeric),
                     OwnerColumn(Text(Words.columnKey.string), width: 120, priority: 0),
-                    OwnerColumn(Text(Words.columnRunsOn.string), width: 176, priority: 2, alignsTrailing: true),
+                    OwnerColumn(
+                        Text(Words.columnRunsOn.string), width: ControlWidth.text + Spacing.step16, priority: 2,
+                        alignsTrailing: true),
                 ],
                 rows: rows, selection: $selection
             ) { row in
@@ -249,7 +251,7 @@ struct HostsPage: View {
                         Task { await move(row.plugin, to: chosen) }
                     }
                 }),
-            width: .fixed(ControlWidth.choice)
+            width: .fixed(ControlWidth.text)
         ) {
             HostChoices(hosts: connectors.hosts, thisMac: surface.thisMacHostID)
         }
