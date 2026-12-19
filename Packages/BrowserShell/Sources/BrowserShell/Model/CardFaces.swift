@@ -32,8 +32,8 @@ struct SavedPicture {
 }
 
 /// What a card's mat shows of its item: the first that applies of its own picture or one of its file, its album's
-/// cover, a map of where it is, an event's day, a document's first page, a table's or a conversation's rows, its text on a sheet, and its
-/// type's icon with at most one fact.
+/// cover, a map of where it is, an event's day, a document's first page, a table's or a conversation's rows, its text
+/// on a sheet, and its type's icon with at most one fact.
 ///
 /// A collection shows its first member's face on a stack.
 enum CardFaces {
