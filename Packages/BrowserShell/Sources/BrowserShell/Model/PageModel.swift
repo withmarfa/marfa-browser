@@ -345,12 +345,15 @@ final class PageModel {
 
     // MARK: Narrowing
 
+    /// Narrows the list, and selects nothing once it lists other items: a selected item may no longer be among them.
     func setNarrowing(_ narrowing: ListNarrowing) {
         guard narrowing != self.narrowing else { return }
+        let listed = listing?.query.filters
         self.narrowing = narrowing
         narrowings[navigation.place] = narrowing
         lastPrefetch = nil
         updateListing()
+        if listing?.query.filters != listed { selection.clear() }
     }
 
     // MARK: Rows on screen
