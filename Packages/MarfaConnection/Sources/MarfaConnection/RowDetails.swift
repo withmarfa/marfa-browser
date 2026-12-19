@@ -163,20 +163,31 @@ final class RowDetails {
     private var moreGeneration = 0
     @ObservationIgnored private var moreWanted: [String: (more: MoreToRead, asked: Int)] = [:]
     @ObservationIgnored private var readingMore: Set<String> = []
+    /// The items and tables that changed, and the cards whose details were read again, while the batch in
+    /// `readingMore` was read; a card whose read used one of them is read once more.
+    @ObservationIgnored private var changedWhileReadingMore: Set<String> = []
     @ObservationIgnored private var workingMore = false
     @ObservationIgnored private var catalogRead: Set<ItemType>?
     /// How many items have had their details read, for a test to see that a row is not read again for nothing.
     @ObservationIgnored private(set) var itemsRead = 0
+    /// Waited on after a batch of rows, members and covers is read and before it is kept, so a test can change the
+    /// copy in between.
+    @ObservationIgnored var beforeKeepingMore: (@MainActor () async -> Void)?
 
     @ObservationIgnored private var follow: Task<Void, Never>?
     // A failing read of the names is made again only when the copy becomes reachable, not on every update.
     @ObservationIgnored private var wasReachable = false
 
-    init(copy: WorkingCopy, sources: SourceNames, held: Int = 2_000) {
+    /// - Parameter updates: What the details follow in place of the copy's own updates, for a test that changes the
+    ///   copy with no update of its own.
+    init(
+        copy: WorkingCopy, sources: SourceNames, held: Int = 2_000,
+        updates: (any AsyncSequence<CopyUpdate, Never> & Sendable)? = nil
+    ) {
         self.copy = copy
         self.sources = sources
         self.held = held
-        let updates = copy.updates()
+        let updates = updates ?? copy.updates()
         follow = Task { [weak self] in
             for await update in updates {
                 guard let details = self else { return }
@@ -210,6 +221,7 @@ final class RowDetails {
         let tables = Set(rows.tables.map(\.itemId))
         let items = Set(rows.items + rows.removedItems)
         guard !tables.isEmpty || !items.isEmpty else { return }
+        if !readingMore.isEmpty { changedWhileReadingMore.formUnion(tables.union(items)) }
         let changed = details.filter { id, detail in
             detail.moreRead != nil
                 && (tables.contains(id) || detail.member.map { items.contains($0.id) } == true
@@ -340,6 +352,7 @@ final class RowDetails {
             // A collection's member and a lent cover are read again on every read, since a change to links moves the
             // epoch; what was read last stays on the card until then.
             let moreRead = before?.stamp == stamp && more != .member && more != .cover ? before?.moreRead : nil
+            if moreRead == nil, readingMore.contains(item.id) { changedWhileReadingMore.insert(item.id) }
             var textIsCurrent = true
             if let body = item.body, !body.isEmpty {
                 if let before, before.textIsCurrent, before.stamp == stamp {
@@ -463,6 +476,7 @@ final class RowDetails {
     /// change.
     private func readMore(_ wanted: [(id: String, more: MoreToRead)]) async {
         let generation = moreGeneration
+        changedWhileReadingMore = []
         let items = (try? await copy.items.get(wanted.map(\.id)).rows) ?? []
         let held = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         var rows: [String: CardRows] = [:]
@@ -490,9 +504,17 @@ final class RowDetails {
         let messages = await Self.messages(of: conversations.map(\.newestFirst))
         for (index, conversation) in conversations.enumerated() { rows[conversation.id] = .messages(messages[index]) }
 
+        await beforeKeepingMore?()
         var kept = details
         for entry in wanted where kept[entry.id] != nil {
-            kept[entry.id]?.moreRead = generation
+            let readFrom: Set<String> =
+                switch entry.more {
+                case .table, .messages: [entry.id]
+                case .member: Set([entry.id, members[entry.id]?.id].compactMap(\.self))
+                case .cover: (covers[entry.id]?.from ?? []).union([entry.id])
+                }
+            // Left unread, so a change heard during the read is read once more, never missed.
+            kept[entry.id]?.moreRead = changedWhileReadingMore.isDisjoint(with: readFrom) ? generation : nil
             switch entry.more {
             case .table, .messages: kept[entry.id]?.card.rows = rows[entry.id]
             case .member:

@@ -2,6 +2,7 @@ import BrowserCore
 import Foundation
 import Marfa
 import MarfaTesting
+import Synchronization
 import TestSupport
 import Testing
 
@@ -150,6 +151,87 @@ struct AlbumCoverTests {
         #expect(await eventually { details.row(for: song).card?.cover == CardCover.none })
     }
 
+    /// Details that follow only the updates the test sends, since each write to the fake also reads everything again,
+    /// unlike a change from the server, and whose extras reads wait at a gate after reading and before keeping.
+    private static func held(
+        _ items: [Item], _ edges: [Edge], types: [ItemType] = Self.types
+    ) -> (FakeCopy, RowDetails, SentUpdates, Gate) {
+        let fake = WorkingCopy.fake(items: items, edges: edges, itemTypes: types)
+        let updates = SentUpdates()
+        let details = RowDetails(copy: fake.copy, sources: SourceNames(load: nil), updates: updates)
+        let gate = Gate()
+        details.beforeKeepingMore = { await gate.wait() }
+        return (fake, details, updates, gate)
+    }
+
+    @Test func anAlbumThatChangesWhileItsSongIsReadIsReadOnceMore() async throws {
+        let song = Self.song()
+        let (fake, details, updates, gate) = Self.held(
+            [song, Self.album("al", state: .trashed)], [Self.link("s", "al", at: 1)])
+        try await reach {
+            _ = details.row(for: song)
+            return gate.arrivals == 1
+        }
+
+        _ = try await fake.copy.items.restore("al")
+        try await updates.changed(["al"])
+        gate.open()
+        #expect(await eventually { Self.lender(of: details.row(for: song)) == "al" })
+        #expect(gate.arrivals == 2)
+        #expect(
+            !(await eventually(timeout: .milliseconds(100)) {
+                _ = details.row(for: song)
+                return gate.arrivals > 2
+            }))
+    }
+
+    @Test func aSongThatJoinsAnAlbumWhileItIsReadIsReadOnceMore() async throws {
+        let song = Self.song()
+        let (fake, details, updates, gate) = Self.held([song, Self.album("al")], [])
+        try await reach {
+            _ = details.row(for: song)
+            return gate.arrivals == 1
+        }
+
+        let made = try await fake.copy.edges.create(from: "s", to: "al", type: MarfaShellBackend.inCollection)
+        let readBefore = details.itemsRead
+        try await updates.changed([], edges: [made.edgeId ?? "l"])
+        // The song's details are read again under the new links while its cover read is still held.
+        try await reach {
+            _ = details.row(for: song)
+            return details.itemsRead > readBefore
+        }
+        gate.open()
+        #expect(await eventually { Self.lender(of: details.row(for: song)) == "al" })
+        #expect(gate.arrivals == 2)
+    }
+
+    @Test func aFrontMemberThatChangesWhileItsCollectionIsReadIsReadOnceMore() async throws {
+        let playlist = Self.item("pl", "apple-music.playlist")
+        let (fake, details, updates, gate) = Self.held(
+            [playlist, Fixtures.item("n", title: "Before")], [Self.link("n", "pl", at: 1)],
+            types: Self.types + [Fixtures.note])
+        try await reach {
+            _ = details.row(for: playlist)
+            return gate.arrivals == 1
+        }
+
+        _ = try await fake.copy.items.update("n", Edit(properties: ["title": .string("After")], baseVersion: 1))
+        try await updates.changed(["n"])
+        gate.open()
+        #expect(
+            await eventually {
+                guard case .first(let front)? = details.row(for: playlist).card?.member else { return false }
+                return front.title == "After"
+            })
+        #expect(gate.arrivals == 2)
+        #expect(
+            !(await eventually(timeout: .milliseconds(100)) {
+                _ = details.row(for: playlist)
+                return gate.arrivals > 2
+            }))
+    }
+
     @Test func anAlbumMovedToTheBinStopsLending() async throws {
         let song = Self.song()
         let (fake, details) = Self.details([song, Self.album("al")], [Self.link("s", "al", at: 1)])
@@ -188,4 +270,43 @@ struct AlbumCoverTests {
         #expect(await eventually { songs.allSatisfy { Self.lender(of: details.row(for: $0)) == "al" } })
         #expect(Set(songs.map { details.row(for: $0).card?.cover }).count == 1)
     }
+}
+
+/// The updates a test sends in place of the copy's own, counting each time the details ask for the next one, so the
+/// test knows when one it sent has been heard.
+final class SentUpdates: AsyncSequence, Sendable {
+    typealias Element = CopyUpdate
+    typealias Failure = Never
+
+    private let stream: AsyncStream<CopyUpdate>
+    private let send: AsyncStream<CopyUpdate>.Continuation
+    private let asks = Mutex(0)
+
+    init() {
+        (stream, send) = AsyncStream.makeStream(of: CopyUpdate.self)
+    }
+
+    /// Sends that the items `ids` and the links `edges` changed, as a change from the server does, and waits until the
+    /// details have heard it.
+    @MainActor
+    func changed(_ ids: [String], edges: [String] = []) async throws {
+        let before = asks.withLock { $0 }
+        send.yield(
+            CopyUpdate(reread: .parts(.init(rows: ChangedRows(items: ids, edges: edges))), connection: .following))
+        try await reach { self.asks.withLock { $0 } > before }
+    }
+
+    struct AsyncIterator: AsyncIteratorProtocol {
+        var base: AsyncStream<CopyUpdate>.Iterator
+        let sent: SentUpdates
+
+        mutating func next() async -> CopyUpdate? { await next(isolation: #isolation) }
+
+        mutating func next(isolation actor: isolated (any Actor)?) async -> CopyUpdate? {
+            sent.asks.withLock { $0 += 1 }
+            return await base.next(isolation: actor)
+        }
+    }
+
+    func makeAsyncIterator() -> AsyncIterator { AsyncIterator(base: stream.makeAsyncIterator(), sent: self) }
 }
