@@ -112,8 +112,8 @@ extension View {
     ///
     /// The system draws the inspector's animation, and the window's toolbar button and the Mac's Show Inspector
     /// command can drive `isPresented`. The panel draws its own ground, ``DesignColor/panel`` for every window tint,
-    /// with a hairline at its leading edge. Use `floatingPanel(isShown:_:)` with ``Panel`` for the panel
-    /// that floats.
+    /// with a hairline at its leading edge. The page takes the window's height, so it lays out its own overflow. Use
+    /// `floatingPanel(isShown:_:)` with ``Panel`` for the panel that floats.
     ///
     /// - Parameters:
     ///   - isPresented: Whether the panel shows.
@@ -123,7 +123,9 @@ extension View {
         isPresented: Binding<Bool>, onCustomise: (@MainActor () -> Void)? = nil,
         @ViewBuilder content: @escaping () -> some View
     ) -> some View {
-        inspector(isPresented: isPresented) {
+        // Beside the inspector's split view, a page at a large text size asks for more height than the window has and
+        // pushes its bar out of the top; it takes the height it is given instead.
+        frame(minHeight: 0, maxHeight: .infinity, alignment: .top).inspector(isPresented: isPresented) {
             PanelBody(onCustomise: onCustomise) { content() }
                 .background(DesignColor.panel, ignoresSafeAreaEdges: .all)
                 .overlay(alignment: .leading) {

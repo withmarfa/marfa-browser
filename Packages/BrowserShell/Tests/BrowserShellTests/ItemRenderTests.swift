@@ -395,7 +395,7 @@ import enum Marfa.ItemState
     }
 }
 
-private struct ItemPageHarness: View {
+struct ItemPageHarness: View {
     let watcher: ItemWatcher
     let context: ItemPageContext
     let beside: Bool
