@@ -59,6 +59,7 @@ struct ItemPageView: View {
         .frame(maxHeight: .infinity, alignment: .top)
         .readsScrolledItemTitle(into: $scrolledTitle)
         .modifier(PanelPlacement(isShown: $panelShown) { panel })
+        .takesKeyboardWhenFree(id: watcher.itemID)
         // A value typed in the panel is saved when its item is no longer shown; one that cannot be is set aside.
         .onChange(of: watcher.itemID) { [edits = context.editing.properties] in
             tagPickerShown = false

@@ -57,7 +57,8 @@ struct GalleryView<Header: View>: View {
             .focused($focused)
             .focusedValue(\.shellListHasFocus, true)
             .focusEffectDisabled()
-            .simultaneousGesture(TapGesture().onEnded { focused = true })
+            // The mouse-up of a double-click that opened an item comes after the list is hidden.
+            .simultaneousGesture(TapGesture().onEnded { if !model.placeIsHidden { focused = true } })
             .onKeyPress(phases: [.down, .repeat]) { press in
                 ListKeys.handle(press, model: model, grid: grid) ? .handled : .ignored
             }

@@ -53,6 +53,36 @@ private struct TakesFocusWhenFree: ViewModifier {
     }
 }
 
+extension View {
+    /// Gives the window's keyboard to its page when this view appears, and again when `id` changes, if the window
+    /// itself holds it.
+    ///
+    /// The menu bar reads the window's model from the page that holds the keyboard, so while the window holds it, the
+    /// window's commands do nothing until a click in the page. A page with nothing of its own to focus, such as a
+    /// table's, takes it here.
+    func takesKeyboardWhenFree(id: some Equatable) -> some View {
+        modifier(TakesKeyboardWhenFree(id: id))
+    }
+}
+
+private struct TakesKeyboardWhenFree<ID: Equatable>: ViewModifier {
+    let id: ID
+    @State private var probe = WindowProbe.View()
+
+    func body(content: Content) -> some View {
+        content
+            .background(WindowProbe(view: probe))
+            .onChange(of: id, initial: true) {
+                // The probe joins the window after this view appears, so ask one turn later.
+                Task { @MainActor in
+                    guard let window = probe.window, window.firstResponder == nil || window.firstResponder === window
+                    else { return }
+                    window.makeFirstResponder(window.contentView)
+                }
+            }
+    }
+}
+
 /// Reaches the window the view it sits behind is in.
 struct WindowProbe: NSViewRepresentable {
     final class View: NSView {}
