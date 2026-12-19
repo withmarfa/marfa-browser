@@ -28,7 +28,7 @@ struct HomeView: View {
                         HomeList(
                             model: model, listing: model.page.homeFeed, title: Text(DesignWords.feed), place: .feed)
                         HomeList(
-                            model: model, listing: model.marfa.overview, title: Text(Words.allItems.string),
+                            model: model, listing: model.page.homeAllItems, title: Text(Words.allItems.string),
                             place: .allItems)
                     }
                 }

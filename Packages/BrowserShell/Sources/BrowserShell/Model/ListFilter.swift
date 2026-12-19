@@ -60,7 +60,7 @@ public struct FilterCondition: Hashable, Sendable, Codable, Identifiable {
 /// It reads the list's tier and tags as conditions too, and gives them back as the tier and tags when every condition
 /// must hold, so the list keeps asking Marfa for them the plain way. Where the place leaves attached items and comments
 /// out by default, showing them is a condition too, which is given back as ``ListNarrowing/showsParts`` whatever the
-/// match.
+/// match: Match Any never joins it with the other conditions.
 struct FilterDraft: Equatable {
     /// The most conditions a list is filtered by, which is Marfa's limit for one filter.
     static let mostConditions = 10

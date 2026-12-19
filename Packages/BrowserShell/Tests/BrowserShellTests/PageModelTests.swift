@@ -103,6 +103,17 @@ struct PageModelTests {
         #expect(page.listing?.query.filters.filter == nil)
     }
 
+    @Test func homesAllItemsCardLeavesPartsOutLikeItsPage() throws {
+        let tests = try PageModelTests(place: .home, parts: ["b"])
+        let card = try #require(tests.page.homeAllItems)
+        #expect(card.query.filters.filter == PlaceQuery.partsLeftOut)
+        #expect(tests.page.marfa.overview.query.filters.filter == nil)
+
+        tests.hub.go(to: .library)
+        _ = tests.page.sync()
+        #expect(tests.page.homeAllItems == nil)
+    }
+
     // MARK: The Bin's listing
 
     @Test func theBinsListingIsRemadeOnlyMovingToOrFromTheBin() throws {

@@ -7,7 +7,7 @@ extension PageModel {
     ///
     /// A count of a listing that is partial can fall as well as rise while the first catch-up reads, so Home shows none.
     var homeIsFilling: Bool {
-        [marfa.overview, homeLibrary, homeFeed].contains { $0?.completeness == .partial }
+        [marfa.overview, homeLibrary, homeFeed, homeAllItems].contains { $0?.completeness == .partial }
     }
 
     /// How many items a list on Home holds, or `nil` while the copy is filling.
