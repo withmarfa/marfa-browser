@@ -81,7 +81,7 @@ enum PluginDetail {
     ///   - hostName: The name of the host its connector runs on, or `nil` while it is not known.
     ///   - onThisMac: Whether that host is this Mac's.
     ///   - update: The later version published, or `nil`.
-    static func line(for plugin: Plugin, hostName: String?, onThisMac: Bool = false, update: PluginVersion?) -> String {
+    static func line(for plugin: Plugin, hostName: String?, onThisMac: Bool, update: PluginVersion?) -> String {
         let version = plugin.version.description
         var line = plugin.connector == nil ? Words.detailTypeFamily(version) : Words.detailConnector(version)
         if let update {

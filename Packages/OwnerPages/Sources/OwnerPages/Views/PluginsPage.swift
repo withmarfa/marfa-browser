@@ -118,8 +118,7 @@ struct PluginsPage: View {
                                         hostName: plugin.connectorHost.flatMap { id in
                                             connectors.hosts.first { $0.id == id }?.name
                                         },
-                                        onThisMac: plugin.connectorHost != nil
-                                            && plugin.connectorHost == surface.thisMacHostID,
+                                        onThisMac: plugin.connectorHost == surface.thisMacHostID,
                                         update: update)))
                         }
                     } trailing: {

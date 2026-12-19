@@ -939,7 +939,6 @@ final class ConnectorsModel: OwnerDraftHolding {
     ///
     /// A host this Mac cannot link, or a connector the owner put on another host while the install ran, assigns
     /// nothing. The install runs in `host`, so leaving the page does not stop it.
-    @discardableResult
     func runOnThisMac(plugin name: String, host: any ThisMacConnectorHost) async -> Bool {
         guard canManage, !runningOnThisMac.contains(name) else { return false }
         runningOnThisMac.insert(name)

@@ -301,9 +301,11 @@ struct PluginsModelTests {
         #expect(types == .types(2) && types.words == Words.typeCount(2))
         #expect(PluginStatus.active.tone == .quiet && PluginStatus.waiting.tone == .working)
         #expect(PluginStatus.needsYou.tone == .needsYou && PluginStatus.failed.tone == .needsYou)
-        #expect(PluginDetail.line(for: family, hostName: nil, update: nil) == Words.detailTypeFamily("1.0.0"))
         #expect(
-            PluginDetail.line(for: connector, hostName: "Studio Mac", update: nil)
+            PluginDetail.line(for: family, hostName: nil, onThisMac: false, update: nil)
+                == Words.detailTypeFamily("1.0.0"))
+        #expect(
+            PluginDetail.line(for: connector, hostName: "Studio Mac", onThisMac: false, update: nil)
                 == Words.detailConnector("1.0.0") + " " + Words.runsOnHost("Studio Mac"))
         #expect(
             PluginDetail.line(for: connector, hostName: "Studio Mac", onThisMac: true, update: nil)
