@@ -179,12 +179,37 @@ struct TypeCountEdgeTests {
         #expect(!(await eventually(timeout: .milliseconds(600)) { reads(rig) > before }))
     }
 
-    @Test func aQueryNamesEdgesByItsPartsOrAnEdgeCondition() {
-        func query(_ filter: String?) -> ItemQuery { ItemQuery(filters: ListFilters(filter: filter)) }
-        #expect(PlaceQuery.namesEdges(query(PlaceQuery.partsLeftOut)))
-        #expect(PlaceQuery.namesEdges(query("edge[in-collection] eq \"c\"")))
-        #expect(PlaceQuery.namesEdges(query("backref[parent-of] eq \"c\"")))
-        #expect(!PlaceQuery.namesEdges(query("tier eq \"feed\"")))
-        #expect(!PlaceQuery.namesEdges(query(nil)))
+    @Test(arguments: [Place.feed, .library, .allItems, .tag("lisbon")])
+    func pickingATypeOrChangingTheOrderReadsNothingAgain(place: Place) async throws {
+        let rig = try rig(at: place)
+        defer { rig.marfa.stop() }
+        let following = try await keeping(rig)
+        defer { following.cancel() }
+        let before = reads(rig)
+        var narrowing = rig.model.page.narrowing
+        narrowing.choose(type: "core.note")
+        rig.model.page.setNarrowing(narrowing)
+        narrowing.ascending = true
+        rig.model.page.setNarrowing(narrowing)
+        #expect(!(await eventually(timeout: .milliseconds(600)) { reads(rig) > before }))
+    }
+
+    @Test func aPlaceNamesEdgesWhereItLeavesPartsOutAndTheNarrowingDoesNotShowThem() {
+        var narrowing = ListNarrowing()
+        for place in [Place.feed, .library, .allItems] {
+            #expect(PlaceQuery.namesEdges(place, narrowing: narrowing))
+        }
+        #expect(!PlaceQuery.namesEdges(.tag("lisbon"), narrowing: narrowing))
+        narrowing.showsParts = true
+        #expect(!PlaceQuery.namesEdges(.feed, narrowing: narrowing))
+    }
+
+    @Test func aConditionThatMerelyContainsTheWordPartOrEdgeNamesNoEdge() {
+        var narrowing = ListNarrowing()
+        narrowing.conditions = [
+            FilterCondition(field: .tag, value: "part time"), FilterCondition(field: .type, value: "edge[x]"),
+        ]
+        #expect(!PlaceQuery.namesEdges(.tag("lisbon"), narrowing: narrowing))
+        #expect(PlaceQuery.namesEdges(.feed, narrowing: narrowing))
     }
 }

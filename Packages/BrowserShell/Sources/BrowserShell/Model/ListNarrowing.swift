@@ -142,10 +142,12 @@ enum PlaceQuery {
         place == .feed || place == .library || place == .allItems
     }
 
-    /// Whether the query names parts or an edge, so a change of edges alone can change what it selects.
-    static func namesEdges(_ query: ItemQuery) -> Bool {
-        guard let filter = query.filters.filter else { return false }
-        return ["part ", "edge[", "backref["].contains { filter.contains($0) }
+    /// Whether a change of edges alone can change what the place lists.
+    ///
+    /// It can where the place leaves parts out and the narrowing does not show them. The editor's other fields are a
+    /// tier, a tag and a type, which no edge decides.
+    static func namesEdges(_ place: Place, narrowing: ListNarrowing) -> Bool {
+        leavesPartsOut(place) && !narrowing.showsParts
     }
 
     /// Every item, parts included, narrowed by `narrowing`: what the Marfa holds, and what a new view starts from.
