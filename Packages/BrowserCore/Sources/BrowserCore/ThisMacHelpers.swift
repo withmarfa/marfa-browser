@@ -37,7 +37,7 @@ public struct ThisMacNeed: Hashable, Sendable {
     }
 
     public let step: Step
-    /// The need as one sentence, such as "The connector host on this Mac isn’t running."
+    /// The need as one sentence for the person, which ends with a period.
     public let words: String
 
     public init(_ step: Step, words: String) {
