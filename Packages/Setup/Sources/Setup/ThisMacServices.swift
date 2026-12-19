@@ -20,7 +20,7 @@ extension LocalConnectorHost: ConnectorHostInstalling {}
 /// Why the open Marfa refused or failed a call, in words a person can read.
 public struct ControlFailure: Error, Sendable, Hashable {
     public let reason: String
-    /// Whether the Marfa holds no such thing, such as a host already deleted.
+    /// Whether the Marfa holds no such thing, such as a host already deleted or a plugin not installed.
     let isNotFound: Bool
 
     init(reason: String, isNotFound: Bool = false) {
@@ -89,8 +89,8 @@ public struct ServerUpdate: Sendable, Hashable {
     }
 }
 
-/// What This Mac asks of the Marfa open in the window: making and deleting its connector host, and the server's own
-/// updates.
+/// What This Mac asks of the Marfa open in the window: making and deleting its connector host, the server's own
+/// updates, and the Apple bridge's settings of a plugin.
 public protocol MarfaControl: Sendable {
     /// The address the Marfa signs in at.
     var address: URL { get }
@@ -98,6 +98,10 @@ public protocol MarfaControl: Sendable {
     func deleteConnectorHost(id: String) async throws(ControlFailure)
     func updateStatus() async throws(ControlFailure) -> ServerUpdate
     func startUpdate() async throws(ControlFailure) -> ServerUpdate
+    /// Changes settings of `plugin`'s connector in one call; ``ControlFailure/isNotFound`` when the Marfa doesn't hold
+    /// the plugin's connector.
+    func changeConnectorSettings(_ changes: [String: ConnectorSettingChange], ofPlugin plugin: String)
+        async throws(ControlFailure)
 }
 
 /// The open Marfa, reached through its server with the owner's sign-in.
@@ -147,8 +151,23 @@ public struct ServerControl: MarfaControl {
         }
     }
 
+    public func changeConnectorSettings(_ changes: [String: ConnectorSettingChange], ofPlugin plugin: String)
+        async throws(ControlFailure)
+    {
+        do {
+            _ = try await server.changeConnectorSettings(changes, ofPlugin: plugin)
+        } catch {
+            throw Self.failure(error)
+        }
+    }
+
     private static func failure(_ error: MarfaError) -> ControlFailure {
-        ControlFailure(reason: error.message, isNotFound: error.connectorRefusal == .connectorHostNotFound)
+        let isNotFound =
+            switch error.connectorRefusal {
+            case .connectorHostNotFound, .pluginNotFound, .pluginConnectorNotFound, .connectorNotFound: true
+            default: false
+            }
+        return ControlFailure(reason: error.message, isNotFound: isNotFound)
     }
 }
 

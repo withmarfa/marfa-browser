@@ -1,6 +1,1249 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "action.addShortcut" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Shortcut"
+          }
+        }
+      }
+    },
+    "action.allowAccess" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow Access"
+          }
+        }
+      }
+    },
+    "action.allowControl" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow Control"
+          }
+        }
+      }
+    },
+    "action.approve" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Approve"
+          }
+        }
+      }
+    },
+    "action.change" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change"
+          }
+        }
+      }
+    },
+    "action.later" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Later"
+          }
+        }
+      }
+    },
+    "action.openSystemSettings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open System Settings"
+          }
+        }
+      }
+    },
+    "action.replace" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Replace"
+          }
+        }
+      }
+    },
+    "action.restart" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restart"
+          }
+        }
+      }
+    },
+    "action.revoke" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revoke"
+          }
+        }
+      }
+    },
+    "action.showBridgeInFinder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show the Apple Bridge in Finder"
+          }
+        }
+      }
+    },
+    "action.skip" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skip"
+          }
+        }
+      }
+    },
+    "action.turnOff" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn Off"
+          }
+        }
+      }
+    },
+    "action.turnOn" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn On"
+          }
+        }
+      }
+    },
+    "action.openApp" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open %@"
+          }
+        }
+      }
+    },
+    "bridge.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Bridge"
+          }
+        }
+      }
+    },
+    "bridge.name" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple bridge"
+          }
+        }
+      }
+    },
+    "bridge.caption" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turning the bridge off stops every Apple plugin on this Mac. Your Marfa keeps what they brought in."
+          }
+        }
+      }
+    },
+    "bridge.captionNone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Each Apple plugin is set up on its own page in Plugins."
+          }
+        }
+      }
+    },
+    "bridge.off" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Off. Apple plugins on this Mac can’t reach Apple’s apps."
+          }
+        }
+      }
+    },
+    "bridge.failed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It stopped because of an error."
+          }
+        }
+      }
+    },
+    "bridge.notRunning" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It isn’t running."
+          }
+        }
+      }
+    },
+    "bridge.notCarried" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This build doesn’t run the Apple bridge."
+          }
+        }
+      }
+    },
+    "bridge.loginItems" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turned off in System Settings, in Login Items."
+          }
+        }
+      }
+    },
+    "bridge.another" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another app’s Apple bridge runs on this Mac."
+          }
+        }
+      }
+    },
+    "bridge.port" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Port"
+          }
+        }
+      }
+    },
+    "bridge.portDetail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple plugins reach the bridge here."
+          }
+        }
+      }
+    },
+    "bridge.removeRow" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove the bridge from this Mac"
+          }
+        }
+      }
+    },
+    "bridge.running" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Running on port %@. It starts when you log in."
+          }
+        }
+      }
+    },
+    "bridge.portInUse" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Port %@ is in use by another program."
+          }
+        }
+      }
+    },
+    "bridge.portInUseByBridge" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Port %@ is in use by another Apple bridge."
+          }
+        }
+      }
+    },
+    "bridge.notInApplications" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move %@ to Applications to turn it on."
+          }
+        }
+      }
+    },
+    "bridge.portNotTold" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The bridge uses port %@, but your Marfa wasn’t told. Its Apple plugins can’t reach the bridge until it is."
+          }
+        }
+      }
+    },
+    "bridge.removed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If System Settings still lists %@ in Full Disk Access, remove it there."
+          }
+        }
+      }
+    },
+    "turnOffBridge.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn Off the Apple Bridge?"
+          }
+        }
+      }
+    },
+    "turnOffBridge.one" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 approved plugin stops until you turn it on again. Your Marfa keeps what it brought in."
+          }
+        }
+      }
+    },
+    "turnOffBridge.many" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld approved plugins stop until you turn it on again. Your Marfa keeps what they brought in."
+          }
+        }
+      }
+    },
+    "removeBridge.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove the Apple bridge from this Mac?"
+          }
+        }
+      }
+    },
+    "removeBridge.message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It stops, and macOS forgets the permissions you gave it. Approved plugins stay approved, and work again once you turn the bridge on and give it those permissions."
+          }
+        }
+      }
+    },
+    "replaceBridge.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Replace the Other App’s Apple Bridge?"
+          }
+        }
+      }
+    },
+    "replaceBridge.message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This Mac runs another app’s copy of the Apple bridge. Replacing it runs this app’s copy instead, which may need its permissions again."
+          }
+        }
+      }
+    },
+    "revokeBridge.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revoke %@?"
+          }
+        }
+      }
+    },
+    "revokeBridge.message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Apple bridge refuses its next request, and its key is removed from your Marfa. It stops until you approve it again."
+          }
+        }
+      }
+    },
+    "portSheet.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change the Bridge’s Port"
+          }
+        }
+      }
+    },
+    "portSheet.message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use a port from 1024 to 65535 that no other program uses. The bridge restarts, and each Apple plugin on this Mac is told the new port."
+          }
+        }
+      }
+    },
+    "portSheet.refusal" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use a whole number from 1024 to 65535."
+          }
+        }
+      }
+    },
+    "permission.fullDiskAccess" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Full Disk Access"
+          }
+        }
+      }
+    },
+    "permission.fullDiskAccessDetail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reads %@."
+          }
+        }
+      }
+    },
+    "permission.reminders" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reminders"
+          }
+        }
+      }
+    },
+    "permission.remindersDetail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lets changes made in Marfa reach Reminders."
+          }
+        }
+      }
+    },
+    "permission.notesShortcut" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notes shortcut"
+          }
+        }
+      }
+    },
+    "permission.notesShortcutDetail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Creates and edits notes."
+          }
+        }
+      }
+    },
+    "permission.notesControl" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Control of Notes"
+          }
+        }
+      }
+    },
+    "permission.notesControlDetail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moves, deletes and restores notes."
+          }
+        }
+      }
+    },
+    "permission.musicControl" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Control of Music"
+          }
+        }
+      }
+    },
+    "permission.musicControlDetail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reads and changes your Music library."
+          }
+        }
+      }
+    },
+    "permission.mediaLibrary" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Music library"
+          }
+        }
+      }
+    },
+    "permission.mediaLibraryDetail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lets the bridge read your Music library."
+          }
+        }
+      }
+    },
+    "permission.on" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On"
+          }
+        }
+      }
+    },
+    "permission.off" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Off"
+          }
+        }
+      }
+    },
+    "permission.notSetUp" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not set up"
+          }
+        }
+      }
+    },
+    "permission.addOnly" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add only"
+          }
+        }
+      }
+    },
+    "permission.restricted" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not allowed on this Mac"
+          }
+        }
+      }
+    },
+    "permission.added" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Added"
+          }
+        }
+      }
+    },
+    "permission.notAdded" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not added"
+          }
+        }
+      }
+    },
+    "permission.openToCheck" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open %@ to check"
+          }
+        }
+      }
+    },
+    "bridgePlugin.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple %@"
+          }
+        }
+      }
+    },
+    "bridgePlugin.available" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ is available."
+          }
+        }
+      }
+    },
+    "bridgePlugin.unavailable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ isn’t available. Its plugin’s page says why."
+          }
+        }
+      }
+    },
+    "bridgePlugin.approved" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Approved %@."
+          }
+        }
+      }
+    },
+    "bridgeProblem.notRunning" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Apple bridge isn’t running."
+          }
+        }
+      }
+    },
+    "bridgeProblem.timedOut" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Apple bridge didn’t answer in time."
+          }
+        }
+      }
+    },
+    "bridgeProblem.unsigned" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This build of %@ isn’t signed by its developer, so it can’t run the Apple bridge."
+          }
+        }
+      }
+    },
+    "bridgeProblem.notAnApp" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This build of %@ carries an Apple bridge that can’t be installed. Install %@ again."
+          }
+        }
+      }
+    },
+    "bridgeProblem.other" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Apple bridge couldn’t do that. %@"
+          }
+        }
+      }
+    },
+    "walk.turnOn.step" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn on the Apple bridge"
+          }
+        }
+      }
+    },
+    "walk.turnOn.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn On the Apple Bridge"
+          }
+        }
+      }
+    },
+    "walk.turnOn.message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It starts now and whenever you log in, and answers only the plugins you approve."
+          }
+        }
+      }
+    },
+    "walk.fullDiskAccess.detail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lets the bridge read %@."
+          }
+        }
+      }
+    },
+    "walk.fullDiskAccess.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn On Full Disk Access"
+          }
+        }
+      }
+    },
+    "walk.fullDiskAccess.message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In System Settings, add %@ to Full Disk Access and turn it on. When you come back, the bridge checks again."
+          }
+        }
+      }
+    },
+    "walk.fullDiskAccess.stillOff" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Still off. Check that %@ is in the list and turned on."
+          }
+        }
+      }
+    },
+    "walk.reminders.step" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reminders access"
+          }
+        }
+      }
+    },
+    "walk.reminders.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow Access to Reminders"
+          }
+        }
+      }
+    },
+    "walk.reminders.message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS asks whether the Apple bridge may change your reminders. Reads already work without it."
+          }
+        }
+      }
+    },
+    "walk.reminders.off" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turned off. Turn it on in System Settings, in Privacy & Security > Reminders."
+          }
+        }
+      }
+    },
+    "walk.reminders.addOnly" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set to add only. Choose Full Access in System Settings, in Privacy & Security > Reminders."
+          }
+        }
+      }
+    },
+    "walk.restricted" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This Mac’s settings don’t allow it."
+          }
+        }
+      }
+    },
+    "walk.shortcut.detail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lets the bridge create and edit notes."
+          }
+        }
+      }
+    },
+    "walk.shortcut.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add the Notes Shortcut"
+          }
+        }
+      }
+    },
+    "walk.shortcut.message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shortcuts opens “%@”. Choose Add Shortcut there. The bridge creates and edits notes through it."
+          }
+        }
+      }
+    },
+    "walk.notesControl.detail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lets the bridge move, delete and restore notes."
+          }
+        }
+      }
+    },
+    "walk.notesControl.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow Control of Notes"
+          }
+        }
+      }
+    },
+    "walk.notesControl.message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS asks whether the Apple bridge may control Notes. It moves, deletes and restores notes this way."
+          }
+        }
+      }
+    },
+    "walk.automationOff" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turned off. Turn it on in System Settings, in Privacy & Security > Automation."
+          }
+        }
+      }
+    },
+    "walk.signIn.step" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in to Music"
+          }
+        }
+      }
+    },
+    "walk.signIn.detail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The bridge reads your library through Music."
+          }
+        }
+      }
+    },
+    "walk.signIn.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign In to Music"
+          }
+        }
+      }
+    },
+    "walk.signIn.message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Music and sign in with your Apple Account. The bridge reads your library through Music."
+          }
+        }
+      }
+    },
+    "walk.musicControl.detail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lets the bridge read and change your library."
+          }
+        }
+      }
+    },
+    "walk.musicControl.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow Control of Music"
+          }
+        }
+      }
+    },
+    "walk.musicControl.message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS asks whether the Apple bridge may control Music. It reads and changes your library this way."
+          }
+        }
+      }
+    },
+    "walk.mediaLibrary.step" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Music library access"
+          }
+        }
+      }
+    },
+    "walk.mediaLibrary.detail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lets the bridge read your library."
+          }
+        }
+      }
+    },
+    "walk.mediaLibrary.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow Access to Your Music Library"
+          }
+        }
+      }
+    },
+    "walk.mediaLibrary.message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS asks whether the Apple bridge may read your Music library."
+          }
+        }
+      }
+    },
+    "walk.mediaLibrary.off" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turned off. Turn it on in System Settings, in Privacy & Security > Media & Apple Music."
+          }
+        }
+      }
+    },
+    "walk.approve.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Approve %@"
+          }
+        }
+      }
+    },
+    "walk.approve.message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This makes a key that lets %@ reach only %@ through the bridge, and stores it in your Marfa. The key is never shown."
+          }
+        }
+      }
+    },
+    "walk.approve.notStored" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your Marfa couldn’t store the key, so it was thrown away. %@"
+          }
+        }
+      }
+    },
+    "walk.ready.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Is Ready"
+          }
+        }
+      }
+    },
+    "walk.ready.hosted" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It starts within a minute."
+          }
+        }
+      }
+    },
+    "walk.ready.noHost" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It starts once you choose where it runs."
+          }
+        }
+      }
+    },
     "action.back" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -854,7 +2097,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Programs %@ installed on this Mac. It keeps them up to date, and removes them when you ask."
+            "value" : "Programs %@ runs on this Mac for your Marfa. It keeps them up to date, and stops or removes them when you ask."
           }
         }
       }

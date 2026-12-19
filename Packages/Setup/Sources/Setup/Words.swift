@@ -150,6 +150,95 @@ enum Words: String, CaseIterable, Sendable {
     case pluginHostNotRunning = "pluginHost.notRunning"
     case pluginHostProofUnavailable = "pluginHost.proofUnavailable"
 
+    // MARK: the Apple bridge
+    case actionAddShortcut = "action.addShortcut"
+    case actionAllowAccess = "action.allowAccess"
+    case actionAllowControl = "action.allowControl"
+    case actionApprove = "action.approve"
+    case actionChange = "action.change"
+    case actionLater = "action.later"
+    case actionOpenSystemSettings = "action.openSystemSettings"
+    case actionReplace = "action.replace"
+    case actionRestart = "action.restart"
+    case actionRevoke = "action.revoke"
+    case actionShowBridgeInFinder = "action.showBridgeInFinder"
+    case actionSkip = "action.skip"
+    case actionTurnOff = "action.turnOff"
+    case actionTurnOn = "action.turnOn"
+    case bridgeTitle = "bridge.title"
+    case bridgeName = "bridge.name"
+    case bridgeCaption = "bridge.caption"
+    case bridgeCaptionNone = "bridge.captionNone"
+    case bridgeOff = "bridge.off"
+    case bridgeFailed = "bridge.failed"
+    case bridgeNotRunning = "bridge.notRunning"
+    case bridgeNotCarried = "bridge.notCarried"
+    case bridgeLoginItems = "bridge.loginItems"
+    case bridgeAnother = "bridge.another"
+    case bridgePort = "bridge.port"
+    case bridgePortDetail = "bridge.portDetail"
+    case bridgeRemoveRow = "bridge.removeRow"
+    case turnOffBridgeTitle = "turnOffBridge.title"
+    case turnOffBridgeOne = "turnOffBridge.one"
+    case removeBridgeTitle = "removeBridge.title"
+    case removeBridgeMessage = "removeBridge.message"
+    case replaceBridgeTitle = "replaceBridge.title"
+    case replaceBridgeMessage = "replaceBridge.message"
+    case revokeBridgeMessage = "revokeBridge.message"
+    case portSheetTitle = "portSheet.title"
+    case portSheetMessage = "portSheet.message"
+    case portSheetRefusal = "portSheet.refusal"
+    case permissionFullDiskAccess = "permission.fullDiskAccess"
+    case permissionReminders = "permission.reminders"
+    case permissionRemindersDetail = "permission.remindersDetail"
+    case permissionNotesShortcut = "permission.notesShortcut"
+    case permissionNotesShortcutDetail = "permission.notesShortcutDetail"
+    case permissionNotesControl = "permission.notesControl"
+    case permissionNotesControlDetail = "permission.notesControlDetail"
+    case permissionMusicControl = "permission.musicControl"
+    case permissionMusicControlDetail = "permission.musicControlDetail"
+    case permissionMediaLibrary = "permission.mediaLibrary"
+    case permissionMediaLibraryDetail = "permission.mediaLibraryDetail"
+    case permissionOn = "permission.on"
+    case permissionOff = "permission.off"
+    case permissionNotSetUp = "permission.notSetUp"
+    case permissionAddOnly = "permission.addOnly"
+    case permissionRestricted = "permission.restricted"
+    case permissionAdded = "permission.added"
+    case permissionNotAdded = "permission.notAdded"
+    case bridgeProblemNotRunning = "bridgeProblem.notRunning"
+    case bridgeProblemTimedOut = "bridgeProblem.timedOut"
+    case walkTurnOnStep = "walk.turnOn.step"
+    case walkTurnOnTitle = "walk.turnOn.title"
+    case walkTurnOnMessage = "walk.turnOn.message"
+    case walkFullDiskAccessTitle = "walk.fullDiskAccess.title"
+    case walkRemindersStep = "walk.reminders.step"
+    case walkRemindersTitle = "walk.reminders.title"
+    case walkRemindersMessage = "walk.reminders.message"
+    case walkRemindersOff = "walk.reminders.off"
+    case walkRemindersAddOnly = "walk.reminders.addOnly"
+    case walkRestricted = "walk.restricted"
+    case walkShortcutDetail = "walk.shortcut.detail"
+    case walkShortcutTitle = "walk.shortcut.title"
+    case walkNotesControlDetail = "walk.notesControl.detail"
+    case walkNotesControlTitle = "walk.notesControl.title"
+    case walkNotesControlMessage = "walk.notesControl.message"
+    case walkAutomationOff = "walk.automationOff"
+    case walkSignInStep = "walk.signIn.step"
+    case walkSignInDetail = "walk.signIn.detail"
+    case walkSignInTitle = "walk.signIn.title"
+    case walkSignInMessage = "walk.signIn.message"
+    case walkMusicControlDetail = "walk.musicControl.detail"
+    case walkMusicControlTitle = "walk.musicControl.title"
+    case walkMusicControlMessage = "walk.musicControl.message"
+    case walkMediaLibraryStep = "walk.mediaLibrary.step"
+    case walkMediaLibraryDetail = "walk.mediaLibrary.detail"
+    case walkMediaLibraryTitle = "walk.mediaLibrary.title"
+    case walkMediaLibraryMessage = "walk.mediaLibrary.message"
+    case walkMediaLibraryOff = "walk.mediaLibrary.off"
+    case walkReadyHosted = "walk.ready.hosted"
+    case walkReadyNoHost = "walk.ready.noHost"
+
     /// The words as a string.
     var string: String { String(localized: String.LocalizationValue(rawValue), bundle: .module) }
 }
@@ -162,9 +251,23 @@ extension Words {
 
     /// The catalog keys of the words below.
     static let formattedKeys: Set<String> = [
+        "action.openApp",
         "allow.say",
         "allow.sayOwned",
         "allow.title",
+        "bridge.notInApplications",
+        "bridge.portInUse",
+        "bridge.portInUseByBridge",
+        "bridge.portNotTold",
+        "bridge.removed",
+        "bridge.running",
+        "bridgePlugin.approved",
+        "bridgePlugin.available",
+        "bridgePlugin.title",
+        "bridgePlugin.unavailable",
+        "bridgeProblem.notAnApp",
+        "bridgeProblem.other",
+        "bridgeProblem.unsigned",
         "host.line.linkedAvailable",
         "host.line.linkedChecked",
         "host.line.linkedCheckedToday",
@@ -212,6 +315,8 @@ extension Words {
         "owner.say",
         "owner.sayElsewhere",
         "page.lead",
+        "permission.fullDiskAccessDetail",
+        "permission.openToCheck",
         "pluginHost.linkedElsewhere",
         "pluginHost.notForgotten",
         "pluginHost.proofFailed",
@@ -234,9 +339,19 @@ extension Words {
         "refusal.tooNew",
         "refusal.tooOld",
         "removeMarfa.messageOpen",
+        "revokeBridge.title",
         "signIn.say",
         "stopMarfa.messageOpen",
         "thisMac.say",
+        "turnOffBridge.many",
+        "walk.approve.message",
+        "walk.approve.notStored",
+        "walk.approve.title",
+        "walk.fullDiskAccess.detail",
+        "walk.fullDiskAccess.message",
+        "walk.fullDiskAccess.stillOff",
+        "walk.ready.title",
+        "walk.shortcut.message",
         "work.updatingTo",
     ]
 
@@ -345,7 +460,7 @@ extension Words {
             localized: LocalizedStringResource(
                 "page.lead",
                 defaultValue:
-                    "Programs \(app) installed on this Mac. It keeps them up to date, and removes them when you ask.",
+                    "Programs \(app) runs on this Mac for your Marfa. It keeps them up to date, and stops or removes them when you ask.",
                 bundle: bundle))
     }
 
@@ -682,4 +797,117 @@ extension Words {
                 "Linked to \(address). It isn’t running. Up to date, checked \(date).")
         }
     }
+}
+
+extension Words {
+    static func actionOpenApp(_ app: String) -> String { text("action.openApp", "Open \(app)") }
+
+    /// A port is a number to type, so it takes no grouping separator.
+    static func bridgeRunning(_ port: Int) -> String {
+        text("bridge.running", "Running on port \(String(port)). It starts when you log in.")
+    }
+
+    static func bridgePortInUse(_ port: Int, byBridge: Bool) -> String {
+        byBridge
+            ? text("bridge.portInUseByBridge", "Port \(String(port)) is in use by another Apple bridge.")
+            : text("bridge.portInUse", "Port \(String(port)) is in use by another program.")
+    }
+
+    static func bridgeNotInApplications(_ app: String) -> String {
+        text("bridge.notInApplications", "Move \(app) to Applications to turn it on.")
+    }
+
+    static func bridgePortNotTold(_ port: Int) -> String {
+        text(
+            "bridge.portNotTold",
+            "The bridge uses port \(String(port)), but your Marfa wasn’t told. Its Apple plugins can’t reach the bridge until it is."
+        )
+    }
+
+    static func bridgeRemoved(_ bridge: String) -> String {
+        text("bridge.removed", "If System Settings still lists \(bridge) in Full Disk Access, remove it there.")
+    }
+
+    /// The question before turning off a bridge that serves `approved` plugins, one or more.
+    static func turnOffBridgeMessage(_ approved: Int) -> String {
+        approved == 1
+            ? turnOffBridgeOne.string
+            : text(
+                "turnOffBridge.many",
+                "\(approved) approved plugins stop until you turn it on again. Your Marfa keeps what they brought in.")
+    }
+
+    static func revokeBridgeTitle(_ plugin: String) -> String { text("revokeBridge.title", "Revoke \(plugin)?") }
+
+    static func permissionFullDiskAccessDetail(_ apps: String) -> String {
+        text("permission.fullDiskAccessDetail", "Reads \(apps).")
+    }
+
+    static func permissionOpenToCheck(_ app: String) -> String {
+        text("permission.openToCheck", "Open \(app) to check")
+    }
+
+    static func bridgePluginTitle(_ app: String) -> String { text("bridgePlugin.title", "Apple \(app)") }
+
+    static func bridgePluginAvailable(_ app: String) -> String {
+        text("bridgePlugin.available", "\(app) is available.")
+    }
+
+    static func bridgePluginUnavailable(_ app: String) -> String {
+        text("bridgePlugin.unavailable", "\(app) isn’t available. Its plugin’s page says why.")
+    }
+
+    static func bridgePluginApproved(_ date: String) -> String { text("bridgePlugin.approved", "Approved \(date).") }
+
+    static func bridgeProblemUnsigned(_ app: String) -> String {
+        text(
+            "bridgeProblem.unsigned",
+            "This build of \(app) isn’t signed by its developer, so it can’t run the Apple bridge.")
+    }
+
+    static func bridgeProblemNotAnApp(_ app: String) -> String {
+        text(
+            "bridgeProblem.notAnApp",
+            "This build of \(app) carries an Apple bridge that can’t be installed. Install \(app) again.")
+    }
+
+    static func bridgeProblem(_ detail: String) -> String {
+        text("bridgeProblem.other", "The Apple bridge couldn’t do that. \(detail)")
+    }
+
+    static func walkFullDiskAccessDetail(_ app: String) -> String {
+        text("walk.fullDiskAccess.detail", "Lets the bridge read \(app).")
+    }
+
+    static func walkFullDiskAccessMessage(_ bridge: String) -> String {
+        text(
+            "walk.fullDiskAccess.message",
+            "In System Settings, add \(bridge) to Full Disk Access and turn it on. When you come back, the bridge checks again."
+        )
+    }
+
+    static func walkFullDiskAccessStillOff(_ bridge: String) -> String {
+        text("walk.fullDiskAccess.stillOff", "Still off. Check that \(bridge) is in the list and turned on.")
+    }
+
+    static func walkShortcutMessage(_ shortcut: String) -> String {
+        text(
+            "walk.shortcut.message",
+            "Shortcuts opens “\(shortcut)”. Choose Add Shortcut there. The bridge creates and edits notes through it.")
+    }
+
+    static func walkApproveTitle(_ plugin: String) -> String { text("walk.approve.title", "Approve \(plugin)") }
+
+    static func walkApproveMessage(_ plugin: String, app: String) -> String {
+        text(
+            "walk.approve.message",
+            "This makes a key that lets \(plugin) reach only \(app) through the bridge, and stores it in your Marfa. The key is never shown."
+        )
+    }
+
+    static func walkApproveNotStored(_ reason: String) -> String {
+        text("walk.approve.notStored", "Your Marfa couldn’t store the key, so it was thrown away. \(reason)")
+    }
+
+    static func walkReadyTitle(_ plugin: String) -> String { text("walk.ready.title", "\(plugin) Is Ready") }
 }

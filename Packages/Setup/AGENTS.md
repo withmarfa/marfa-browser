@@ -11,6 +11,9 @@ file before you change signing in, setting up or claiming a Marfa, or `LocalProg
 - `ThisMacHost`: the connector host as a plugin's page asks for it (`ThisMacConnectorHost`, declared in
   `BrowserCore`), over the same `LocalPrograms`: what a plugin needs of it, and Run on This Mac, which installs and
   links a host as This Mac's Install does.
+- `AppleBridge`: the Apple bridge this app carries in `Contents/Helpers` (`ThisMacAppleBridge`, declared in
+  `BrowserCore`), over apple-bridge's `AppleBridgeControl` behind `BridgeCarrying`, so tests use a fake. This Mac's
+  Apple Bridge section (`BridgeSection`) and the walk-through a plugin's page opens (`BridgeWalkThrough`) draw it.
 - `AppRoot` gives the package the sign-in, the address check, the open Marfa and closing a Marfa (`SetupServices`,
   `ThisMacContext`).
 
@@ -62,8 +65,24 @@ file before you change signing in, setting up or claiming a Marfa, or `LocalProg
   plugins v0.0.29 and earlier act on the launchd job `so.marfa.connector-host` (`LaunchJob`) whatever home they run
   with, so a Debug build refuses to remove a host while that job is loaded.
 
+## The Apple bridge
+
+- **The bridge is never turned on unasked.** It turns on from This Mac's switch or a plugin's walk-through; at launch,
+  `AppRoot` calls `turnOnAtLaunch()`, which updates the bridge only while it is already on, so an update of the app
+  updates the bridge. A newer copy installed by another build is left alone.
+- **A Release build runs the person's own bridge** as a per-user launchd service (`BridgeService`), which installs a
+  copy of the helper outside the app and outlives it. **A Debug build never does:** with `MARFA_INSTALL_TEST_HOME` it
+  runs the carried helper as its own child in that home until it quits, and without it the bridge is not carried.
+- **A plugin's key passes from the bridge to the Marfa in memory only.** `approve` gives it to the page's store once,
+  and puts it in force only when the Marfa takes it, so a refused store leaves the old key in force. Nothing here
+  shows, logs or keeps it.
+- **Revoking revokes in the bridge first,** then asks the Marfa to remove the key, and says so when the Marfa keeps it.
+- **On return to the app, the bridge checks its permissions again** while a permission an approved plugin needs is
+  off, or after the person was sent to System Settings or a macOS prompt.
+
 ## Render tests
 
 Set `SETUP_RENDER_DIR` and run `SetupRenderTests` to draw every setup step without a window. Set `THIS_MAC_RENDER_DIR`
-and run `ThisMacRenderTests` to draw every state of This Mac. Run each with
+and run `ThisMacRenderTests` to draw every state of This Mac, and `BridgeRenderTests` for its Apple Bridge section and
+the walk-through. Run each with
 `swift test --disable-keychain --package-path Packages/Setup --filter <suite>`.
