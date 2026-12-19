@@ -230,8 +230,6 @@ enum Words: String, CaseIterable, Sendable {
     case activityWhatInboundAddress = "activity.what.inboundAddress"
     case activityWhatAppMaker = "activity.what.appMaker"
     case activityWhatFileStore = "activity.what.fileStore"
-    case activityWhatFolder = "activity.what.folder"
-    case activityWhatView = "activity.what.view"
 
     // MARK: settings
     case settingsGroupGeneral = "settings.group.general"
@@ -965,6 +963,7 @@ extension Words {
         "type.subtypeCount",
         "activity.kept",
         "activity.items",
+        "activity.edges",
         "folders.unsent",
         "job.every.seconds",
         "job.every.hours",

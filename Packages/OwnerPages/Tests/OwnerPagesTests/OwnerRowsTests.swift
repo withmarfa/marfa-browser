@@ -19,6 +19,7 @@ private func job(_ name: String, running: Bool = false, outcome: String? = nil) 
 /// Hands out the page number of each read, so a scripted server can answer each page in turn.
 private final class PageCounter: Sendable {
     private let count = Mutex(0)
+    var calls: Int { count.withLock { $0 } }
     func next() -> Int {
         count.withLock {
             $0 += 1
@@ -219,15 +220,84 @@ struct OwnerRowsTests {
     @Test func activityNamesAThingByItsKindNeverItsIdentifier() async throws {
         let entries = [
             entry("a1", action: "edge.create", resource: "edge", id: "01a28ece", details: "{\"edge_type\":\"about\"}"),
-            entry("a2", action: "items.trash", resource: "item", details: "{\"ids\":[\"i1\",\"i2\"],\"trashed\":2}"),
+            entry("a2", action: "edge.delete", resource: "edge", id: "01a28ecf", details: "{\"edge_type\":\"gone\"}"),
             entry("a3", action: "key.create", resource: "key", id: "k_7f3a"),
             entry("a4", action: "type.register", resource: "type", id: "acme.recipe"),
             entry("a5", action: "passkey.added", resource: "passkey", id: "p_1", details: "{\"name\":\"MacBook\"}"),
             entry("a6", action: "unheard.thing", resource: "unheard_thing", id: "u_1"),
+            entry("a7", action: "edges.bulk", resource: "edges.bulk", details: "{\"total\":3}"),
+            entry("a8", action: "edges.bulk", resource: "edges.bulk", id: "01a28ed0", details: "{\"total\":3}"),
+        ]
+        let edgeTypesRead = PageCounter()
+        let scripted = try await ScriptedMarfa.start { request in
+            switch request.path {
+            case "/audit": .ok("{\"data\":[\(entries.joined(separator: ","))]}")
+            case "/edge-types":
+                edgeTypesRead.next() == 1 ? .ok("{\"data\":[\(edgeType("about", label: "About"))]}") : .ok("{}")
+            default: .refusal(404, "not_found")
+            }
+        }
+        defer { scripted.stop() }
+        let log = AuditLogModel(
+            context: OwnerContext(server: try scripted.server(), grants: FixedGrants.everything, instanceID: instance))
+
+        await log.reload()
+        await log.reload()
+
+        #expect(edgeTypesRead.calls == 1)
+        #expect(
+            log.entries.map { ActivityPage.what($0, in: log) } == [
+                "About", "Edge", "Key", "Type acme.recipe", "Passkey MacBook", "Unheard thing", "3 edges", "Edge",
+            ])
+    }
+
+    @Test func activityCountsASetOfItemsAndNamesTheOneItemOfASet() async throws {
+        let entries = [
+            entry(
+                "a1", action: "items.trash", resource: "items.trash", details: "{\"ids\":[\"i1\",\"i2\"],\"trashed\":2}"
+            ),
+            entry("a2", action: "items.trash_named", resource: "items.trash_named", details: "{\"ids\":[\"i3\"]}"),
+            entry("a3", action: "items.bulk", resource: "items.bulk", details: "{\"total\":4}"),
+            entry("a4", action: "items.bulk", resource: "items.bulk", id: "i1", details: "{\"total\":4}"),
+            entry("a5", action: "items.feed_expired", resource: "item", details: "{\"item_ids\":[\"i1\",\"i2\"]}"),
+            entry("a6", action: "items.trash_purged", resource: "item", details: "{\"deleted\":5}"),
+            entry("a7", action: "items.trash", resource: "items.trash", details: "{\"ids\":[\"i9\"]}"),
         ]
         let scripted = try await ScriptedMarfa.start { request in
             request.path == "/audit"
                 ? .ok("{\"data\":[\(entries.joined(separator: ","))]}") : .refusal(404, "not_found")
+        }
+        defer { scripted.stop() }
+        let titles = RecordingTitles(["i1": "Lisbon in May", "i3": "Reading list"])
+        let log = AuditLogModel(
+            context: OwnerContext(server: try scripted.server(), grants: FixedGrants.everything, instanceID: instance),
+            titles: titles)
+
+        await log.reload()
+
+        #expect(titles.asked == [["i1", "i3", "i9"]])
+        #expect(
+            log.entries.map { ActivityPage.what($0, in: log) } == [
+                "2 items", "Reading list", "4 items", "Lisbon in May", "2 items", "5 items", "Item not on this Mac",
+            ])
+    }
+
+    /// Every `resource_type` the server writes (`core/marfa-server/src/app`), none shown as its raw name.
+    @Test(arguments: [
+        ("app_vendor", "App maker"), ("blob", "File"), ("cloud_link", "Cloud link"), ("config", "Settings"),
+        ("connector", "Connector"), ("connector_host", "Host"), ("edge", "Edge"), ("edge_type", "Edge type"),
+        ("edges.bulk", "Edge"), ("export", "Export"), ("inbound_endpoint", "Inbound address"), ("instance", "Marfa"),
+        ("item", "Item"), ("items.bulk", "Item"), ("items.bulk_action", "Bulk change"), ("items.trash", "Item"),
+        ("items.trash_named", "Item"), ("key", "Key"), ("oauth_client", "App"), ("oauth_grant", "Sign-in"),
+        ("owner", "Owner"), ("passkey", "Passkey"), ("plugin", "Plugin"), ("restore_archive", "Archive"),
+        ("sign_in", "Sign-in"), ("source", "Source"), ("store", "File store"), ("transfer", "Transfer"),
+        ("type", "Type"), ("url", "Web address"), ("webhook", "Webhook"), ("webhook_delivery", "Webhook delivery"),
+    ])
+    func activityHasWordsForEveryKindTheServerRecords(_ resource: String, _ shown: String) async throws {
+        let scripted = try await ScriptedMarfa.start { request in
+            request.path == "/audit"
+                ? .ok("{\"data\":[\(entry("a1", action: "some.change", resource: resource))]}")
+                : .refusal(404, "not_found")
         }
         defer { scripted.stop() }
         let log = AuditLogModel(
@@ -235,10 +305,7 @@ struct OwnerRowsTests {
 
         await log.reload()
 
-        #expect(
-            log.entries.map { ActivityPage.what($0, in: log) } == [
-                "Edge about", "2 items", "Key", "Type acme.recipe", "Passkey MacBook", "Unheard thing",
-            ])
+        #expect(log.entries.map { ActivityPage.what($0, in: log) } == [shown])
     }
 
     @Test func theWordsWithANumberOrATimeAreFilled() {
@@ -256,6 +323,12 @@ private func entry(
     return
         "{\"id\":\"\(id)\",\"created_at\":\"2026-12-12T09:14:00Z\",\"actor\":null,\"key_id\":null,\"action\":\"\(action)\","
         + "\"resource_type\":\"\(resource)\",\"resource_id\":\(named),\"client_ip\":null,\"details\":\(details)}"
+}
+
+private func edgeType(_ id: String, label: String) -> String {
+    "{\"id\":\"\(id)\",\"label\":\"\(label)\",\"cardinality\":\"many_to_many\",\"from_type_constraints\":[],"
+        + "\"to_type_constraints\":[],\"cascade_on_delete\":\"none\",\"shipped\":false,\"acyclic\":false,"
+        + "\"flat\":false}"
 }
 
 /// Item titles from a fixed list, keeping each batch of IDs it is asked for.

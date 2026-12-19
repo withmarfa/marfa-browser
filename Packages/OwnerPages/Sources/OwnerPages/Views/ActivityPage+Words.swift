@@ -8,22 +8,36 @@ import MarfaAPI
 extension ActivityPage {
     /// The thing the change was made to, never by its identifier.
     ///
-    /// An item shows its title once read, a set of items its count, and anything else its kind, with its name where
-    /// the entry holds one.
+    /// An item shows its title once read, a set of items its count or, when it holds one item, that item's title, an
+    /// edge its type's label, and anything else its kind, with its name where the entry holds one.
     static func what(_ entry: AuditEntry, in log: AuditLogModel) -> String {
-        guard entry.resourceType == "item" else {
+        switch entry.resourceType {
+        case "item", "items.bulk", "items.trash", "items.trash_named":
+            if let id = AuditLogModel.item(of: entry) { return title(of: id, in: log) }
+            let count = itemCount(of: entry)
+            return count == 1 ? Words.activityItem.string : Words.activityItems(count)
+        case "edge":
+            return entry.details["edge_type"]?.string.flatMap { log.edgeLabels[$0] } ?? Words.activityWhatEdge.string
+        case "edges.bulk":
+            let count = entry.resourceID == nil ? entry.details["total"]?.integer.map(Int.init) ?? 1 : 1
+            return count == 1 ? Words.activityWhatEdge.string : Words.activityEdges(count)
+        default:
             let kind = whatWords[entry.resourceType]?.string ?? words(entry.resourceType)
-            let name =
-                namedByID.contains(entry.resourceType)
-                ? entry.resourceID : (entry.details["name"] ?? entry.details["edge_type"])?.string
+            let name = namedByID.contains(entry.resourceType) ? entry.resourceID : entry.details["name"]?.string
             return [kind, name].compactMap { $0 }.joined(separator: " ")
         }
-        guard let id = entry.resourceID else {
-            let count = entry.details["ids"]?.array?.count ?? 1
-            return count == 1 ? Words.activityItem.string : Words.activityItems(count)
-        }
+    }
+
+    private static func title(of id: String, in log: AuditLogModel) -> String {
         if let title = log.itemTitles[id] { return title.isEmpty ? Words.activityItemUntitled.string : title }
         return (log.goneItems.contains(id) ? Words.activityItemNotHeld : Words.activityItem).string
+    }
+
+    /// How many items an entry for a set of items counts: those it lists, or the number it gives.
+    private static func itemCount(of entry: AuditEntry) -> Int {
+        if let ids = AuditLogModel.itemIDs(of: entry) { return ids.count }
+        let given = ["total", "moved", "deleted"].lazy.compactMap { entry.details[$0]?.integer }.first
+        return given.map(Int.init) ?? 1
     }
 
     /// What was done, as a plain verb, such as Created for `item.create`.
@@ -45,8 +59,9 @@ extension ActivityPage {
     /// The kinds whose identifier is a name a person knows, such as `core.note` for a type.
     private static let namedByID: Set<String> = ["type", "edge_type", "plugin", "source"]
 
+    /// The kinds of the resources the server records, other than items and edges.
     private static let whatWords: [String: Words] = [
-        "edge": .activityWhatEdge, "type": .activityWhatType, "edge_type": .activityWhatEdgeType,
+        "type": .activityWhatType, "edge_type": .activityWhatEdgeType,
         "source": .activityWhatSource, "key": .activityWhatKey, "config": .sectionSettings,
         "webhook": .activityWhatWebhook, "webhook_delivery": .activityWhatWebhookDelivery,
         "connector": .activityWhatConnector, "connector_host": .activityWhatHost, "plugin": .activityWhatPlugin,
@@ -55,8 +70,7 @@ extension ActivityPage {
         "cloud_link": .activityWhatCloudLink, "blob": .activityWhatFile, "transfer": .activityWhatTransfer,
         "items.bulk_action": .activityWhatBulkChange, "url": .activityWhatWebAddress, "export": .activityWhatExport,
         "restore_archive": .activityWhatArchive, "inbound_endpoint": .activityWhatInboundAddress,
-        "app_vendor": .activityWhatAppMaker, "store": .activityWhatFileStore, "folder": .activityWhatFolder,
-        "view": .activityWhatView,
+        "app_vendor": .activityWhatAppMaker, "store": .activityWhatFileStore,
     ]
 
     private static let verbWords: [String: Words] = [

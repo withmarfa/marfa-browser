@@ -18,11 +18,14 @@ final class AuditLogModel {
     private(set) var itemTitles: [String: String] = [:]
     /// The items the entries name that the copy does not hold, such as one deleted for good.
     private(set) var goneItems: Set<String> = []
+    /// The label of each edge type, by ID, read once an entry names an edge.
+    private(set) var edgeLabels: [String: String] = [:]
 
     private let context: OwnerContext
     private let titles: (any OwnerTitleSource)?
     private var generation = 0
     private var loadingMore = false
+    private var edgeLabelsRead = false
 
     /// How many entries one page holds.
     static let pageSize = 50
@@ -51,7 +54,7 @@ final class AuditLogModel {
             entries = page.entries
             next = page.next
             load = .loaded
-            await readTitles(for: page.entries)
+            await readNames(for: page.entries)
         case .failure(let failure):
             guard mine == generation else { return }
             load = .failed(failure)
@@ -74,22 +77,45 @@ final class AuditLogModel {
             guard mine == generation else { return }
             entries += page.entries
             next = page.next
-            await readTitles(for: page.entries)
+            await readNames(for: page.entries)
         case .failure(let failure): problem = failure
         }
     }
 
-    /// Reads the titles of the items one page of entries names, in one batch, leaving those already read.
+    /// Reads the titles of the items one page of entries names, in one batch, leaving those already read, and the
+    /// edge types' labels the first time a page names an edge.
     ///
-    /// A failed read leaves them without a title, and the page names each only as an item.
-    private func readTitles(for page: [AuditEntry]) async {
+    /// A failed read leaves them without a name: the page names each item only as an item, and each edge as an edge.
+    private func readNames(for page: [AuditEntry]) async {
+        if !edgeLabelsRead, page.contains(where: { $0.resourceType == "edge" }) {
+            edgeLabelsRead = true
+            let read = await context.call { server throws(MarfaError) in try await server.edgeTypes() }
+            if case .success(let types) = read {
+                edgeLabels = Dictionary(types.map { ($0.id, $0.label) }) { first, _ in first }
+            }
+        }
         guard let titles else { return }
         let ids = Array(
-            Set(page.compactMap { $0.resourceType == "item" ? $0.resourceID : nil })
-                .subtracting(itemTitles.keys).subtracting(goneItems)
+            Set(page.compactMap(Self.item(of:))).subtracting(itemTitles.keys).subtracting(goneItems)
         ).sorted()
         guard !ids.isEmpty, let found = try? await titles.titles(of: ids) else { return }
         itemTitles.merge(found) { _, new in new }
         goneItems.formUnion(ids.filter { found[$0] == nil })
+    }
+
+    /// The one item an entry names: an item's own entry, or a set of items that holds one.
+    static func item(of entry: AuditEntry) -> String? {
+        switch entry.resourceType {
+        case "item", "items.bulk", "items.trash", "items.trash_named":
+            if let id = entry.resourceID { return id }
+            guard let ids = itemIDs(of: entry), ids.count == 1 else { return nil }
+            return ids[0]
+        default: return nil
+        }
+    }
+
+    /// The items an entry for a set of items lists, where it lists them.
+    static func itemIDs(of entry: AuditEntry) -> [String]? {
+        (entry.details["ids"] ?? entry.details["item_ids"])?.array?.compactMap(\.string)
     }
 }
