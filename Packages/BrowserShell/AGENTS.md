@@ -1,7 +1,6 @@
 # AGENTS.md for BrowserShell
 
-The browser window's lists, the gallery and the item panel. The repository's root `AGENTS.md` still governs; this file
-adds how lists and the panel's properties behave, so a change to them keeps these rules.
+The browser window, its lists, commands, item windows and the panel over another app. The root `AGENTS.md` governs.
 
 ## How a list behaves
 
@@ -16,9 +15,9 @@ adds how lists and the panel's properties behave, so a change to them keeps thes
 - **The list is hand-built and keyed by item.** Rows are keyed by the item, with the index range the listing is asked
   for. A list holds IDs and reads only the rows on screen and a margin around them, through `ItemListing`.
 - **A list keeps its place.** `PageView` always draws the place's list sheet first: folded beside an item, hidden but
-  kept while an item fills the page, so its scroll position and filter row survive. As it folds, or the gallery's
-  columns change, the selected row stays where it was on screen (`keepsSelectedRowAsListFolds`); a list at its top
-  stays there.
+  kept while an item fills the page, so its scroll position and filter row survive. As it folds and the gallery's
+  columns change, the selected row stays where it was on screen (`keepsSelectedRowAsListFolds`) until a scroll or
+  selection; a list at its top stays there. Only a drawn row gives its place (`reportsPlace`).
 - **A place's top is the top of its page.** A place entered first, or left at its first row, goes to `ListTop`, above
   its header, not to its first row, which would hide the header.
 - **Each place has a spot (`ListSpot`):** the item at the list's top, or the row an item opened from, with its index.

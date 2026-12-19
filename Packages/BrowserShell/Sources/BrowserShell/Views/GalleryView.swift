@@ -39,15 +39,9 @@ struct GalleryView<Header: View>: View {
                     if $0 > 0, !model.placeIsHidden { width = $0 }
                 }
             }
+            // The rows move into other lines, which `keepsSelectedRowAsListFolds` answers.
             .onChange(of: width > 0 ? PartSize.galleryColumns(width: width, textSize: textSize) : nil) { _, fit in
-                guard let fit else { return }
-                // The rows move into other lines, so the list goes back to the line its first row on screen is in now.
-                // A selected row on screen is kept where it was instead (`keepsSelectedRowAsListFolds`).
-                let top = model.page.viewport.top
-                model.page.galleryColumns = fit
-                guard let top, top > 0, model.page.selectedRowPlace?.isShown != true else { return }
-                keyScroll?.cancel()
-                keyScroll = Task { await RowScroll.scrollToTop(ofLineWith: top, model: model, proxy: proxy) }
+                if let fit { model.page.galleryColumns = fit }
             }
             .onScrollTargetVisibilityChange(idType: Int.self, threshold: ListViewport.seenThreshold) { shown in
                 let lines = model.page.lines(model.page.galleryGrid)
