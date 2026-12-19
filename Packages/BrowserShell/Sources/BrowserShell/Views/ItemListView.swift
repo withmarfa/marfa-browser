@@ -70,7 +70,7 @@ struct ItemListView<Header: View>: View {
             // The page, no taller than the window, carries the place's name. A container round the rows alone is as tall
             // as the whole list, and VoiceOver landing on it scrolls the list to the container's middle.
             .accessibilityElement(children: .contain)
-            .accessibilityLabel(WindowTitle.text(for: model))
+            .accessibilityLabel(WindowTitle.place(for: model))
             .environment(\.selectionIsActive, appearsActive && focused)
         }
     }

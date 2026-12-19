@@ -138,7 +138,7 @@ extension ShellModel {
     /// The places the commands mode finds by name when words are typed: each page of Your Marfa, type, view and tag.
     private var placeEntries: [PaletteEntry] {
         yourMarfaEntries
-            + marfa.catalog.types.map { .place(.type($0.id), title: $0.plural) }
+            + marfa.catalog.types.map { .place(.type($0.id), title: marfa.catalog.typeNames.shownPlural($0.id)) }
             + marfa.catalog.savedViews.map { .place(.view($0.id), title: $0.title) }
             + marfa.catalog.tags.map { .place(.tag($0.name), title: $0.name) }
     }

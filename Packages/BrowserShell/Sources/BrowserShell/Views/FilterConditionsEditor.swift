@@ -9,7 +9,7 @@ enum FilterValues {
         switch field {
         case .tier: TierChoice.allCases.map { ($0.rawValue, RowText.tier($0.tier) ?? $0.rawValue) }
         case .tag: catalog.tags.map { ($0.name, $0.name) }
-        case .type: catalog.types.map { ($0.id, $0.plural) }
+        case .type: catalog.typeNames.byShownPlural(catalog.types).map { ($0.id, catalog.typeNames.shownPlural($0.id)) }
         case .part: [(FilterCondition.partsShown, Words.partsShown.string)]
         }
     }
