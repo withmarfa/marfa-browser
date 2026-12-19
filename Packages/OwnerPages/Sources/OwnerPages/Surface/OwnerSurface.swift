@@ -82,6 +82,12 @@ public final class OwnerSurface {
     @ObservationIgnored private let signInAgainAction: @MainActor (WebAuthenticationSession) async -> Void
     /// Whether the copy was connected when its connection was last noted, so a connect is told from a change that keeps it.
     @ObservationIgnored private var wasConnected = false
+    /// How many times the copy has connected since the surface was made.
+    @ObservationIgnored private var connections = 0
+    /// The connection the types and tags were last read on, so they are read once for each.
+    @ObservationIgnored private var copyCountedOn: Int?
+    /// The latest read of the section counts, which the next one waits for.
+    @ObservationIgnored private var countRead: Task<Void, Never>?
     /// Where the Plugins section is, kept while the owner visits other sections.
     var pluginsPlace: PluginsPlace = .list
     /// What the owner typed to search the published plugins, kept while they open one and come back.
@@ -234,12 +240,25 @@ public final class OwnerSurface {
     /// webhooks, which the Marfa answers for itself.
     ///
     /// The plugins, hosts and webhooks are read again after a read that failed, so counts missed while offline show once the copy
-    /// connects.
+    /// connects. One read runs at a time, after those asked for before it, and the types and tags are read once for each
+    /// time the copy connects, even when it connects while a read waits on the Marfa.
     func readSectionCounts() async {
+        let earlier = countRead
+        let read = Task { [weak self] in
+            await earlier?.value
+            await self?.readSectionCountsInTurn()
+        }
+        countRead = read
+        await read.value
+    }
+
+    private func readSectionCountsInTurn() async {
         await models.account.reload()
         await models.apps.reload()
         await models.keys.reload()
-        if sync.state == .connected {
+        noteConnection()
+        if sync.state == .connected, copyCountedOn != connections {
+            copyCountedOn = connections
             await models.types.reload()
             await models.tags.reload()
         }
@@ -273,12 +292,19 @@ public final class OwnerSurface {
         }
     }
 
-    /// Notes the copy's connection and reads the counts when it has just connected.
+    /// Reads the counts when the copy has just connected.
     private func connectionChanged() async {
+        if noteConnection() { await readSectionCounts() }
+    }
+
+    /// Notes the copy's connection, and answers whether it has just connected.
+    @discardableResult
+    private func noteConnection() -> Bool {
         let connected = sync.state == .connected
-        let justConnected = connected && !wasConnected
-        wasConnected = connected
-        if justConnected { await readSectionCounts() }
+        defer { wasConnected = connected }
+        guard connected, !wasConnected else { return false }
+        connections += 1
+        return true
     }
 
     /// Whether a page's access lets it show its content, and its write controls act now.
@@ -300,6 +326,7 @@ public final class OwnerSurface {
         lease.grants = grants
         lease.clientID = clientID
         self.grants = grants
+        copyCountedOn = nil
         Task { await readSectionCounts() }
     }
 

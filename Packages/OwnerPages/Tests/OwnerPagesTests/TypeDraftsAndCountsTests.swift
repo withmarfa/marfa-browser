@@ -192,10 +192,18 @@ struct SectionCountsTests {
             signInAgain: { _ in })
     }
 
-    /// The section list counts the types and tags when the copy connects, and reads them once: a later sync does not read again.
+    /// The section list counts the types and tags when the copy connects, and reads them once: a connection that lands
+    /// while the first read waits on the Marfa, and a later sync, read them no more.
     @Test func theCountsAreReadOnceWhenTheCopyConnects() async throws {
-        let scripted = try await ScriptedMarfa.start { _ in .refusal(404, "not_found") }
-        defer { scripted.stop() }
+        let gate = BlockingGate()
+        let scripted = try await ScriptedMarfa.start { _ in
+            gate.hold()
+            return .refusal(404, "not_found")
+        }
+        defer {
+            gate.open()
+            scripted.stop()
+        }
         let sync = ObservedSync()
         let reads = Mutex(0)
         let surface = OwnerSurface(
@@ -208,17 +216,19 @@ struct SectionCountsTests {
             typeCounts: { _ in [:] },
             tags: { TagReading(tags: [TagUse(name: "plan", count: 1)], completeness: .complete) },
             itemTitles: { _ in [:] }, folders: NoFolders(), signOut: {}, signInAgain: { _ in })
-        // Lets the surface's first read, made while the copy is still opening, run before the copy connects.
-        await Task.yield()
+        #expect(await eventually { gate.arrivals > 0 }, "The first read waits on the Marfa.")
         #expect(reads.withLock { $0 } == 0, "Nothing is read while the copy has not connected.")
 
         sync.state = .connected
+        gate.open()
         #expect(await eventually { reads.withLock { $0 } == 1 })
+        await surface.readSectionCounts()
+        #expect(reads.withLock { $0 } == 1, "The connection read the types and tags once.")
         #expect(surface.sectionCounts[.types] == 1)
         #expect(surface.sectionCounts[.tags] == 1)
 
         sync.lastCaughtUp = .now
-        for _ in 0..<3 { await Task.yield() }
+        await surface.readSectionCounts()
         #expect(reads.withLock { $0 } == 1, "A later catch-up does not read the counts again.")
     }
 
