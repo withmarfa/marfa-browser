@@ -140,7 +140,7 @@ struct YouPage: View {
                 SurfaceRow(Text(Words.youPasskeyAddressRefused.string))
             }
         } accessory: {
-            Button(Words.youAddPasskey.string, action: addPasskey)
+            CommandButton(.standard, isSmall: true, action: addPasskey) { Text(Words.youAddPasskey.string) }
                 .ownerWriteControl(needs: .signInsManage)
         }
     }
