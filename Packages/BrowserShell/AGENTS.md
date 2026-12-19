@@ -33,7 +33,7 @@ adds how lists and the panel's properties behave, so a change to them keeps thes
   one read as a collection later gives way to its page with no history step (`showCollectionInstead`).
 - **Add Tag in the menus opens the Add Tag sheet,** for the open item too: the panel's Tags row can be out of view.
 - **Escape keeps the keys' place.** It clears only the selection (`clear(keepingPlace:)`), so the next arrow moves on
-  from the row the selection was at.
+  from the row the selection was at, not from an end of the list.
 
 ## VoiceOver
 
@@ -130,12 +130,11 @@ adds how lists and the panel's properties behave, so a change to them keeps thes
   `UnsavedText` until the item exists, and a failed make reports them. Quick Add's text rules, Tab and Shift-Tab
   inside it and its Esc are the `QuickAddModel`'s, so they hold in the panel too.
 
-## The keyboard
+## The keyboard after an overlay
 
-- **The palette and Quick Add give the keyboard back** as they close: `ShellModel.overlayClosed()` in a browser window,
-  and `FloatingPanel` to the app the person was in. They never take it from a text field or the editor.
-- **An item page takes the keyboard the window holds** (`takesKeyboardWhenFree`), or the menus find no model. A
-  click focuses a list only while shown.
+- **The palette and Quick Add give the keyboard back.** Each notes what held the keyboard as it opens and returns it as
+  it closes, through `ShellModel.overlayClosed()` in a browser window, and in the panel `FloatingPanel` returns it to the
+  app the person was in. They never take the keyboard from a text field or the editor.
 
 ## The panel's properties
 

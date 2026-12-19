@@ -71,32 +71,11 @@ import enum Marfa.ItemState
         _ name: String, type: String, inBin: Bool = false, detail: ItemDetail? = nil, table: TablePage? = nil,
         textSize: CGFloat, until reached: (AccessibilityTree) -> Bool
     ) async throws -> AccessibilityTree {
-        let view = ItemPageHarness.make(title: Self.title, type: type, inBin: inBin, detail: detail, table: table)
-            .environment(\.deskWidth, Self.size.width)
-            .background(DesignColor.sheet)
-            .frame(width: Self.size.width, height: Self.size.height)
-        let tree = AccessibilityTree(view.environment(\.colorScheme, .light), size: Self.size, textSize: textSize)
-        tree.host.appearance = NSAppearance(named: .aqua)
-        try await tree.settle(until: { reached(tree) })
-        if let folder = ProcessInfo.processInfo.environment["BROWSER_SHELL_ITEM_RENDER_DIR"] {
-            let url = URL(fileURLWithPath: folder).appending(path: "\(name)-light.png")
-            try OffscreenRender.png(OffscreenRender.bitmap(of: tree.host))
-                .write(to: OffscreenRender.url(url, at: textSize))
-        }
-        return tree
-    }
-}
-
-extension ItemPageHarness {
-    /// The page of the item with the ID `item`, read from fakes.
-    static func make(
-        title: String, type: String, inBin: Bool = false, detail: ItemDetail? = nil, table: TablePage? = nil
-    ) -> ItemPageHarness {
         let backend = FakeBackend()
         backend.detail = detail
         if let table { backend.tablePages = [nil: table] }
         let source = FakeSource()
-        source.world = [.make("item", title: title, type: type, state: inBin ? .trashed : .active, updated: .now)]
+        source.world = [.make("item", title: Self.title, type: type, state: inBin ? .trashed : .active, updated: .now)]
         let types = TypeNames([
             TypeEntry(id: "core.note", label: "Note", plural: "Notes", icon: "lucide:sticky-note"),
             TypeEntry(id: "core.table", label: "Table", plural: "Tables", icon: "lucide:table"),
@@ -105,7 +84,7 @@ extension ItemPageHarness {
         let actions = ItemPageActions(
             close: {}, restore: {}, setTier: { _ in }, setArchived: { _ in }, setFavourite: { _ in true },
             openItem: { _ in }, copyLink: {}, openInWindow: {}, moveToBin: {}, fileCommands: ItemFileCommands())
-        return ItemPageHarness(
+        let view = ItemPageHarness(
             watcher: ItemWatcher(itemID: "item", source: source),
             context: ItemPageContext(
                 panes: PaneProviders(), files: backend, reader: backend, forms: backend, types: types,
@@ -117,6 +96,19 @@ extension ItemPageHarness {
                         setAside: SetAsideChanges(editing: backend, unsaved: unsaved)),
                     unsaved: unsaved),
                 webPictures: .ask),
-            beside: false, panel: false)
+            beside: false, panel: false
+        )
+        .environment(\.deskWidth, Self.size.width)
+        .background(DesignColor.sheet)
+        .frame(width: Self.size.width, height: Self.size.height)
+        let tree = AccessibilityTree(view.environment(\.colorScheme, .light), size: Self.size, textSize: textSize)
+        tree.host.appearance = NSAppearance(named: .aqua)
+        try await tree.settle(until: { reached(tree) })
+        if let folder = ProcessInfo.processInfo.environment["BROWSER_SHELL_ITEM_RENDER_DIR"] {
+            let url = URL(fileURLWithPath: folder).appending(path: "\(name)-light.png")
+            try OffscreenRender.png(OffscreenRender.bitmap(of: tree.host))
+                .write(to: OffscreenRender.url(url, at: textSize))
+        }
+        return tree
     }
 }
