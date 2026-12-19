@@ -25,7 +25,7 @@ struct PluginPage: View {
         let plugins = surface.models.plugins
         let connector = surface.models.connectors.openModel(forPlugin: name)
         OwnerPageView(
-            surface: surface, page: .plugins, width: .yourMarfa, hasContent: plugin != nil, load: plugins.load,
+            surface: surface, page: .plugins, hasContent: plugin != nil, load: plugins.load,
             reload: reload
         ) {
             head(connector)

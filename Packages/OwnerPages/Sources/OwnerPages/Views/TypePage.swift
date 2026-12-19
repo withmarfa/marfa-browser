@@ -20,7 +20,7 @@ struct TypePage: View {
     var body: some View {
         let types = surface.models.types
         OwnerPageView(
-            surface: surface, page: .types, width: .yourMarfa, hasContent: types.row(id) != nil,
+            surface: surface, page: .types, hasContent: types.row(id) != nil,
             load: types.load, reload: types.reload
         ) {
             head
@@ -118,7 +118,7 @@ struct TypePage: View {
                 SurfaceRow(Text(Words.typeName.string), detail: Text(verbatim: row.type.label ?? ""))
                 SurfaceRow(Text(Words.typePlural.string), detail: Text(verbatim: row.type.plural))
                 SurfaceRow(
-                    Text(Words.typeDescription.string), detail: Text(verbatim: row.type.description ?? ""))
+                    Text(Words.typeDescription.string), detail: Text(marfaWords: row.type.description ?? ""))
                 SurfaceRow(Text(Words.typeIcon.string)) {
                     TypeIcon(
                         row.type.icon, family: TypesModel.family(of: row.type, in: types.rows), size: PartSize.icon)

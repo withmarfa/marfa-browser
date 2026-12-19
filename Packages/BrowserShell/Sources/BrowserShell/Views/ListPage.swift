@@ -409,9 +409,7 @@ struct NoViewsPage: View {
         } message: {
             let catalog = model.marfa.catalog
             if catalog.viewsAreWhole {
-                EmptyState(
-                    Text(Words.noViews.string), detail: Text(Words.noViewsHint.string),
-                    actionTitle: Text(DesignWords.newViewCommand), onAction: { model.perform(.newView) })
+                EmptyState(Text(Words.noViews.string), detail: Text(Words.noViewsHint.string))
             } else if let error = catalog.viewsFailure {
                 EmptyState(
                     Text(Words.couldNotReadList.string), reason: Text(verbatim: Words.reason(error)),

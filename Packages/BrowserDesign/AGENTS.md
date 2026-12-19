@@ -13,7 +13,8 @@ The root `AGENTS.md` governs; read this file before you change a screen or add a
 - **Words:** `Words`, whose cases are the keys of `Localizable.xcstrings`, holds the words of the shared parts and of
   more than one screen. Another package keeps its own words in its own `Words` and `Localizable.xcstrings`. Type no
   words into a view. Add a word to a catalog and to its `Words` together. Each package's `WordsTests` fails when
-  they differ.
+  they differ. Words the Marfa sends, such as a setting's or a type's description, are drawn with
+  `Text(marfaWords:)`, which shows a span in backticks in the code font, without the backticks.
 - **Icons:** `Symbol` names the SF Symbols that controls use. `TypeIcon` draws an item type's icon, in the color of the
   type's `TypeFamily`. An icon ID is `lucide:<name>` or `simple-icons:<name>`, and a bare name is Lucide; `MarfaIcon`
   resolves an ID to its set (`IconSet` holds one pinned release, drawn stroked for Lucide and filled for Simple Icons).

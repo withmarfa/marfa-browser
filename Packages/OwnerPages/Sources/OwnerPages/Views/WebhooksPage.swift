@@ -23,18 +23,14 @@ struct WebhooksPage: View {
     var body: some View {
         let webhooks = surface.models.webhooks
         OwnerPageView(
-            surface: surface, page: .webhooks, width: .yourMarfaWide,
+            surface: surface, page: .webhooks,
             hasContent: webhooks.load == .loaded || !webhooks.webhooks.isEmpty,
             load: webhooks.load, reload: { await webhooks.reload() }
         ) {
             head
         } content: {
             if webhooks.webhooks.isEmpty {
-                EmptyState(
-                    Text(Words.webhooksEmpty.string), detail: Text(Words.webhooksEmptyDetail.string),
-                    actionTitle: Text(Words.webhooksNew.string), onAction: { isMaking = true }
-                )
-                .ownerWriteControl(needs: .webhooksManage)
+                EmptyState(Text(Words.webhooksEmpty.string), detail: Text(Words.webhooksEmptyDetail.string))
             } else {
                 SurfaceSection {
                     ForEach(webhooks.webhooks) { webhook in

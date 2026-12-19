@@ -17,7 +17,7 @@ struct KeysPage: View {
     var body: some View {
         let keys = surface.models.keys
         OwnerPageView(
-            surface: surface, page: .keys, width: .yourMarfaWide, hasContent: !keys.keys.isEmpty, load: keys.load,
+            surface: surface, page: .keys, hasContent: !keys.keys.isEmpty, load: keys.load,
             reload: reload
         ) {
             MarfaHead(
@@ -34,9 +34,7 @@ struct KeysPage: View {
             }
         } content: {
             if keys.keys.isEmpty {
-                EmptyState(
-                    Text(Words.keysEmpty.string), actionTitle: Text(Words.keysNewKeyButton.string),
-                    onAction: keys.canMake ? { @MainActor in creating = true } : nil)
+                EmptyState(Text(Words.keysEmpty.string), detail: Text(Words.keysEmptyDetail.string))
             } else {
                 table
             }

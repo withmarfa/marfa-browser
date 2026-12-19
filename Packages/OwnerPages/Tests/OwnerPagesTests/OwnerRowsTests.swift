@@ -168,6 +168,49 @@ struct OwnerRowsTests {
         #expect(log.next == nil)
     }
 
+    @Test func activityNamesEachPagesItemsByTitleFromOneReadOfThatPage() async throws {
+        let counter = PageCounter()
+        let scripted = try await ScriptedMarfa.start { request in
+            switch request.path {
+            case "/audit":
+                if counter.next() == 1 {
+                    .ok(
+                        "{\"data\":[\(entry("a1", item: "i1")),\(entry("a2", item: "i2")),\(entry("a3", item: "i1"))],"
+                            + "\"next_cursor\":\"c1\"}")
+                } else {
+                    .ok("{\"data\":[\(entry("a4", item: "i1")),\(entry("a5", item: "i3"))]}")
+                }
+            default: .refusal(404, "not_found")
+            }
+        }
+        defer { scripted.stop() }
+        let titles = RecordingTitles(["i1": "Lisbon in May", "i3": ""])
+        let log = AuditLogModel(
+            context: OwnerContext(server: try scripted.server(), grants: FixedGrants.everything, instanceID: instance),
+            titles: titles)
+
+        await log.reload()
+        await log.loadMore()
+
+        #expect(titles.asked == [["i1", "i2"], ["i3"]])
+        #expect(
+            log.entries.map { ActivityPage.what($0, in: log) } == [
+                "Lisbon in May", "Item not on this Mac", "Lisbon in May", "Lisbon in May", "Untitled",
+            ])
+    }
+
+    @Test func activitySaysWhatWasDoneInPlainWords() {
+        #expect(ActivityPage.verb(of: "item.create") == "Created")
+        #expect(ActivityPage.verb(of: "item.update") == "Edited")
+        #expect(ActivityPage.verb(of: "items.trash") == "Moved to Bin")
+        #expect(ActivityPage.verb(of: "item.purge") == "Deleted for good")
+        #expect(ActivityPage.verb(of: "webhook.delete") == "Deleted")
+        #expect(ActivityPage.verb(of: "type.register") == "Added")
+        #expect(ActivityPage.verb(of: "config.update") == "Changed")
+        #expect(ActivityPage.verb(of: "key.revoke") == "Revoked")
+        #expect(ActivityPage.verb(of: "connector.rewrite_request") == "Connector rewrite request")
+    }
+
     @Test func theWordsWithANumberOrATimeAreFilled() {
         #expect(Words.activityKept(90) == "Kept for 90 days.")
         #expect(Words.jobDayTime("12 Dec", "04:00") == "12 Dec, 04:00")
@@ -175,6 +218,23 @@ struct OwnerRowsTests {
     }
 }
 
-private func entry(_ id: String) -> String {
-    "{\"id\":\"\(id)\",\"created_at\":\"2026-12-12T09:14:00Z\",\"actor\":null,\"key_id\":null,\"action\":\"item.update\",\"resource_type\":\"item\",\"resource_id\":null,\"client_ip\":null,\"details\":{}}"
+private func entry(_ id: String, item: String? = nil) -> String {
+    let resource = item.map { "\"\($0)\"" } ?? "null"
+    return
+        "{\"id\":\"\(id)\",\"created_at\":\"2026-12-12T09:14:00Z\",\"actor\":null,\"key_id\":null,\"action\":\"item.update\",\"resource_type\":\"item\",\"resource_id\":\(resource),\"client_ip\":null,\"details\":{}}"
+}
+
+/// Item titles from a fixed list, keeping each batch of IDs it is asked for.
+private final class RecordingTitles: OwnerTitleSource {
+    private let titles: [String: String]
+    private let batches = Mutex<[[String]]>([])
+
+    init(_ titles: [String: String]) { self.titles = titles }
+
+    var asked: [[String]] { batches.withLock { $0 } }
+
+    func titles(of ids: [String]) async throws -> [String: String] {
+        batches.withLock { $0.append(ids) }
+        return titles.filter { ids.contains($0.key) }
+    }
 }

@@ -1,5 +1,6 @@
 import AppKit
 import AuthenticationServices
+import BrowserCore
 import BrowserDesign
 import Marfa
 import MarfaAPI
@@ -22,7 +23,7 @@ struct BackupsPage: View {
     var body: some View {
         let backups = surface.models.backups
         OwnerPageView(
-            surface: surface, page: .backups, width: .yourMarfa,
+            surface: surface, page: .backups,
             hasContent: backups.load == .loaded || !backups.backups.isEmpty,
             load: backups.load, reload: reload
         ) {
@@ -101,7 +102,13 @@ struct BackupsPage: View {
                     EmptyView()
                 }
             case .nowhere:
-                SurfaceRow(Text(Words.backupsNowhere.string), detail: Text(Words.backupsNowhereDetail.string))
+                SurfaceRow(Text(Words.backupsNowhere.string), detail: Text(Words.backupsNowhereDetail.string)) {
+                    CommandButton(isSmall: true) {
+                        surface.navigation.go(to: .yourMarfa(.settings))
+                    } label: {
+                        Text(Words.backupsShowSettings.string)
+                    }
+                }
             case .notKnown(let failure):
                 SurfaceRow(Text(Words.backupsWhereUnknown.string)) {
                     if let failure {
@@ -137,12 +144,7 @@ struct BackupsPage: View {
         let backups = surface.models.backups
         if backups.backups.isEmpty {
             if !backups.hasNoDestination, BackupPlace.of(surface.models.settings) != .nowhere {
-                EmptyState(
-                    Text(Words.backupsEmpty.string), detail: Text(Words.backupsEmptyDetail.string),
-                    actionTitle: Text(Words.backupsBackUpNow.string), actionSymbol: nil,
-                    onAction: { Task { await backups.backUpNow() } }
-                )
-                .ownerWriteControl(needs: .backupsManage)
+                EmptyState(Text(Words.backupsEmpty.string), detail: Text(Words.backupsEmptyDetail.string))
             }
         } else {
             SurfaceSection(Text(Words.backupsList.string), caption: Text(Words.backupsCaption.string), grouped: false) {

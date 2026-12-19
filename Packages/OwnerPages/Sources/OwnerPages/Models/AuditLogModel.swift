@@ -14,16 +14,22 @@ final class AuditLogModel {
     ///
     /// Changing it and calling ``reload()`` starts the list again.
     var filter = AuditFilter()
+    /// The titles of the items the entries read so far name, by ID.
+    private(set) var itemTitles: [String: String] = [:]
+    /// The items the entries name that the copy does not hold, such as one deleted for good.
+    private(set) var goneItems: Set<String> = []
 
     private let context: OwnerContext
+    private let titles: (any OwnerTitleSource)?
     private var generation = 0
     private var loadingMore = false
 
     /// How many entries one page holds.
     static let pageSize = 50
 
-    init(context: OwnerContext) {
+    init(context: OwnerContext, titles: (any OwnerTitleSource)? = nil) {
         self.context = context
+        self.titles = titles
     }
 
     var allowance: OwnerAllowance { context.allowance(of: .auditRead) }
@@ -45,6 +51,7 @@ final class AuditLogModel {
             entries = page.entries
             next = page.next
             load = .loaded
+            await readTitles(for: page.entries)
         case .failure(let failure):
             guard mine == generation else { return }
             load = .failed(failure)
@@ -67,7 +74,22 @@ final class AuditLogModel {
             guard mine == generation else { return }
             entries += page.entries
             next = page.next
+            await readTitles(for: page.entries)
         case .failure(let failure): problem = failure
         }
+    }
+
+    /// Reads the titles of the items one page of entries names, in one batch, leaving those already read.
+    ///
+    /// A failed read leaves them named by their IDs.
+    private func readTitles(for page: [AuditEntry]) async {
+        guard let titles else { return }
+        let ids = Array(
+            Set(page.compactMap { $0.resourceType == "item" ? $0.resourceID : nil })
+                .subtracting(itemTitles.keys).subtracting(goneItems)
+        ).sorted()
+        guard !ids.isEmpty, let found = try? await titles.titles(of: ids) else { return }
+        itemTitles.merge(found) { _, new in new }
+        goneItems.formUnion(ids.filter { found[$0] == nil })
     }
 }

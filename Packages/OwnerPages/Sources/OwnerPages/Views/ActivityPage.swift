@@ -21,7 +21,7 @@ struct ActivityPage: View {
     var body: some View {
         let log = surface.models.auditLog
         OwnerPageView(
-            surface: surface, page: .activity, width: .yourMarfaWide, hasContent: !log.entries.isEmpty,
+            surface: surface, page: .activity, hasContent: !log.entries.isEmpty,
             load: log.load, reload: { await log.reload() }
         ) {
             head
@@ -76,12 +76,12 @@ struct ActivityPage: View {
                 ],
                 rows: log.entries,
                 selection: $selection,
-                title: { Text(verbatim: Self.what($0)) },
+                title: { Text(verbatim: Self.what($0, in: log)) },
                 cell: { entry, index in
                     switch index {
                     case 0: Text(verbatim: OwnerTime.tableWhen(entry.createdAt))
                     case 1: Text(verbatim: Self.who(entry))
-                    default: Text(verbatim: entry.action)
+                    default: Text(verbatim: Self.verb(of: entry.action))
                     }
                 },
                 actions: { _ in EmptyView() })
@@ -131,9 +131,52 @@ struct ActivityPage: View {
         }
     }
 
-    /// The thing the change was made to, by its kind and identifier.
-    static func what(_ entry: AuditEntry) -> String {
-        [entry.resourceType, entry.resourceID].compactMap { $0 }.joined(separator: " ")
+    /// The thing the change was made to: an item by its title, once read, and anything else by its kind and identifier.
+    static func what(_ entry: AuditEntry, in log: AuditLogModel) -> String {
+        guard entry.resourceType == "item", let id = entry.resourceID else {
+            return ([Self.words(entry.resourceType)] + [entry.resourceID].compactMap { $0 }).joined(separator: " ")
+        }
+        if let title = log.itemTitles[id] { return title.isEmpty ? Words.activityItemUntitled.string : title }
+        return (log.goneItems.contains(id) ? Words.activityItemNotHeld : Words.activityItem).string
+    }
+
+    /// What was done, as a plain verb, such as Created for `item.create`.
+    ///
+    /// An action the app has no words for is written out from its name, as `connector.rewrite_request` is
+    /// "Connector rewrite request".
+    static func verb(of action: String) -> String {
+        let word: Words? =
+            switch action {
+            case "item.update": .activityEdited
+            case "item.tag": .activityTagged
+            case "item.untag": .activityUntagged
+            case "item.tags.replace": .activityRetagged
+            case "item.transition": .activityMoved
+            case "item.delete", "items.trash", "items.trash_named": .activityMovedToBin
+            case "item.restore": .activityRestored
+            case "item.purge", "items.trash_purged": .activityDeletedForGood
+            case "export.run": .activityExported
+            case "blob.upload": .activityUploaded
+            case "restore_archive": .activityRestoredArchive
+            case "owner.claimed": .activityClaimed
+            default:
+                switch action.split(separator: ".").last {
+                case "create": .activityCreated
+                case "update", "replace", "set", "mapping_change": .activityChanged
+                case "delete", "retire": .activityDeleted
+                case "register": .activityAdded
+                case "clear": .activityRemoved
+                case "revoke": .activityRevoked
+                default: nil
+                }
+            }
+        return word?.string ?? words(action)
+    }
+
+    /// A name such as `connector.rewrite_request` as words: "Connector rewrite request".
+    private static func words(_ name: String) -> String {
+        let spaced = name.replacing(/[._]/, with: " ")
+        return spaced.prefix(1).uppercased() + spaced.dropFirst()
     }
 
     /// The sign-in that made the change, or Marfa itself.

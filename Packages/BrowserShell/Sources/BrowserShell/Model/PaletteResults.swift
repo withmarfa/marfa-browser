@@ -144,9 +144,9 @@ enum PaletteResults {
 
     /// The candidates whose title matches `text`, the best first.
     ///
-    /// A title that starts with it comes first, then one with a word that starts with it, then one that holds it, then
-    /// one that holds its letters in order. A command that can run comes before one that cannot, and otherwise the
-    /// order given stays.
+    /// A title equal to it comes first, then one that starts with it, then one with a word that starts with it, then one
+    /// that holds it. A title that holds only its letters, scattered, does not match. A command that can run comes
+    /// before one that cannot, and otherwise the order given stays.
     static func narrow<Candidate>(
         _ candidates: [Candidate], to text: String, title: (Candidate) -> String, isEnabled: (Candidate) -> Bool
     ) -> [Candidate] {
@@ -178,15 +178,38 @@ enum PaletteResults {
 
     /// How well a title matches: lower is better, `nil` is no match.
     static func score(_ title: String, _ needle: String) -> Int? {
-        if title.hasPrefix(needle) { return 0 }
-        if title.split(separator: " ").contains(where: { $0.hasPrefix(needle) }) { return 1 }
-        if title.contains(needle) { return 2 }
-        var rest = title[...]
-        for character in needle {
-            guard let found = rest.firstIndex(of: character) else { return nil }
-            rest = rest[rest.index(after: found)...]
+        if title == needle { return 0 }
+        if title.hasPrefix(needle) { return 1 }
+        if title.split(separator: " ").contains(where: { $0.hasPrefix(needle) }) { return 2 }
+        if title.contains(needle) { return 3 }
+        return nil
+    }
+
+    /// The groups narrowed to `text`, each under its own heading, the group with the best match first.
+    ///
+    /// Each group keeps the order ``narrow(_:to:title:isEnabled:)`` gives it, and a group with no match is left out.
+    /// `found`, the items Marfa's search found by their titles, is kept as it is and ranks by its first title, or as a
+    /// title that holds the words where that title holds them apart. Groups that match as well keep the order given.
+    static func sections(
+        _ groups: [PaletteSection], found: PaletteSection, to text: String, title: (PaletteEntry) -> String,
+        isEnabled: (PaletteEntry) -> Bool
+    ) -> [PaletteSection] {
+        let needle = fold(text.trimmingCharacters(in: .whitespaces))
+        let held = 3
+        var ranked = groups.compactMap { group -> (PaletteSection, Int)? in
+            let entries = narrow(group.entries, to: text, title: title, isEnabled: isEnabled)
+            guard let first = entries.first else { return nil }
+            return (
+                PaletteSection(id: group.id, heading: group.heading, entries: entries),
+                score(fold(title(first)), needle) ?? held
+            )
         }
-        return 3
+        if let first = found.entries.first {
+            ranked.append((found, score(fold(title(first)), needle) ?? held))
+        }
+        return ranked.enumerated().sorted { lhs, rhs in
+            lhs.element.1 != rhs.element.1 ? lhs.element.1 < rhs.element.1 : lhs.offset < rhs.offset
+        }.map(\.element.0)
     }
 }
 

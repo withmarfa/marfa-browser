@@ -139,7 +139,13 @@ public final class MarfaChanges: ChangeReading {
             return HeldChange(
                 id: held.id, itemID: held.itemID, itemTitle: item?.title ?? text?.title, itemType: type,
                 what: what(of: write, names: names), standing: goes ? .waiting : .refused,
-                reason: goes ? nil : HeldReasons.why(held, verdict: write.verdict),
+                reason: goes
+                    ? nil
+                    : HeldReasons.why(
+                        held, verdict: write.verdict,
+                        about: .init(
+                            write: write, dependency: write.dependsOn.lazy.compactMap { writes[$0] }.first,
+                            labels: names?.labels ?? [:])),
                 canSendAgain: canSendAgain(write.verdict), canOpen: item != nil && stillStandsFor(write.verdict),
                 text: text, queuedAt: date(of: write.queuedAt))
         }
@@ -233,14 +239,30 @@ public final class MarfaChanges: ChangeReading {
 
 /// Why a write the Marfa has not taken is not going, in words for the person.
 enum HeldReasons {
-    static func why(_ held: HeldWrite, verdict: Verdict?) -> String? {
+    /// What a refused write was, for words that say what was not saved: its kind, the write it waited for, and the labels
+    /// of its item type's fields.
+    struct Write {
+        var kind: WriteKind?
+        var waitedFor: WriteKind?
+        var waitsForAnother = false
+        var labels: [String: String] = [:]
+
+        init(write: QueuedWrite? = nil, dependency: QueuedWrite? = nil, labels: [String: String] = [:]) {
+            kind = write?.kind
+            waitedFor = dependency?.kind
+            waitsForAnother = !(write?.dependsOn.isEmpty ?? true)
+            self.labels = labels
+        }
+    }
+
+    static func why(_ held: HeldWrite, verdict: Verdict?, about write: Write = Write()) -> String? {
         switch held.standing {
         case .waiting: nil
         case .waitingForSignIn: Words.saveBlockedCredentialRefused.string
         case .needsPermission(let grant): Words.saveBlockedGrant(SignOutQuestion.words(for: grant))
         case .waitingOn: Words.heldWaitingOn.string
         case .refused:
-            if case .refused(let refusal)? = verdict { why(refusal) } else { nil }
+            if case .refused(let refusal)? = verdict { why(refusal, about: write) } else { nil }
         case .held:
             switch verdict {
             case .blocked(let reason, let refusal)?: why(blocked: reason, refusal: refusal)
@@ -250,11 +272,40 @@ enum HeldReasons {
         }
     }
 
-    static func why(_ refusal: Refusal) -> String {
+    /// Why the Marfa, or this Mac before sending, did not take a write, in words that name no internal part.
+    ///
+    /// A refusal with no code and no message is the copy's own: it did not send the write, because a write it waited for
+    /// was not saved, or because it has not read the item it deletes. The Marfa's own message is written for a person, so
+    /// it is shown in full where no plainer words fit its code.
+    static func why(_ refusal: Refusal, about write: Write = Write()) -> String {
         if refusal.trashed { return Words.saveInBin.string }
         if let grant = refusal.grant { return Words.saveRefusedGrant(SignOutQuestion.words(for: grant)) }
-        if let field = refusal.fields.first { return Words.saveRefusedField(field.field, message: field.message) }
-        return Words.saveRefusedWhy(refusal.message ?? refusal.reason)
+        if let field = refusal.fields.first {
+            return Words.saveRefusedField(write.labels[field.field] ?? field.field, message: field.message)
+        }
+        guard let code = refusal.code else {
+            if let message = refusal.message { return Words.saveRefusedWhy(message) }
+            if write.waitsForAnother { return Words.saveNotSentWaitedFor(waited(write.waitedFor)) }
+            return write.kind == .deleteItem ? Words.saveNotSentUnread.string : Words.saveNotSent.string
+        }
+        switch code {
+        case "item_not_found", "not_found": return Words.saveRefusedMissing.string
+        case "unknown_type", "type_not_found": return Words.saveRefusedType.string
+        case "invalid_transition": return Words.saveRefusedTransition.string
+        case "edge_cycle", "edge_constraint_violation", "edge_type_not_permitted", "edge_not_found":
+            return Words.saveRefusedLink.string
+        default: return refusal.message.map(Words.saveRefusedWhy) ?? Words.saveRefusedPlain.string
+        }
+    }
+
+    /// The thing a write waited for, as the words a reason names it by.
+    private static func waited(_ kind: WriteKind?) -> String {
+        switch kind {
+        case .createItem?: Words.waitedForItem.string
+        case .uploadBlob?: Words.waitedForFile.string
+        case .createEdge?: Words.waitedForLink.string
+        default: Words.waitedForChange.string
+        }
     }
 
     static func why(blocked reason: BlockedReason, refusal: Refusal?) -> String {

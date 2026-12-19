@@ -15,7 +15,7 @@ struct TagsPage: View {
     var body: some View {
         let tags = surface.models.tags
         OwnerPageView(
-            surface: surface, page: .tags, width: .yourMarfa, hasContent: !tags.tags.isEmpty,
+            surface: surface, page: .tags, hasContent: !tags.tags.isEmpty,
             load: tags.load, reload: { await tags.reload() }
         ) {
             head
@@ -54,9 +54,7 @@ struct TagsPage: View {
     @ViewBuilder private func listing(_ tags: [TagUse]) -> some View {
         let listing = TagsModel.listing(of: tags, matching: query)
         if tags.isEmpty {
-            SurfaceSection {
-                SurfaceRow(Text(Words.tagsEmpty.string), detail: Text(Words.tagsEmptyDetail.string))
-            }
+            EmptyState(Text(Words.tagsEmpty.string), detail: Text(Words.tagsEmptyDetail.string))
         } else {
             SurfaceSection(Text(Words.tagsMarfaOwn.string)) {
                 ForEach(listing.marfa, id: \.name) { tag in

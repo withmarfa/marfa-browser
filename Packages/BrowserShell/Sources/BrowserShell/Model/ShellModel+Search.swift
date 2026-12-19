@@ -58,16 +58,28 @@ extension ShellModel {
     private var commandSections: [PaletteSection] {
         let words = paletteHost.palette.words
         guard words.isEmpty else {
-            let commands = PaletteResults.narrow(
-                listedCommands.map(PaletteEntry.command) + placeEntries, to: words, title: title(of:),
-                isEnabled: { entry in if case .command(let command) = entry { isEnabled(command) } else { true } })
             let palette = paletteHost.palette
             let titled = PaletteResults.group(palette.found, by: PaletteResults.words(palette.foundWords ?? "")).titles
-            return [
-                PaletteSection(id: "commands", heading: DesignWords.commands.string, entries: commands),
+            let groups = [
                 PaletteSection(
-                    id: "items", heading: DesignWords.items.string, entries: titled.map { .namedItem($0.row) }),
-            ].filter { !$0.entries.isEmpty }
+                    id: "commands", heading: DesignWords.commands.string,
+                    entries: listedCommands.map(PaletteEntry.command)),
+                PaletteSection(id: "yourMarfa", heading: Words.yourMarfa.string, entries: yourMarfaEntries),
+                PaletteSection(
+                    id: "types", heading: Words.paletteTypes.string,
+                    entries: marfa.catalog.types.map { .place(.type($0.id), title: marfa.catalog.typeNames.shownPlural($0.id)) }),
+                PaletteSection(
+                    id: "views", heading: DesignWords.views.string,
+                    entries: marfa.catalog.savedViews.map { .place(.view($0.id), title: $0.title) }),
+                PaletteSection(
+                    id: "tags", heading: Words.tags.string,
+                    entries: marfa.catalog.tags.map { .place(.tag($0.name), title: $0.name) }),
+            ]
+            let found = PaletteSection(
+                id: "items", heading: DesignWords.items.string, entries: titled.map { .namedItem($0.row) })
+            return PaletteResults.sections(
+                groups, found: found, to: words, title: title(of:),
+                isEnabled: { entry in if case .command(let command) = entry { isEnabled(command) } else { true } })
         }
         var sections: [PaletteSection] = []
         var shown: Set<String> = []
@@ -133,14 +145,6 @@ extension ShellModel {
     /// Goes to the first page of Your Marfa that has been built, if there is one.
     func goToYourMarfa() {
         if let home = yourMarfaHome { go(to: home) }
-    }
-
-    /// The places the commands mode finds by name when words are typed: each page of Your Marfa, type, view and tag.
-    private var placeEntries: [PaletteEntry] {
-        yourMarfaEntries
-            + marfa.catalog.types.map { .place(.type($0.id), title: marfa.catalog.typeNames.shownPlural($0.id)) }
-            + marfa.catalog.savedViews.map { .place(.view($0.id), title: $0.title) }
-            + marfa.catalog.tags.map { .place(.tag($0.name), title: $0.name) }
     }
 
     /// The words a row shows, which the commands mode matches what is typed against.

@@ -114,6 +114,12 @@ enum Words: String, CaseIterable, Sendable {
     case typeGroup = "search.typeGroup"
     case viewOrderNotApplied = "search.viewOrderNotApplied"
     case viewMissing = "search.viewMissing"
+    case paletteTypes = "search.paletteTypes"
+    case kindCommand = "search.kindCommand"
+    case kindPage = "search.kindPage"
+    case kindTag = "search.kindTag"
+    case kindType = "search.kindType"
+    case kindView = "search.kindView"
 
     // MARK: Files and links
     case noFile = "files.noFile"

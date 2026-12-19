@@ -15,7 +15,7 @@ struct SignInsPage: View {
     var body: some View {
         let account = surface.models.account
         OwnerPageView(
-            surface: surface, page: .browsers, width: .yourMarfaWide, hasContent: !account.signIns.isEmpty,
+            surface: surface, page: .browsers, hasContent: !account.signIns.isEmpty,
             load: account.load, reload: account.reload
         ) {
             MarfaHead(

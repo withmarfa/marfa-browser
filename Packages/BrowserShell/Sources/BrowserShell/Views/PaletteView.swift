@@ -162,28 +162,45 @@ struct PaletteView: View {
                 family: host.marfa.catalog.typeNames.family(found.row.type),
                 title: PaletteResults.marked(RowText.name(found.row), words), line: line(of: found, words: words),
                 feed: found.row.tier == .feed ? Text(DesignWords.feed) : nil,
-                when: Text(verbatim: ShellDates.when(found.row.updated)), isChosen: isChosen,
-                action: { host.run(entry) })
+                when: Text(verbatim: ShellDates.when(found.row.updated)), kind: typeKind(found.row.type),
+                isChosen: isChosen, action: { host.run(entry) })
         case .namedItem(let row):
             PaletteCommandRow(
                 icon: .type(
                     icon: host.marfa.catalog.typeNames.entry(row.type)?.icon,
                     family: host.marfa.catalog.typeNames.family(row.type)),
-                title: Text(verbatim: RowText.name(row)), isChosen: isChosen, action: { host.run(entry) })
+                title: Text(verbatim: RowText.name(row)), kind: typeKind(row.type), isChosen: isChosen,
+                action: { host.run(entry) })
         case .command(let command):
             PaletteCommandRow(
                 icon: .symbol(PaletteCommands.symbol(of: command)),
                 title: Text(verbatim: commands?.title(of: command) ?? command.title),
                 shortcut: host.marfa.services.shortcut(command)?.keys,
                 isDestructive: PaletteCommands.isDestructive(command), isEnabled: commands?.isEnabled(command) ?? false,
-                isChosen: isChosen, action: { host.run(entry) })
+                kind: Text(verbatim: Words.kindCommand.string), isChosen: isChosen, action: { host.run(entry) })
         case .place(let place, let title):
             PaletteCommandRow(
-                icon: icon(of: place), title: Text(verbatim: title), isChosen: isChosen, action: { host.run(entry) })
+                icon: icon(of: place), title: Text(verbatim: title), kind: Text(verbatim: Self.kind(of: place).string),
+                isChosen: isChosen, action: { host.run(entry) })
         case .favourite(_, let isOn):
             PaletteCommandRow(
                 icon: .symbol(.star), title: Text(isOn ? DesignWords.removeFromFavorites : .addToFavorites),
-                isChosen: isChosen, action: { host.run(entry) })
+                kind: Text(verbatim: Words.kindCommand.string), isChosen: isChosen, action: { host.run(entry) })
+        }
+    }
+
+    /// An item's type, as VoiceOver says it after the item's name.
+    private func typeKind(_ type: String) -> Text? {
+        host.marfa.catalog.typeNames.entry(type).map { Text(verbatim: $0.label) }
+    }
+
+    /// What a place is, as VoiceOver says it after the place's name.
+    static func kind(of place: Place) -> Words {
+        switch place {
+        case .type: .kindType
+        case .view: .kindView
+        case .tag: .kindTag
+        default: .kindPage
         }
     }
 

@@ -18,6 +18,10 @@ struct EditorHeading: Equatable, Sendable {
     /// The room above the title: the page's own, or none under the advice that sits above the page.
     var topInset: Double
     var checksSpelling: Bool
+    /// The interface's text size, which the line and the link follow, as they do in ``ItemHeading``.
+    ///
+    /// The title is the item's own words, so it keeps the design's size, as the item's text does.
+    var textSize: CGFloat = TextStyle.baseSize
 
     /// The heading as the page's `setHeading` takes it.
     @MainActor var page: [String: Any] {
@@ -28,40 +32,47 @@ struct EditorHeading: Equatable, Sendable {
             "link": lines.link.map { ["href": $0.url.absoluteString, "shown": $0.shown] } ?? NSNull(),
             "topInset": topInset,
             "checksSpelling": checksSpelling,
-            "look": Self.look,
+            "look": Self.look(textSize: textSize),
         ]
     }
 
-    /// How `ItemHeading` draws a heading, in the page's terms: the title in Large Title, the line in Callout 6 under
-    /// it, and the link in Body 16 under that, its icon 8 before its address.
-    @MainActor private static let look: [String: Any] = [
-        "title": style(.largeTitle),
-        "line": style(.callout).merging(["gap": Double(Spacing.step6)]) { _, new in new },
-        "link": style(.body).merging([
-            "gap": Double(Spacing.step16), "icon": symbol(.link, side: IconSize.smallButton) ?? NSNull(),
-            "iconSize": Double(IconSize.smallButton), "iconGap": Double(Spacing.step8),
-        ]) { _, new in new },
-        "text": colour(.text),
-        "secondary": colour(.secondary),
-        "placeholder": colour(.tertiary),
-    ]
+    /// How `ItemHeading` draws a heading, in the page's terms.
+    ///
+    /// The title is in Large Title, the line in Callout 6 under it, and the link in Body 16 under that, its icon 8
+    /// before its address. The line, the link and its icon follow `textSize`.
+    @MainActor private static func look(textSize: CGFloat) -> [String: Any] {
+        let icon = TextScale.points(IconSize.smallButton, textSize: textSize)
+        return [
+            "title": style(.largeTitle, textSize: TextStyle.baseSize),
+            "line": style(.callout, textSize: textSize).merging(["gap": Double(Spacing.step6)]) { _, new in new },
+            "link": style(.body, textSize: textSize).merging([
+                "gap": Double(Spacing.step16), "icon": symbol(.link, side: icon) ?? NSNull(),
+                "iconSize": Double(icon), "iconGap": Double(Spacing.step8),
+            ]) { _, new in new },
+            "text": colour(.text),
+            "secondary": colour(.secondary),
+            "placeholder": colour(.tertiary),
+        ]
+    }
 
-    private static func style(_ style: TextStyle) -> [String: Any] {
+    private static func style(_ style: TextStyle, textSize: CGFloat) -> [String: Any] {
         let weight: NSFont.Weight =
             switch style.weight {
             case .bold: .bold
             case .semibold: .semibold
             default: .regular
             }
-        let font = NSFont.systemFont(ofSize: style.pointSize, weight: weight)
+        let size = style.pointSize(textSize: textSize)
+        let linePoints = style.linePoints(textSize: textSize)
+        let font = NSFont.systemFont(ofSize: size, weight: weight)
         // The font's own height. A line's room beyond it goes only between lines in SwiftUI, which sizes a text to its
         // first line's height rounded up to a whole point, plus the line spacing for each line after it. CSS puts half
         // that room above each line and half under it.
         let own = font.ascender - font.descender + font.leading
-        let lead = (style.linePoints - own) / 2
+        let lead = (linePoints - own) / 2
         return [
-            "size": Double(style.pointSize), "line": Double(style.linePoints), "lead": Double(lead),
-            "foot": Double(style.linePoints - lead - own.rounded(.up)),
+            "size": Double(size), "line": Double(linePoints), "lead": Double(lead),
+            "foot": Double(linePoints - lead - own.rounded(.up)),
         ]
     }
 

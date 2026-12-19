@@ -11,6 +11,8 @@ struct OwnerSources: Sendable {
     let definitions: (any TypeDefinitionSource)?
     /// Reads the tags in use. `nil` leaves the Tags page empty.
     let tags: (any OwnerTagSource)?
+    /// Reads items' titles for the Activity page. `nil` names each item there by its ID.
+    let titles: (any OwnerTitleSource)?
     let plugins: any PluginCatalog
     let folders: any OwnerFolders
     /// The `app.<vendor>` namespace this app keeps for itself, which the type list leaves off.
@@ -19,12 +21,14 @@ struct OwnerSources: Sendable {
     init(
         types: any OwnerTypeSource, counts: (any OwnerCountSource)? = nil,
         definitions: (any TypeDefinitionSource)? = nil, tags: (any OwnerTagSource)? = nil,
-        plugins: any PluginCatalog, folders: any OwnerFolders, ownVendor: String? = nil
+        titles: (any OwnerTitleSource)? = nil, plugins: any PluginCatalog, folders: any OwnerFolders,
+        ownVendor: String? = nil
     ) {
         self.types = types
         self.counts = counts
         self.definitions = definitions
         self.tags = tags
+        self.titles = titles
         self.plugins = plugins
         self.folders = folders
         self.ownVendor = ownVendor
@@ -71,7 +75,7 @@ final class OwnerModels {
         settings = SettingsModel(context: context)
         health = HealthModel(context: context)
         backups = BackupsModel(context: context)
-        auditLog = AuditLogModel(context: context)
+        auditLog = AuditLogModel(context: context, titles: lent.titles)
         fileStores = FileStoresModel(context: context)
         addresses = AddressesModel(context: context)
         cloudLink = CloudLinkModel(context: context)

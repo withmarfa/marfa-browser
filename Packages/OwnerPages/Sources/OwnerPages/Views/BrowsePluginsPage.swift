@@ -28,7 +28,7 @@ struct BrowsePluginsPage: View {
     var body: some View {
         let plugins = surface.models.plugins
         OwnerPageView(
-            surface: surface, page: .plugins, width: .yourMarfa, hasContent: plugins.catalogRead,
+            surface: surface, page: .plugins, hasContent: plugins.catalogRead,
             load: plugins.catalogRead ? .loaded : plugins.load, reload: reload
         ) {
             head
@@ -108,7 +108,7 @@ struct BrowsePluginsPage: View {
             if case .failed(let reason) = progress {
                 RowDetail(Text(verbatim: reason), tone: .needsYou)
             } else {
-                RowDetail(Text(verbatim: plugin.entry.description))
+                RowDetail(Text(marfaWords: plugin.entry.description))
             }
         } trailing: {
             trailing(plugin, progress: progress)

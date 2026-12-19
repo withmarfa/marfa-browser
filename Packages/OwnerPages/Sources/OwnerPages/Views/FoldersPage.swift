@@ -15,7 +15,7 @@ struct FoldersPage: View {
     var body: some View {
         let folders = surface.models.folders
         OwnerPageView(
-            surface: surface, page: .folders, width: .yourMarfa, hasContent: folders.load == .loaded,
+            surface: surface, page: .folders, hasContent: folders.load == .loaded,
             load: folders.load, reload: folders.reload
         ) {
             MarfaHead(
@@ -27,7 +27,7 @@ struct FoldersPage: View {
             }
         } content: {
             if folders.load == .loaded, folders.folders.isEmpty {
-                EmptyState(Text(Words.foldersEmpty.string), actionTitle: nil, actionSymbol: nil)
+                EmptyState(Text(Words.foldersEmpty.string), detail: Text(Words.foldersEmptyDetail.string))
             } else {
                 table
             }

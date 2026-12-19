@@ -27,17 +27,14 @@ struct PluginsPage: View {
     var body: some View {
         let plugins = surface.models.plugins
         OwnerPageView(
-            surface: surface, page: .plugins, width: .yourMarfa,
+            surface: surface, page: .plugins,
             hasContent: plugins.load == .loaded || !plugins.installed.isEmpty, load: plugins.load, reload: reload
         ) {
             head
         } content: {
             notes
             if plugins.installed.isEmpty {
-                EmptyState(
-                    Text(Words.pluginsNoneTitle.string), detail: Text(Words.pluginsNoneDetail.string),
-                    actionTitle: Text(Words.actionBrowsePlugins.string), actionSymbol: nil, isDefaultAction: true,
-                    onAction: { surface.pluginsPlace = .browse })
+                EmptyState(Text(Words.pluginsNoneTitle.string), detail: Text(Words.pluginsNoneDetail.string))
             } else {
                 PluginChips(counts: PluginFilter.counts(plugins.installed.map(PluginKind.init)), filter: $filter)
                 list

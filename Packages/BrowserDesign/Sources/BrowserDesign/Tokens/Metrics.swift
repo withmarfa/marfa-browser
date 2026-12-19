@@ -214,6 +214,8 @@ public enum PartSize {
     public static let filterRow: CGFloat = 40
     /// The status popover.
     public static let statusPopover: CGFloat = 340
+    /// The most the status popover's list of refused changes is high before it scrolls.
+    public static let statusRefusedList: CGFloat = 320
     /// A dialog or a small sheet.
     public static let dialog: CGFloat = 440
     /// The filter editor.
@@ -316,8 +318,6 @@ public enum PartSize {
     public static let paletteBarButton: CGFloat = 28
     /// How far the capsule sits in from the palette's foot and its trailing side.
     public static let paletteBarInset: CGFloat = 10
-    /// The room the list keeps clear at its end for the capsule.
-    public static let paletteBarRoom: CGFloat = 52
     /// The Actions panel.
     public static let actionsPanel: CGFloat = 300
     /// The Actions panel's field.
@@ -412,10 +412,9 @@ public enum PageWidth: CGFloat, CaseIterable, Sendable {
     case reading = 640
     /// A recording's page: its title, its waveform and its transcript.
     case sound = 800
-    /// A page of Your Marfa: its settings, and its text.
-    case yourMarfa = 720
-    /// A page of Your Marfa with a table in it.
-    case yourMarfaWide = 960
+    /// Every page of Your Marfa and This Mac, so each page's column starts and ends where the others' do. It is wide
+    /// enough for a table to show every column.
+    case yourMarfa = 960
 }
 
 /// How faint a control is while it has nothing to do.
