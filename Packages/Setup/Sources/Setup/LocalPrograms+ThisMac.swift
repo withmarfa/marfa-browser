@@ -473,6 +473,7 @@ extension LocalPrograms {
                     connectorHost = settled
                     return
                 }
+                // Still on record once settled: the host on this Mac is that host after all.
                 if hostRecords.contains(leftover) {
                     connectorHost = await state(of: host, open: control.address)
                     return
