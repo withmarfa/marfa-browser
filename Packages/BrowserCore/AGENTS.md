@@ -46,6 +46,9 @@ Add a field or a type here only in a pull request that says why more than one pa
   words of the page's next-step line, and the page asks the helpers in the order `OwnerSurface` lists them. The
   connector host also says how it stands and links a host to the open Marfa, installing one through `LocalPrograms`
   when this Mac has none. `AppRoot` makes the `Setup` side and gives it to `OwnerSurface`.
+- `ThisMacAppleBridge`, `ThisMacBridgeState` and `ThisMacBridgeStanding`: the Apple bridge the app carries, which
+  `Setup`'s `AppleBridge` runs and the page of a plugin that reads an Apple app shows: how the bridge stands, what the
+  plugin needs of macOS and of the app, and its approval, whose key reaches the Marfa only in memory.
 - `AppPreferences`: the keys and value types of the app's own settings, stored in `UserDefaults`.
 - `FontCatalogue`: the font families an item's text can be set in, and the family a stored choice draws in when it is no
   longer installed.
