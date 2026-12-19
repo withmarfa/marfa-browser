@@ -112,7 +112,7 @@ import Testing
             await bridge.read()
             let request = ThisMacBridgeWalkThrough(
                 plugin: plugin.rawValue, title: "Apple \(plugin.app.displayName)", readOnly: false, hasHost: true,
-                needsApproval: frame != "W5-Ready", cannotApprove: nil, store: { _, _ in nil }, approved: {},
+                needsApproval: frame != "W5-Ready", cannotApprove: nil, store: { _, _ in nil },
                 close: {})
             try Self.drawSheet(bridge.walkThrough(request), frame, folder, colorScheme)
         }

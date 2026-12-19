@@ -239,15 +239,13 @@ public struct ThisMacBridgeWalkThrough {
     public let cannotApprove: String?
     /// Stores the key, and the port when the plugin needs it, as ``ThisMacAppleBridge/approve(_:storingWith:)`` says.
     public let store: @MainActor (_ key: String, _ port: Int) async -> String?
-    /// Called once the plugin is approved, with nothing left to set up.
-    public let approved: @MainActor () async -> Void
     /// Closes the sheet.
     public let close: @MainActor () -> Void
 
     public init(
         plugin: String, title: String, readOnly: Bool, hasHost: Bool, needsApproval: Bool, cannotApprove: String?,
         store: @escaping @MainActor (_ key: String, _ port: Int) async -> String?,
-        approved: @escaping @MainActor () async -> Void, close: @escaping @MainActor () -> Void
+        close: @escaping @MainActor () -> Void
     ) {
         self.plugin = plugin
         self.title = title
@@ -256,7 +254,6 @@ public struct ThisMacBridgeWalkThrough {
         self.needsApproval = needsApproval
         self.cannotApprove = cannotApprove
         self.store = store
-        self.approved = approved
         self.close = close
     }
 }

@@ -296,7 +296,7 @@ struct BridgeWalkThrough: View {
                 notStored ? Words.actionTryAgain.string : Words.actionApprove.string, busy: busy,
                 isEnabled: request.cannotApprove == nil && facts.state.port != nil
             ) {
-                await approve(walk)
+                await approve()
             }
         }
     }
@@ -352,10 +352,9 @@ struct BridgeWalkThrough: View {
         .disabled(busy || !isEnabled)
     }
 
-    private func approve(_ walk: BridgeWalk) async {
+    private func approve() async {
         await bridge.approve(request.plugin, storingWith: request.store)
         guard let approval = bridge.standing(of: request.plugin)?.approval, Self.isApproved(approval) else { return }
         approvedHere = true
-        if walk.current(facts, skipping: skipped) == nil { await request.approved() }
     }
 }
