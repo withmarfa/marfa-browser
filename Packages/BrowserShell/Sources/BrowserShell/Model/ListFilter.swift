@@ -91,6 +91,9 @@ struct FilterDraft: Equatable {
 
     var canAdd: Bool { conditions.count < conditionLimit }
 
+    /// Whether every condition has its value, so none still reads Choose.
+    var isComplete: Bool { conditions.allSatisfy { !$0.value.isEmpty } }
+
     mutating func add(_ field: FilterCondition.Field = .tag) {
         guard canAdd else { return }
         conditions.append(FilterCondition(field: field, value: ""))
