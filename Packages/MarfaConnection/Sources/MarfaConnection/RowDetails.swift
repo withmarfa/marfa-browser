@@ -352,7 +352,9 @@ final class RowDetails {
             // A collection's member and a lent cover are read again on every read, since a change to links moves the
             // epoch; what was read last stays on the card until then.
             let moreRead = before?.stamp == stamp && more != .member && more != .cover ? before?.moreRead : nil
-            if moreRead == nil, readingMore.contains(item.id) { changedWhileReadingMore.insert(item.id) }
+            if readingMore.contains(item.id), more == .member || more == .cover || before?.stamp != stamp {
+                changedWhileReadingMore.insert(item.id)
+            }
             var textIsCurrent = true
             if let body = item.body, !body.isEmpty {
                 if let before, before.textIsCurrent, before.stamp == stamp {
