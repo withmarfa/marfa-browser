@@ -604,10 +604,11 @@ final class RowDetails {
     /// The first member the collection's page lists as it opens, read with the page's own query so the two agree.
     ///
     /// The copy answers that query by walking its items from the newest made until one is a member, which costs as
-    /// much as the copy is large. So the query also asks for items made no later than the newest of the items linked
-    /// in, which every member the page lists is, and the walk starts there.
+    /// much as the copy is large. So the query also asks for items made no later than the newest linked item in a
+    /// state the page lists, which the first member is, and the walk starts there.
     private func firstMember(of id: String) async -> Item? {
         guard let page = ItemQuery.collectionPage(id), let members = page.filters.filter else { return nil }
+        let listed = page.filters.states ?? [.active]
         var newest: String?
         var cursor: String?
         repeat {
@@ -616,7 +617,9 @@ final class RowDetails {
                     id, types: [MarfaShellBackend.inCollection], limit: Self.memberLinks, after: cursor),
                 let linked = try? await copy.items.get(links.edges.map(\.fromId)).rows
             else { return nil }
-            for item in linked where newest.map({ item.createdAt > $0 }) ?? true { newest = item.createdAt }
+            for item in linked where listed.contains(item.state) && newest.map({ item.createdAt > $0 }) ?? true {
+                newest = item.createdAt
+            }
             cursor = links.nextCursor
         } while cursor != nil
         guard let newest, var bounded = try? FilterExpression(decoding: members) else { return nil }
