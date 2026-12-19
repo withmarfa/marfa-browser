@@ -90,13 +90,17 @@ public struct StatusAction: Identifiable {
 ///
 /// - The head: what is wrong in the headline style, with what still works under it, in the quiet gray.
 /// - `progress`, for the first catch-up: a bar 4 high, with how many items are here under it.
-/// - `refused`: the changes Marfa did not take, each with its reason in orange and a More menu.
+/// - `refused`: the changes Marfa did not take, each with its reason in orange, in full, and a More menu. Past
+///   `PartSize.statusRefusedList` high, the list scrolls.
 /// - `waiting`: what waits, a hairline above, a row of 28 for each change. Five show, then a quiet row says how
 ///   many more.
 /// - The foot: small buttons, and at the right when Marfa was last reached.
 ///
 /// With nothing waiting there is no hairline and no list. Orange says that something needs the person; it is never
 /// red.
+///
+/// VoiceOver moves to the head as the popover opens. Each refused change reads as its name and reason together, and
+/// offers its More menu's choices as its actions.
 public struct StatusPopover: View {
     private let title: Text
     private let detail: Text?
@@ -109,6 +113,7 @@ public struct StatusPopover: View {
     private let waiting: [WaitingChange]
     private let actions: [StatusAction]
     private let note: Text?
+    @AccessibilityFocusState private var headHasFocus: Bool
 
     /// Creates the popover.
     ///
@@ -153,7 +158,7 @@ public struct StatusPopover: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: Spacing.related) {
             VStack(alignment: .leading, spacing: Spacing.tight) {
-                title.textStyle(.headline)
+                title.textStyle(.headline).accessibilityFocused($headHasFocus)
                 if let detail {
                     detail.textStyle(.callout).foregroundStyle(DesignColor.textSecondary)
                 }
@@ -169,11 +174,15 @@ public struct StatusPopover: View {
                 if let refusedNote {
                     refusedNote.textStyle(.callout).foregroundStyle(DesignColor.textSecondary)
                 }
-                VStack(alignment: .leading, spacing: Spacing.step6) {
-                    ForEach(refused) { change in
-                        refusedRow(change)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: Spacing.step6) {
+                        ForEach(refused) { change in
+                            refusedRow(change)
+                        }
                     }
                 }
+                .scrollBounceBehavior(.basedOnSize)
+                .scaledFrame(maxHeight: PartSize.statusRefusedList)
             }
             if !waiting.isEmpty {
                 rule
@@ -219,6 +228,7 @@ public struct StatusPopover: View {
         .padding(.vertical, Spacing.statusInset)
         .padding(.horizontal, Spacing.step16)
         .scaledFrame(width: PartSize.statusPopover, alignment: .leading)
+        .onAppear { headHasFocus = true }
     }
 
     private var rule: some View {
@@ -240,13 +250,22 @@ public struct StatusPopover: View {
         HStack(alignment: .top, spacing: Spacing.step8) {
             TypeIcon(change.icon, family: change.family)
                 .padding(.top, Spacing.tight)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: Spacing.hairline) {
-                Text(verbatim: change.name).lineLimit(1).truncationMode(.tail)
+                Text(verbatim: change.name).lineLimit(2).truncationMode(.tail)
+                // A popover sizes itself to its content's ideal height, which a wrapping text gives only when fixed.
                 Text(verbatim: change.reason)
                     .textStyle(.callout)
                     .foregroundStyle(DesignColor.needsYou)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+            .accessibilityActions {
+                ForEach(change.actions) { action in
+                    Button(action.title) { onRefused(change.id, action.id) }
+                }
+            }
             if !change.actions.isEmpty {
                 IconMenu(.more, .more, size: .small, iconSize: PartSize.smallIcon) {
                     ForEach(change.actions) { action in

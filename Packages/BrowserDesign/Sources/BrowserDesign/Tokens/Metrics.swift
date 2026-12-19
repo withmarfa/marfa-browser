@@ -214,6 +214,8 @@ public enum PartSize {
     public static let filterRow: CGFloat = 40
     /// The status popover.
     public static let statusPopover: CGFloat = 340
+    /// The most the status popover's list of refused changes is high before it scrolls.
+    public static let statusRefusedList: CGFloat = 320
     /// A dialog or a small sheet.
     public static let dialog: CGFloat = 440
     /// The filter editor.
