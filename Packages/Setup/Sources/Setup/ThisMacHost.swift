@@ -11,18 +11,20 @@ import Observation
 @MainActor @Observable
 public final class ThisMacHost: ThisMacConnectorHost {
     @ObservationIgnored private let programs: LocalPrograms
-    @ObservationIgnored private let control: any MarfaControl
+    @ObservationIgnored private let currentControl: @MainActor () -> any MarfaControl
     @ObservationIgnored private let hostName: String
 
     /// - Parameters:
     ///   - programs: The app's programs on this Mac.
-    ///   - control: The open Marfa, which makes the host an install links.
+    ///   - control: The open Marfa with its current sign-in, which makes the host an install links.
     ///   - hostName: The name a new host takes in the Marfa: this Mac's.
-    public init(programs: LocalPrograms, control: any MarfaControl, hostName: String) {
+    public init(programs: LocalPrograms, control: @escaping @MainActor () -> any MarfaControl, hostName: String) {
         self.programs = programs
-        self.control = control
+        self.currentControl = control
         self.hostName = hostName
     }
+
+    private var control: any MarfaControl { currentControl() }
 
     public var state: ThisMacHostState {
         Self.state(of: programs.connectorHost, canInstall: programs.canInstallHost, open: control.address)
@@ -35,7 +37,9 @@ public final class ThisMacHost: ThisMacConnectorHost {
         case .installing: return .installing
         case .failed: return .failed
         case .installed(let status), .updating(let status, _):
-            guard status.linked, let origin = status.origin else { return .unavailable(Words.pluginHostNeedsYou.string) }
+            guard status.linked, let origin = status.origin else {
+                return .unavailable(Words.pluginHostNeedsYou.string)
+            }
             guard SameMarfa.matches(origin, address) else {
                 return .unavailable(Words.pluginHostLinkedElsewhere(ThisMacRows.shown(origin)))
             }

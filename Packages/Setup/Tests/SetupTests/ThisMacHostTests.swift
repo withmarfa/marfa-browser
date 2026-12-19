@@ -11,7 +11,7 @@ import Testing
 /// Run on This Mac's link.
 @MainActor @Suite(.timeLimit(.minutes(1))) struct ThisMacHostTests {
     private func helper(_ programs: LocalPrograms, _ control: FakeControl) -> ThisMacHost {
-        ThisMacHost(programs: programs, control: control, hostName: "Mira’s Mac")
+        ThisMacHost(programs: programs, control: { control }, hostName: "Mira’s Mac")
     }
 
     @Test func aHostLinkedToTheOpenMarfaIsAnsweredWithoutAnInstall() async throws {
@@ -103,10 +103,8 @@ import Testing
 
         #expect(await mac.link() == nil)
 
-        #expect(
-            mac.state
-                == .unavailable(
-                    "The connector host on this Mac is linked to mira.marfa.so. Remove it on This Mac to link it here."))
+        let words = "The connector host on this Mac is linked to mira.marfa.so. Remove it on This Mac to link it here."
+        #expect(mac.state == .unavailable(words))
         #expect(control.state.withLock { $0.created }.isEmpty)
         #expect(!host.calls.contains("install"))
     }
