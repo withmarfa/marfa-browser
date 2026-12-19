@@ -12,7 +12,9 @@ enum Words: String, CaseIterable, Sendable {
     case actionContinueInBrowser = "action.continueInBrowser"
     case actionDone = "action.done"
     case actionDontQuit = "action.dontQuit"
+    case actionForgetHost = "action.forgetHost"
     case actionInstall = "action.install"
+    case actionInstallAnyway = "action.installAnyway"
     case actionKeepInstalling = "action.keepInstalling"
     case actionOpenPageAgain = "action.openPageAgain"
     case actionQuit = "action.quit"
@@ -31,13 +33,14 @@ enum Words: String, CaseIterable, Sendable {
     case claimSay = "claim.say"
     case claimTitle = "claim.title"
 
-    // MARK: installing (S12, S13)
+    // MARK: installing (S12, S13, S13c, S13d)
     case installingSay = "installing.say"
     case installingTitle = "installing.title"
     case notInstalledSay = "notInstalled.say"
     case notInstalledTitle = "notInstalled.title"
     case notStartedSay = "notStarted.say"
     case notStartedTitle = "notStarted.title"
+    case proofUnavailableSay = "proofUnavailable.say"
     case stepDownload = "step.download"
     case stepInstall = "step.install"
     case stepStart = "step.start"
@@ -130,6 +133,7 @@ enum Words: String, CaseIterable, Sendable {
     case hostNotThisBuild = "host.notThisBuild"
     case hostWhat = "host.what"
     case hostFailed = "host.failed"
+    case hostProofUnavailable = "host.proofUnavailable"
     case hostLinked = "host.linked"
     case hostNotLinked = "host.notLinked"
     case hostStillListed = "host.stillListed"
@@ -141,6 +145,10 @@ enum Words: String, CaseIterable, Sendable {
     case hostRemoveRow = "host.removeRow"
     case hostCaption = "host.caption"
     case removeHostTitle = "removeHost.title"
+    case pluginHostFailed = "pluginHost.failed"
+    case pluginHostNeedsYou = "pluginHost.needsYou"
+    case pluginHostNotRunning = "pluginHost.notRunning"
+    case pluginHostProofUnavailable = "pluginHost.proofUnavailable"
 
     /// The words as a string.
     var string: String { String(localized: String.LocalizationValue(rawValue), bundle: .module) }
@@ -182,6 +190,8 @@ extension Words {
         "host.linkedTo",
         "host.mayBeListedElsewhere",
         "host.named",
+        "host.notForgotten",
+        "host.proofFailed",
         "host.stillListedElsewhere",
         "marfa.filesAt",
         "marfa.filesInHome",
@@ -202,6 +212,9 @@ extension Words {
         "owner.say",
         "owner.sayElsewhere",
         "page.lead",
+        "pluginHost.linkedElsewhere",
+        "pluginHost.notForgotten",
+        "pluginHost.proofFailed",
         "problem.dailyNotChanged",
         "problem.notChecked",
         "problem.notRemoved",
@@ -211,6 +224,8 @@ extension Words {
         "problem.rolledBack",
         "problem.unreadable",
         "problem.updateFailed",
+        "proofFailed.say",
+        "proofUnavailable.title",
         "ready.say",
         "refusal.noMarfa",
         "refusal.notAllowed",
@@ -334,6 +349,23 @@ extension Words {
                 bundle: bundle))
     }
 
+    static func proofUnavailableTitle(_ release: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "proofUnavailable.title", defaultValue: "Marfa \(release) couldn’t be checked", bundle: bundle))
+    }
+
+    static func proofFailedSay(_ app: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "proofFailed.say",
+                defaultValue: """
+                    The check of who made this release failed, so nothing was changed on this Mac. If there’s an \
+                    update to \(app), installing it and then trying again may help.
+                    """,
+                bundle: bundle))
+    }
+
     static func marfaNamed(_ release: String) -> String {
         String(localized: LocalizedStringResource("marfa.named", defaultValue: "Marfa \(release)", bundle: bundle))
     }
@@ -443,11 +475,60 @@ extension Words {
                 bundle: bundle))
     }
 
+    static func hostNotForgotten(_ reason: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "host.notForgotten", defaultValue: "Your Marfa still lists the host from the last install. \(reason)",
+                bundle: bundle))
+    }
+
     static func hostMayBeListedElsewhere(_ address: String) -> String {
         String(
             localized: LocalizedStringResource(
                 "host.mayBeListedElsewhere",
                 defaultValue: "The install didn’t finish. \(address) may still list the connector host.",
+                bundle: bundle))
+    }
+
+    static func hostProofFailed(_ app: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "host.proofFailed",
+                defaultValue: """
+                    Not installed. The check of who made this release failed. If there’s an update to \(app), \
+                    installing it and then trying again may help.
+                    """,
+                bundle: bundle))
+    }
+
+    static func pluginHostLinkedElsewhere(_ address: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "pluginHost.linkedElsewhere",
+                defaultValue:
+                    "The connector host on this Mac is linked to \(address). Remove it on This Mac to link it here.",
+                bundle: bundle))
+    }
+
+    static func pluginHostNotForgotten(_ reason: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "pluginHost.notForgotten",
+                defaultValue: """
+                    The connector host wasn’t installed, because your Marfa still lists the one from the last \
+                    install. \(reason)
+                    """,
+                bundle: bundle))
+    }
+
+    static func pluginHostProofFailed(_ app: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "pluginHost.proofFailed",
+                defaultValue: """
+                    The connector host wasn’t installed, because the check of who made this release failed. If \
+                    there’s an update to \(app), installing it and then trying again may help.
+                    """,
                 bundle: bundle))
     }
 

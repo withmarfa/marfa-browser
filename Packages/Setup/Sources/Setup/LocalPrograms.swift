@@ -1,12 +1,15 @@
 import Foundation
 import MarfaInstall
 import Observation
+import os
 
 /// What installs and looks after Marfa on this Mac: `LocalMarfa`, or a stand-in in a test.
 protocol MarfaInstalling: Sendable {
     var configuration: InstallConfiguration { get }
-    func install(progress: @escaping @Sendable (LocalMarfa.Progress) -> Void) async throws(InstallFailure)
-        -> InstallReport
+    /// Installs Marfa as `configuration` says and starts it: `configuration` is this installer's own, or a copy of it
+    /// with another release or without the release's proof.
+    func install(_ configuration: InstallConfiguration, progress: @escaping @Sendable (LocalMarfa.Progress) -> Void)
+        async throws(InstallFailure) -> InstallReport
     func setupLink() async throws(InstallFailure) -> SetupLink?
     func status() async throws(InstallFailure) -> LocalMarfa.Status
     func start() async throws(InstallFailure)
@@ -16,6 +19,12 @@ protocol MarfaInstalling: Sendable {
 }
 
 extension LocalMarfa: MarfaInstalling {
+    func install(_ configuration: InstallConfiguration, progress: @escaping @Sendable (Progress) -> Void)
+        async throws(InstallFailure) -> InstallReport
+    {
+        try await LocalMarfa(configuration: configuration).install(progress: progress)
+    }
+
     func removeKeepingData() async throws(InstallFailure) {
         try await remove()
     }
@@ -68,6 +77,13 @@ public final class LocalPrograms {
         case installed(InstallReport)
     }
 
+    /// An install that did not finish.
+    struct StoppedInstall: Error, Sendable, Equatable {
+        let failure: InstallFailure
+        /// The release it was installing, or `nil` when it stopped before it knew.
+        let release: String?
+    }
+
     /// Where installing Marfa stands.
     private(set) var marfa = MarfaWork.idle
     /// What the install script warned of in the last install, such as that it could not check who made the release.
@@ -83,6 +99,12 @@ public final class LocalPrograms {
     public internal(set) var serverUpdate: ServerUpdate?
     /// The connector host on this Mac as This Mac last read it, and the work under way on it.
     var connectorHost = HostState.unknown
+    /// The host the Marfa made for the last install that did not finish, while its Marfa still lists it.
+    var unfinishedHost: UnfinishedHost? {
+        didSet {
+            if unfinishedHost == nil, case .notForgotten = hostProblem { hostProblem = nil }
+        }
+    }
     /// The connector host's newest release, as the last check found it.
     public internal(set) var hostCheck: HostUpdateCheck?
     /// Why the last thing asked of the connector host did not happen.
@@ -106,7 +128,7 @@ public final class LocalPrograms {
     @ObservationIgnored var marfaReads = 0
     @ObservationIgnored var hostReads = 0
     @ObservationIgnored var hasCheckedHost = false
-    private var run: (id: UUID, task: Task<Result<InstallReport, InstallFailure>, Never>)?
+    private var run: (id: UUID, task: Task<Result<InstallReport, StoppedInstall>, Never>)?
 
     /// - Parameters:
     ///   - installer: What installs Marfa, or `nil` when this build may not install it.
@@ -138,25 +160,38 @@ public final class LocalPrograms {
 
     /// Installs Marfa and starts it, or waits for the install already under way.
     ///
-    /// An install of a build that may not install returns a refusal and changes nothing.
-    func installMarfa() async -> Result<InstallReport, InstallFailure> {
+    /// It installs the newest release and runs nothing until the release's proof of who made it is checked, unless
+    /// `unchecked` names a release: then it installs that release without its proof, which happens only when the
+    /// person chose to install a release whose proof could not be downloaded. An install of a build that may not
+    /// install returns a refusal and changes nothing.
+    func installMarfa(unchecked release: String? = nil) async -> Result<InstallReport, StoppedInstall> {
         if let run { return await run.task.value }
         if let job = jobs[.marfa], job.work == .removingMarfa { await job.task.value }
         if let run { return await run.task.value }
         guard let installer else {
-            return .failure(InstallFailure(stage: .downloading, kind: .notStarted, reason: ""))
+            let failure = InstallFailure(stage: .downloading, kind: .notStarted, reason: "")
+            return .failure(StoppedInstall(failure: failure, release: nil))
+        }
+        var configuration = installer.configuration
+        if let release {
+            configuration.release = release
+            configuration.requireReleaseProof = false
         }
         let id = UUID()
         marfa = .installing(.downloading)
         warnings = []
-        let task = Task { [weak self] () -> Result<InstallReport, InstallFailure> in
+        let task = Task { [weak self, configuration] () -> Result<InstallReport, StoppedInstall> in
+            // Progress reaches `report` in tasks of its own, which may run only after the install has ended, so the
+            // release is kept here.
+            let installing = OSAllocatedUnfairLock(initialState: configuration.release)
             do throws(InstallFailure) {
-                let report = try await installer.install { progress in
+                let report = try await installer.install(configuration) { progress in
+                    if case .downloading(let release?) = progress { installing.withLock { $0 = release } }
                     Task { @MainActor in self?.report(progress, run: id) }
                 }
                 return .success(report)
             } catch {
-                return .failure(error)
+                return .failure(StoppedInstall(failure: error, release: installing.withLock { $0 }))
             }
         }
         run = (id, task)
@@ -165,7 +200,7 @@ public final class LocalPrograms {
             self.run = nil
             switch result {
             case .success(let report): marfa = .installed(report)
-            case .failure(let failure): marfa = .failed(failure)
+            case .failure(let stop): marfa = .failed(stop.failure)
             }
             thisMacMarfa = .unknown
         }

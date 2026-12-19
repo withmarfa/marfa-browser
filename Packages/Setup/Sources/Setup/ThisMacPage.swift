@@ -152,13 +152,14 @@ struct ThisMacContent: View {
         case .install, .tryAgain:
             guard let control = context.control else { return }
             Task { await programs.installHost(on: control, named: context.hostName) }
+        case .declineInstall: programs.declineHostInstall(open: context.control?.address)
         case .showHostLog:
-            if case .failed(let failure) = programs.connectorHost, let file = HostLog.write(failure) {
+            if let failure = programs.hostLog(open: context.control?.address), let file = HostLog.write(failure) {
                 NSWorkspace.shared.open(file)
             }
         case .checkForUpdates: Task { await programs.checkHostUpdate() }
         case .updateHost: Task { await programs.updateHost() }
-        case .retryUnlisting:
+        case .retryUnlisting, .forgetHost:
             guard let control = context.control else { return }
             Task { await programs.retryUnlisting(on: control) }
         case .settleHost:
@@ -223,7 +224,9 @@ private struct ProgramRowView: View {
         case .update, .updateHost: Words.actionUpdate.string
         case .showMarfaLog, .showHostLog: Words.actionShowLog.string
         case .install: Words.actionInstall.string
+        case .declineInstall: Words.actionCancel.string
         case .tryAgain, .retryUnlisting, .settleHost: Words.actionTryAgain.string
+        case .forgetHost: Words.actionForgetHost.string
         case .checkForUpdates: Words.actionCheckForUpdates.string
         }
     }

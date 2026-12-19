@@ -49,6 +49,12 @@ enum HostState: Sendable, Hashable {
     case installing
     /// The last install did not finish, with what its log holds.
     case failed(HostFailure)
+    /// The last install found that the release's proof of who made it could not be downloaded, so it installed
+    /// nothing.
+    case proofUnavailable
+    /// The last install found that the release's proof of who made it does not hold, so it installed nothing, with
+    /// what its log holds.
+    case proofFailed(HostFailure)
     /// The host's files are there, but its state cannot be read, for the reason given.
     case unreadable(InstallFailure)
     case installed(ConnectorHostStatus)
@@ -77,6 +83,13 @@ struct StillListed: Sendable, Hashable, Codable {
     let origin: String?
 }
 
+/// A host the Marfa made for an install that did not finish, which it would not forget, and how the install ended.
+struct UnfinishedHost: Sendable, Hashable {
+    let listed: StillListed
+    /// ``HostState/failed(_:)``, ``HostState/proofUnavailable`` or ``HostState/proofFailed(_:)``.
+    let ending: HostState
+}
+
 /// The newest connector host release, and when This Mac checked.
 public struct HostUpdateCheck: Sendable, Hashable {
     public let update: ConnectorHostUpdate
@@ -93,6 +106,8 @@ public enum HostProblem: Sendable, Hashable {
     case personsHostRuns
     /// Taken off this Mac, whose state could not be read, so This Mac can't tell which Marfa lists it.
     case removedListingUnknown
+    /// The Marfa did not forget the host it made for the last install that did not finish, for this reason.
+    case notForgotten(String)
 }
 
 extension LocalPrograms {
@@ -189,7 +204,7 @@ extension LocalPrograms {
         }
     }
 
-    private func readHost(open address: URL?) async {
+    func readHost(open address: URL?) async {
         guard jobs[.host] == nil, let host else {
             if self.host == nil { connectorHost = .notInstalled }
             return
@@ -221,7 +236,10 @@ extension LocalPrograms {
     private func state(of host: any ConnectorHostInstalling, open address: URL? = nil) async -> HostState {
         do {
             guard let status = try await host.status() else { return listedState(open: address) }
-            if status.linked, let id = status.id { keep(StillListed(id: id, origin: status.origin)) }
+            if status.linked, let id = status.id {
+                if id == unfinishedHost?.listed.id { unfinishedHost = nil }
+                keep(StillListed(id: id, origin: status.origin))
+            }
             return .installed(status)
         } catch {
             return .unreadable(error)
@@ -246,6 +264,7 @@ extension LocalPrograms {
             } ?? []
         }
         set {
+            if let unfinishedHost, !newValue.contains(unfinishedHost.listed) { self.unfinishedHost = nil }
             guard newValue != hostRecords else { return }
             guard let records else {
                 hostRecordsInMemory = newValue
@@ -269,6 +288,28 @@ extension LocalPrograms {
         records.removeAll { $0.origin == listed.origin || SameMarfa.matches($0.origin, marfa) }
         records.append(listed)
         hostRecords = records
+    }
+
+    /// The connector host as This Mac shows it for the Marfa at `address`: a host that Marfa still lists from an
+    /// install that did not finish shows as how that install ended.
+    func shownHost(open address: URL?) -> HostState {
+        unfinished(open: address)?.ending ?? connectorHost
+    }
+
+    /// The log of the last install of the connector host, while This Mac shows that install for the Marfa at `address`.
+    func hostLog(open address: URL?) -> HostFailure? {
+        switch shownHost(open: address) {
+        case .failed(let failure), .proofFailed(let failure): failure
+        default: nil
+        }
+    }
+
+    /// The open Marfa's host from an install that did not finish, while This Mac shows it as still listed.
+    private func unfinished(open address: URL?) -> UnfinishedHost? {
+        guard case .stillListed(let listed) = connectorHost, let unfinishedHost, unfinishedHost.listed == listed,
+            SameMarfa.matches(listed.origin, address)
+        else { return nil }
+        return unfinishedHost
     }
 
     /// Lets go of the record of a host its Marfa has forgotten.
@@ -414,18 +455,35 @@ extension LocalPrograms {
     /// and the host's installer runs with its one-time link.
     ///
     /// When the installer fails or stops before the host is linked, the Marfa is asked to forget the host it made, and
-    /// a host it does not forget shows as still listed. The host is kept on record until the Marfa forgets it, so a
-    /// quit that stops waiting for the Marfa still shows it next time.
+    /// a host it does not forget shows as how the install ended until it does: trying again asks it first, says why
+    /// when it does not, and installs only once it has. After a proof that failed, nothing installs again. The host is
+    /// kept on record until the Marfa forgets it, so a quit that stops waiting for the Marfa still shows it next time.
+    ///
+    /// The installer runs nothing until the release's proof of who made it holds. When the proof could not be
+    /// downloaded, the host shows ``HostState/proofUnavailable``, and is never installed without it: the host's own
+    /// install script would run unchecked with the Marfa's one-time link.
     func installHost(on control: any MarfaControl, named name: String) async {
         guard let host, jobs[.host] == nil else { return }
-        switch connectorHost {
-        case .notInstalled, .failed, .stillListed: break
+        switch shownHost(open: control.address) {
+        case .notInstalled, .failed, .stillListed, .proofUnavailable: break
         default: return
         }
         let arguments = hostArguments
+        let leftover = unfinished(open: control.address)?.listed
         hostProblem = nil
         connectorHost = .installing
         await startJob(.host, .installingHost) { [self] in
+            if let leftover {
+                if let settled = await settleUnfinished(leftover, on: control, by: host) {
+                    connectorHost = settled
+                    return
+                }
+                // Still on record once settled: the host on this Mac is that host after all.
+                if hostRecords.contains(leftover) {
+                    connectorHost = await state(of: host, open: control.address)
+                    return
+                }
+            }
             let made: NewConnectorHost
             do throws(ControlFailure) {
                 made = try await control.createConnectorHost(named: name)
@@ -441,16 +499,28 @@ extension LocalPrograms {
                 // A task of its own, so a stop that ended the install does not end this too; a quit waits for it
                 // only `forgetLimitAtQuit`.
                 let settling = Task { @MainActor in await settleUnfinished(listed, on: control, by: host) }
-                guard let settled = await TaskWait.value(of: settling, limitOnceCancelled: forgetLimitAtQuit) else {
-                    connectorHost = .stillListed(listed)
-                    return
-                }
-                connectorHost = settled ?? .failed(HostFailure(log: error.reason))
+                let ending: HostState =
+                    switch error.kind {
+                    case .proofUnavailable: .proofUnavailable
+                    case .proofFailed: .proofFailed(HostFailure(log: error.reason))
+                    default: .failed(HostFailure(log: error.reason))
+                    }
+                let settled =
+                    await TaskWait.value(of: settling, limitOnceCancelled: forgetLimitAtQuit) ?? .stillListed(listed)
+                if settled != nil { unfinishedHost = UnfinishedHost(listed: listed, ending: ending) }
+                connectorHost = settled ?? ending
                 return
             }
             hasCheckedHost = false
             connectorHost = await state(of: host, open: control.address)
         }.value
+    }
+
+    /// Cancel, at ``HostState/proofUnavailable``: installs nothing, and shows the host as it is without the install.
+    func declineHostInstall(open address: URL?) {
+        guard shownHost(open: address) == .proofUnavailable, jobs[.host] == nil else { return }
+        unfinishedHost = nil
+        connectorHost = listedState(open: address)
     }
 
     /// Reads the connector host again after an install that did not finish and could not read it, then keeps the host
@@ -603,11 +673,17 @@ extension LocalPrograms {
     }
 
     /// Asks the Marfa to forget `listed`, forgets it here once the Marfa has, and says whether it did.
+    ///
+    /// When This Mac already shows `listed` as an install that did not finish, why the Marfa did not forget it is kept
+    /// as ``HostProblem/notForgotten(_:)``.
     private func unlist(_ listed: StillListed, on control: any MarfaControl) async -> Bool {
         do throws(ControlFailure) {
             try await control.deleteConnectorHost(id: listed.id)
         } catch {
-            guard error.isNotFound else { return false }
+            guard error.isNotFound else {
+                if unfinishedHost?.listed == listed { hostProblem = .notForgotten(error.reason) }
+                return false
+            }
         }
         forget(listed)
         return true

@@ -29,6 +29,7 @@ import Testing
         let upToDate = HostUpdateCheck(update: try hostUpdate(release: "0.4.2", newest: "0.4.2"), checkedAt: checkTime)
         let ready = HostUpdateCheck(update: try hostUpdate(release: "0.4.1", newest: "0.4.2"), checkedAt: checkTime)
         let available = ServerUpdate(release: "0.0.133", newest: "0.0.139", isAvailable: true, updatesItself: true)
+        let unfinished = StillListed(id: "host-1", origin: "http://localhost:8613")
         let frames: [(String, @MainActor (LocalPrograms) -> Void)] = [
             (
                 "Y10-This-Mac",
@@ -56,6 +57,25 @@ import Testing
                 }
             ),
             ("Y10b-6-Updating", { $0.connectorHost = .updating(older, to: "0.4.2") }),
+            ("Y10b-7-Not-Checked", { $0.connectorHost = .proofUnavailable }),
+            ("Y10b-8-Check-Failed", { $0.connectorHost = .proofFailed(HostFailure(log: hostProofFailed.reason)) }),
+            (
+                "Y10b-3b-Could-Not-Install-Still-Listed",
+                {
+                    $0.unfinishedHost = UnfinishedHost(
+                        listed: unfinished, ending: .failed(HostFailure(log: "the link has expired")))
+                    $0.connectorHost = .stillListed(unfinished)
+                    $0.hostProblem = .notForgotten("The Marfa isn’t answering.")
+                }
+            ),
+            (
+                "Y10b-8b-Check-Failed-Still-Listed",
+                {
+                    $0.unfinishedHost = UnfinishedHost(
+                        listed: unfinished, ending: .proofFailed(HostFailure(log: hostProofFailed.reason)))
+                    $0.connectorHost = .stillListed(unfinished)
+                }
+            ),
             (
                 "Y10c-Host-Linked-Elsewhere",
                 { $0.connectorHost = .installed(elsewhere) }

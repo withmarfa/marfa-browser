@@ -17,7 +17,9 @@ final class PageFind: PageFinding {
 
 /// The plugins the published list offers, by kind, with where each stands for this Marfa and a way to install it.
 ///
-/// A row keeps its place as it installs: it says Installing, then Installed, or why it was not installed with Try Again.
+/// A row keeps its place as it installs: it says Installing, or why it was not installed with Try Again. An installed
+/// plugin's row leads to its page: with Set Up while its connector needs the owner, or as a whole row once it needs
+/// nothing.
 struct BrowsePluginsPage: View {
     let surface: OwnerSurface
     private var search: String { surface.pluginSearch }
@@ -99,10 +101,38 @@ struct BrowsePluginsPage: View {
         return Text("\(Text(verbatim: name))\u{2002}\(count)")
     }
 
-    private func row(_ plugin: AvailablePlugin) -> some View {
-        let plugins = surface.models.plugins
-        let progress = plugins.progress[plugin.id]
-        return SurfaceRow(Text(verbatim: plugin.entry.title)) {
+    @ViewBuilder private func row(_ plugin: AvailablePlugin) -> some View {
+        let progress = surface.models.plugins.progress[plugin.id]
+        if let installed = installed(plugin, progress: progress), !needsSetUp(installed) {
+            Button {
+                surface.pluginsPlace = .plugin(installed.name)
+            } label: {
+                rowContent(plugin, progress: progress)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+        } else {
+            rowContent(plugin, progress: progress)
+        }
+    }
+
+    /// The installed plugin a row stands for, once it is installed and listed, or `nil`.
+    private func installed(_ plugin: AvailablePlugin, progress: InstallProgress?) -> Plugin? {
+        switch progress {
+        case .installed?: break
+        case nil where plugin.standing == .installed: break
+        default: return nil
+        }
+        return surface.models.plugins.installed.first { $0.name == plugin.id }
+    }
+
+    /// Whether an installed plugin's connector needs the owner before it runs.
+    private func needsSetUp(_ plugin: Plugin) -> Bool {
+        plugin.connector != nil && surface.nextNeed(of: plugin) != nil
+    }
+
+    private func rowContent(_ plugin: AvailablePlugin, progress: InstallProgress?) -> some View {
+        SurfaceRow(Text(verbatim: plugin.entry.title)) {
             RowTile(mark: plugin.entry.mark, fallback: plugin.kind == .connector ? .sync : .types)
         } detail: {
             if case .failed(let reason) = progress {
@@ -126,7 +156,7 @@ struct BrowsePluginsPage: View {
         case .installing?:
             RowStatus(Text(Words.pluginInstalling.string), tone: .working)
         case .installed?:
-            RowStatus(Text(Words.pluginInstalled.string))
+            installedEnd(plugin, progress: progress)
         case .failed?:
             CommandButton(isSmall: true, action: { Task { await plugins.install(plugin.entry) } }) {
                 Text(Words.actionTryAgain.string)
@@ -135,7 +165,7 @@ struct BrowsePluginsPage: View {
         case nil:
             switch plugin.standing {
             case .installed:
-                RowStatus(Text(Words.pluginInstalled.string))
+                installedEnd(plugin, progress: progress)
             case .needsNewerServer(let marfa, _):
                 RowStatus(Text(verbatim: Words.needsMarfa(marfa.description)))
             case .update:
@@ -154,6 +184,31 @@ struct BrowsePluginsPage: View {
         }
     }
 
+    /// The end of an installed plugin's row: Set Up while its connector needs the owner, otherwise Installed with the
+    /// chevron of a row that opens the plugin's page.
+    @ViewBuilder private func installedEnd(_ plugin: AvailablePlugin, progress: InstallProgress?) -> some View {
+        if let installed = installed(plugin, progress: progress) {
+            if needsSetUp(installed) {
+                CommandButton(.main, isSmall: true) {
+                    surface.pluginsPlace = .plugin(installed.name)
+                } label: {
+                    Text(Words.actionSetUp.string)
+                }
+            } else {
+                HStack(spacing: Spacing.step8) {
+                    RowStatus(Text(Words.pluginInstalled.string))
+                    SymbolIcon(.forward, size: IconSize.rowChevron)
+                        .foregroundStyle(DesignColor.textTertiary)
+                        .accessibilityHidden(true)
+                }
+            }
+        } else {
+            RowStatus(Text(Words.pluginInstalled.string))
+        }
+    }
+
+    /// Reads the published plugins, or the installed ones and the published ones on the first read, then what an
+    /// installed connector still needs.
     private func reload() async {
         let plugins = surface.models.plugins
         if plugins.load == .loaded {
@@ -161,5 +216,6 @@ struct BrowsePluginsPage: View {
         } else {
             await plugins.reload()
         }
+        await surface.readPluginStandings()
     }
 }

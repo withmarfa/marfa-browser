@@ -1,3 +1,4 @@
+import BrowserCore
 import Foundation
 import Marfa
 import MarfaAPI
@@ -45,8 +46,6 @@ final class ConnectorModel: OwnerDraftHolding {
     private(set) var settingProblems: [String: String] = [:]
     /// The value a switch or pop-up shows while its change is on its way, by setting name.
     private(set) var choosing: [String: String] = [:]
-    /// The settings the connector still needs, by name, after a save.
-    private(set) var missing: [String] = []
     /// The mapping as the Marfa held it when a save of the owner's was refused because it changed meanwhile.
     private(set) var mappingConflict: ConnectorMapping?
     var mappingDraft: ConnectorMapping?
@@ -66,6 +65,12 @@ final class ConnectorModel: OwnerDraftHolding {
 
     var isPaused: Bool { control?.isPaused ?? false }
 
+    /// The required settings the connector still needs, by name.
+    var missing: [String] { settings?.missing ?? [] }
+
+    /// What the connector still needs of the owner on the Marfa.
+    var gaps: ConnectorGaps { .of(settings: settings, signIn: signIn) }
+
     func reload() async {
         guard canManage else { return }
         if control == nil { load = .loading }
@@ -82,7 +87,6 @@ final class ConnectorModel: OwnerDraftHolding {
             try await server.connectorSettings(ofPlugin: name)
         }) {
             settings = read
-            missing = read.missing
         }
         if case .success(let read) = await context.call({ server throws(MarfaError) in
             try await server.connectorSignIn(ofPlugin: name)
@@ -98,10 +102,93 @@ final class ConnectorModel: OwnerDraftHolding {
                 mappingBase = read
             }
         }
-        if case .success(let read) = await context.call({ server throws(MarfaError) in
-            try await server.connectors()
-        }) {
-            connector = read.first { $0.source == control?.source }
+        await reloadRegistration()
+    }
+
+    /// Reads the registration the connector's current key made, by its ID, and its runs.
+    ///
+    /// A read that fails keeps what the last one found.
+    private func reloadRegistration() async {
+        if let id = control?.registration {
+            switch await context.call({ server throws(MarfaError) in try await server.connector(id: id) }) {
+            case .success(let read): connector = read
+            case .failure(.notFound): connector = nil
+            case .failure: break
+            }
+        } else {
+            connector = nil
+        }
+        if let connector {
+            await reloadRuns(of: connector.id)
+        } else {
+            runs = []
+            nextRuns = nil
+        }
+    }
+
+    // MARK: Runs
+
+    /// The connector's runs, newest first, as many as the owner has asked to see.
+    private(set) var runs: [ConnectorRun] = []
+    /// Where the next page of runs starts, or `nil` once the oldest is shown.
+    private var nextRuns: String?
+
+    /// How many runs the page shows first, and how many more Show More adds.
+    static let firstRuns = 5
+    static let moreRuns = 20
+    /// How often the page reads the connector again while a run it waits for has not been reported.
+    static let followEvery: Duration = .seconds(15)
+
+    var canShowMoreRuns: Bool { nextRuns != nil }
+
+    /// Reads the newest runs of the registration `id` again, as many as are shown now and at least the first five.
+    ///
+    /// A read that fails keeps the runs shown.
+    func reloadRuns(of id: String) async {
+        guard let read = await readRuns(of: id, after: nil, count: max(Self.firstRuns, runs.count)) else { return }
+        runs = read.runs
+        nextRuns = read.next
+    }
+
+    /// Adds the next twenty runs, older than those shown.
+    ///
+    /// An answer that comes after the runs shown were read again is left out, since it no longer follows them.
+    func showMoreRuns(of id: String) async {
+        guard let after = nextRuns else { return }
+        guard let read = await readRuns(of: id, after: after, count: Self.moreRuns), nextRuns == after else { return }
+        let shown = Set(runs.map(\.id))
+        runs += read.runs.filter { !shown.contains($0.id) }
+        nextRuns = read.next
+    }
+
+    /// Reads `count` runs after the cursor `after`, page by page, since the Marfa may answer a page short of its limit
+    /// with more to follow.
+    private func readRuns(of id: String, after: String?, count: Int) async -> (runs: [ConnectorRun], next: String?)? {
+        var read: [ConnectorRun] = []
+        var cursor = after
+        repeat {
+            let limit = min(count - read.count, 200)
+            let from = cursor
+            switch await context.call({ server throws(MarfaError) in
+                try await server.connectorRuns(id: id, after: from, limit: limit)
+            }) {
+            case .success(let page):
+                read += page.runs
+                cursor = page.next
+            case .failure: return nil
+            }
+        } while read.count < count && cursor != nil
+        return (read, cursor)
+    }
+
+    /// Reads the connector's controls, registration and runs every ``followEvery`` until the task ends, so a run the
+    /// page waits for shows once it is reported.
+    func follow() async {
+        while !Task.isCancelled {
+            try? await Task.sleep(for: Self.followEvery)
+            guard !Task.isCancelled, canManage else { return }
+            await reloadControl()
+            await reloadRegistration()
         }
     }
 
@@ -317,7 +404,6 @@ final class ConnectorModel: OwnerDraftHolding {
         }) {
         case .success(.saved(let read)):
             settings = read
-            missing = read.missing
         case .success(.refused(let message, let rows)):
             let known = Set((settings?.settings ?? []).map(\.name))
             let placed = rows.filter { known.contains($0.key) }
@@ -406,7 +492,6 @@ final class ConnectorModel: OwnerDraftHolding {
         }) {
         case .success(let read):
             settings = read
-            missing = read.missing
             return true
         case .failure(let failure):
             problem = failure
@@ -626,6 +711,9 @@ final class ConnectorsModel: OwnerDraftHolding {
     private(set) var hosts: [ConnectorHost] = []
     /// Each connector's controls, by plugin name, as ``reloadControls(for:)`` last read them.
     private(set) var controls: [String: ConnectorControl] = [:]
+    /// What each connector still needs of the owner on the Marfa, by plugin name, as ``reloadControls(for:)`` last
+    /// read it.
+    private(set) var gaps: [String: ConnectorGaps] = [:]
     private(set) var problem: OwnerFailure?
     /// The name the owner typed for a new host.
     var hostName = ""
@@ -682,15 +770,32 @@ final class ConnectorsModel: OwnerDraftHolding {
         await reloadHosts()
     }
 
-    /// Reads the controls of the connectors of `plugins`, so a list can say which are paused.
+    /// Reads the controls, settings and sign-in of the connectors of `plugins`, so a list can say which are paused
+    /// and what each needs next.
+    ///
+    /// A connector whose service declares no sign-in is refused one, which leaves it needing none. A read that fails
+    /// keeps what the last one found.
     func reloadControls(for plugins: [String]) async {
         guard canManage else { return }
         for name in plugins {
-            if case .success(let read) = await context.call({ server throws(MarfaError) in
+            let control = await context.call { server throws(MarfaError) in
                 try await server.connectorControl(ofPlugin: name)
-            }) {
-                controls[name] = read
             }
+            guard case .success(let read) = control else { continue }
+            controls[name] = read
+            let settings = await context.call { server throws(MarfaError) in
+                try await server.connectorSettings(ofPlugin: name)
+            }
+            let signIn = await context.call { server throws(MarfaError) -> ConnectorSignInStatus? in
+                do throws(MarfaError) {
+                    return try await server.connectorSignIn(ofPlugin: name)
+                } catch {
+                    guard case .signInNotDeclared = error.connectorRefusal else { throw error }
+                    return nil
+                }
+            }
+            guard case .success(let settings) = settings, case .success(let signIn) = signIn else { continue }
+            gaps[name] = .of(settings: settings, signIn: signIn)
         }
     }
 
@@ -825,8 +930,12 @@ final class ConnectorsModel: OwnerDraftHolding {
         }
     }
 
-    /// Forgets why the last change to a host or a connector's host was refused.
-    func clearRowProblem(_ id: String) { rowProblems[id] = nil }
+    /// Forgets why the last change to a host or a connector's host was refused, and where a connector was put while
+    /// this Mac's host installed.
+    func clearRowProblem(_ id: String) {
+        rowProblems[id] = nil
+        movedWhileInstalling[id] = nil
+    }
 
     /// The host a plugin's connector runs on, or `nil` for none.
     func host(ofPlugin name: String) -> ConnectorHost? {
@@ -840,6 +949,39 @@ final class ConnectorsModel: OwnerDraftHolding {
         return current.connectors.contains { $0.plugin == name && $0.keyMinted }
     }
 
+    /// The host each plugin's connector was put on while Run on This Mac installed this Mac's host, by plugin.
+    private(set) var movedWhileInstalling: [String: String] = [:]
+
+    /// The plugins whose Run on This Mac is under way.
+    private var runningOnThisMac: Set<String> = []
+
+    /// Whether Run on This Mac is under way for the plugin `name`.
+    func isRunningOnThisMac(_ name: String) -> Bool { runningOnThisMac.contains(name) }
+
+    /// Runs a plugin's connector on this Mac's host: installs and links one first when this Mac has none, then
+    /// assigns the connector to it, once at a time for each plugin.
+    ///
+    /// A host this Mac cannot link, or a connector the owner put on another host while the install ran, assigns
+    /// nothing; ``movedWhileInstalling`` keeps the other host. The install runs in `host`, so leaving the page does not
+    /// stop it.
+    @discardableResult
+    func runOnThisMac(plugin name: String, host: any ThisMacConnectorHost) async -> Bool {
+        guard canManage, !runningOnThisMac.contains(name) else { return false }
+        runningOnThisMac.insert(name)
+        defer { runningOnThisMac.remove(name) }
+        clearRowProblem(name)
+        let before = self.host(ofPlugin: name)?.id
+        guard let id = await host.link() else { return false }
+        await reloadHosts()
+        let now = self.host(ofPlugin: name)?.id
+        if now == id { return true }
+        guard now == before else {
+            movedWhileInstalling[name] = now
+            return false
+        }
+        return await assign(plugin: name, toHost: id) != nil
+    }
+
     /// Runs a plugin's connector on another host, or on none with `nil`.
     ///
     /// A key the former host made is revoked, and the new host makes its own. A refusal leaves the connector where the
@@ -847,7 +989,7 @@ final class ConnectorsModel: OwnerDraftHolding {
     @discardableResult
     func assign(plugin name: String, toHost destination: String?) async -> ConnectorAssignment? {
         guard canManage else { return nil }
-        rowProblems[name] = nil
+        clearRowProblem(name)
         let instance = context.instanceID
         switch await context.call({ server throws(MarfaError) in
             try await server.assignConnector(ofPlugin: name, toHost: destination, expecting: instance)

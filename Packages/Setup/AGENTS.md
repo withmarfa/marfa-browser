@@ -8,6 +8,9 @@ file before you change signing in, setting up or claiming a Marfa, or `LocalProg
   `YourMarfaSection.thisMac` (declared in `BrowserCore`).
 - `LocalPrograms`: the app-wide holder of those programs and of every install, update, stop and removal under way on
   them, over marfa-swift's `MarfaInstall`.
+- `ThisMacHost`: the connector host as a plugin's page asks for it (`ThisMacConnectorHost`, declared in
+  `BrowserCore`), over the same `LocalPrograms`: what a plugin needs of it, and Run on This Mac, which installs and
+  links a host as This Mac's Install does.
 - `AppRoot` gives the package the sign-in, the address check, the open Marfa and closing a Marfa (`SetupServices`,
   `ThisMacContext`).
 
@@ -33,12 +36,23 @@ file before you change signing in, setting up or claiming a Marfa, or `LocalProg
 - **Every install, update, stop and removal runs in `LocalPrograms`, never in the view,** so leaving the page or closing
   the window does not stop it. A quit during work that must finish (installing, updating or removing a program) asks
   first, then stops it and waits for it to end.
+- **An install checks the release's proof of who made it before anything runs** (`requireReleaseProof`, on by
+  default), for Marfa in the setup window and for the connector host on This Mac. When Marfa's proof could not be
+  downloaded (`proofUnavailable`), nothing is installed and S13c asks: Try Again, the default, installs with the proof;
+  Install Anyway installs the release it asked about (`InstallConfiguration.release`) with the proof off, that once; and
+  Cancel installs nothing. The connector host is never installed without its proof, since its install script would
+  then run unchecked with the Marfa's one-time link, so its row offers only Try Again and Cancel. A proof that does not
+  hold (`proofFailed`) is refused, with no way past it. Updates do not go through this check: Marfa's is the server's
+  own, and the host's is its own `update`.
 - **Marfa updates through the server's own update,** offered only when the Marfa open in the window is this Mac's.
 - **Removing the Marfa open in the window closes it first,** as "Use a Different Marfa…" does, and the setup window
   shows once it is removed.
 - **The connector host's Marfa lists the host until it is asked to forget it.** A host taken off this Mac, or made for
   an install that did not finish, that its Marfa still lists is kept in the app's settings, one for each Marfa, and
-  shown with Try Again until its Marfa forgets it.
+  shown with Try Again until its Marfa forgets it. One made for an install that did not finish shows, here and on a
+  plugin's page, as how that install ended, with its log where it has one, while the app runs and until it links here.
+  Its Try Again has the Marfa forget the host first, says why when the Marfa does not, and installs only once it has;
+  after a proof that failed, it only has the Marfa forget the host.
 - **After an install that did not finish, the Marfa is asked to forget its host only when a read of the host on this
   Mac says it is not linked here.** When the read fails, nothing is forgotten and Try Again reads again. A quit waits at
   most `forgetLimitAtQuit` (5 seconds) for that step, and the host stays on record.

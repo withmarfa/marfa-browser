@@ -238,6 +238,11 @@ final class AppRoot {
                     return Dictionary(items.map { ($0.id, $0.title ?? "") }, uniquingKeysWith: { first, _ in first })
                 },
                 folders: MarfaFolders(server: server),
+                thisMacHost: ThisMacHost(
+                    programs: programs,
+                    control: { [weak connection] in
+                        ServerControl(server: connection?.server ?? server, address: instance.address)
+                    }, hostName: computerName, appName: bundleDisplayName),
                 signOut: { [weak self] in await self?.signOut() },
                 signInAgain: { [weak self] session in await self?.allowMore(using: session) })
         }

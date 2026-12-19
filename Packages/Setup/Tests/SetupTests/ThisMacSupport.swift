@@ -8,6 +8,13 @@ import Testing
 
 private let canceled = InstallFailure(stage: .removing, kind: .canceled, reason: "canceled")
 
+let hostProofUnavailable = InstallFailure(
+    stage: .downloading, kind: .proofUnavailable,
+    reason: "The proof of who made connector host release 0.4.2 could not be fetched, so nothing was installed.")
+let hostProofFailed = InstallFailure(
+    stage: .downloading, kind: .proofFailed,
+    reason: "The proof of connector host release 0.4.2 does not hold. Nothing was installed.")
+
 /// Builds a canned answer from its JSON, and fails the call, not the test run, when the JSON no longer decodes.
 private func fixture<Value>(_ make: () throws -> Value) throws(InstallFailure) -> Value {
     do { return try make() } catch {
@@ -50,8 +57,8 @@ final class FakeLocalMarfa: MarfaInstalling {
         if let gate, !(await gate.wait()) { throw canceled }
     }
 
-    func install(progress: @escaping @Sendable (LocalMarfa.Progress) -> Void) async throws(InstallFailure)
-        -> InstallReport
+    func install(_ configuration: InstallConfiguration, progress: @escaping @Sendable (LocalMarfa.Progress) -> Void)
+        async throws(InstallFailure) -> InstallReport
     {
         try await call("install")
         return try fixture { try report() }
@@ -92,11 +99,21 @@ final class FakeLocalMarfa: MarfaInstalling {
 
 /// The connector host on this Mac, as the test sets it, recording each call; a call waits on `gate` while one is set.
 final class FakeHost: ConnectorHostInstalling {
+    /// How the release's proof of who made it turns out, which `LocalConnectorHost` learns before anything runs.
+    enum Proof {
+        case holds
+        /// It can't be downloaded, which fails every install.
+        case unavailable
+        /// It doesn't hold, which fails every install.
+        case fails
+    }
+
     struct State {
         var status: ConnectorHostStatus?
         /// What the host reports once installed.
         var installs: ConnectorHostStatus?
         var installFailure: InstallFailure?
+        var proof = Proof.holds
         var statusFailure: InstallFailure?
         var update: ConnectorHostUpdate?
         var checkFailure: InstallFailure?
@@ -127,9 +144,15 @@ final class FakeHost: ConnectorHostInstalling {
     func install(
         link: URL, arguments: [String], progress: @escaping @Sendable (LocalConnectorHost.Progress) -> Void
     ) async throws(InstallFailure) {
-        state.withLock {
+        let proof = state.withLock {
             $0.links.append(link)
             $0.arguments.append(arguments)
+            return $0.proof
+        }
+        switch proof {
+        case .holds: break
+        case .unavailable: throw hostProofUnavailable
+        case .fails: throw hostProofFailed
         }
         try await call("install")
         if let failure = state.withLock({ $0.installFailure }) { throw failure }
