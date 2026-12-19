@@ -51,7 +51,7 @@ import Testing
         let run = Task { await programs.installMarfa() }
         installer.send(.fail(failure))
 
-        #expect(await run.value == .failure(failure))
+        #expect(await run.value == .failure(LocalPrograms.StoppedInstall(failure: failure, release: nil)))
         #expect(programs.marfa == .failed(failure))
         #expect(failure.summary == "the server did not answer on port 8613")
     }
@@ -65,11 +65,11 @@ import Testing
         programs.cancelInstall()
         installer.send(.progress(.starting))
 
-        guard case .failure(let failure) = await run.value else {
+        guard case .failure(let stop) = await run.value else {
             Issue.record("The install finished.")
             return
         }
-        #expect(failure.kind == .canceled)
+        #expect(stop.failure.kind == .canceled)
     }
 
     @Test func aSecondAskWaitsForTheInstallUnderWay() async throws {
@@ -121,11 +121,11 @@ import Testing
 
         await stop.value
         #expect(installer.hasEnded)
-        guard case .failure(let failure) = await run.value else {
+        guard case .failure(let stop) = await run.value else {
             Issue.record("The install finished.")
             return
         }
-        #expect(failure.kind == .canceled)
+        #expect(stop.failure.kind == .canceled)
     }
 
     @Test func withNoInstallThereIsNothingToFinishAndNothingToAsk() {
@@ -146,11 +146,11 @@ import Testing
     @Test func aBuildThatMayNotInstallInstallsNothing() async {
         let programs = LocalPrograms(installer: nil)
 
-        guard case .failure(let failure) = await programs.installMarfa() else {
+        guard case .failure(let stop) = await programs.installMarfa() else {
             Issue.record("A build with no installer installed.")
             return
         }
-        #expect(failure.kind == .notStarted)
+        #expect(stop.failure.kind == .notStarted)
         #expect(programs.marfa == .idle)
         #expect(programs.configuration == nil)
     }
@@ -167,6 +167,7 @@ import Testing
         #expect(configuration.name == "mitest-a7bf97")
         #expect(configuration.port == 18301)
         #expect(!configuration.autostart)
+        #expect(configuration.requireReleaseProof)
         for missing in environment.keys {
             #expect(LocalPrograms.testConfiguration(environment: environment.filter { $0.key != missing }) == nil)
         }

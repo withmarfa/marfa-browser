@@ -38,6 +38,8 @@ enum RowAction: Hashable {
     case update
     case showMarfaLog
     case install
+    /// Installs nothing, after the release's proof of who made it could not be downloaded.
+    case declineInstall
     case showHostLog
     case tryAgain
     case checkForUpdates
@@ -214,13 +216,24 @@ struct ThisMacRows {
                 end: .buttons([RowButton(action: .install, isEnabled: context.control != nil)]))
         case .installing:
             return ProgramRow(
-                name: name, line: RowLine(words: Words.hostWhat.string), end: .working(Words.workInstalling.string))
+                name: name, line: RowLine(words: Words.hostWhat.string),
+                end: .working(Words.workInstalling.string))
         case .failed:
             return ProgramRow(
                 name: name, line: RowLine(words: Words.hostFailed.string, needsYou: true),
                 end: .buttons([
                     RowButton(action: .showHostLog), RowButton(action: .tryAgain, isEnabled: context.control != nil),
                 ]))
+        case .proofUnavailable:
+            return ProgramRow(
+                name: name, line: RowLine(words: Words.hostProofUnavailable.string, needsYou: true),
+                end: .buttons([
+                    RowButton(action: .declineInstall), RowButton(action: .tryAgain, isEnabled: context.control != nil),
+                ]))
+        case .proofFailed:
+            return ProgramRow(
+                name: name, line: RowLine(words: Words.hostProofFailed(context.appName), needsYou: true),
+                end: .buttons([RowButton(action: .showHostLog)]))
         case .unreadable(let failure):
             let words = programs.hostProblem.map { words(for: $0) } ?? Words.unreadable(failure.summary)
             return ProgramRow(name: name, line: RowLine(words: words, needsYou: true), end: .buttons([]))

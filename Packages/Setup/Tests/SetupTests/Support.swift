@@ -25,6 +25,11 @@ func report(claimed: Bool = false, keepSettingsFile: Bool = true, backups: Strin
     return try JSONDecoder().decode(InstallReport.self, from: Data(text.utf8))
 }
 
+/// How an install of Marfa 0.0.157 that requires the release's proof ends when the proof can't be downloaded.
+let marfaProofUnavailable = InstallFailure(
+    stage: .downloading, kind: .proofUnavailable,
+    reason: "The proof of who made Marfa release 0.0.157 could not be fetched, so nothing was installed.")
+
 func setupLink(_ ticket: String) throws -> SetupLink {
     let text = #"{"url": "http://localhost:8613/setup#handoff=\#(ticket)", "expires_at": "2026-12-08T10:10:00Z"}"#
     return try JSONDecoder().decode(SetupLink.self, from: Data(text.utf8))
@@ -37,7 +42,8 @@ final class SteppedInstaller: MarfaInstalling {
     private let next: AsyncStream<Step>.Continuation
     private let links = Mutex<[SetupLink?]>([])
     private let linkFailure = Mutex<InstallFailure?>(nil)
-    private let installs = Mutex(0)
+    private let installs = Mutex<[InstallConfiguration]>([])
+    private let newestRelease = Mutex<String?>(nil)
     private let linksAsked = Mutex(0)
     private let cancels = Mutex(false)
     private let ends = Mutex(false)
@@ -58,7 +64,21 @@ final class SteppedInstaller: MarfaInstalling {
 
     func failLinks(_ failure: InstallFailure) { linkFailure.withLock { $0 = failure } }
 
-    var installCount: Int { installs.withLock { $0 } }
+    /// The release a lookup of the newest finds.
+    ///
+    /// An install reports it, or the release it was given, as it begins, as `LocalMarfa` does.
+    var newest: String? {
+        get { newestRelease.withLock { $0 } }
+        set { newestRelease.withLock { $0 = newValue } }
+    }
+
+    var installCount: Int { installs.withLock { $0.count } }
+
+    /// Whether each install asked for the release's proof, in order.
+    var proofRequired: [Bool] { installs.withLock { $0.map(\.requireReleaseProof) } }
+
+    /// The release each install was given, in order, or `nil` for one that installs the newest.
+    var releases: [String?] { installs.withLock { $0.map(\.release) } }
 
     var linkCount: Int { linksAsked.withLock { $0 } }
 
@@ -69,10 +89,11 @@ final class SteppedInstaller: MarfaInstalling {
     /// Whether the last install has returned.
     var hasEnded: Bool { ends.withLock { $0 } }
 
-    func install(progress: @escaping @Sendable (LocalMarfa.Progress) -> Void) async throws(InstallFailure)
-        -> InstallReport
+    func install(_ configuration: InstallConfiguration, progress: @escaping @Sendable (LocalMarfa.Progress) -> Void)
+        async throws(InstallFailure) -> InstallReport
     {
-        installs.withLock { $0 += 1 }
+        installs.withLock { $0.append(configuration) }
+        if let release = configuration.release ?? newest { progress(.downloading(release: release)) }
         let result = await withTaskCancellationHandler {
             await runSteps(progress: progress)
         } onCancel: {

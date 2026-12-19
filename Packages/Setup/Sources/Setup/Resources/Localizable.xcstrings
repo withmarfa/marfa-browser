@@ -89,6 +89,17 @@
         }
       }
     },
+    "action.installAnyway" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Install Anyway"
+          }
+        }
+      }
+    },
     "action.keepInstalling" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -481,6 +492,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This build doesn’t remove a connector host while your own connector host runs."
+          }
+        }
+      }
+    },
+    "host.proofFailed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not installed. The check of who made this release failed. If there’s an update to %@, installing it and then trying again may help."
+          }
+        }
+      }
+    },
+    "host.proofUnavailable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not installed, because the proof of who made it couldn’t be downloaded. Trying again usually works."
           }
         }
       }
@@ -921,6 +954,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The update to %@ didn’t finish. The log says why."
+          }
+        }
+      }
+    },
+    "proofFailed.say" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The check of who made this release failed, so nothing was changed on this Mac. If there’s an update to %@, installing it and then trying again may help."
+          }
+        }
+      }
+    },
+    "proofUnavailable.say" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This release can’t be confirmed as made by Marfa, because the proof of who made it couldn’t be downloaded. That’s most often a dropped connection or a busy GitHub, and trying again usually works. A release that was tampered with looks the same. If you install it anyway, it runs on this Mac with the same access you have."
+          }
+        }
+      }
+    },
+    "proofUnavailable.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marfa %@ couldn’t be checked"
           }
         }
       }

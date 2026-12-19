@@ -13,6 +13,7 @@ enum Words: String, CaseIterable, Sendable {
     case actionDone = "action.done"
     case actionDontQuit = "action.dontQuit"
     case actionInstall = "action.install"
+    case actionInstallAnyway = "action.installAnyway"
     case actionKeepInstalling = "action.keepInstalling"
     case actionOpenPageAgain = "action.openPageAgain"
     case actionQuit = "action.quit"
@@ -31,13 +32,14 @@ enum Words: String, CaseIterable, Sendable {
     case claimSay = "claim.say"
     case claimTitle = "claim.title"
 
-    // MARK: installing (S12, S13)
+    // MARK: installing (S12, S13, S13c, S13d)
     case installingSay = "installing.say"
     case installingTitle = "installing.title"
     case notInstalledSay = "notInstalled.say"
     case notInstalledTitle = "notInstalled.title"
     case notStartedSay = "notStarted.say"
     case notStartedTitle = "notStarted.title"
+    case proofUnavailableSay = "proofUnavailable.say"
     case stepDownload = "step.download"
     case stepInstall = "step.install"
     case stepStart = "step.start"
@@ -130,6 +132,7 @@ enum Words: String, CaseIterable, Sendable {
     case hostNotThisBuild = "host.notThisBuild"
     case hostWhat = "host.what"
     case hostFailed = "host.failed"
+    case hostProofUnavailable = "host.proofUnavailable"
     case hostLinked = "host.linked"
     case hostNotLinked = "host.notLinked"
     case hostStillListed = "host.stillListed"
@@ -182,6 +185,7 @@ extension Words {
         "host.linkedTo",
         "host.mayBeListedElsewhere",
         "host.named",
+        "host.proofFailed",
         "host.stillListedElsewhere",
         "marfa.filesAt",
         "marfa.filesInHome",
@@ -211,6 +215,8 @@ extension Words {
         "problem.rolledBack",
         "problem.unreadable",
         "problem.updateFailed",
+        "proofFailed.say",
+        "proofUnavailable.title",
         "ready.say",
         "refusal.noMarfa",
         "refusal.notAllowed",
@@ -334,6 +340,23 @@ extension Words {
                 bundle: bundle))
     }
 
+    static func proofUnavailableTitle(_ release: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "proofUnavailable.title", defaultValue: "Marfa \(release) couldn’t be checked", bundle: bundle))
+    }
+
+    static func proofFailedSay(_ app: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "proofFailed.say",
+                defaultValue: """
+                    The check of who made this release failed, so nothing was changed on this Mac. If there’s an \
+                    update to \(app), installing it and then trying again may help.
+                    """,
+                bundle: bundle))
+    }
+
     static func marfaNamed(_ release: String) -> String {
         String(localized: LocalizedStringResource("marfa.named", defaultValue: "Marfa \(release)", bundle: bundle))
     }
@@ -448,6 +471,17 @@ extension Words {
             localized: LocalizedStringResource(
                 "host.mayBeListedElsewhere",
                 defaultValue: "The install didn’t finish. \(address) may still list the connector host.",
+                bundle: bundle))
+    }
+
+    static func hostProofFailed(_ app: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "host.proofFailed",
+                defaultValue: """
+                    Not installed. The check of who made this release failed. If there’s an update to \(app), \
+                    installing it and then trying again may help.
+                    """,
                 bundle: bundle))
     }
 

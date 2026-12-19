@@ -141,6 +141,92 @@ private func failInstallUnread(_ host: FakeHost) {
         #expect(control.state.withLock { $0.created.count } == 2)
     }
 
+    // MARK: The release's proof
+
+    @Test func aHostWhoseProofCannotBeDownloadedIsNotInstalledAndItsMarfaForgetsTheHostItMade() async throws {
+        let host = FakeHost()
+        host.set { $0.proof = .unavailable }
+        let control = FakeControl()
+        let programs = thisMac(host: host)
+        let page = context(control)
+        await programs.readThisMac(open: control)
+        await programs.installHost(on: control, named: "Mira’s Mac")
+
+        #expect(programs.connectorHost == .proofUnavailable)
+        #expect(!host.calls.contains("install"))
+        #expect(control.state.withLock { $0.forgotten } == ["host-1"])
+        #expect(!programs.hasWorkToFinish)
+        let row = rows(programs, page).host
+        #expect(
+            row.line
+                == RowLine(
+                    words: "Not installed, because the proof of who made it couldn’t be downloaded. Trying again "
+                        + "usually works.",
+                    needsYou: true))
+        #expect(row.end == .buttons([RowButton(action: .declineInstall), RowButton(action: .tryAgain)]))
+        #expect(!rows(programs, page).showsHostControls)
+    }
+
+    @Test func tryAgainAfterTheProofCouldNotBeDownloadedInstallsTheHostOnlyWithItsProof() async throws {
+        let host = FakeHost()
+        host.set {
+            $0.proof = .unavailable
+            $0.installs = try? hostStatus()
+        }
+        let control = FakeControl()
+        let programs = thisMac(host: host)
+        await programs.readThisMac(open: control)
+        await programs.installHost(on: control, named: "Mira’s Mac")
+
+        await programs.installHost(on: control, named: "Mira’s Mac")
+        #expect(control.state.withLock { $0.created.count } == 2)
+        #expect(programs.connectorHost == .proofUnavailable)
+        #expect(!host.calls.contains("install"))
+
+        host.set { $0.proof = .holds }
+        await programs.installHost(on: control, named: "Mira’s Mac")
+        #expect(programs.connectorHost == .installed(try hostStatus()))
+        #expect(control.state.withLock { $0.forgotten } == ["host-1", "host-1"])
+    }
+
+    @Test func cancelAfterTheProofCouldNotBeDownloadedInstallsNothing() async throws {
+        let host = FakeHost()
+        host.set { $0.proof = .unavailable }
+        let control = FakeControl()
+        let programs = thisMac(host: host)
+        await programs.readThisMac(open: control)
+        await programs.installHost(on: control, named: "Mira’s Mac")
+
+        programs.declineHostInstall(open: control.address)
+        #expect(programs.connectorHost == .notInstalled)
+        #expect(!host.calls.contains("install"))
+        #expect(control.state.withLock { $0.created.count } == 1)
+    }
+
+    @Test func aHostWhoseProofFailsIsRefusedWithNoWayPast() async throws {
+        let host = FakeHost()
+        host.set { $0.proof = .fails }
+        let control = FakeControl()
+        let programs = thisMac(host: host)
+        let page = context(control)
+        await programs.readThisMac(open: control)
+        await programs.installHost(on: control, named: "Mira’s Mac")
+
+        #expect(programs.connectorHost == .proofFailed(HostFailure(log: hostProofFailed.reason)))
+        #expect(control.state.withLock { $0.forgotten } == ["host-1"])
+        let row = rows(programs, page).host
+        #expect(
+            row.line
+                == RowLine(
+                    words: "Not installed. The check of who made this release failed. If there’s an update to Marfa "
+                        + "Browser, installing it and then trying again may help.",
+                    needsYou: true))
+        #expect(row.end == .buttons([RowButton(action: .showHostLog)]))
+
+        await programs.installHost(on: control, named: "Mira’s Mac")
+        #expect(control.state.withLock { $0.created.count } == 1)
+    }
+
     @Test func anInstalledHostIsCheckedOnceAndSaysItIsUpToDate() async throws {
         let host = FakeHost()
         host.set { $0.status = try? hostStatus() }
@@ -578,6 +664,7 @@ private func failInstallUnread(_ host: FakeHost) {
         #expect(
             configuration.connectorHost.path(percentEncoded: false)
                 == "/Users/mira/.mi-abc/home/.local/bin/marfa-connector-host")
+        #expect(configuration.requireReleaseProof)
         let programs = LocalPrograms.inTestRoot(environment: ["MARFA_INSTALL_TEST_HOME": "/Users/mira/.mi-abc/home"])
         #expect(programs.hostArguments == ["--no-service"])
         #expect(programs.canInstallHost)

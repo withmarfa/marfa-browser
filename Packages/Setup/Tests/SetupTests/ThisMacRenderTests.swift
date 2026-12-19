@@ -56,6 +56,8 @@ import Testing
                 }
             ),
             ("Y10b-6-Updating", { $0.connectorHost = .updating(older, to: "0.4.2") }),
+            ("Y10b-7-Not-Checked", { $0.connectorHost = .proofUnavailable }),
+            ("Y10b-8-Check-Failed", { $0.connectorHost = .proofFailed(HostFailure(log: hostProofFailed.reason)) }),
             (
                 "Y10c-Host-Linked-Elsewhere",
                 { $0.connectorHost = .installed(elsewhere) }
