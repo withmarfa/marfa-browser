@@ -147,6 +147,7 @@ enum Words: String, CaseIterable, Sendable {
     case pluginHostFailed = "pluginHost.failed"
     case pluginHostNeedsYou = "pluginHost.needsYou"
     case pluginHostNotRunning = "pluginHost.notRunning"
+    case pluginHostProofUnavailable = "pluginHost.proofUnavailable"
 
     /// The words as a string.
     var string: String { String(localized: String.LocalizationValue(rawValue), bundle: .module) }
@@ -210,6 +211,7 @@ extension Words {
         "owner.sayElsewhere",
         "page.lead",
         "pluginHost.linkedElsewhere",
+        "pluginHost.proofFailed",
         "problem.dailyNotChanged",
         "problem.notChecked",
         "problem.notRemoved",
@@ -495,6 +497,17 @@ extension Words {
                 "pluginHost.linkedElsewhere",
                 defaultValue:
                     "The connector host on this Mac is linked to \(address). Remove it on This Mac to link it here.",
+                bundle: bundle))
+    }
+
+    static func pluginHostProofFailed(_ app: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "pluginHost.proofFailed",
+                defaultValue: """
+                    The connector host wasn’t installed, because the check of who made this release failed. If \
+                    there’s an update to \(app), installing it and then trying again may help.
+                    """,
                 bundle: bundle))
     }
 

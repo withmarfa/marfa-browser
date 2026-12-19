@@ -7,11 +7,13 @@ import Testing
 
 @testable import Setup
 
+private let installFailed = ThisMacHostState.failed(ThisMacHostFailure(hasLog: true, canTryAgain: true))
+
 /// The connector host as a plugin's page asks for it: its state for the open Marfa, what a plugin needs of it, and
 /// Run on This Mac's link.
 @MainActor @Suite(.timeLimit(.minutes(1))) struct ThisMacHostTests {
     private func helper(_ programs: LocalPrograms, _ control: FakeControl) -> ThisMacHost {
-        ThisMacHost(programs: programs, control: { control }, hostName: "Mira’s Mac")
+        ThisMacHost(programs: programs, control: { control }, hostName: "Mira’s Mac", appName: "Marfa Browser")
     }
 
     @Test func aHostLinkedToTheOpenMarfaIsAnsweredWithoutAnInstall() async throws {
@@ -75,7 +77,7 @@ import Testing
 
         #expect(await mac.link() == nil)
 
-        #expect(mac.state == .failed)
+        #expect(mac.state == installFailed)
         #expect(
             mac.need(of: ThisMacPlugin(host: nil))
                 == ThisMacNeed(.whereItRuns, words: "The connector host couldn’t be installed. The log says why."))
@@ -92,10 +94,55 @@ import Testing
 
         #expect(await mac.link() == nil)
 
-        #expect(mac.state == .failed)
+        #expect(mac.state == installFailed)
         #expect(
             mac.need(of: ThisMacPlugin(host: nil))
                 == ThisMacNeed(.whereItRuns, words: "The connector host couldn’t be installed. The log says why."))
+    }
+
+    @Test func aHostWhoseProofCannotBeDownloadedIsAFailureToTryAgainWithNoLog() async throws {
+        let host = FakeHost()
+        host.set { $0.proof = .unavailable }
+        let control = FakeControl()
+        let mac = helper(thisMac(host: host), control)
+        await mac.read()
+
+        #expect(await mac.link() == nil)
+
+        #expect(mac.state == .failed(ThisMacHostFailure(hasLog: false, canTryAgain: true)))
+        #expect(
+            mac.need(of: ThisMacPlugin(host: nil))
+                == ThisMacNeed(
+                    .whereItRuns,
+                    words: "The connector host wasn’t installed, because the proof of who made it couldn’t be "
+                        + "downloaded. Trying again usually works."))
+        host.set {
+            $0.proof = .holds
+            $0.installs = try? hostStatus()
+        }
+        #expect(await mac.link() == "host-1")
+        #expect(control.state.withLock { $0.created.count } == 2)
+    }
+
+    @Test func aHostWhoseProofFailsIsAFailureThatIsNeverTriedAgain() async throws {
+        let host = FakeHost()
+        host.set { $0.proof = .fails }
+        let control = FakeControl()
+        let mac = helper(thisMac(host: host), control)
+        await mac.read()
+
+        #expect(await mac.link() == nil)
+
+        #expect(mac.state == .failed(ThisMacHostFailure(hasLog: true, canTryAgain: false)))
+        #expect(
+            mac.need(of: ThisMacPlugin(host: nil))
+                == ThisMacNeed(
+                    .whereItRuns,
+                    words: "The connector host wasn’t installed, because the check of who made this release failed. "
+                        + "If there’s an update to Marfa Browser, installing it and then trying again may help."))
+        host.set { $0.proof = .holds }
+        #expect(await mac.link() == nil)
+        #expect(control.state.withLock { $0.created.count } == 1)
     }
 
     @Test func aStoppedHostIsANeedOnlyOfThePluginsItRuns() async throws {

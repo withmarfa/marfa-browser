@@ -25,18 +25,20 @@ final class FakeThisMacHost: ThisMacConnectorHost {
     func read() async { reads += 1 }
 
     func link() async -> String? {
-        switch state {
-        case .linked(let id): return id
-        case .canInstall, .failed:
-            installs += 1
-            state = .installing
-            await installing.wait()
-            let id = await install()
-            state = id.map { .linked($0) } ?? .failed
-            return id
-        case .unknown, .installing, .unavailable: return nil
-        }
+        if case .linked(let id) = state { return id }
+        guard state == .canInstall || state.failure?.canTryAgain == true else { return nil }
+        installs += 1
+        state = .installing
+        await installing.wait()
+        let id = await install()
+        state = id.map { .linked($0) } ?? .installFailed
+        return id
     }
 
     func showLog() {}
+}
+
+extension ThisMacHostState {
+    /// An install that failed with a log, which Try Again installs again.
+    static let installFailed = ThisMacHostState.failed(ThisMacHostFailure(hasLog: true, canTryAgain: true))
 }

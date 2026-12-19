@@ -35,6 +35,7 @@ struct WhereItRunsSection: View {
         let connectors = surface.models.connectors
         let current = connectors.host(ofPlugin: plugin.name)
         let thisMac = surface.thisMacHost.state
+        let failure = thisMac.failure
         let installing =
             connectors.isRunningOnThisMac(plugin.name) || (current == nil && thisMac == .installing)
         return SurfaceRow(Text(Words.runsOn.string)) {
@@ -51,20 +52,22 @@ struct WhereItRunsSection: View {
             if !installing {
                 HStack(spacing: Spacing.step8) {
                     if current == nil {
-                        if thisMac == .failed {
+                        if failure?.hasLog == true {
                             CommandButton(isSmall: true, action: { surface.thisMacHost.showLog() }) {
                                 Text(Words.actionShowLog.string)
                             }
                         }
-                        CommandButton(.main, isSmall: true, action: runOnThisMac) {
-                            Text(thisMac == .failed ? Words.actionTryAgain.string : Words.actionRunOnThisMac.string)
+                        if failure?.canTryAgain != false {
+                            CommandButton(.main, isSmall: true, action: runOnThisMac) {
+                                Text(failure != nil ? Words.actionTryAgain.string : Words.actionRunOnThisMac.string)
+                            }
+                            .disabled(Self.cannotRunHere(thisMac) != nil)
+                            .help(Text(verbatim: Self.cannotRunHere(thisMac) ?? ""))
+                            .ownerWriteControl(needs: .connectorsManage)
                         }
-                        .disabled(Self.cannotRunHere(thisMac) != nil)
-                        .help(Text(verbatim: Self.cannotRunHere(thisMac) ?? ""))
-                        .ownerWriteControl(needs: .connectorsManage)
                     }
                     // After a failed install the row holds only Show Log and Try Again; Show Hosts still moves it.
-                    if current != nil || (!connectors.hosts.isEmpty && thisMac != .failed) {
+                    if current != nil || (!connectors.hosts.isEmpty && failure?.canTryAgain != true) {
                         hostPopUp(current: current?.id ?? "")
                     }
                 }
@@ -76,7 +79,7 @@ struct WhereItRunsSection: View {
     /// it, or `nil` when nothing does.
     private func line(current: ConnectorHost?, thisMac: ThisMacHostState) -> String? {
         let need = surface.thisMacHost.need(of: ThisMacPlugin(host: plugin.connectorHost))?.words
-        guard let current else { return thisMac == .failed ? need : nil }
+        guard let current else { return thisMac.failure != nil ? need : nil }
         if current.id == surface.thisMacHostID { return need }
         return current.isLinked ? nil : Words.hostNotLinked(current.name)
     }

@@ -13,15 +13,21 @@ public final class ThisMacHost: ThisMacConnectorHost {
     @ObservationIgnored private let programs: LocalPrograms
     @ObservationIgnored private let currentControl: @MainActor () -> any MarfaControl
     @ObservationIgnored private let hostName: String
+    @ObservationIgnored private let appName: String
 
     /// - Parameters:
     ///   - programs: The app's programs on this Mac.
     ///   - control: The open Marfa with its current sign-in, which makes the host an install links.
     ///   - hostName: The name a new host takes in the Marfa: this Mac's.
-    public init(programs: LocalPrograms, control: @escaping @MainActor () -> any MarfaControl, hostName: String) {
+    ///   - appName: The app's name, as the person sees it.
+    public init(
+        programs: LocalPrograms, control: @escaping @MainActor () -> any MarfaControl, hostName: String,
+        appName: String
+    ) {
         self.programs = programs
         self.currentControl = control
         self.hostName = hostName
+        self.appName = appName
     }
 
     private var control: any MarfaControl { currentControl() }
@@ -38,7 +44,9 @@ public final class ThisMacHost: ThisMacConnectorHost {
         case .unknown: return .unknown
         case .notInstalled: return canInstall ? .canInstall : .unavailable(Words.hostNotThisBuild.string)
         case .installing: return .installing
-        case .failed: return .failed
+        case .failed: return .failed(ThisMacHostFailure(hasLog: true, canTryAgain: true))
+        case .proofUnavailable: return .failed(ThisMacHostFailure(hasLog: false, canTryAgain: true))
+        case .proofFailed: return .failed(ThisMacHostFailure(hasLog: true, canTryAgain: false))
         case .installed(let status), .updating(let status, _):
             guard status.linked, let origin = status.origin else {
                 return .unavailable(Words.pluginHostNeedsYou.string)
@@ -55,7 +63,14 @@ public final class ThisMacHost: ThisMacConnectorHost {
 
     public func need(of plugin: ThisMacPlugin) -> ThisMacNeed? {
         guard let host = plugin.host else {
-            return state == .failed ? ThisMacNeed(.whereItRuns, words: Words.pluginHostFailed.string) : nil
+            let words: String? =
+                switch programs.shownHost(open: control.address) {
+                case .failed: Words.pluginHostFailed.string
+                case .proofUnavailable: Words.pluginHostProofUnavailable.string
+                case .proofFailed: Words.pluginHostProofFailed(appName)
+                default: nil
+                }
+            return words.map { ThisMacNeed(.whereItRuns, words: $0) }
         }
         guard case .installed(let status) = programs.connectorHost, state == .linked(host), !status.running,
             status.service?.installed == true
@@ -72,9 +87,8 @@ public final class ThisMacHost: ThisMacConnectorHost {
             await job.task.value
         } else {
             if state == .unknown { await read() }
-            switch state {
-            case .canInstall, .failed: await programs.installHost(on: control, named: hostName)
-            default: break
+            if state == .canInstall || state.failure?.canTryAgain == true {
+                await programs.installHost(on: control, named: hostName)
             }
         }
         guard case .linked(let id) = state else { return nil }

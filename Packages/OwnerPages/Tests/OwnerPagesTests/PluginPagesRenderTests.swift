@@ -306,10 +306,16 @@ private final class RSSPath: Sendable {
         try draw(surface, "P4-RSS-Start", folder, name, colorScheme)
         host.state = .installing
         try draw(surface, "P5-RSS-Installing-Host", folder, name, colorScheme)
-        host.state = .failed
+        host.state = .installFailed
         host.needs[nil] = ThisMacNeed(
             .whereItRuns, words: "The connector host couldn’t be installed. The log says why.")
         try draw(surface, "P6-RSS-Host-Failed", folder, name, colorScheme)
+        host.state = .failed(ThisMacHostFailure(hasLog: true, canTryAgain: false))
+        host.needs[nil] = ThisMacNeed(
+            .whereItRuns,
+            words: "The connector host wasn’t installed, because the check of who made this release failed. If "
+                + "there’s an update to Marfa Browser, installing it and then trying again may help.")
+        try draw(surface, "P6b-RSS-Host-Proof-Failed", folder, name, colorScheme)
 
         host.state = .linked(thisMacID)
         host.needs = [:]

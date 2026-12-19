@@ -59,7 +59,7 @@ public protocol ThisMacConnectorHost: ThisMacHelper {
     ///
     /// A host already linked to the open Marfa is answered at once. With none, it installs one and links it, as This
     /// Mac's Install does; an install already under way is waited for, never started twice. A failed install leaves
-    /// ``state`` at ``ThisMacHostState/failed``.
+    /// ``state`` at ``ThisMacHostState/failed(_:)``, and one that cannot be tried again installs nothing.
     func link() async -> String?
 
     /// Opens the log of the install that failed.
@@ -74,11 +74,29 @@ public enum ThisMacHostState: Hashable, Sendable {
     case canInstall
     /// One is being installed and linked.
     case installing
-    /// The last install failed; ``ThisMacConnectorHost/showLog()`` shows why, and ``ThisMacConnectorHost/link()`` tries
-    /// again.
-    case failed
+    /// The last install failed, and ``ThisMacConnectorHost/need(of:)`` says why.
+    case failed(ThisMacHostFailure)
     /// One is linked to the open Marfa, with this ID there.
     case linked(String)
     /// None can be linked from a plugin's page, for the reason given, such as one linked to another Marfa.
     case unavailable(String)
+
+    /// What a plugin's page may offer after the last install failed, or `nil` when it did not.
+    public var failure: ThisMacHostFailure? {
+        if case .failed(let failure) = self { failure } else { nil }
+    }
+}
+
+/// What a plugin's page may offer after an install of the connector host failed.
+public struct ThisMacHostFailure: Hashable, Sendable {
+    /// Whether ``ThisMacConnectorHost/showLog()`` has a log to open.
+    public let hasLog: Bool
+    /// Whether ``ThisMacConnectorHost/link()`` tries again; when it cannot, nothing is installed until something else
+    /// changes, such as an update to the app.
+    public let canTryAgain: Bool
+
+    public init(hasLog: Bool, canTryAgain: Bool) {
+        self.hasLog = hasLog
+        self.canTryAgain = canTryAgain
+    }
 }

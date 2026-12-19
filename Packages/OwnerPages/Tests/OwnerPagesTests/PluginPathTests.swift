@@ -304,7 +304,7 @@ struct PluginPathTests {
         defer { scripted.stop() }
         let connectors = try connectors(scripted)
         await connectors.reloadHosts()
-        let host = FakeThisMacHost(.failed)
+        let host = FakeThisMacHost(.installFailed)
         host.install = {
             marfa.add(thisMacID, "MacBook Pro")
             return thisMacID
@@ -330,7 +330,7 @@ struct PluginPathTests {
         #expect(!(await connectors.runOnThisMac(plugin: "rss", host: failing)))
         #expect(!(await connectors.runOnThisMac(plugin: "rss", host: elsewhere)))
 
-        #expect(failing.state == .failed)
+        #expect(failing.state == .installFailed)
         #expect(assignments(scripted).isEmpty)
     }
 

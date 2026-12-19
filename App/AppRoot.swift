@@ -238,7 +238,7 @@ final class AppRoot {
                     programs: programs,
                     control: { [weak connection] in
                         ServerControl(server: connection?.server ?? server, address: instance.address)
-                    }, hostName: computerName),
+                    }, hostName: computerName, appName: bundleDisplayName),
                 signOut: { [weak self] in await self?.signOut() },
                 signInAgain: { [weak self] session in await self?.allowMore(using: session) })
         }

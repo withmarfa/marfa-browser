@@ -903,6 +903,28 @@
         }
       }
     },
+    "pluginHost.proofFailed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The connector host wasn’t installed, because the check of who made this release failed. If there’s an update to %@, installing it and then trying again may help."
+          }
+        }
+      }
+    },
+    "pluginHost.proofUnavailable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The connector host wasn’t installed, because the proof of who made it couldn’t be downloaded. Trying again usually works."
+          }
+        }
+      }
+    },
     "problem.dailyNotChanged" : {
       "extractionState" : "manual",
       "localizations" : {
