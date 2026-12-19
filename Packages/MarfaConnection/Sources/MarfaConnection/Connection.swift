@@ -270,11 +270,11 @@ public final class Connection {
     /// The copy's driver runs the sign-out. Each round asks every text field to save, then reads the writes the Marfa
     /// has not taken and, if there are any the person has not answered for as they now stand, asks `decide` what to do,
     /// with each write where the driver says it stands (``CopyDriver/standings(of:)``): send them, keep them in the
-    /// copy, discard what ``SignOutQuestion/discards`` names, or stay signed in. After a
-    /// send it asks again about what is left. After Keep on This Mac or a discard it runs one more round, and asks again
-    /// when a write stands differently from what the person was told, or when the Marfa took a write the person chose to
-    /// discard. A field that cannot keep its text stops the sign-out, and so does a choice to stay; either way the copy
-    /// stays open and its driver goes on sending. While Allow More is under way the person stays signed in.
+    /// copy, discard what ``SignOutQuestion/discards`` names, or stay signed in. After a send it asks again about what
+    /// is left. After Keep on This Mac or a discard it runs one more round, and asks again when a write stands
+    /// differently from what the person was told, or when the Marfa took a write the person chose to discard. A field
+    /// that cannot keep its text stops the sign-out, and so does a choice to stay; either way the copy stays open and
+    /// its driver goes on sending. While Allow More is under way the person stays signed in.
     ///
     /// Then the copy closes, the connection stops saying a copy is open, and the sign-in ends. The copy's store stays on
     /// this Mac with what is left in it, which goes after the next sign-in to this Marfa.
