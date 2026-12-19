@@ -1,13 +1,13 @@
 {
-  "originHash" : "4deba9293a6c7a34aacd6a348c1e6b7ea51c87d38433d4cbbd7612b2d2fd983b",
+  "originHash" : "d11730744af670db4d8f58f0b1c1e0cf08c5ab6c777522ae4c2a96c6a763ef83",
   "pins" : [
     {
       "identity" : "marfa-swift",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/withmarfa/marfa-swift",
       "state" : {
-        "revision" : "b2ba7a90c814e97b2c32aa9603ec4d4a5b29cbe9",
-        "version" : "0.0.155"
+        "revision" : "ad7ca1cf90c986bef111b322bff15bc54297bb5e",
+        "version" : "0.0.158"
       }
     },
     {
