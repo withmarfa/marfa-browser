@@ -23,6 +23,9 @@ extension Words {
         text("sheets.couldNotDeleteView", "The view was not deleted. \(reason)")
     }
 
+    /// What VoiceOver says for a Show All on Home, naming the section it shows.
+    static func showAllIn(_ section: String) -> String { text("home.showAllIn", "Show all in \(section)") }
+
     // MARK: Counts and what was done
     static func itemCount(_ count: Int) -> String { text("lists.itemCount", "\(count) items") }
 

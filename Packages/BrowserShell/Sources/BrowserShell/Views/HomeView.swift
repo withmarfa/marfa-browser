@@ -26,9 +26,10 @@ struct HomeView: View {
                     HomeLibrary(model: model)
                     HStack(alignment: .top, spacing: Spacing.section) {
                         HomeList(
-                            model: model, listing: model.page.homeFeed, title: Text(DesignWords.feed), place: .feed)
+                            model: model, listing: model.page.homeFeed, title: DesignWords.feed.string,
+                            place: .feed)
                         HomeList(
-                            model: model, listing: model.page.homeAllItems, title: Text(Words.allItems.string),
+                            model: model, listing: model.page.homeAllItems, title: Words.allItems.string,
                             place: .allItems)
                     }
                 }
@@ -58,6 +59,7 @@ private struct HomeFavourites: View {
                     }
                 }
             }
+            .homeSection(DesignWords.favorites.string)
             .onAppear { favourites.prefetch(0..<model.page.homeFavouriteCount) }
         }
     }
@@ -69,11 +71,12 @@ private struct HomeLibrary: View {
 
     var body: some View {
         if let listing = model.page.homeLibrary, listing.count > 0 {
+            let title = DesignWords.library.string
             VStack(alignment: .leading, spacing: Spacing.headingGap) {
                 SectionHeading(
-                    Text(DesignWords.library),
+                    Text(verbatim: title),
                     count: model.page.homeCount(of: listing).map { Text($0, format: .number) },
-                    actionTitle: Text(DesignWords.showAll), onAction: { model.go(to: .library) })
+                    actionLabel: Text(verbatim: Words.showAllIn(title)), onAction: { model.go(to: .library) })
                 // Closer than a gallery's cards, and 24 under the heading, as Home's design sets them.
                 HStack(alignment: .top, spacing: Spacing.step16) {
                     ForEach(0..<PartSize.homeCards, id: \.self) { index in
@@ -88,6 +91,7 @@ private struct HomeLibrary: View {
                 .padding(.top, Spacing.step16)
                 .padding(.horizontal, Spacing.textEdge)
             }
+            .homeSection(title)
             .onAppear { listing.prefetch(0..<PartSize.homeCards) }
         }
     }
@@ -97,14 +101,14 @@ private struct HomeLibrary: View {
 private struct HomeList: View {
     let model: ShellModel
     let listing: (any ItemListing)?
-    let title: Text
+    let title: String
     let place: Place
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.headingGap) {
             SectionHeading(
-                title, count: model.page.homeCount(of: listing).map { Text($0, format: .number) },
-                actionTitle: Text(DesignWords.showAll), onAction: { model.go(to: place) })
+                Text(verbatim: title), count: model.page.homeCount(of: listing).map { Text($0, format: .number) },
+                actionLabel: Text(verbatim: Words.showAllIn(title)), onAction: { model.go(to: place) })
             if let listing {
                 VStack(spacing: 0) {
                     ForEach(0..<min(listing.count, PartSize.homeRows), id: \.self) { index in
@@ -136,6 +140,7 @@ private struct HomeList: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
+        .homeSection(title)
     }
 }
 
@@ -154,5 +159,12 @@ private struct HomeFooter: View {
         }
         // The line stays while the page scrolls, so it stands clear of what the page cuts off above it.
         .padding(.top, Spacing.step16)
+    }
+}
+
+extension View {
+    /// Makes a section of Home one container for VoiceOver, named by its heading, so its rows are read together.
+    fileprivate func homeSection(_ title: String) -> some View {
+        accessibilityElement(children: .contain).accessibilityLabel(Text(verbatim: title))
     }
 }
