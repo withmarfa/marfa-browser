@@ -42,6 +42,11 @@ import enum Marfa.Tier
         try await draw("K02c-Items-Columns", at: .allItems, folder: folder, name: name, colorScheme: colorScheme) {
             $0.page.setLayout(ListLayout(columns: ListColumn.allCases, showsColumnLabels: true, groupsByDay: true))
         }
+        try await draw("K02-Items-Attachments", at: .feed, folder: folder, name: name, colorScheme: colorScheme) {
+            var narrowing = $0.page.narrowing
+            narrowing.showsParts = true
+            $0.page.setNarrowing(narrowing)
+        }
         try await draw("K02-Items-Filtered", at: .allItems, folder: folder, name: name, colorScheme: colorScheme) {
             var narrowing = $0.page.narrowing
             narrowing.tags = ["lisbon"]

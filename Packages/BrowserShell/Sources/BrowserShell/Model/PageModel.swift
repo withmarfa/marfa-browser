@@ -104,6 +104,8 @@ final class PageModel {
     private(set) var homeLibrary: (any ItemListing)?
     /// The newest items of the Feed, for Home's list.
     private(set) var homeFeed: (any ItemListing)?
+    /// The newest items of All Items, which leaves parts out as its page does, for Home's list.
+    private(set) var homeAllItems: (any ItemListing)?
     /// The collection the page shows, read for its name.
     private(set) var placeItem: (any ItemListing)?
     /// The collections nested in the collection the page shows, made once for the page and again only when its sort
@@ -275,6 +277,7 @@ final class PageModel {
         guard atHome else {
             homeLibrary = nil
             homeFeed = nil
+            homeAllItems = nil
             return
         }
         if homeLibrary == nil, let query = PlaceQuery.query(for: .library, narrowing: ListNarrowing()) {
@@ -282,6 +285,9 @@ final class PageModel {
         }
         if homeFeed == nil, let query = PlaceQuery.query(for: .feed, narrowing: ListNarrowing()) {
             homeFeed = services.listings.listing(for: query)
+        }
+        if homeAllItems == nil, let query = PlaceQuery.query(for: .allItems, narrowing: ListNarrowing()) {
+            homeAllItems = services.listings.listing(for: query)
         }
     }
 

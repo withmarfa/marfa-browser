@@ -96,7 +96,7 @@ struct SelectionUnderChangeTests {
         let rows = (0..<20).map { ItemRow.make("r\($0)") }
         let rig = try Rig(world: rows)
         rig.model.sync()
-        let listing = try #require(rig.source.made.last { $0.query.filters.filter == nil && $0.query.sort != nil })
+        let listing = try #require(rig.model.page.listing as? FakeListing)
         rig.model.page.click(5, command: false, shift: false)
         rig.model.page.click(7, command: true, shift: false)
         #expect(rig.model.page.selection.ids == ["r5", "r7"])

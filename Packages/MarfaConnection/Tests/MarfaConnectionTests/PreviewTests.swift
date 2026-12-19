@@ -72,6 +72,15 @@ struct TypeCountReadTests {
         #expect(try MarfaShellBackend.statsFilters(for: ListFilters()).filter == nil)
     }
 
+    @Test func aTaggedListThatLeavesPartsOutCountsWithoutThem() throws {
+        var list = ListFilters(tags: ["a"])
+        list.filter = #"(type eq "core.note" OR type eq "core.task") AND part eq false"#
+        let counted = try FilterExpression(decoding: try #require(MarfaShellBackend.statsFilters(for: list).filter))
+        #expect(counted.join == .all)
+        #expect(counted.conditions.count == 3)
+        #expect(counted.conditions.contains { if case .condition(let c) = $0 { c.field == .part } else { false } })
+    }
+
     @Test func theRestOfTheNarrowingIsPassedOn() throws {
         var list = ListFilters(tier: .feed, beneath: "root")
         list.occurredAfter = "2026-01-01"

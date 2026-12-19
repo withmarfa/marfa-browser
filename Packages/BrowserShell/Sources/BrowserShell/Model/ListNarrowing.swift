@@ -68,6 +68,8 @@ public struct ListNarrowing: Hashable, Sendable, Codable {
     public var conditions: [FilterCondition] = []
     /// Whether an item needs to meet only one of ``conditions``, as opposed to all of them.
     public var matchesAny = false
+    /// Whether a place that leaves attached items and comments out by default lists them too.
+    public var showsParts = false
 
     public init(
         types: [String] = [], tier: TierChoice? = nil, tags: [String] = [], sort: SortChoice? = nil,
@@ -106,9 +108,14 @@ public struct ListNarrowing: Hashable, Sendable, Codable {
     /// Whether the list is filtered by its tier, its tags or other conditions.
     public var hasFilters: Bool { tier != nil || !tags.isEmpty || !conditions.isEmpty }
 
-    /// The same order and archive choice with nothing narrowing, which is what a place starts with.
+    /// Whether the filter row holds a token: a filter, or attached items and comments shown.
+    var hasTokens: Bool { hasFilters || showsParts }
+
+    /// The same order, archive choice and attached items and comments with nothing narrowing.
     public var cleared: ListNarrowing {
-        ListNarrowing(sort: sort, ascending: ascending, archived: archived)
+        var cleared = ListNarrowing(sort: sort, ascending: ascending, archived: archived)
+        cleared.showsParts = showsParts
+        return cleared
     }
 }
 
@@ -127,6 +134,21 @@ public enum TierChoice: String, Hashable, Sendable, Codable, CaseIterable {
 
 /// Makes the query a place lists.
 enum PlaceQuery {
+    /// The condition that leaves out parts: items that exist only for another, such as an attachment or a comment.
+    static let partsLeftOut = "part eq false"
+
+    /// Whether the place leaves parts out unless the person asks for them: the Feed, the Library and All Items.
+    static func leavesPartsOut(_ place: Place) -> Bool {
+        place == .feed || place == .library || place == .allItems
+    }
+
+    /// Every item, parts included, narrowed by `narrowing`: what the Marfa holds, and what a new view starts from.
+    static func everyItem(narrowing: ListNarrowing = ListNarrowing()) -> ItemQuery? {
+        var narrowing = narrowing
+        narrowing.showsParts = true
+        return query(for: .allItems, narrowing: narrowing)
+    }
+
     /// The query a place lists, or `nil` for a place that is not a plain list (Home, Your Marfa).
     ///
     /// - Parameters:
@@ -171,6 +193,9 @@ enum PlaceQuery {
         }
         if let conditions = FilterCondition.joined(narrowing.conditions, any: narrowing.matchesAny) {
             filters.filter = filters.filter.map { "\($0) AND \(conditions)" } ?? conditions
+        }
+        if leavesPartsOut(place), !narrowing.showsParts {
+            filters.filter = filters.filter.map { "\($0) AND \(partsLeftOut)" } ?? partsLeftOut
         }
         if !types.isEmpty { filters.types = Set(types) }
         filters.tier = tier

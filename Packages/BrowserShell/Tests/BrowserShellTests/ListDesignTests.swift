@@ -102,6 +102,68 @@ struct FilterDraftTests {
         draft.remove(draft.conditions[0].id)
         #expect(draft.canAdd)
     }
+
+    @Test func partsAreOfferedOnceAndOnlyWhereThePlaceLeavesThemOut() {
+        var plain = FilterDraft(ListNarrowing())
+        plain.add()
+        #expect(!plain.fields(for: plain.conditions[0].id).contains(.part))
+
+        var draft = FilterDraft(ListNarrowing(), offersParts: true)
+        draft.add()
+        draft.add()
+        let first = draft.conditions[0].id
+        #expect(draft.fields(for: first).contains(.part))
+        draft.change(first, to: .part)
+        #expect(draft.conditions[0].value == FilterCondition.partsShown)
+        #expect(draft.fields(for: first).contains(.part))
+        #expect(!draft.fields(for: draft.conditions[1].id).contains(.part))
+        draft.change(draft.conditions[1].id, to: .part)
+        #expect(draft.conditions[1].field == .tag)
+    }
+
+    @Test func showingPartsIsKeptAndRemovingTheConditionLeavesThemOutAgain() {
+        var draft = FilterDraft(ListNarrowing(), offersParts: true)
+        draft.add()
+        draft.change(draft.conditions[0].id, to: .part)
+        let shown = draft.applied(to: ListNarrowing())
+        #expect(shown.showsParts)
+        #expect(shown.conditions.isEmpty)
+
+        let reopened = FilterDraft(shown, offersParts: true)
+        #expect(reopened.conditions.map(\.field) == [.part])
+        var removed = reopened
+        removed.remove(removed.conditions[0].id)
+        #expect(!removed.applied(to: shown).showsParts)
+    }
+
+    @Test func showingPartsWithAnyOfTheConditionsStillShowsThem() {
+        var draft = FilterDraft(ListNarrowing(tags: ["a", "b"]), offersParts: true)
+        draft.add()
+        draft.change(draft.conditions[2].id, to: .part)
+        draft.matchesAny = true
+        let applied = draft.applied(to: ListNarrowing())
+        #expect(applied.showsParts)
+        #expect(applied.matchesAny)
+        #expect(applied.conditions.map(\.field) == [.tag, .tag])
+    }
+
+    @Test func leavingPartsOutTakesOneOfTheTenConditions() {
+        var draft = FilterDraft(ListNarrowing(), offersParts: true)
+        for _ in 0..<12 { draft.add() }
+        #expect(draft.conditions.count == FilterDraft.mostConditions - 1)
+        #expect(draft.conditionLimit == FilterDraft.mostConditions - 1)
+        #expect(!draft.canAdd)
+
+        draft.change(draft.conditions[0].id, to: .part)
+        #expect(draft.conditionLimit == FilterDraft.mostConditions)
+        #expect(draft.canAdd)
+        draft.add()
+        #expect(draft.conditions.count == FilterDraft.mostConditions)
+        #expect(!draft.canAdd)
+        #expect(draft.fields(for: draft.conditions[0].id) == [.part])
+        draft.change(draft.conditions[0].id, to: .tag)
+        #expect(draft.conditions[0].field == .part)
+    }
 }
 
 struct ListLayoutTests {

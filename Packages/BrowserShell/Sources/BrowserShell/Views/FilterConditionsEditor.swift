@@ -10,6 +10,7 @@ enum FilterValues {
         case .tier: TierChoice.allCases.map { ($0.rawValue, RowText.tier($0.tier) ?? $0.rawValue) }
         case .tag: catalog.tags.map { ($0.name, $0.name) }
         case .type: catalog.types.map { ($0.id, $0.plural) }
+        case .part: [(FilterCondition.partsShown, Words.partsShown.string)]
         }
     }
 
@@ -30,20 +31,23 @@ extension FilterDraft {
     }
 }
 
-/// All or any of up to ten conditions on the tier, tags and type, as a list's filter popover and New View edit them.
+/// All or any of up to ten conditions on the tier, tags and type, as a list's filter popover and New View edit them,
+/// and in a list that leaves them out, whether attached items and comments show.
 struct FilterConditionsEditor: View {
     @Binding var draft: FilterDraft
     let catalog: MarfaCatalog
     var placement = FilterEditorPlacement.popover
 
     var body: some View {
-        FilterEditor(match: match, conditions: draft.conditions, placement: placement, onAdd: add, onRemove: remove) {
-            condition in
+        FilterEditor(
+            match: match, conditions: draft.conditions, placement: placement, limit: draft.conditionLimit, onAdd: add,
+            onRemove: remove
+        ) { condition in
             FilterConditionRow(
                 field: field(condition.id), how: operation(condition.id),
                 operators: condition.field.canBeNegated ? [.is, .isNot] : [.is]
             ) {
-                ForEach(FilterCondition.Field.allCases, id: \.self) { field in
+                ForEach(draft.fields(for: condition.id), id: \.self) { field in
                     Text(verbatim: Words.filterField(field)).tag(field)
                 }
             } value: {
@@ -79,10 +83,7 @@ struct FilterConditionsEditor: View {
     private func field(_ id: FilterCondition.ID) -> Binding<FilterCondition.Field> {
         Binding(
             get: { index(id).map { draft.conditions[$0].field } ?? .tag },
-            set: { field in
-                guard let index = index(id) else { return }
-                draft.conditions[index] = FilterCondition(id: id, field: field, value: "")
-            })
+            set: { draft.change(id, to: $0) })
     }
 
     private func operation(_ id: FilterCondition.ID) -> Binding<BrowserDesign.FilterOperator> {

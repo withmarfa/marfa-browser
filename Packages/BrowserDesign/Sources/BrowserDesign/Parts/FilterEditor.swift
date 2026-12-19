@@ -84,13 +84,14 @@ public enum FilterEditorPlacement: Sendable {
 /// the ground, the corners and the shadow; this is its content. In a sheet it takes the sheet's width and edge. From two
 /// conditions a first line reads "Match All of these", with a pop-up for All or Any, 26 high, on the same edge as the
 /// conditions. In a popover, Remove is unavailable on the only condition, since the filter row's token removes it; in a
-/// sheet, the last condition can go too, and a view with none holds every item. At ten conditions, which is as many as a
-/// view takes, Add Condition is unavailable. In a popover, changes apply as they are made, so there is no Apply button;
-/// when the popover closes, each condition is a token in the filter row.
+/// sheet, the last condition can go too, and a view with none holds every item. At the limit, ten (as many as a view
+/// takes) unless the caller gives a lower one, Add Condition is unavailable. In a popover, changes apply as they are
+/// made, so there is no Apply button; when the popover closes, each condition is a token in the filter row.
 public struct FilterEditor<Condition: Identifiable, Row: View>: View {
     private let match: Binding<FilterMatch>
     private let conditions: [Condition]
     private let placement: FilterEditorPlacement
+    private let limit: Int
     private let onAdd: @MainActor () -> Void
     private let onRemove: @MainActor (Condition.ID) -> Void
     private let row: (Condition) -> Row
@@ -101,17 +102,20 @@ public struct FilterEditor<Condition: Identifiable, Row: View>: View {
     ///   - match: Whether items must meet all of the conditions or any.
     ///   - conditions: The conditions, in order.
     ///   - placement: Where the editor is shown.
+    ///   - limit: The most conditions the editor holds.
     ///   - onAdd: Adds a condition.
     ///   - onRemove: Removes the condition with the ID.
     ///   - row: One condition's controls, as a ``FilterConditionRow``.
     public init(
         match: Binding<FilterMatch>, conditions: [Condition], placement: FilterEditorPlacement = .popover,
-        onAdd: @escaping @MainActor () -> Void, onRemove: @escaping @MainActor (Condition.ID) -> Void,
+        limit: Int = PartSize.filterConditionLimit, onAdd: @escaping @MainActor () -> Void,
+        onRemove: @escaping @MainActor (Condition.ID) -> Void,
         @ViewBuilder row: @escaping (Condition) -> Row
     ) {
         self.match = match
         self.conditions = conditions
         self.placement = placement
+        self.limit = limit
         self.onAdd = onAdd
         self.onRemove = onRemove
         self.row = row
@@ -125,8 +129,8 @@ public struct FilterEditor<Condition: Identifiable, Row: View>: View {
         placement == .sheet || count > 1
     }
 
-    /// Whether a condition can be added, which it cannot at the most a view takes.
-    static func canAdd(count: Int) -> Bool { count < PartSize.filterConditionLimit }
+    /// Whether a condition can be added, which it cannot at the limit.
+    static func canAdd(count: Int, limit: Int = PartSize.filterConditionLimit) -> Bool { count < limit }
 
     public var body: some View {
         VStack(alignment: .leading, spacing: Spacing.step8) {
@@ -153,7 +157,7 @@ public struct FilterEditor<Condition: Identifiable, Row: View>: View {
                 CommandButton(.plain, isSmall: true, minimumWidth: 0, action: onAdd) {
                     Label(.addCondition, symbol: .plus)
                 }
-                .disabled(!FilterEditor.canAdd(count: conditions.count))
+                .disabled(!FilterEditor.canAdd(count: conditions.count, limit: limit))
             }
             .padding(.top, Spacing.step4)
         }

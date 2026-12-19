@@ -95,6 +95,8 @@ final class FakeSource: ItemListingSource {
     var longList: Int?
     /// The IDs each tag is on, which a query that names tags selects from.
     var tagged: [String: Set<String>] = [:]
+    /// The IDs of the rows that are parts of another, which a query that leaves parts out does not select.
+    var parts: Set<String> = []
     /// The rows a query selects, where a test answers it itself; `nil` leaves it to the world.
     var answer: ((ItemQuery) -> [ItemRow]?)?
 
@@ -104,7 +106,9 @@ final class FakeSource: ItemListingSource {
     func listing(for query: ItemQuery) -> any ItemListing {
         let listing = FakeListing(query: query, rows: answer?(query) ?? rows(for: query))
         if rereadsOnChange { listing.rowsForQuery = { [unowned self] in answer?($0) ?? rows(for: $0) } }
-        if let longList, query.filters.filter == nil, query.filters.tier == nil, query.filters.types == nil {
+        if let longList, Self.withoutParts(query.filters.filter).filter == nil, query.filters.tier == nil,
+            query.filters.types == nil
+        {
             listing.fixedCount = longList
         }
         made.append(listing)
@@ -119,9 +123,12 @@ final class FakeSource: ItemListingSource {
         return listing
     }
 
-    /// The rows an item query selects: the world's rows named in its filter, or all of them.
+    /// The rows an item query selects: the world's rows named in its filter, or all of them, less the parts where it
+    /// leaves them out.
     private func rows(for query: ItemQuery) -> [ItemRow] {
-        guard let filter = query.filters.filter else {
+        let (filter, leavesPartsOut) = Self.withoutParts(query.filters.filter)
+        let world = leavesPartsOut ? world.filter { !parts.contains($0.id) } : world
+        guard let filter else {
             let states = query.filters.states ?? [.active]
             return world.filter { states.contains($0.state) }
         }
@@ -129,6 +136,15 @@ final class FakeSource: ItemListingSource {
         return world.filter { row in
             filter.contains("\"\(row.id)\"") && tags.allSatisfy { tagged[$0]?.contains(row.id) == true }
         }
+    }
+
+    /// `filter` without the condition that leaves parts out, and whether it held it.
+    static func withoutParts(_ filter: String?) -> (filter: String?, leavesPartsOut: Bool) {
+        guard let filter else { return (nil, false) }
+        if filter == PlaceQuery.partsLeftOut { return (nil, true) }
+        let suffix = " AND \(PlaceQuery.partsLeftOut)"
+        guard filter.hasSuffix(suffix) else { return (filter, false) }
+        return (String(filter.dropLast(suffix.count)), true)
     }
 
     /// The listing the shell made for the item with this ID.
@@ -614,7 +630,8 @@ struct Rig {
     let defaults: UserDefaults
 
     init(
-        world: [ItemRow] = [], place: Place = .allItems, instance: String = "instance-a", defaults: UserDefaults? = nil,
+        world: [ItemRow] = [], parts: Set<String> = [], place: Place = .allItems, instance: String = "instance-a",
+        defaults: UserDefaults? = nil,
         panes: PaneProviders = PaneProviders(), unsavedText: UnsavedText = UnsavedText(),
         shortcut: @escaping @MainActor (BrowserCommand) -> CommandShortcut? = { $0.defaultShortcut },
         catalogGather: Duration = .milliseconds(20),
@@ -625,6 +642,7 @@ struct Rig {
         self.defaults = defaults
         source = FakeSource()
         source.world = world
+        source.parts = parts
         backend = FakeBackend()
         backend.instanceID = instance
         hub = NavigationHub(place: place)

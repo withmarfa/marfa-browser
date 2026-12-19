@@ -47,6 +47,7 @@ import Testing
     @Test func aViewTakesTenConditionsAtMost() {
         #expect(FilterEditor<Condition, EmptyView>.canAdd(count: 9))
         #expect(!FilterEditor<Condition, EmptyView>.canAdd(count: 10))
+        #expect(!FilterEditor<Condition, EmptyView>.canAdd(count: 9, limit: 9))
     }
 
     @Test func arrowsMoveBetweenTypeTabsAndStopAtTheEnds() {

@@ -284,6 +284,7 @@ extension Words {
         case .tier: tier.string
         case .tag: filterTag.string
         case .type: typeGroup.string
+        case .part: filterParts.string
         }
     }
 
