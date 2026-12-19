@@ -2819,7 +2819,7 @@
     "keys.revokeTitle" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Revoke “%@”?" } } } },
     "webhooks.new" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "New Webhook" } } } },
     "webhooks.newButton" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "New Webhook…" } } } },
-    "webhooks.lead" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Addresses Marfa sends each new event to, so another service can act on a change." } } } },
+    "webhooks.lead" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Marfa sends the events each webhook names to its address, so another service can act on a change." } } } },
     "webhooks.empty" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "No webhooks yet" } } } },
     "webhooks.emptyDetail" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "An app can register one, or you can add one here." } } } },
     "webhooks.sending" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Sending" } } } },
