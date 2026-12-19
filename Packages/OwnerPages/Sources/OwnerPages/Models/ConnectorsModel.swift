@@ -68,8 +68,11 @@ final class ConnectorModel: OwnerDraftHolding {
     /// The required settings the connector still needs, by name.
     var missing: [String] { settings?.missing ?? [] }
 
-    /// What the connector still needs of the owner on the Marfa.
-    var gaps: ConnectorGaps { .of(settings: settings, signIn: signIn) }
+    /// What the connector still needs of the owner on the Marfa, but for the settings in `filled`, which the Apple
+    /// bridge fills.
+    func gaps(leavingOut filled: Set<String>) -> ConnectorGaps {
+        .of(settings: settings, signIn: signIn, leavingOut: filled)
+    }
 
     func reload() async {
         guard canManage else { return }
@@ -501,6 +504,62 @@ final class ConnectorModel: OwnerDraftHolding {
         }
     }
 
+    // MARK: The Apple bridge's key
+
+    /// Stores the key the Apple bridge made for the plugin in its secret `keySetting`, and the bridge's `port` in
+    /// `portSetting` when the connector would use another, in one change, so a refused store changes neither.
+    ///
+    /// The key is sent once and not kept, whatever the Marfa answers, and no draft or refusal on the page names it.
+    /// Answers why the Marfa didn't store it, or `nil` once it did.
+    func storeBridgeKey(_ key: String, port: Int, keySetting: String, portSetting: String, defaultPort: Int) async
+        -> String?
+    {
+        guard canManage else {
+            return OwnerFailure.notPermitted(InstancePermission.connectorsManage.rawValue).message(keepingDraft: false)
+        }
+        var changes = [keySetting: ConnectorSettingChange.secret(key)]
+        if Self.port(in: settings, portSetting, defaultPort: defaultPort) != port {
+            changes[portSetting] = .number(port)
+        }
+        let name = plugin
+        let instance = context.instanceID
+        switch await context.call({ server throws(MarfaError) in
+            try await server.changeConnectorSettings(changes, ofPlugin: name, expecting: instance)
+        }) {
+        case .success(let read):
+            settings = read
+            return nil
+        case .failure(let failure):
+            return failure.message(keepingDraft: false)
+        }
+    }
+
+    /// The port the connector uses, from its setting `name`, or `nil` while its settings aren't read.
+    static func port(in settings: ConnectorSettings?, _ name: String, defaultPort: Int) -> Int? {
+        guard let settings else { return nil }
+        guard
+            case .plain(let value, let defaultValue, let isSet)? = settings.settings.first(where: { $0.name == name })?
+                .state
+        else { return defaultPort }
+        return (isSet ? value : defaultValue)?.number.map { Int($0) } ?? defaultPort
+    }
+
+    /// Removes the secret `name` from the Marfa, and answers whether it did.
+    func clearSecret(_ name: String) async -> Bool {
+        guard canManage else { return false }
+        let plugin = plugin
+        let instance = context.instanceID
+        switch await context.call({ server throws(MarfaError) in
+            try await server.changeConnectorSettings([name: .remove], ofPlugin: plugin, expecting: instance)
+        }) {
+        case .success(let read):
+            settings = read
+            return true
+        case .failure:
+            return false
+        }
+    }
+
     // MARK: Signing in to the vendor
 
     /// Starts the vendor's sign-in and gives the address the owner opens.
@@ -711,9 +770,9 @@ final class ConnectorsModel: OwnerDraftHolding {
     private(set) var hosts: [ConnectorHost] = []
     /// Each connector's controls, by plugin name, as ``reloadControls(for:)`` last read them.
     private(set) var controls: [String: ConnectorControl] = [:]
-    /// What each connector still needs of the owner on the Marfa, by plugin name, as ``reloadControls(for:)`` last
-    /// read it.
-    private(set) var gaps: [String: ConnectorGaps] = [:]
+    /// Each connector's settings and sign-in, which say what it still needs of the owner on the Marfa, by plugin name,
+    /// as ``reloadControls(for:)`` last read them.
+    private(set) var reads: [String: ConnectorReads] = [:]
     private(set) var problem: OwnerFailure?
     /// The name the owner typed for a new host.
     var hostName = ""
@@ -795,7 +854,7 @@ final class ConnectorsModel: OwnerDraftHolding {
                 }
             }
             guard case .success(let settings) = settings, case .success(let signIn) = signIn else { continue }
-            gaps[name] = .of(settings: settings, signIn: signIn)
+            reads[name] = ConnectorReads(settings: settings, signIn: signIn)
         }
     }
 
@@ -1003,5 +1062,17 @@ final class ConnectorsModel: OwnerDraftHolding {
             await reloadHosts()
             return nil
         }
+    }
+}
+
+/// One connector's settings and sign-in as a list read them.
+struct ConnectorReads: Sendable {
+    let settings: ConnectorSettings
+    /// `nil` for a connector whose service declares no sign-in.
+    let signIn: ConnectorSignInStatus?
+
+    /// What the connector still needs of the owner on the Marfa, but for the settings in `filled`.
+    func gaps(leavingOut filled: Set<String> = []) -> ConnectorGaps {
+        .of(settings: settings, signIn: signIn, leavingOut: filled)
     }
 }

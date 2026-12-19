@@ -98,13 +98,15 @@ struct PluginPathTests {
         )
     }
 
-    private func surface(_ scripted: ScriptedMarfa, host: FakeThisMacHost) throws -> OwnerSurface {
+    private func surface(_ scripted: ScriptedMarfa, host: FakeThisMacHost, bridge: FakeBridge = FakeBridge()) throws
+        -> OwnerSurface
+    {
         OwnerSurface(
             server: try scripted.server(), held: Set(InstancePermission.allCases), scopes: nil, instanceID: F.instance,
             clientID: nil, instanceHost: "mine.test.marfa.so", unsaved: nil, navigation: NavigationHub(),
             sync: RenderSync(state: .connected), types: { [] }, typeCounts: { [:] },
             tags: { TagReading(tags: [], completeness: .complete) }, folders: NoFolders(), thisMacHost: host,
-            signOut: {}, signInAgain: { _ in })
+            bridge: bridge, signOut: {}, signInAgain: { _ in })
     }
 
     /// RSS's page.
@@ -196,22 +198,22 @@ struct PluginPathTests {
         let connectors = try connectors(scripted)
         let both = ConnectorGaps(missing: ["Feeds"], needsSignIn: true)
         await connectors.reloadControls(for: ["rss"])
-        #expect(connectors.gaps["rss"] == both)
+        #expect(connectors.reads["rss"]?.gaps() == both)
 
         let read = settings.withLock { $0 }
         settings.withLock { $0 = .refusal(500, "internal") }
         signIn.withLock { $0 = .refusal(500, "internal") }
         await connectors.reloadControls(for: ["rss"])
-        #expect(connectors.gaps["rss"] == both)
+        #expect(connectors.reads["rss"]?.gaps() == both)
 
         settings.withLock { $0 = read }
         signIn.withLock { $0 = .refusal(404, "not_found") }
         await connectors.reloadControls(for: ["rss"])
-        #expect(connectors.gaps["rss"] == both)
+        #expect(connectors.reads["rss"]?.gaps() == both)
 
         signIn.withLock { $0 = .refusal(409, "connector_sign_in_not_declared") }
         await connectors.reloadControls(for: ["rss"])
-        #expect(connectors.gaps["rss"] == ConnectorGaps(missing: ["Feeds"], needsSignIn: false))
+        #expect(connectors.reads["rss"]?.gaps() == ConnectorGaps(missing: ["Feeds"], needsSignIn: false))
     }
 
     // MARK: The status

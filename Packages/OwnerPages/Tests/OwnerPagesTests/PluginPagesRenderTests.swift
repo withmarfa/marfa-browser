@@ -355,15 +355,16 @@ private final class RSSPath: Sendable {
         try draw(surface, "P11-Plugins-Running", folder, name, colorScheme)
     }
 
-    private func surface(_ scripted: ScriptedMarfa, host: FakeThisMacHost = FakeThisMacHost()) throws -> OwnerSurface {
+    private func surface(
+        _ scripted: ScriptedMarfa, host: FakeThisMacHost = FakeThisMacHost(), bridge: FakeBridge = FakeBridge()
+    ) throws -> OwnerSurface {
         OwnerSurface(
             server: try scripted.server(), held: Set(InstancePermission.allCases), scopes: nil,
             instanceID: F.instance, clientID: nil, instanceHost: "mine.test.marfa.so", unsaved: nil,
             navigation: NavigationHub(), sync: RenderSync(state: .connected), types: { renderTypes },
             typeCounts: { [:] }, tags: { TagReading(tags: [], completeness: .complete) },
             plugins: try PluginRelease(address: scripted.url.absoluteString + "/release"), folders: NoFolders(),
-            thisMacHost: host, signOut: {},
-            signInAgain: { _ in })
+            thisMacHost: host, bridge: bridge, signOut: {}, signInAgain: { _ in })
     }
 
     private func draw(_ surface: OwnerSurface, _ page: String, _ folder: URL, _ name: String, _ scheme: ColorScheme)

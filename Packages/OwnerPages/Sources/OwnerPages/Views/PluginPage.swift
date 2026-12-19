@@ -40,6 +40,9 @@ struct PluginPage: View {
                     WhereItRunsSection(
                         surface: surface, plugin: plugin, connector: connector, choose: choose,
                         runOnThisMac: runOnThisMac)
+                    if let bridged = surface.pluginBridge(of: plugin, settings: connector.settings) {
+                        AppleBridgeSection(surface: surface, plugin: plugin, connector: connector, facts: bridged)
+                    }
                     settingsSection(connector)
                     signInSection(plugin, connector)
                     mappingSection(plugin, connector)
@@ -85,8 +88,12 @@ struct PluginPage: View {
                 Text(BrowserDesign.Words.remove)
             }
         } message: { plugin in
-            Text(verbatim: PluginRemovalWords.alert(for: plugin))
+            let revokes = bridgeApproved(plugin)
+            Text(
+                verbatim: [PluginRemovalWords.alert(for: plugin), revokes ? Words.removeBridgeRevokes.string : nil]
+                    .compactMap(\.self).joined(separator: " "))
         }
+        .dialogPreventsAppTermination(false)
         .alert(
             Text(Words.moveConnectorTitle.string), isPresented: isMoving, presenting: pendingMove
         ) { destination in
@@ -106,6 +113,7 @@ struct PluginPage: View {
                 verbatim: destination.isEmpty
                     ? Words.moveRevokesToNoHost(host) : Words.moveRevokes(host))
         }
+        .dialogPreventsAppTermination(false)
         .alert(
             Text(verbatim: rewriteTitle), isPresented: isRewriting, presenting: pendingRewrite
         ) { rewrite in
@@ -128,6 +136,7 @@ struct PluginPage: View {
                 verbatim: ConnectorModel.movedCount(rewrite) == 0
                     ? Words.rewriteNothingDetail.string : Words.rewriteDetail.string)
         }
+        .dialogPreventsAppTermination(false)
     }
 
     // MARK: Head
@@ -193,7 +202,8 @@ struct PluginPage: View {
     private func nextNeed(_ connector: ConnectorModel?) -> String? {
         guard let plugin, let connector else { return nil }
         return PluginNeeds.next(
-            for: plugin, onThisMac: surface.thisMacNeeds(of: plugin), gaps: connector.gaps,
+            for: plugin, onThisMac: surface.thisMacNeeds(of: plugin, settings: connector.settings),
+            gaps: connector.gaps(leavingOut: filledSettings),
             problem: connector.connector?.problems.first?.message)
     }
 
@@ -274,11 +284,17 @@ struct PluginPage: View {
 
     // MARK: Settings
 
+    /// The settings the Apple bridge fills for this plugin, which the page leaves out of Settings.
+    private var filledSettings: Set<String> { surface.bridge.standing(of: name)?.filledSettings ?? [] }
+
     @ViewBuilder private func settingsSection(_ connector: ConnectorModel) -> some View {
-        if connector.canManage, let settings = connector.settings?.settings, !settings.isEmpty {
+        let filled = filledSettings
+        if connector.canManage, let settings = connector.settings?.settings.filter({ !filled.contains($0.name) }),
+            !settings.isEmpty
+        {
             SurfaceSection(
                 Text(Words.headingSettings.string),
-                caption: connector.missing.isEmpty ? nil : Text(Words.settingsMissingCaption.string)
+                caption: connector.missing.allSatisfy(filled.contains) ? nil : Text(Words.settingsMissingCaption.string)
             ) {
                 ForEach(settings) { setting in
                     settingRow(setting, connector)
@@ -704,10 +720,19 @@ struct PluginPage: View {
         openURL(url)
     }
 
+    /// Whether this Mac's Apple bridge has approved `plugin`, so removing it revokes the approval.
+    private func bridgeApproved(_ plugin: Plugin) -> Bool {
+        guard case .approved? = surface.bridge.standing(of: plugin.name)?.approval else { return false }
+        return true
+    }
+
     private func remove(_ plugin: Plugin) async {
+        let revokes = bridgeApproved(plugin)
         if await surface.models.plugins.remove(plugin) != nil {
             surface.models.connectors.closeModel(forPlugin: plugin.name)
             surface.pluginsPlace = .list
+            // The plugin's key went with it, so only the bridge has anything to forget.
+            if revokes { await surface.bridge.revoke(plugin.name, clearingWith: { true }) }
         } else {
             leaveIfGone()
         }
@@ -740,6 +765,7 @@ struct PluginPage: View {
         await surface.models.types.reload()
         guard plugin?.connector != nil else { return }
         await surface.thisMacHost.read()
+        await surface.bridge.read()
         let connectors = surface.models.connectors
         await connectors.reloadHosts()
         let connector = connectors.model(forPlugin: name)

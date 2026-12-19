@@ -445,7 +445,7 @@ private let renderRestoreReport =
             instanceHost: "mine.test.marfa.so", unsaved: nil, navigation: NavigationHub(),
             sync: RenderSync(state: state), types: { types }, typeCounts: { counts },
             tags: { TagReading(tags: tags, completeness: .complete) }, folders: folders,
-            thisMacHost: FakeThisMacHost(), signOut: {},
+            thisMacHost: FakeThisMacHost(), bridge: FakeBridge(), signOut: {},
             signInAgain: { _ in })
     }
 

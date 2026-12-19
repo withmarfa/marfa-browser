@@ -796,6 +796,47 @@ enum Words: String, CaseIterable, Sendable {
     case backupsReportPrevious = "backups.reportPrevious"
     case backupsReportTypesWithoutWriter = "backups.reportTypesWithoutWriter"
 
+    // MARK: apple bridge
+    case bridgeHeading = "plugin.bridge.heading"
+    case bridgeName = "plugin.bridge.name"
+    case bridgeCaption = "plugin.bridge.caption"
+    case bridgePermissions = "plugin.bridge.permissions"
+    case bridgeApproval = "plugin.bridge.approval"
+    case actionShowThisMac = "action.showThisMac"
+    case actionTurnOn = "action.turnOn"
+    case actionRestart = "action.restart"
+    case actionApprove = "action.approve"
+    case actionApproveAgain = "action.approveAgain"
+    case actionAcceptNewSize = "action.acceptNewSize"
+    case actionOpenSystemSettings = "action.openSystemSettings"
+    case bridgeOff = "plugin.bridge.off"
+    case bridgeStarting = "plugin.bridge.starting"
+    case bridgeFailed = "plugin.bridge.failed"
+    case bridgeNotRunning = "plugin.bridge.notRunning"
+    case bridgeLoginItems = "plugin.bridge.loginItems"
+    case bridgeAnother = "plugin.bridge.another"
+    case bridgeNotInApplications = "plugin.bridge.notInApplications"
+    case bridgeNotCarried = "plugin.bridge.notCarried"
+    case bridgeFullDiskAccess = "plugin.bridge.fullDiskAccess"
+    case bridgeReadOnlyEnough = "plugin.bridge.readOnlyEnough"
+    case bridgeNotApproved = "plugin.bridge.notApproved"
+    case bridgeApproving = "plugin.bridge.approving"
+    case bridgeNoKey = "plugin.bridge.noKey"
+    case bridgeKeyElsewhere = "plugin.bridge.keyElsewhere"
+    case bridgeNotStored = "plugin.bridge.notStored"
+    case bridgeKeyKept = "plugin.bridge.keyKept"
+    case bridgeRevokeMessage = "plugin.bridge.revokeMessage"
+    case bridgeAvailable = "plugin.bridge.available"
+    case bridgeAvailableAll = "plugin.bridge.availableAll"
+    case bridgeAvailableReading = "plugin.bridge.availableReading"
+    case bridgeReasonNotSupported = "plugin.bridge.reason.notSupported"
+    case removeBridgeRevokes = "remove.bridgeRevokes"
+    case nextBridgeRunHere = "plugin.next.bridgeRunHere"
+    case nextBridgeTurnOn = "plugin.next.bridgeTurnOn"
+    case nextBridgeNotRunning = "plugin.next.bridgeNotRunning"
+    case nextBridgeFullDiskAccess = "plugin.next.bridgeFullDiskAccess"
+    case nextBridgeApprove = "plugin.next.bridgeApprove"
+
     /// The words as a string.
     var string: String { String(localized: String.LocalizationValue(rawValue), bundle: .module) }
 }
@@ -807,7 +848,7 @@ extension Words {
     static let bundle = LocalizedStringResource.BundleDescription.atURL(Bundle.module.bundleURL)
 
     /// The catalog keys of the words below.
-    static let formattedKeys: Set<String> = accessFormattedKeys.union([
+    static let formattedKeys: Set<String> = accessFormattedKeys.union(bridgeFormattedKeys).union([
         "failure.notCuredBySignIn",
         "permission.notAllowedNeeds",
         "permission.notAllowedTo",

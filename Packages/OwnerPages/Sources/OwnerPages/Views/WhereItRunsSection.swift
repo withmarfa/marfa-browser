@@ -4,7 +4,8 @@ import Marfa
 import MarfaAPI
 import SwiftUI
 
-/// A connector's Where It Runs: the host it runs on, with Run on This Mac while none does, and how often it runs.
+/// A connector's Where It Runs: the host it runs on, with Run on This Mac while none does or while the Apple bridge on
+/// another machine serves it, and how often it runs.
 struct WhereItRunsSection: View {
     let surface: OwnerSurface
     let plugin: Plugin
@@ -38,6 +39,13 @@ struct WhereItRunsSection: View {
         let failure = thisMac.failure
         let installing =
             connectors.isRunningOnThisMac(plugin.name) || (current == nil && thisMac == .installing)
+        // A plugin the Apple bridge serves on another machine's host uses the bridge there, not this Mac's.
+        let bridgeHost: String? =
+            if case .otherHost(let host)? = surface.pluginBridge(of: plugin, settings: connector.settings)?.place {
+                host
+            } else {
+                nil
+            }
         return SurfaceRow(Text(Words.runsOn.string)) {
             if installing {
                 RowStatus(Text(Words.hostInstallingHere.string), tone: .working)
@@ -45,6 +53,8 @@ struct WhereItRunsSection: View {
                 RowDetail(Text(verbatim: line), tone: .needsYou)
             } else if let current, connectors.movedWhileInstalling[plugin.name] == current.id {
                 RowDetail(Text(verbatim: Words.movedWhileInstalling(current.name)))
+            } else if let bridgeHost {
+                RowDetail(Text(verbatim: Words.bridgeRunsOnOther(bridgeHost)))
             } else if current == nil {
                 RowStatus(Text(Words.pluginRunsOnNoHost.string), tone: .needsYou, says: true)
             }
@@ -65,6 +75,12 @@ struct WhereItRunsSection: View {
                             .help(Text(verbatim: Self.cannotRunHere(thisMac) ?? ""))
                             .ownerWriteControl(needs: .connectorsManage)
                         }
+                    }
+                    if bridgeHost != nil {
+                        CommandButton(isSmall: true, action: runOnThisMac) { Text(Words.actionRunOnThisMac.string) }
+                            .disabled(Self.cannotRunHere(thisMac) != nil)
+                            .help(Text(verbatim: Self.cannotRunHere(thisMac) ?? ""))
+                            .ownerWriteControl(needs: .connectorsManage)
                     }
                     // After a failed install that can be tried again, the row holds only Show Log, where there is
                     // one, and Try Again; Show Hosts still moves it.
