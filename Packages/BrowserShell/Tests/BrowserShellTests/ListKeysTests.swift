@@ -20,10 +20,10 @@ struct ListKeyActionTests {
     @Test func aListMovesByARowAndAGalleryByALineOrATile() {
         #expect(action(.downArrow) == .move(.by(1), extending: false))
         #expect(action(.upArrow, .shift) == .move(.by(-1), extending: true))
-        #expect(action(.downArrow, grid: .gallery) == .move(.rows(1), extending: false))
-        #expect(action(.upArrow, grid: .gallery) == .move(.rows(-1), extending: false))
-        #expect(action(.rightArrow, grid: .gallery) == .move(.by(1), extending: false))
-        #expect(action(.leftArrow, .shift, grid: .gallery) == .move(.by(-1), extending: true))
+        #expect(action(.downArrow, grid: ListGrid(columns: 5)) == .move(.rows(1), extending: false))
+        #expect(action(.upArrow, grid: ListGrid(columns: 5)) == .move(.rows(-1), extending: false))
+        #expect(action(.rightArrow, grid: ListGrid(columns: 5)) == .move(.by(1), extending: false))
+        #expect(action(.leftArrow, .shift, grid: ListGrid(columns: 5)) == .move(.by(-1), extending: true))
     }
 
     @Test func leftAndRightMeanNothingInAList() {
@@ -35,7 +35,7 @@ struct ListKeyActionTests {
         #expect(action(.home) == .move(.first, extending: false))
         #expect(action(.end, .shift) == .move(.last, extending: true))
         #expect(action(.pageUp) == .move(.page(-1), extending: false))
-        #expect(action(.pageDown, grid: .gallery) == .move(.page(1), extending: false))
+        #expect(action(.pageDown, grid: ListGrid(columns: 5)) == .move(.page(1), extending: false))
     }
 
     @Test func optionKeepsTheArrowsAsTheyAreAndCommandAndControlLeaveTheKeysToTheMenus() {
@@ -192,7 +192,7 @@ struct ListKeyModelTests {
 
     @Test func theGalleryMovesByATileAcrossAndByALineDown() throws {
         let rig = try rig((0..<40).map { "Item \($0)" })
-        let grid = ListGrid.gallery
+        let grid = ListGrid(columns: 5)
         rig.model.page.click(7, command: false, shift: false)
         #expect(rig.model.page.moveSelection(.by(1), extending: false, grid: grid) == 8)
         #expect(rig.model.page.moveSelection(.by(-1), extending: false, grid: grid) == 7)
@@ -328,7 +328,7 @@ extension RealWindowTests {
         func pageDownAndPageUpMoveByTheRowsOnScreen(display: ListDisplay) async throws {
             let (rig, window) = try await open(display)
             defer { window.close() }
-            let columns = display == .list ? 1 : PartSize.galleryColumns
+            let columns = rig.model.page.grid.columns
             // The selection bar shows once a row is selected, which leaves the list fewer rows on screen.
             try await window.settle()
             let page = rig.model.page.viewport.pageItems(columns: columns)
@@ -360,7 +360,7 @@ extension RealWindowTests {
         @Test func inTheGalleryLeftAndRightMoveByATileAndUpAndDownByALine() async throws {
             let (rig, window) = try await open(.gallery)
             defer { window.close() }
-            let columns = PartSize.galleryColumns
+            let columns = rig.model.page.galleryColumns
 
             window.press(ListWindow.Key.right)
             try await window.settle()

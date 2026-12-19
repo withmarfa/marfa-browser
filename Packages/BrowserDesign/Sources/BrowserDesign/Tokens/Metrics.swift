@@ -266,8 +266,19 @@ public enum PartSize {
     public static let playRingLine: CGFloat = 2
     /// A video's picture, width to height, until the file says its own.
     public static let videoRatio: CGFloat = 16.0 / 9.0
-    /// The cards across a gallery.
+    /// The most cards across a gallery.
     public static let galleryColumns = 5
+    /// The narrowest a gallery's card is drawn at the base text size: a narrower gallery shows fewer cards across,
+    /// never narrower cards.
+    static let galleryCardLeast: CGFloat = 176
+
+    /// The cards across a gallery `width` wide, its text edges included, at the interface text size: as many as keep
+    /// each card at least ``galleryCardLeast`` wide, which grows with larger text, from one to ``galleryColumns``.
+    public static func galleryColumns(width: CGFloat, textSize: CGFloat) -> Int {
+        let least = galleryCardLeast * max(1, textSize / TextStyle.baseSize)
+        let fit = ((width - 2 * Spacing.textEdge + Spacing.gutter) / (least + Spacing.gutter)).rounded(.down)
+        return Int(min(max(fit, 1), CGFloat(galleryColumns)))
+    }
     /// The cards in a section of Home, on one line.
     public static let homeCards = 5
     /// The favourites Home shows as tiles.

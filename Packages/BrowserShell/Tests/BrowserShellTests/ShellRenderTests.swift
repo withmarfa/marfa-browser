@@ -67,6 +67,13 @@ import enum Marfa.Tier
             $0.page.display = .gallery
             $0.page.selection.select(only: "a2", at: 2)
         }
+        // A narrow window shows fewer cards across, each as wide as a task's date needs.
+        try await draw(
+            "K03-Gallery-Narrow", at: .allItems, folder: folder, name: name, colorScheme: colorScheme,
+            size: NSSize(width: 760, height: 900)
+        ) {
+            $0.page.display = .gallery
+        }
         try await draw("K13-View", at: .view("v1"), folder: folder, name: name, colorScheme: colorScheme)
         try await draw(
             "K02-Items-Last-Activity", at: .allItems, folder: folder, name: name, colorScheme: colorScheme

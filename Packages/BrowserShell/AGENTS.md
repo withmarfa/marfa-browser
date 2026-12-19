@@ -15,24 +15,23 @@ adds how lists and the panel's properties behave, so a change to them keeps thes
 - **An edge alone re-reads type counts** where the place leaves parts out (`PlaceQuery.namesEdges`).
 - **The list is hand-built and keyed by item.** Rows are keyed by the item, with the index range the listing is asked
   for. A list holds IDs and reads only the rows on screen and a margin around them, through `ItemListing`.
-- **A list keeps its place.** `PageView` always draws the place's list sheet first. Beside an item it is folded, and
-  while an item fills the page it is hidden but kept, so the scroll position and the filter row survive an item
-  opening and closing. Folding changes the height above the rows, so the selected row is scrolled back to where it
-  was on screen (`keepsSelectedRowAsListFolds`); a list at its top stays at its top.
+- **A list keeps its place.** `PageView` always draws the place's list sheet first: folded beside an item, hidden but
+  kept while an item fills the page, so its scroll position and filter row survive. As it folds, or the gallery's
+  columns change, the selected row stays where it was on screen (`keepsSelectedRowAsListFolds`); a list at its top
+  stays there.
 - **A place's top is the top of its page.** A place entered first, or left at its first row, goes to `ListTop`, above
   its header, not to its first row, which would hide the header.
-- **Each place has a spot (`ListSpot`).** It is the item at the list's top, or the row an item opened from, with that
-  item's index. `PageModel` restores it by looking for the item only near that index, never by reading the whole list.
-  Returning to the place puts the list back at its spot.
-- **`ListKeys` answers the keys.** It takes a `ListGrid`: one column for a list, `PartSize.galleryColumns` for the
-  gallery. Page Up and Page Down take their size from `ListViewport`. `ListKeys.act` is the one path for a key, from
-  the list or from Quick Look, and has the list bring the row moved to into view (`PageModel.reveal`).
+- **Each place has a spot (`ListSpot`):** the item at the list's top, or the row an item opened from, with its index.
+  Returning to the place puts the list back at it, looking for the item only near that index, never reading the list.
+- **`ListKeys` answers the keys.** It takes a `ListGrid`: one column for a list, `PageModel.galleryColumns` for the
+  gallery, set from its width and text size. Page Up and Down take their size from `ListViewport`. `ListKeys.act` is
+  the one path for a key, from the list or Quick Look, and brings the row moved to into view (`PageModel.reveal`).
 - **The gallery's lines are `ListLines`:** each day starts a line. A line finds a day starting part way along it from
   rows it has read, and `PageModel` keeps it until the query changes. Moves and scrolls count lines through
   `PageModel.lines(_:)`, never an index divided by the columns.
 - **Add Tag in the menus opens the Add Tag sheet,** for the open item too: the panel's Tags row can be out of view.
-- **Escape keeps the keys' place.** It clears the selection and nothing else (`clear(keepingPlace:)`), so the next
-  arrow moves on from the row the selection was at, not from an end of the list.
+- **Escape keeps the keys' place.** It clears only the selection (`clear(keepingPlace:)`), so the next arrow moves on
+  from the row the selection was at, not from an end of the list.
 
 ## VoiceOver
 

@@ -11,27 +11,46 @@ struct GalleryView<Header: View>: View {
     @FocusState private var focused: Bool
     @State private var keyScroll: Task<Void, Never>?
     @Environment(\.appearsActive) private var appearsActive
+    @Environment(\.interfaceTextSize) private var textSize
+    /// The width the cards are laid out in, the text edges included.
+    @State private var width: CGFloat = 0
 
     private var columns: [GridItem] {
         let column = GridItem(.flexible(), spacing: Spacing.gutter, alignment: .top)
-        return Array(repeating: column, count: PartSize.galleryColumns)
+        return Array(repeating: column, count: model.page.galleryColumns)
     }
 
     var body: some View {
+        let grid = model.page.galleryGrid
         ScrollViewReader { proxy in
             PageContainer {
                 ListTop.marker
                 header
                 LazyVStack(alignment: .leading, spacing: 0) {
-                    ForEach(0..<model.page.lines(.gallery).lineCount, id: \.self) { line in
+                    ForEach(0..<model.page.lines(grid).lineCount, id: \.self) { line in
                         GalleryLine(model: model, listing: listing, line: line, columns: columns)
                             .id(line)
                     }
                 }
                 .scrollTargetLayout()
+                .onGeometryChange(for: CGFloat.self) {
+                    $0.size.width
+                } action: {
+                    if $0 > 0, !model.placeIsHidden { width = $0 }
+                }
+            }
+            .onChange(of: width > 0 ? PartSize.galleryColumns(width: width, textSize: textSize) : nil) { _, fit in
+                guard let fit else { return }
+                // The rows move into other lines, so the list goes back to the line its first row on screen is in now.
+                // A selected row on screen is kept where it was instead (`keepsSelectedRowAsListFolds`).
+                let top = model.page.viewport.top
+                model.page.galleryColumns = fit
+                guard let top, top > 0, model.page.selectedRowPlace?.isShown != true else { return }
+                keyScroll?.cancel()
+                keyScroll = Task { await RowScroll.scrollToTop(ofLineWith: top, model: model, proxy: proxy) }
             }
             .onScrollTargetVisibilityChange(idType: Int.self, threshold: ListViewport.seenThreshold) { shown in
-                let lines = model.page.lines(.gallery)
+                let lines = model.page.lines(model.page.galleryGrid)
                 model.page.rowsOnScreen(Set(shown.flatMap(lines.items(ofLine:))))
             }
             .focusable()
@@ -40,13 +59,15 @@ struct GalleryView<Header: View>: View {
             .focusEffectDisabled()
             .simultaneousGesture(TapGesture().onEnded { focused = true })
             .onKeyPress(phases: [.down, .repeat]) { press in
-                ListKeys.handle(press, model: model, grid: .gallery) ? .handled : .ignored
+                ListKeys.handle(press, model: model, grid: grid) ? .handled : .ignored
             }
             .onChange(of: model.page.rowToReveal) { _, moved in
                 guard let moved else { return }
                 keyScroll?.cancel()
                 keyScroll = Task {
-                    await RowScroll.scroll(to: model.page.lines(.gallery).line(of: moved.index), proxy: proxy) {
+                    await RowScroll.scroll(
+                        to: model.page.lines(model.page.galleryGrid).line(of: moved.index), proxy: proxy
+                    ) {
                         model.page.viewport.visible.contains(moved.index)
                     }
                 }
@@ -54,8 +75,8 @@ struct GalleryView<Header: View>: View {
             .onCommand(#selector(NSResponder.selectAll(_:))) { model.page.selectAll() }
             .task { await model.page.keepScreenRead() }
             .takesFocusWhenFree($focused, cue: model.listFocusCue)
-            .restoresListSpot(model: model, proxy: proxy, grid: .gallery)
-            .keepsPlaceAsFilterRowChanges(model: model, proxy: proxy, grid: .gallery)
+            .restoresListSpot(model: model, proxy: proxy)
+            .keepsPlaceAsFilterRowChanges(model: model, proxy: proxy)
             .keepsSelectedRowAsListFolds(model: model, proxy: proxy)
             // The page, no taller than the window, carries the place's name. A container round the rows alone is as tall
             // as the whole list, and VoiceOver landing on it scrolls the list to the container's middle.
@@ -77,7 +98,7 @@ private struct GalleryLine: View {
     let columns: [GridItem]
 
     var body: some View {
-        let lines = model.page.lines(.gallery)
+        let lines = model.page.lines(model.page.galleryGrid)
         let items = lines.items(ofLine: line)
         let nextDay = model.page.unfoundDayStart(in: items)
         let group = model.page.dayGroup(startingAt: items.lowerBound, in: listing)

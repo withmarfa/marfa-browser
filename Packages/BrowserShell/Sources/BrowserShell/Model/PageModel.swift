@@ -61,11 +61,16 @@ final class PageModel {
             if display != oldValue {
                 // The other display is a new scroll view, which starts at the top. Its lines hold other rows, so the
                 // first row on screen is a different place there: a selected row in view is the place instead.
-                keepSelectedRowInView(grid: oldValue == .list ? .list : .gallery)
+                keepSelectedRowInView(grid: oldValue == .list ? .list : galleryGrid)
                 isRestoringListSpot = true
             }
         }
     }
+    /// How many cards the gallery shows across, which follows its width and the text size.
+    var galleryColumns = PartSize.galleryColumns
+    var galleryGrid: ListGrid { ListGrid(columns: galleryColumns) }
+    /// How the list shown lays out its items.
+    var grid: ListGrid { display == .gallery ? galleryGrid : .list }
     var selection = ListSelection()
     /// Whether the filter row shows because the filter button was pressed, which a place left and entered again starts
     /// without.

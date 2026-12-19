@@ -65,8 +65,8 @@ struct ItemListView<Header: View>: View {
             .onCommand(#selector(NSResponder.selectAll(_:))) { model.page.selectAll() }
             .task { await model.page.keepScreenRead() }
             .takesFocusWhenFree($focused, cue: model.listFocusCue)
-            .restoresListSpot(model: model, proxy: proxy, grid: .list)
-            .keepsPlaceAsFilterRowChanges(model: model, proxy: proxy, grid: .list)
+            .restoresListSpot(model: model, proxy: proxy)
+            .keepsPlaceAsFilterRowChanges(model: model, proxy: proxy)
             .keepsSelectedRowAsListFolds(model: model, proxy: proxy)
             // The page, no taller than the window, carries the place's name. A container round the rows alone is as tall
             // as the whole list, and VoiceOver landing on it scrolls the list to the container's middle.

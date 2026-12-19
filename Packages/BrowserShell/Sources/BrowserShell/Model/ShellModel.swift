@@ -431,7 +431,7 @@ final class ShellModel {
         QuickLook.Window(
             cursorItem: { reference.model?.cursorItem },
             fileCopy: { id in try await reference.model?.backend.fileCopy(of: id) },
-            grid: { reference.model?.page.display == .gallery ? .gallery : .list },
+            grid: { reference.model?.page.grid ?? .list },
             listKey: { action in
                 guard let model = reference.model else { return }
                 ListKeys.act(action, model: model, grid: model.quickLook.grid)

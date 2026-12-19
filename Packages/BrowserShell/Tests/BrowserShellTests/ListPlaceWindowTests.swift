@@ -143,7 +143,8 @@ extension RealWindowTests {
             try scroll(window, toward: 0.2)
             try await window.settle()
             let top = try #require(rig.model.page.viewport.top)
-            rig.model.page.select(only: top + 3)
+            // A row on the second line, which shows whole; folded, the gallery holds a card on each line.
+            rig.model.page.select(only: top + 3 + rig.model.page.grid.columns)
             try await window.settle { selectedRowOffset(rig) != nil }
             let before = try #require(selectedRowOffset(rig))
 
@@ -260,10 +261,10 @@ extension RealWindowTests {
             rig.model.page.display = display
             try await window.settle()
             try await window.settle {
-                rig.model.page.viewport.top.map { abs($0 - top) < PartSize.galleryColumns } == true
+                rig.model.page.viewport.top.map { abs($0 - top) < rig.model.page.galleryColumns } == true
             }
             #expect(
-                rig.model.page.viewport.top.map { abs($0 - top) < PartSize.galleryColumns } == true,
+                rig.model.page.viewport.top.map { abs($0 - top) < rig.model.page.galleryColumns } == true,
                 "\(String(describing: rig.model.page.viewport.top)) was \(top)")
         }
 
@@ -357,7 +358,7 @@ extension RealWindowTests {
 
             // Selects down the page until a row sits partly under the selection bar, as a row selected low does.
             var covered: Int?
-            for index in stride(from: top, to: top + 60, by: PartSize.galleryColumns) {
+            for index in stride(from: top, to: top + 60, by: rig.model.page.galleryColumns) {
                 rig.model.page.click(index, command: false, shift: false)
                 try await window.settle {
                     rig.model.page.selectedRowPlace?.index == index && rig.model.page.viewport.foot > 0
