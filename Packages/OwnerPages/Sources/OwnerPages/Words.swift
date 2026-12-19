@@ -498,6 +498,7 @@ enum Words: String, CaseIterable, Sendable {
     case filterAll = "filter.all"
     case filterConnectors = "filter.connectors"
     case filterTypeFamilies = "filter.typeFamilies"
+    case pluginsLead = "plugins.lead"
     case pluginsNoneTitle = "plugins.noneTitle"
     case pluginsNoneDetail = "plugins.noneDetail"
     case pluginsRemoveCaption = "plugins.removeCaption"
@@ -737,6 +738,7 @@ enum Words: String, CaseIterable, Sendable {
     case appsEmptyDetail = "apps.emptyDetail"
 
     // MARK: keys
+    case keysLead = "keys.lead"
     case keysNewKey = "keys.newKey"
     case keysNewKeyButton = "keys.newKeyButton"
     case keysNewKeyMessage = "keys.newKeyMessage"
@@ -777,6 +779,7 @@ enum Words: String, CaseIterable, Sendable {
 
     // MARK: webhooks page
     case webhooksNew = "webhooks.new"
+    case webhooksLead = "webhooks.lead"
     case webhooksEmpty = "webhooks.empty"
     case webhooksEmptyDetail = "webhooks.emptyDetail"
     case webhooksSending = "webhooks.sending"

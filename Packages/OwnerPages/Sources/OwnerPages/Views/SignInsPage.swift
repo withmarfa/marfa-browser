@@ -20,7 +20,7 @@ struct SignInsPage: View {
         ) {
             MarfaHead(
                 Text(Words.sectionSignIns.string),
-                count: account.signIns.isEmpty ? nil : Text(verbatim: String(account.signIns.count)),
+                count: account.load == .loaded ? Text(verbatim: String(account.signIns.count)) : nil,
                 lead: Text(Words.signInsLead.string)
             ) { EmptyView() }
         } content: {

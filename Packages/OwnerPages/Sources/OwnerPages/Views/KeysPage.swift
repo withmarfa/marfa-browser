@@ -22,7 +22,8 @@ struct KeysPage: View {
         ) {
             MarfaHead(
                 Text(Words.sectionKeys.string),
-                count: keys.keys.isEmpty ? nil : Text(verbatim: String(keys.keys.count))
+                count: keys.load == .loaded ? Text(verbatim: String(keys.keys.count)) : nil,
+                lead: Text(Words.keysLead.string)
             ) {
                 CommandButton(symbol: .plus) {
                     creating = true

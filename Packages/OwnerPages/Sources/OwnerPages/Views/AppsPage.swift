@@ -21,7 +21,7 @@ struct AppsPage: View {
         ) {
             MarfaHead(
                 Text(Words.sectionApps.string),
-                count: apps.grants.isEmpty ? nil : Text(verbatim: String(apps.grants.count)),
+                count: apps.load == .loaded ? Text(verbatim: String(apps.grants.count)) : nil,
                 lead: Text(Words.appsLead.string)
             ) { EmptyView() }
         } content: {

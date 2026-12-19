@@ -83,7 +83,8 @@ struct WebhooksPage: View {
         let webhooks = surface.models.webhooks
         return MarfaHead(
             Text(Words.sectionWebhooks.string),
-            count: webhooks.load == .loaded ? Text(verbatim: "\(webhooks.webhooks.count)") : nil
+            count: webhooks.load == .loaded ? Text(verbatim: "\(webhooks.webhooks.count)") : nil,
+            lead: Text(Words.webhooksLead.string)
         ) {
             CommandButton(symbol: .plus) {
                 isMaking = true

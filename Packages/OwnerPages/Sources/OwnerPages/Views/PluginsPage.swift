@@ -50,7 +50,8 @@ struct PluginsPage: View {
         let plugins = surface.models.plugins
         return MarfaHead(
             Text(Words.sectionPlugins.string),
-            count: plugins.load == .loaded ? Text(verbatim: plugins.installed.count.formatted()) : nil
+            count: plugins.load == .loaded ? Text(verbatim: plugins.installed.count.formatted()) : nil,
+            lead: Text(Words.pluginsLead.string)
         ) {
             // The bundle's connector is known only once a file is chosen, so the button needs `schema.write` alone; a
             // bundle with a connector that the sign-in cannot manage is refused by the server, and the refusal is shown.
