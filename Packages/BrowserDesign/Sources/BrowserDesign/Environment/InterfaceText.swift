@@ -79,10 +79,13 @@ private struct ControlFont: ViewModifier {
 
 /// The size of a system control at the interface's text size.
 private struct InterfaceControlSize: ViewModifier {
+    let isSmall: Bool
     @Environment(\.interfaceTextSize) private var textSize
 
     func body(content: Content) -> some View {
-        if textSize == TextStyle.baseSize {
+        if isSmall {
+            content.controlSize(ControlSize(textSize: TextScale.points(11, textSize: textSize)))
+        } else if textSize == TextStyle.baseSize {
             content
         } else {
             content.controlSize(ControlSize(textSize: textSize))
@@ -107,9 +110,11 @@ extension View {
     /// Gives the system's controls in this view the control size that matches the interface's text size.
     ///
     /// A pop-up, a switch or a field then grows with the words in it. At the base text size it sets none, so the
-    /// controls keep the system's.
-    public func interfaceControlSize() -> some View {
-        modifier(InterfaceControlSize())
+    /// controls keep the system's, unless they are small.
+    ///
+    /// - Parameter isSmall: Whether the controls are the small size, whose words are 11 points at the base size.
+    public func interfaceControlSize(isSmall: Bool = false) -> some View {
+        modifier(InterfaceControlSize(isSmall: isSmall))
     }
 
     /// Draws the words and icon inside a system control's label at the interface's text size.

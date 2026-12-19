@@ -99,7 +99,8 @@ it).
   carries a comment that says why.
 - The system sizes a bordered button, a pop-up or a menu button by its control size and ignores the environment's font.
   `controlFont()` on its label makes the control follow the text, and `interfaceControlSize()` on the view around it does
-  the same for pop-ups, switches and fields. Both set nothing at 13, so the system's own controls stay as they are.
+  the same for pop-ups, switches and fields. Both set nothing at 13, so the system's own controls stay as they are;
+  with `isSmall`, a small control keeps the small size at 13.
 - `barCommandMenu()` draws a menu that has a primary action as the bar's capsule command, at any text size.
 - Icons beside words and the Standard bar grow with the text too.
 - A page's title and a `fillingTrailing()` row keep their name whole: when the controls beside it would leave it too

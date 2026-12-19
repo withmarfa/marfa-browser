@@ -25,8 +25,8 @@ struct MultilineSecretControls: View {
                 send { await connector.sendSecret(setting.name, text: text) }
             }
             .buttonBorderShape(.capsule)
-            .controlSize(.small)
-            .interfaceControlSize()
+            // The system draws the Paste button's words from its control size alone, ignoring any font.
+            .interfaceControlSize(isSmall: true)
             CommandButton(isSmall: true, action: { isChoosingFile = true }) {
                 Text(Words.actionChooseFile.string)
             }
