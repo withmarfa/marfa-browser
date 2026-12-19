@@ -147,19 +147,23 @@ enum CardFaces {
         let date = date(of: status, now: now, calendar: calendar)
         return CardTask(
             group(status.group), word: Text(verbatim: ItemProperties.choiceWords(status.word, of: "status")),
-            date: date.map { Text(verbatim: $0.words) }, isLate: date?.isLate ?? false)
+            date: date.map { Text(verbatim: $0.words) }, day: date.map { Text(verbatim: $0.day) },
+            isLate: date?.isLate ?? false)
     }
 
-    /// The date after a task's chip.
+    /// The date after a task's chip, and the same date alone for a card with no room for its words.
     ///
     /// The day a completed task was completed, or when an open one is due and whether that has passed. A date known
     /// only to its month or year is late once that month or year has ended. A canceled task shows no date.
     static func date(
         of status: CardStatus, now: Date, calendar: Calendar
-    ) -> (words: String, isLate: Bool)? {
+    ) -> (words: String, day: String, isLate: Bool)? {
         switch status.group {
         case .completed:
-            return status.completed.map { (ShellDates.nearDay($0.date, now: now, calendar: calendar), false) }
+            return status.completed.map {
+                let day = ShellDates.nearDay($0.date, now: now, calendar: calendar)
+                return (day, day, false)
+            }
         case .notStarted, .inProgress:
             guard let due = status.due else { return nil }
             let period: Calendar.Component? =
@@ -175,13 +179,13 @@ enum CardFaces {
                 } else {
                     due.date < now
                 }
-            let words =
+            let day =
                 switch due.precision {
                 case .time, .day: ShellDates.nearDay(due.date, now: now, calendar: calendar)
                 case .month: ShellDates.nearMonth(due.date, now: now, calendar: calendar)
                 case .year: ShellDates.year(due.date, calendar: calendar)
                 }
-            return (Words.cardDue(words), late)
+            return (Words.cardDue(day), day, late)
         case .canceled:
             return nil
         }

@@ -72,6 +72,8 @@ public enum Symbol: String, CaseIterable, Sendable {
     case taskInProgress = "circle.lefthalf.filled"
     case taskCompleted = "checkmark.circle.fill"
     case taskCanceled = "xmark.circle"
+    /// A task that is late, where its card has no room for the date.
+    case overdue = "exclamationmark.circle.fill"
 
     // MARK: The bottom bar
 

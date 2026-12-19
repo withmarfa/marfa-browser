@@ -327,12 +327,13 @@ struct CardFacesTests {
     }
 
     @Test func aDueMonthOrYearIsLateOnlyOnceItHasEnded() {
-        func shown(_ due: CardDue?) -> (words: String, isLate: Bool)? {
+        func shown(_ due: CardDue?) -> (words: String, day: String, isLate: Bool)? {
             CardFaces.date(
                 of: CardStatus(word: "Open", group: .notStarted, due: due), now: Self.now, calendar: Self.utc)
         }
         let december = shown(Self.due("2026-12-01", .month))
         #expect(december?.words == "Due December")
+        #expect(december?.day == "December")
         #expect(december?.isLate == false)
         #expect(shown(Self.due("2026-11-01", .month))?.isLate == true)
         #expect(shown(Self.due("2027-01-01", .month))?.words == "Due January")
