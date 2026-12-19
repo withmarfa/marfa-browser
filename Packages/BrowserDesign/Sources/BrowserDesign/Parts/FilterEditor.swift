@@ -84,9 +84,9 @@ public enum FilterEditorPlacement: Sendable {
 /// the ground, the corners and the shadow; this is its content. In a sheet it takes the sheet's width and edge. From two
 /// conditions a first line reads "Match All of these", with a pop-up for All or Any, 26 high, on the same edge as the
 /// conditions. In a popover, Remove is unavailable on the only condition, since the filter row's token removes it; in a
-/// sheet, the last condition can go too, and a view with none holds every item. At the limit, which is ten, as many as a
-/// view takes, unless the caller gives a lower one, Add Condition is unavailable. In a popover, changes apply as they are made, so there is no Apply button;
-/// when the popover closes, each condition is a token in the filter row.
+/// sheet, the last condition can go too, and a view with none holds every item. At the limit, ten (as many as a view
+/// takes) unless the caller gives a lower one, Add Condition is unavailable. In a popover, changes apply as they are
+/// made, so there is no Apply button; when the popover closes, each condition is a token in the filter row.
 public struct FilterEditor<Condition: Identifiable, Row: View>: View {
     private let match: Binding<FilterMatch>
     private let conditions: [Condition]
