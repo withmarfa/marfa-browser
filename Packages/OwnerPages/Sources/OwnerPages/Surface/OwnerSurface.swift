@@ -86,8 +86,6 @@ public final class OwnerSurface {
     @ObservationIgnored private var connections = 0
     /// The connection the types and tags were last read on, so they are read once for each.
     @ObservationIgnored private var copyCountedOn: Int?
-    /// The latest read of the section counts, which the next one waits for.
-    @ObservationIgnored private var countRead: Task<Void, Never>?
     /// Where the Plugins section is, kept while the owner visits other sections.
     var pluginsPlace: PluginsPlace = .list
     /// What the owner typed to search the published plugins, kept while they open one and come back.
@@ -240,19 +238,9 @@ public final class OwnerSurface {
     /// webhooks, which the Marfa answers for itself.
     ///
     /// The plugins, hosts and webhooks are read again after a read that failed, so counts missed while offline show once the copy
-    /// connects. One read runs at a time, after those asked for before it, and the types and tags are read once for each
-    /// time the copy connects, even when it connects while a read waits on the Marfa.
+    /// connects. The types and tags are read once for each time the copy connects, even when it connects while a read
+    /// waits on the Marfa.
     func readSectionCounts() async {
-        let earlier = countRead
-        let read = Task { [weak self] in
-            await earlier?.value
-            await self?.readSectionCountsInTurn()
-        }
-        countRead = read
-        await read.value
-    }
-
-    private func readSectionCountsInTurn() async {
         await models.account.reload()
         await models.apps.reload()
         await models.keys.reload()
