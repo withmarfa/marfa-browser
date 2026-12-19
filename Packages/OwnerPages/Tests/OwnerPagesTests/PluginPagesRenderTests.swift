@@ -6,6 +6,7 @@ import Marfa
 import MarfaAPI
 import MarfaTypes
 import SwiftUI
+import Synchronization
 import TestSupport
 import Testing
 
@@ -129,6 +130,91 @@ private func answer(_ request: ScriptedMarfa.Request) -> ScriptedMarfa.Reply {
     return .refusal(404, "not_found")
 }
 
+private let thisMacID = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5d"
+private let rssRegistration = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a60"
+
+/// A time `minutes` before now, as the Marfa writes one.
+private func ago(_ minutes: Int) -> String {
+    ISO8601DateFormatter().string(from: Date.now.addingTimeInterval(TimeInterval(-60 * minutes)))
+}
+
+/// A Marfa where RSS has just been installed, on a Mac whose connector host runs: where RSS runs, whether its feeds are
+/// filled in, whether a run was asked for, and the runs it reported, as each step of the path leaves them.
+private final class RSSPath: Sendable {
+    struct Step {
+        var host: String?
+        var feedsSet = false
+        var runAsked: String?
+        var runs: [String] = []
+    }
+
+    let step = Mutex(Step())
+
+    private let published = [
+        F.Published(name: "rss", title: "RSS", version: "0.0.14", marfa: "0.0.100", hasConnector: true),
+        F.Published(name: "github", title: "GitHub", version: "0.0.32", marfa: "0.0.100", hasConnector: true),
+        F.Published(name: "readwise", title: "Readwise", version: "0.3.1", marfa: "0.0.100", hasConnector: true),
+        F.Published(
+            name: "apple-reminders", title: "Apple Reminders", version: "0.0.32", marfa: "0.0.100",
+            hasConnector: true),
+        F.Published(name: "tickets", title: "Tickets", version: "0.0.14", marfa: "0.0.92", hasConnector: false),
+        F.Published(name: "notices", title: "Notices", version: "0.0.32", marfa: "0.0.92", hasConnector: false),
+    ]
+
+    func answer(_ request: ScriptedMarfa.Request) -> ScriptedMarfa.Reply {
+        let now = step.withLock { $0 }
+        switch (request.method, request.path) {
+        case ("GET", "/overview"): return .ok(F.overview(release: "0.0.141"))
+        case ("GET", "/plugins"):
+            return .ok(
+                F.list([
+                    F.plugin("rss", title: "RSS", version: "0.0.14", connector: true, host: now.host),
+                    F.plugin("github", title: "GitHub", version: "0.0.32", connector: true, host: thisMacID),
+                    F.plugin("readwise", title: "Readwise", version: "0.3.1", connector: true, host: F.studioID),
+                    F.plugin("tickets", title: "Tickets", version: "0.0.14", types: ["tickets.ticket"]),
+                ]))
+        case ("GET", "/connectors"):
+            var registrations = [
+                F.registration(
+                    "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a61", source: "github",
+                    lastRun: F.run("github-run", connector: "github", finished: ago(42)))
+            ]
+            if let last = now.runs.first {
+                registrations.append(F.registration(rssRegistration, source: "rss", lastRun: last))
+            }
+            return .ok("{\"data\":[\(registrations.joined(separator: ","))]}")
+        case ("GET", "/connector-hosts"):
+            let onThisMac = [("github", false)] + (now.host == thisMacID ? [("rss", false)] : [])
+            return .ok(
+                F.hosts([
+                    F.host(thisMacID, name: "MacBook Pro", connectors: onThisMac),
+                    F.host(F.studioID, name: "Mac mini", connectors: [("readwise", true)]),
+                ]))
+        case ("GET", "/plugins/rss/connector"):
+            return .ok(F.control("rss", paused: false, host: now.host, runAsked: now.runAsked))
+        case ("GET", let path) where path.hasPrefix("/plugins/") && path.hasSuffix("/connector"):
+            let name = String(path.split(separator: "/")[1])
+            return .ok(F.control(name, paused: false, host: name == "github" ? thisMacID : F.studioID))
+        case ("GET", "/plugins/rss/connector/settings"):
+            return .ok(
+                "{\"plugin\":\"rss\",\"missing\":\(now.feedsSet ? "[]" : "[\"feeds\"]"),\"settings\":["
+                    + "{\"name\":\"feeds\",\"label\":\"Feeds\",\"kind\":\"text\",\"required\":true,"
+                    + "\"secret\":true,\"multiline\":true,\"set\":\(now.feedsSet),\"value\":null,\"default\":null}]}")
+        case ("GET", "/plugins/rss/connector/mapping"):
+            return .ok(
+                "{\"version\":1,\"rewrites\":[],\"kinds\":{"
+                    + "\"bookmark\":{\"enabled\":true,\"target_type\":\"user.bookmark\",\"tier\":\"feed\"}}}")
+        case ("GET", "/connectors/\(rssRegistration)/runs"):
+            let limit = URLComponents(string: "?" + request.query)?.queryItems?.first { $0.name == "limit" }?.value
+            let shown = min(now.runs.count, limit.flatMap { Int($0) } ?? 50)
+            let next = shown < now.runs.count ? "\"\(shown)\"" : "null"
+            return .ok("{\"data\":[\(now.runs.prefix(shown).joined(separator: ","))],\"next_cursor\":\(next)}")
+        case ("GET", "/release/plugins.json"): return .ok(F.index(published))
+        default: return .refusal(404, "not_found")
+        }
+    }
+}
+
 /// Draws the Plugins, Browse Plugins, a plugin's and the Hosts pages with a made-up Marfa to pictures, beside their
 /// frames Y-Plugins, Y2b-Browse-Plugins, Y2c-Browse-Plugins-Search, K19-Plugin and Y-Hosts.
 ///
@@ -167,14 +253,82 @@ private func answer(_ request: ScriptedMarfa.Request) -> ScriptedMarfa.Reply {
         try draw(surface.pane(for: .hosts), "Y3-Hosts", folder, name, colorScheme)
     }
 
-    private func surface(_ scripted: ScriptedMarfa) throws -> OwnerSurface {
+    /// RSS from Browse to its first runs, on a Mac whose connector host is linked to this Marfa, with the host's install
+    /// under way and failed in place of the step that runs it here.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func drawsThePathFromInstallToRunning(colorScheme: ColorScheme) async throws {
+        let folder = URL(fileURLWithPath: try #require(ProcessInfo.processInfo.environment["OWNER_PAGES_RENDER_DIR"]))
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let name = colorScheme == .dark ? "dark" : "light"
+        let path = RSSPath()
+        let scripted = try await ScriptedMarfa.start(handler: path.answer)
+        defer { scripted.stop() }
+        let host = FakeThisMacHost(.linked(thisMacID))
+        let surface = try surface(scripted, host: host)
+        let connectors = surface.models.connectors
+        // A page lets its connector's model go when it disappears, so each read takes the one the next page shows.
+        let readAll = {
+            await surface.models.plugins.reload()
+            await surface.readPluginStandings()
+            await connectors.reloadHosts()
+            await connectors.model(forPlugin: "rss").reload()
+        }
+
+        await readAll()
+        try draw(surface, "P1-Plugins-Needs-You", folder, name, colorScheme)
+        surface.pluginsPlace = .browse
+        try draw(surface, "P2-Browse-Set-Up", folder, name, colorScheme)
+        try draw(surface.pane(for: .hosts), "P3-Hosts-This-Mac", folder, name, colorScheme)
+
+        surface.pluginsPlace = .plugin("rss")
+        try draw(surface, "P4-RSS-Start", folder, name, colorScheme)
+        host.state = .installing
+        try draw(surface, "P5-RSS-Installing-Host", folder, name, colorScheme)
+        host.state = .failed
+        host.needs[nil] = ThisMacNeed(
+            .whereItRuns, words: "The connector host couldn’t be installed. The log says why.")
+        try draw(surface, "P6-RSS-Host-Failed", folder, name, colorScheme)
+
+        host.state = .linked(thisMacID)
+        host.needs = [:]
+        path.step.withLock { $0.host = thisMacID }
+        await readAll()
+        try draw(surface, "P7-RSS-On-This-Mac", folder, name, colorScheme)
+
+        path.step.withLock {
+            $0.feedsSet = true
+            $0.runAsked = ago(0)
+        }
+        await readAll()
+        try draw(surface, "P8-RSS-Waiting", folder, name, colorScheme)
+
+        path.step.withLock {
+            $0.runAsked = nil
+            $0.runs = (0..<8).map { index in
+                F.run(
+                    "rss-\(index)", connector: rssRegistration, outcome: index == 2 ? "failed" : "succeeded",
+                    finished: ago(15 * index + 1), summary: index == 2 ? nil : "\(12 - index) new entries.",
+                    error: index == 2 ? "Feed at example.com answered 503." : nil)
+            }
+        }
+        await readAll()
+        try draw(surface, "P9-RSS-Runs", folder, name, colorScheme)
+        path.step.withLock { $0.runAsked = ago(0) }
+        await readAll()
+        try draw(surface, "P10-RSS-Asked-To-Run", folder, name, colorScheme)
+
+        surface.pluginsPlace = .list
+        try draw(surface, "P11-Plugins-Running", folder, name, colorScheme)
+    }
+
+    private func surface(_ scripted: ScriptedMarfa, host: FakeThisMacHost = FakeThisMacHost()) throws -> OwnerSurface {
         OwnerSurface(
             server: try scripted.server(), held: Set(InstancePermission.allCases), scopes: nil,
             instanceID: F.instance, clientID: nil, instanceHost: "mine.test.marfa.so", unsaved: nil,
             navigation: NavigationHub(), sync: RenderSync(state: .connected), types: { renderTypes },
             typeCounts: { [:] }, tags: { TagReading(tags: [], completeness: .complete) },
             plugins: try PluginRelease(address: scripted.url.absoluteString + "/release"), folders: NoFolders(),
-            signOut: {},
+            thisMacHost: host, signOut: {},
             signInAgain: { _ in })
     }
 
