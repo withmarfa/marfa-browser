@@ -1,0 +1,3 @@
+import AppleBridge
+
+AppleBridgeProgram.main()

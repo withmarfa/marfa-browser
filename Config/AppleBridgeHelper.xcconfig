@@ -1,0 +1,23 @@
+// The Apple bridge's helper app, which the app carries in Contents/Helpers. The project's Debug.xcconfig or
+// Release.xcconfig lies under this file, so it replaces what those give every target that the helper must not have: the
+// app's names, Info.plist, icon, entitlements and provisioning profile.
+
+PRODUCT_NAME = Marfa Apple Bridge
+PRODUCT_MODULE_NAME = AppleBridgeHelper
+// The package finds the helper's program by this name.
+EXECUTABLE_NAME = apple-bridge
+PRODUCT_BUNDLE_IDENTIFIER = $(BROWSER_BUNDLE_IDENTIFIER).apple-bridge
+
+GENERATE_INFOPLIST_FILE = NO
+INFOPLIST_FILE = AppleBridgeHelper/Info.plist
+ASSETCATALOG_COMPILER_APPICON_NAME =
+ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME =
+
+// The hardened runtime, as for the app, with Apple events and Reminders (EventKit) and nothing else. No profile: the
+// app's Developer ID profile names the app's identifier, and the helper needs none.
+CODE_SIGN_ENTITLEMENTS = AppleBridgeHelper/AppleBridgeHelper.entitlements
+PROVISIONING_PROFILE_SPECIFIER =
+
+// The helper ships only inside the app, and has no previews, so a Debug build makes one executable as Release does.
+SKIP_INSTALL = YES
+ENABLE_DEBUG_DYLIB = NO

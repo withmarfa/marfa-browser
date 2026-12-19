@@ -18,7 +18,33 @@
 		65FFE1043B0AE6CC93E4BFF2 /* AppSettings in Frameworks */ = {isa = PBXBuildFile; productRef = DA6D30EE99BD0D4869BED86F /* AppSettings */; };
 		589294F96A027B2F041B144A /* OwnerPages in Frameworks */ = {isa = PBXBuildFile; productRef = 4B7CFD1EC6272E23EF0985C2 /* OwnerPages */; };
 		5E7A0C1D2B3F4A5D6E7F8A91 /* Setup in Frameworks */ = {isa = PBXBuildFile; productRef = 5E7A0C1D2B3F4A5D6E7F8A92 /* Setup */; };
+		4B0F4962755D4DA28BC64B3F /* AppleBridge in Frameworks */ = {isa = PBXBuildFile; productRef = 89280A5BA74AAAC38E4D541B /* AppleBridge */; };
+		C8BB930903EF1A16F47DAED0 /* Marfa Apple Bridge.app in Embed Apple Bridge */ = {isa = PBXBuildFile; fileRef = B028469C8D25E733EBE3E492 /* Marfa Apple Bridge.app */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		876CFBE24C37F2C4E69EBD17 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = D6CBA3F7D10F99E0C14F5D43 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 7EB9CD1E2AA7C4BEC2D576B1;
+			remoteInfo = AppleBridgeHelper;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		01E320041ADF3A03BD9D5E93 /* Embed Apple Bridge */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = Contents/Helpers;
+			dstSubfolderSpec = 1;
+			files = (
+				C8BB930903EF1A16F47DAED0 /* Marfa Apple Bridge.app in Embed Apple Bridge */,
+			);
+			name = "Embed Apple Bridge";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		4568FC05D5F1B1D2A7519224 /* Marfa Browser.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Marfa Browser.app"; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -26,6 +52,8 @@
 		6365E2C3327A7F492BC0664B /* Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Debug.xcconfig; sourceTree = "<group>"; };
 		7DCAFCCBF6CBBC63BD8BC3BF /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Release.xcconfig; sourceTree = "<group>"; };
 		264CB45011ED9AB920FD9AEF /* DeveloperID.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = DeveloperID.xcconfig; sourceTree = "<group>"; };
+		B028469C8D25E733EBE3E492 /* Marfa Apple Bridge.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Marfa Apple Bridge.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		1F24B73A16F24255B76F0BF8 /* AppleBridgeHelper.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = AppleBridgeHelper.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -38,6 +66,14 @@
 			);
 			target = 5DEC1C4A716852F64B7B71A1 /* MarfaBrowser */;
 		};
+		8EC4A58BFBDB6069806E7A6B /* Exceptions for "AppleBridgeHelper" folder in "AppleBridgeHelper" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				AppleBridgeHelper.entitlements,
+				Info.plist,
+			);
+			target = 7EB9CD1E2AA7C4BEC2D576B1 /* AppleBridgeHelper */;
+		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -47,6 +83,14 @@
 				032A5FDEF5A7D26E88E3B435 /* Exceptions for "App" folder in "MarfaBrowser" target */,
 			);
 			path = App;
+			sourceTree = "<group>";
+		};
+		A778823A54C9917BE1192C09 /* AppleBridgeHelper */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				8EC4A58BFBDB6069806E7A6B /* Exceptions for "AppleBridgeHelper" folder in "AppleBridgeHelper" target */,
+			);
+			path = AppleBridgeHelper;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -70,6 +114,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		FE90A5887B7BE78AF68A72C2 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4B0F4962755D4DA28BC64B3F /* AppleBridge in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -77,6 +129,7 @@
 			isa = PBXGroup;
 			children = (
 				65C1B2DEC99B45A9EA7362A1 /* App */,
+				A778823A54C9917BE1192C09 /* AppleBridgeHelper */,
 				6DB1761DAFF3EAF0DA225C5D /* Config */,
 				F2574728F58B26CC7B00496C /* Products */,
 			);
@@ -86,6 +139,7 @@
 			isa = PBXGroup;
 			children = (
 				4568FC05D5F1B1D2A7519224 /* Marfa Browser.app */,
+				B028469C8D25E733EBE3E492 /* Marfa Apple Bridge.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -93,6 +147,7 @@
 		6DB1761DAFF3EAF0DA225C5D /* Config */ = {
 			isa = PBXGroup;
 			children = (
+				1F24B73A16F24255B76F0BF8 /* AppleBridgeHelper.xcconfig */,
 				582BF9E5C9B367EF39659D27 /* Base.xcconfig */,
 				6365E2C3327A7F492BC0664B /* Debug.xcconfig */,
 				7DCAFCCBF6CBBC63BD8BC3BF /* Release.xcconfig */,
@@ -119,10 +174,12 @@
 				9EA92BB92F42E279657E087F /* Sources */,
 				55C2BF0E96F09AED3F5F17F5 /* Frameworks */,
 				7513C2933BCA1652F96EFFA6 /* Resources */,
+				01E320041ADF3A03BD9D5E93 /* Embed Apple Bridge */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				FA5404079EA843843D9DCC8E /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				65C1B2DEC99B45A9EA7362A1 /* App */,
@@ -145,6 +202,29 @@
 			productReference = 4568FC05D5F1B1D2A7519224 /* Marfa Browser.app */;
 			productType = "com.apple.product-type.application";
 		};
+		7EB9CD1E2AA7C4BEC2D576B1 /* AppleBridgeHelper */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 90D96120FB3BBD06BAB099DB /* Build configuration list for PBXNativeTarget "AppleBridgeHelper" */;
+			buildPhases = (
+				C2E123DCD35FE6856BFD0226 /* Sources */,
+				FE90A5887B7BE78AF68A72C2 /* Frameworks */,
+				A7C2A33C3F0444F3C13CDE01 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A778823A54C9917BE1192C09 /* AppleBridgeHelper */,
+			);
+			name = AppleBridgeHelper;
+			packageProductDependencies = (
+				89280A5BA74AAAC38E4D541B /* AppleBridge */,
+			);
+			productName = AppleBridgeHelper;
+			productReference = B028469C8D25E733EBE3E492 /* Marfa Apple Bridge.app */;
+			productType = "com.apple.product-type.application";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -156,6 +236,9 @@
 				LastUpgradeCheck = 2700;
 				TargetAttributes = {
 					5DEC1C4A716852F64B7B71A1 = {
+						CreatedOnToolsVersion = 27.0;
+					};
+					7EB9CD1E2AA7C4BEC2D576B1 = {
 						CreatedOnToolsVersion = 27.0;
 					};
 				};
@@ -171,6 +254,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				22A0A93BC2A0D662C36146B2 /* XCRemoteSwiftPackageReference "marfa-swift" */,
+				01A7C6850A220614285E21B9 /* XCRemoteSwiftPackageReference "apple-bridge" */,
 				CF5B8AFEBFA8A45A781130D6 /* XCLocalSwiftPackageReference "Packages/MarfaConnection" */,
 				7AB4FA369BF463A47333D471 /* XCLocalSwiftPackageReference "Packages/Updates" */,
 				8F9E86BEAAF88328A1FD36EF /* XCLocalSwiftPackageReference "Packages/BrowserCore" */,
@@ -188,12 +272,20 @@
 			projectRoot = "";
 			targets = (
 				5DEC1C4A716852F64B7B71A1 /* MarfaBrowser */,
+				7EB9CD1E2AA7C4BEC2D576B1 /* AppleBridgeHelper */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		7513C2933BCA1652F96EFFA6 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A7C2A33C3F0444F3C13CDE01 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -210,7 +302,22 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		C2E123DCD35FE6856BFD0226 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		FA5404079EA843843D9DCC8E /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 7EB9CD1E2AA7C4BEC2D576B1 /* AppleBridgeHelper */;
+			targetProxy = 876CFBE24C37F2C4E69EBD17 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		80A0431AC04D459281A18B13 /* Debug configuration for PBXProject "MarfaBrowser" */ = {
@@ -341,6 +448,20 @@
 			};
 			name = Release;
 		};
+		DEF31FACDCEB245D29B8AC9F /* Debug configuration for PBXNativeTarget "AppleBridgeHelper" */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 1F24B73A16F24255B76F0BF8 /* AppleBridgeHelper.xcconfig */;
+			buildSettings = {
+			};
+			name = Debug;
+		};
+		41CEC721B91EB9BF1DB6AF75 /* Release configuration for PBXNativeTarget "AppleBridgeHelper" */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 1F24B73A16F24255B76F0BF8 /* AppleBridgeHelper.xcconfig */;
+			buildSettings = {
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -358,6 +479,15 @@
 			buildConfigurations = (
 				C2B58EA2D8A0647CF8D624F1 /* Debug configuration for PBXNativeTarget "MarfaBrowser" */,
 				086D3CAFF407B6AC51B73004 /* Release configuration for PBXNativeTarget "MarfaBrowser" */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		90D96120FB3BBD06BAB099DB /* Build configuration list for PBXNativeTarget "AppleBridgeHelper" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				DEF31FACDCEB245D29B8AC9F /* Debug configuration for PBXNativeTarget "AppleBridgeHelper" */,
+				41CEC721B91EB9BF1DB6AF75 /* Release configuration for PBXNativeTarget "AppleBridgeHelper" */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -414,6 +544,14 @@
 			requirement = {
 				kind = exactVersion;
 				version = 0.0.158;
+			};
+		};
+		01A7C6850A220614285E21B9 /* XCRemoteSwiftPackageReference "apple-bridge" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/withmarfa/apple-bridge";
+			requirement = {
+				kind = revision;
+				revision = ea3e8eb65171350ff97130b80dfa8b0a0fa0f015;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */
@@ -473,6 +611,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 5E7A0C1D2B3F4A5D6E7F8A93 /* XCLocalSwiftPackageReference "Packages/Setup" */;
 			productName = Setup;
+		};
+		89280A5BA74AAAC38E4D541B /* AppleBridge */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 01A7C6850A220614285E21B9 /* XCRemoteSwiftPackageReference "apple-bridge" */;
+			productName = AppleBridge;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

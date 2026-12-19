@@ -17,7 +17,7 @@ trap 'rm -rf "$work"' EXIT
 
 fail() { failures+=("$1"); }
 
-read_key() { /usr/libexec/PlistBuddy -c "Print :$1" "$plist" 2>/dev/null || true; }
+read_key() { /usr/libexec/PlistBuddy -c "Print :$1" "${2:-$plist}" 2>/dev/null || true; }
 
 expect() {
   local key="$1" want="$2" got
@@ -55,13 +55,18 @@ done
 
 # The signature is verified as it stands, never repaired; --deep here only widens the check to the nested code.
 codesign --verify --strict --deep "$app" 2>&1 || fail "The code signature does not verify."
-details=$(codesign -dvv "$app" 2>&1)
-grep -q "flags=0x[0-9a-f]*(.*runtime.*)" <<<"$details" || fail "The hardened runtime is not on."
-if [ "$mode" = signed ]; then
-  grep -qx "TeamIdentifier=$APPLE_TEAM_ID" <<<"$details" || fail "The app is not signed by the release's team."
-  grep -q "^Authority=Developer ID Application" <<<"$details" || fail "The app is not signed by a Developer ID Application identity."
-  grep -q "^Timestamp=" <<<"$details" || fail "The signature has no secure timestamp."
-fi
+# signature <code> <name>: the hardened runtime, and when signed, the release's team, Developer ID and a timestamp.
+signature() {
+  local details
+  details=$(codesign -dvv "$1" 2>&1)
+  grep -q "flags=0x[0-9a-f]*(.*runtime.*)" <<<"$details" || fail "$2's hardened runtime is not on."
+  if [ "$mode" = signed ]; then
+    grep -qx "TeamIdentifier=$APPLE_TEAM_ID" <<<"$details" || fail "$2 is not signed by the release's team."
+    grep -q "^Authority=Developer ID Application" <<<"$details" || fail "$2 is not signed by a Developer ID Application identity."
+    grep -q "^Timestamp=" <<<"$details" || fail "$2's signature has no secure timestamp."
+  fi
+}
+signature "$app" "The app"
 
 entitlements=$(codesign -d --entitlements - --xml "$app" 2>/dev/null || true)
 grep -q "com.apple.security.get-task-allow" <<<"$entitlements" && fail "The app carries com.apple.security.get-task-allow."
@@ -82,6 +87,26 @@ if [ -n "$want" ]; then
   [ -f "$app/Contents/embedded.provisionprofile" ] || [ "$mode" = adhoc ] || fail "The app has no embedded provisioning profile."
 elif grep -q "keychain-access-groups" <<<"$entitlements"; then
   fail "The app carries the keychain-access-groups entitlement, and the build set no group."
+fi
+
+# The Apple bridge's helper, which the setup package installs as a program of its own: the app's identifier and build,
+# signed as the app is, with no profile and exactly the two entitlements its permissions need.
+helper="$app/Contents/Helpers/Marfa Apple Bridge.app"
+if [ -d "$helper" ]; then
+  [ "$(read_key CFBundleIdentifier "$helper/Contents/Info.plist")" = "$APP_BUNDLE_ID.apple-bridge" ] \
+    || fail "The helper's CFBundleIdentifier is not $APP_BUNDLE_ID.apple-bridge."
+  [ "$(read_key CFBundleVersion "$helper/Contents/Info.plist")" = "$build" ] || fail "The helper's CFBundleVersion is not $build."
+  [ -x "$helper/Contents/MacOS/apple-bridge" ] || fail "The helper has no Contents/MacOS/apple-bridge."
+  [ ! -e "$helper/Contents/embedded.provisionprofile" ] || fail "The helper carries a provisioning profile."
+  signature "$helper" "The helper"
+  codesign -d --entitlements - --xml "$helper" >"$work/helper.plist" 2>/dev/null || true
+  held=$(/usr/libexec/PlistBuddy -c Print "$work/helper.plist" 2>/dev/null | grep -c '^    [^ ]' || true)
+  [ "$held" = 2 ] \
+    && [ "$(read_key com.apple.security.automation.apple-events "$work/helper.plist")" = true ] \
+    && [ "$(read_key com.apple.security.personal-information.calendars "$work/helper.plist")" = true ] \
+    || fail "The helper's entitlements are not exactly Apple events and calendars."
+else
+  fail "The app carries no Contents/Helpers/Marfa Apple Bridge.app."
 fi
 
 if [ ${#failures[@]} -gt 0 ]; then

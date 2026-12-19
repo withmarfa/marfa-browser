@@ -33,7 +33,7 @@ _app_info_project() {
 APP_PRODUCT=$(_app_info_read PRODUCT_NAME)
 APP_PROJECT=$(_app_info_project)
 APP_DISPLAY_NAME=$(_app_info_read APP_DISPLAY_NAME)
-APP_BUNDLE_ID=$(_app_info_read PRODUCT_BUNDLE_IDENTIFIER)
+APP_BUNDLE_ID=$(_app_info_read BROWSER_BUNDLE_IDENTIFIER)
 APP_DOWNLOAD_NAME=${APP_DISPLAY_NAME//[[:space:]]/-}
 
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then
