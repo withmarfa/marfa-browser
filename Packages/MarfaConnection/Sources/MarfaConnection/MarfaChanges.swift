@@ -143,7 +143,8 @@ public final class MarfaChanges: ChangeReading {
                     ? nil
                     : HeldReasons.why(
                         held, verdict: write.verdict,
-                        about: .init(write: write, dependency: write.dependsOn.lazy.compactMap { writes[$0] }.first,
+                        about: .init(
+                            write: write, dependency: write.dependsOn.lazy.compactMap { writes[$0] }.first,
                             labels: names?.labels ?? [:])),
                 canSendAgain: canSendAgain(write.verdict), canOpen: item != nil && stillStandsFor(write.verdict),
                 text: text, queuedAt: date(of: write.queuedAt))

@@ -18,8 +18,9 @@ struct EditorHeading: Equatable, Sendable {
     /// The room above the title: the page's own, or none under the advice that sits above the page.
     var topInset: Double
     var checksSpelling: Bool
-    /// The interface's text size, which the line and the link follow, as they do in ``ItemHeading``. The title is the
-    /// item's own words, so it keeps the design's size, as the item's text does.
+    /// The interface's text size, which the line and the link follow, as they do in ``ItemHeading``.
+    ///
+    /// The title is the item's own words, so it keeps the design's size, as the item's text does.
     var textSize: CGFloat = TextStyle.baseSize
 
     /// The heading as the page's `setHeading` takes it.
@@ -35,9 +36,10 @@ struct EditorHeading: Equatable, Sendable {
         ]
     }
 
-    /// How `ItemHeading` draws a heading, in the page's terms: the title in Large Title, the line in Callout 6 under
-    /// it, and the link in Body 16 under that, its icon 8 before its address. The line, the link and its icon follow
-    /// `textSize`.
+    /// How `ItemHeading` draws a heading, in the page's terms.
+    ///
+    /// The title is in Large Title, the line in Callout 6 under it, and the link in Body 16 under that, its icon 8
+    /// before its address. The line, the link and its icon follow `textSize`.
     @MainActor private static func look(textSize: CGFloat) -> [String: Any] {
         let icon = TextScale.points(IconSize.smallButton, textSize: textSize)
         return [

@@ -199,8 +199,10 @@ enum PaletteResults {
         var ranked = groups.compactMap { group -> (PaletteSection, Int)? in
             let entries = narrow(group.entries, to: text, title: title, isEnabled: isEnabled)
             guard let first = entries.first else { return nil }
-            return (PaletteSection(id: group.id, heading: group.heading, entries: entries),
-                score(fold(title(first)), needle) ?? held)
+            return (
+                PaletteSection(id: group.id, heading: group.heading, entries: entries),
+                score(fold(title(first)), needle) ?? held
+            )
         }
         if let first = found.entries.first {
             ranked.append((found, score(fold(title(first)), needle) ?? held))

@@ -53,7 +53,8 @@ struct MarfaChangesTests {
     /// never the copy's own name for it.
     @Test func aWriteNotSentForTheWriteItWaitedForSaysWhatThatWas() {
         let upload = write("u", .uploadBlob, verdict: .refused(Refusal(reason: "bad", code: "validation_error")))
-        var create = write("c", .createItem, item: "b", verdict: .refused(Refusal(reason: "the upload_blob it waits for was refused")))
+        var create = write(
+            "c", .createItem, item: "b", verdict: .refused(Refusal(reason: "the upload_blob it waits for was refused")))
         create.dependsOn = ["u"]
         let reason = changes([upload, create]).first { $0.id == "c" }?.reason
         #expect(reason == Words.saveNotSentWaitedFor(Words.waitedForFile.string))
@@ -77,7 +78,8 @@ struct MarfaChangesTests {
         #expect(
             HeldReasons.why(Refusal(reason: "x", code: "validation_error", message: "The file is empty."))
                 == "Your Marfa did not accept this change: The file is empty.")
-        let field = Refusal(reason: "x", code: "invalid_properties", fields: [FieldRefusal(field: "due_on", message: "Not a date.")])
+        let field = Refusal(
+            reason: "x", code: "invalid_properties", fields: [FieldRefusal(field: "due_on", message: "Not a date.")])
         #expect(
             HeldReasons.why(field, about: HeldReasons.Write(labels: ["due_on": "Due"]))
                 == "Your Marfa did not accept Due: Not a date.")
