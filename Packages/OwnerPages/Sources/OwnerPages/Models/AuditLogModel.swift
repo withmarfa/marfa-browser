@@ -81,7 +81,7 @@ final class AuditLogModel {
 
     /// Reads the titles of the items one page of entries names, in one batch, leaving those already read.
     ///
-    /// A failed read leaves them named by their IDs.
+    /// A failed read leaves them without a title, and the page names each only as an item.
     private func readTitles(for page: [AuditEntry]) async {
         guard let titles else { return }
         let ids = Array(
