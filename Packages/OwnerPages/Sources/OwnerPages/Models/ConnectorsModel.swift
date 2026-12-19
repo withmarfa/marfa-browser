@@ -151,10 +151,13 @@ final class ConnectorModel: OwnerDraftHolding {
     }
 
     /// Adds the next twenty runs, older than those shown.
+    ///
+    /// An answer that comes after the runs shown were read again is left out, since it no longer follows them.
     func showMoreRuns(of id: String) async {
         guard let after = nextRuns else { return }
-        guard let read = await readRuns(of: id, after: after, count: Self.moreRuns) else { return }
-        runs += read.runs
+        guard let read = await readRuns(of: id, after: after, count: Self.moreRuns), nextRuns == after else { return }
+        let shown = Set(runs.map(\.id))
+        runs += read.runs.filter { !shown.contains($0.id) }
         nextRuns = read.next
     }
 

@@ -70,6 +70,38 @@ private final class PathMarfa: Sendable {
     }
 }
 
+/// RSS's runs, newest first, a page at a time from a cursor that is the ID of the run before the page, as the Marfa's
+/// is, or, where `byPlace`, the place of the page's first run, as a Marfa's may be.
+private final class RunsMarfa: Sendable {
+    let runs: Mutex<[String]>
+    let byPlace: Bool
+    /// Holds each read of a later page while `holding`.
+    let held = BlockingGate()
+    let holding = Mutex(false)
+
+    init(runs: Int, byPlace: Bool = false) {
+        self.runs = Mutex((0..<runs).reversed().map { "run-\($0)" })
+        self.byPlace = byPlace
+    }
+
+    /// The connector reports a run.
+    func report() { runs.withLock { $0.insert("run-\($0.count)", at: 0) } }
+
+    func answer(_ request: ScriptedMarfa.Request) -> ScriptedMarfa.Reply {
+        guard request.path == "/connectors/\(registrationID)/runs" else { return .refusal(404, "not_found") }
+        let items = URLComponents(string: "?" + request.query)?.queryItems ?? []
+        let cursor = items.first { $0.name == "cursor" }?.value
+        let limit = items.first { $0.name == "limit" }?.value.flatMap { Int($0) } ?? 50
+        if cursor != nil, holding.withLock({ $0 }) { held.hold() }
+        let all = runs.withLock { $0 }
+        let start = cursor.map { byPlace ? Int($0) ?? 0 : (all.firstIndex(of: $0) ?? all.count - 1) + 1 } ?? 0
+        let end = min(all.count, start + limit)
+        let next = end < all.count ? "\"\(byPlace ? "\(end)" : all[end - 1])\"" : "null"
+        let page = all[start..<end].map { F.run($0, connector: registrationID) }
+        return .ok("{\"data\":[\(page.joined(separator: ","))],\"next_cursor\":\(next)}")
+    }
+}
+
 @Suite(.timeLimit(.minutes(1)))
 @MainActor
 struct PluginPathTests {
@@ -409,6 +441,41 @@ struct PluginPathTests {
         #expect(connector.connector == nil)
         #expect(connector.runs.isEmpty)
         #expect(scripted.requests(to: "/connectors").isEmpty)
+    }
+
+    @Test func showMoreLeavesOutAnAnswerThatComesAfterTheRunsWereReadAgain() async throws {
+        let marfa = RunsMarfa(runs: 7)
+        let scripted = try await ScriptedMarfa.start { marfa.answer($0) }
+        defer { scripted.stop() }
+        let connector = try rss(scripted)
+        await connector.reloadRuns(of: registrationID)
+        marfa.holding.withLock { $0 = true }
+
+        let more = Task { await connector.showMoreRuns(of: registrationID) }
+        let again = Task { await connector.showMoreRuns(of: registrationID) }
+        try await reach { marfa.held.arrivals == 2 }
+        marfa.report()
+        await connector.reloadRuns(of: registrationID)
+        marfa.held.open()
+        await more.value
+        await again.value
+        #expect(connector.runs.map(\.id) == (3...7).reversed().map { "run-\($0)" })
+        #expect(connector.canShowMoreRuns)
+
+        await connector.showMoreRuns(of: registrationID)
+        #expect(connector.runs.map(\.id) == (0...7).reversed().map { "run-\($0)" })
+    }
+
+    @Test func aRunShownAlreadyIsNeverListedTwice() async throws {
+        let marfa = RunsMarfa(runs: 7, byPlace: true)
+        let scripted = try await ScriptedMarfa.start { marfa.answer($0) }
+        defer { scripted.stop() }
+        let connector = try rss(scripted)
+        await connector.reloadRuns(of: registrationID)
+
+        marfa.report()
+        await connector.showMoreRuns(of: registrationID)
+        #expect(connector.runs.map(\.id) == (0...6).reversed().map { "run-\($0)" })
     }
 
     @Test func theRunsAreTheNewestFiveThenTwentyMoreAtATime() async throws {
