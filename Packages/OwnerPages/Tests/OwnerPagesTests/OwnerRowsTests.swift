@@ -16,6 +16,10 @@ private func job(_ name: String, running: Bool = false, outcome: String? = nil) 
         "{\"name\":\"\(name)\",\"interval_seconds\":3600,\"next_run_at\":\"2026-12-12T10:00:00Z\",\"running_since\":\(since),\"last_started_at\":null,\"last_finished_at\":null,\"last_outcome\":\(last),\"last_error\":null,\"last_result\":null}"
 }
 
+private func edgeEntry(_ id: String, _ type: String) -> String {
+    entry(id, action: "edge.create", resource: "edge", id: "e_\(id)", details: "{\"edge_type\":\"\(type)\"}")
+}
+
 /// Hands out the page number of each read, so a scripted server can answer each page in turn.
 private final class PageCounter: Sendable {
     private let count = Mutex(0)
@@ -228,12 +232,10 @@ struct OwnerRowsTests {
             entry("a7", action: "edges.bulk", resource: "edges.bulk", details: "{\"total\":3}"),
             entry("a8", action: "edges.bulk", resource: "edges.bulk", id: "01a28ed0", details: "{\"total\":3}"),
         ]
-        let edgeTypesRead = PageCounter()
         let scripted = try await ScriptedMarfa.start { request in
             switch request.path {
             case "/audit": .ok("{\"data\":[\(entries.joined(separator: ","))]}")
-            case "/edge-types":
-                edgeTypesRead.next() == 1 ? .ok("{\"data\":[\(edgeType("about", label: "About"))]}") : .ok("{}")
+            case "/edge-types": .ok("{\"data\":[\(edgeType("about", label: "About"))]}")
             default: .refusal(404, "not_found")
             }
         }
@@ -242,13 +244,57 @@ struct OwnerRowsTests {
             context: OwnerContext(server: try scripted.server(), grants: FixedGrants.everything, instanceID: instance))
 
         await log.reload()
-        await log.reload()
 
-        #expect(edgeTypesRead.calls == 1)
         #expect(
             log.entries.map { ActivityPage.what($0, in: log) } == [
                 "About", "Edge", "Key", "Type acme.recipe", "Passkey MacBook", "Unheard thing", "3 edges", "Edge",
             ])
+    }
+
+    /// The edge types are read again when a page names one without a label, as after a failed read or a new type,
+    /// but at most once for each reload, and a failed read keeps the labels already read.
+    @Test func activityReadsTheEdgeTypesAgainOnlyForALabelItLacks() async throws {
+        let (about, later, laterAgain) = (edgeEntry("a1", "about"), edgeEntry("a2", "later"), edgeEntry("a3", "later"))
+        let edgeTypesRead = PageCounter()
+        let scripted = try await ScriptedMarfa.start { request in
+            switch request.path {
+            case "/audit" where request.query.contains("cursor"): .ok("{\"data\":[\(laterAgain)]}")
+            case "/audit": .ok("{\"data\":[\(about),\(later)],\"next_cursor\":\"c1\"}")
+            case "/edge-types":
+                switch edgeTypesRead.next() {
+                case 1: .refusal(500, "internal_error")
+                case 2: .ok("{\"data\":[\(edgeType("about", label: "About"))]}")
+                case 3: .refusal(500, "internal_error")
+                default:
+                    .ok("{\"data\":[\(edgeType("about", label: "About")),\(edgeType("later", label: "Later"))]}")
+                }
+            default: .refusal(404, "not_found")
+            }
+        }
+        defer { scripted.stop() }
+        let log = AuditLogModel(
+            context: OwnerContext(server: try scripted.server(), grants: FixedGrants.everything, instanceID: instance))
+        let shown = { log.entries.map { ActivityPage.what($0, in: log) } }
+
+        await log.reload()
+        #expect(edgeTypesRead.calls == 1)
+        #expect(shown() == ["Edge", "Edge"])
+
+        await log.reload()
+        await log.loadMore()
+        #expect(edgeTypesRead.calls == 2)
+        #expect(shown() == ["About", "Edge", "Edge"])
+
+        await log.reload()
+        #expect(edgeTypesRead.calls == 3)
+        #expect(shown() == ["About", "Edge"])
+
+        await log.reload()
+        #expect(edgeTypesRead.calls == 4)
+        #expect(shown() == ["About", "Later"])
+
+        await log.reload()
+        #expect(edgeTypesRead.calls == 4)
     }
 
     @Test func activityCountsASetOfItemsAndNamesTheOneItemOfASet() async throws {

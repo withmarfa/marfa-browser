@@ -18,14 +18,15 @@ final class AuditLogModel {
     private(set) var itemTitles: [String: String] = [:]
     /// The items the entries name that the copy does not hold, such as one deleted for good.
     private(set) var goneItems: Set<String> = []
-    /// The label of each edge type, by ID, read once an entry names an edge.
+    /// The label of each edge type, by ID, read when an entry names an edge type it does not hold.
     private(set) var edgeLabels: [String: String] = [:]
 
     private let context: OwnerContext
     private let titles: (any OwnerTitleSource)?
     private var generation = 0
     private var loadingMore = false
-    private var edgeLabelsRead = false
+    /// The ``reload()`` the edge types were last read in, so each reads them at most once.
+    private var edgeLabelsReadIn: Int?
 
     /// How many entries one page holds.
     static let pageSize = 50
@@ -83,12 +84,15 @@ final class AuditLogModel {
     }
 
     /// Reads the titles of the items one page of entries names, in one batch, leaving those already read, and the
-    /// edge types' labels the first time a page names an edge.
+    /// edge types' labels when the page names one without a label, at most once for each ``reload()``.
     ///
     /// A failed read leaves them without a name: the page names each item only as an item, and each edge as an edge.
     private func readNames(for page: [AuditEntry]) async {
-        if !edgeLabelsRead, page.contains(where: { $0.resourceType == "edge" }) {
-            edgeLabelsRead = true
+        let unlabelled = page.contains {
+            $0.resourceType == "edge" && $0.details["edge_type"]?.string.map { edgeLabels[$0] == nil } == true
+        }
+        if unlabelled, edgeLabelsReadIn != generation {
+            edgeLabelsReadIn = generation
             let read = await context.call { server throws(MarfaError) in try await server.edgeTypes() }
             if case .success(let types) = read {
                 edgeLabels = Dictionary(types.map { ($0.id, $0.label) }) { first, _ in first }
