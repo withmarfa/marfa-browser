@@ -45,10 +45,12 @@ enum RowScroll {
 }
 
 extension RowScroll {
-    /// Scrolls the list so the row the selection ends at shows above the selection bar, when part of it shows under the
-    /// bar or at the edge, and leaves a list alone whose selected row is out of sight or already clear.
+    /// Scrolls the list just far enough that the row the selection ends at shows above the selection bar, when part of
+    /// it shows under the bar or at the edge, and leaves a list alone whose selected row is out of sight or already clear.
     ///
-    /// The row is drawn only when the list has laid it out, so it waits a moment for the row to say where it sits.
+    /// A row cut at the top comes down to the top, and any other up to the bar, which the list's foot keeps as its
+    /// margin. The row is drawn only when the list has laid it out, so it waits a moment for the row to say where it
+    /// sits.
     static func clearSelected(model: ShellModel, proxy: ScrollViewProxy) async {
         guard model.page.selectedRowIsNearView(grid: model.page.grid) else { return }
         for _ in 0..<10 {
@@ -56,8 +58,8 @@ extension RowScroll {
             guard !Task.isCancelled else { return }
             guard let selected = model.page.selectedRowPlace else { continue }
             guard selected.isShown, !selected.isClear else { return }
-            await scroll(to: model.page.lines(model.page.grid).line(of: selected.index), anchor: .center, proxy: proxy)
-            {
+            let anchor: UnitPoint = selected.place.frame.minY < selected.place.area.minY ? .top : .bottom
+            await scroll(to: model.page.lines(model.page.grid).line(of: selected.index), anchor: anchor, proxy: proxy) {
                 model.page.selectedRowPlace?.isClear == true
             }
             return
@@ -117,12 +119,12 @@ extension View {
     /// Scrolls the row the selection ends at clear of the selection bar as the bar comes up over it, as when the last
     /// row in view is selected.
     ///
-    /// It leaves a list being put back to `restoresListSpot`, which clears the row itself. It waits out a double-click
-    /// first, so the second click of one lands on the row the first one selected.
+    /// It leaves a list being put back to `restoresListSpot`, which clears the row itself. After a click it waits out a
+    /// double-click first, so the second click of one lands on the row the first one selected.
     func keepsSelectedRowClearOfBar(model: ShellModel, proxy: ScrollViewProxy) -> some View {
         task(id: model.page.selectionBarCover) {
             guard model.page.selectionBarCover > 0 else { return }
-            try? await Task.sleep(for: .seconds(NSEvent.doubleClickInterval))
+            if model.page.selectedByMouse { try? await Task.sleep(for: .seconds(NSEvent.doubleClickInterval)) }
             guard !Task.isCancelled, !model.placeIsHidden, !model.page.isRestoringListSpot else { return }
             await RowScroll.clearSelected(model: model, proxy: proxy)
         }

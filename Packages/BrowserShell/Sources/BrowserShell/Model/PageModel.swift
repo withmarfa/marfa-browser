@@ -71,7 +71,12 @@ final class PageModel {
     var galleryGrid: ListGrid { ListGrid(columns: galleryColumns) }
     /// How the list shown lays out its items.
     var grid: ListGrid { display == .gallery ? galleryGrid : .list }
-    var selection = ListSelection()
+    var selection = ListSelection() {
+        didSet { selectedByMouse = isClicking }
+    }
+    /// Whether the selection last changed under the mouse, so the list waits out a double-click before it moves the row.
+    @ObservationIgnored private(set) var selectedByMouse = false
+    @ObservationIgnored private var isClicking = false
     /// Whether the filter row shows because the filter button was pressed, which a place left and entered again starts
     /// without.
     var filtersShown = false
@@ -429,6 +434,8 @@ final class PageModel {
     /// press selects only that row if the mouse comes up with no drag (``releaseClick(_:)``).
     func click(_ index: Int, command: Bool, shift: Bool, waitsForDrag: Bool = true) {
         guard let listing, let id = listing.id(at: index) else { return }
+        isClicking = waitsForDrag
+        defer { isClicking = false }
         collapsingTo = nil
         if waitsForDrag, !command, !shift, selection.contains(id), selection.count > 1 {
             collapsingTo = id
@@ -448,6 +455,8 @@ final class PageModel {
     func releaseClick(_ index: Int) {
         defer { collapsingTo = nil }
         guard let listing, let id = listing.id(at: index), collapsingTo == id else { return }
+        isClicking = true
+        defer { isClicking = false }
         selection.select(only: id, at: index)
     }
 

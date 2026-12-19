@@ -421,3 +421,29 @@ struct ListEscapeTests {
         #expect(rig.model.page.selection.ids == ["r5"])
     }
 }
+
+/// Only a selection the mouse made waits out a double-click before the list moves its row clear of the selection bar.
+@MainActor
+struct SelectedByMouseTests {
+    @Test func onlyAClickSelectsByMouse() throws {
+        let rig = try Rig(world: (0..<10).map { ItemRow.make("r\($0)") })
+        rig.model.sync()
+
+        rig.model.page.click(2, command: false, shift: false)
+        #expect(rig.model.page.selectedByMouse)
+        ListKeys.act(.move(.by(1), extending: false), model: rig.model, grid: .list)
+        #expect(!rig.model.page.selectedByMouse, "A key moved the selection.")
+
+        rig.model.page.click(5, command: true, shift: false)
+        #expect(rig.model.page.selectedByMouse)
+        ListKeys.act(.clearSelection, model: rig.model, grid: .list)
+        ListKeys.act(.move(.by(1), extending: false), model: rig.model, grid: .list)
+        #expect(!rig.model.page.selectedByMouse, "A key selected again after Escape.")
+
+        rig.model.page.select(only: 7)
+        #expect(!rig.model.page.selectedByMouse, "VoiceOver's Select is no click.")
+        rig.model.page.click(1, command: false, shift: true)
+        rig.model.page.selectAll()
+        #expect(!rig.model.page.selectedByMouse)
+    }
+}

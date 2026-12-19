@@ -409,6 +409,44 @@ extension RealWindowTests {
                 "\(String(describing: rig.model.page.selectedRowPlace)) foot \(rig.model.page.viewport.foot)")
         }
 
+        /// A selected row cut by the selection bar, or by the top of the list, moves just clear of it as the bar comes up,
+        /// not to the middle of the list.
+        @Test(arguments: [ListDisplay.list, .gallery], [false, true])
+        func aCutRowMovesJustClearAsTheSelectionBarComesUp(display: ListDisplay, atTop: Bool) async throws {
+            let rig = try makeRig(opening: .fullPane)
+            rig.model.page.display = display
+            let window = ListWindow(rig)
+            defer { window.close() }
+            try await window.settle()
+            rig.model.sync()
+            try await window.settle { rig.model.page.listing != nil }
+            try scroll(window, toward: 0.2)
+            try await window.settle()
+            let visible = rig.model.page.viewport.visible
+            let index = try #require(atTop ? visible.min().map { $0 + rig.model.page.grid.columns } : visible.max())
+
+            // Finds where the row sits, then moves the list so the bar or the top cuts 20 points off it.
+            rig.model.page.click(index, command: true, shift: false)
+            try await window.settle { rig.model.page.viewport.foot > 0 && rig.model.page.selectedRowPlace != nil }
+            let found = try #require(rig.model.page.selectedRowPlace?.place)
+            rig.model.page.selection.clear()
+            try await window.settle { rig.model.page.viewport.foot == 0 }
+            let shift = atTop ? found.frame.minY - found.area.minY + 20 : found.frame.maxY - found.area.maxY - 20
+            let scrollView = try #require(window.scrollViews.first)
+            let offset = scrollView.contentView.bounds.origin.y
+            scrollView.contentView.scroll(to: NSPoint(x: 0, y: offset + shift))
+            scrollView.reflectScrolledClipView(scrollView.contentView)
+            try await window.settle()
+
+            rig.model.page.click(index, command: true, shift: false)
+            try await window.settle { rig.model.page.selectedRowPlace?.isClear == false }
+            try await window.settle { rig.model.page.selectedRowPlace?.isClear == true }
+            let place = try #require(rig.model.page.selectedRowPlace?.place)
+            // A gallery's line keeps the gutter above its cards, so a card brought to the top sits that far down.
+            let gap = atTop ? place.frame.minY - place.area.minY : place.area.maxY - place.frame.maxY
+            #expect(gap >= -1 && gap <= 4 + (atTop ? Spacing.gutter : 0), "The row is \(gap) clear: \(place)")
+        }
+
         @Test func theOpenItemLeavesTheSelectionOnceTheMarfaNoLongerHoldsIt() async throws {
             let rig = try makeRig(opening: .besideList)
             let window = ListWindow(rig)

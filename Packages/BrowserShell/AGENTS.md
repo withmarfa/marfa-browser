@@ -44,8 +44,8 @@ adds how lists and the panel's properties behave, so a change to them keeps thes
 ## Selection and the bar
 
 - **A selected row stays clear of the selection bar.** As the bar comes up or the list is put back,
-  `RowScroll.clearSelected` scrolls a selected row drawn under the bar clear of it, from the places the selected rows
-  report. Clearing the selection from the bar goes through the same room.
+  `RowScroll.clearSelected` scrolls a selected row under the bar just clear of it (after a click, once a double-click
+  is over). Clearing the selection from the bar goes through the same room.
 
 ## Deleting
 
