@@ -144,6 +144,9 @@ enum Words: String, CaseIterable, Sendable {
     case hostRemoveRow = "host.removeRow"
     case hostCaption = "host.caption"
     case removeHostTitle = "removeHost.title"
+    case pluginHostFailed = "pluginHost.failed"
+    case pluginHostNeedsYou = "pluginHost.needsYou"
+    case pluginHostNotRunning = "pluginHost.notRunning"
 
     /// The words as a string.
     var string: String { String(localized: String.LocalizationValue(rawValue), bundle: .module) }
@@ -206,6 +209,7 @@ extension Words {
         "owner.say",
         "owner.sayElsewhere",
         "page.lead",
+        "pluginHost.linkedElsewhere",
         "problem.dailyNotChanged",
         "problem.notChecked",
         "problem.notRemoved",
@@ -482,6 +486,15 @@ extension Words {
                     Not installed. The check of who made this release failed. If there’s an update to \(app), \
                     installing it and then trying again may help.
                     """,
+                bundle: bundle))
+    }
+
+    static func pluginHostLinkedElsewhere(_ address: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "pluginHost.linkedElsewhere",
+                defaultValue:
+                    "The connector host on this Mac is linked to \(address). Remove it on This Mac to link it here.",
                 bundle: bundle))
     }
 

@@ -8,6 +8,9 @@ file before you change signing in, setting up or claiming a Marfa, or `LocalProg
   `YourMarfaSection.thisMac` (declared in `BrowserCore`).
 - `LocalPrograms`: the app-wide holder of those programs and of every install, update, stop and removal under way on
   them, over marfa-swift's `MarfaInstall`.
+- `ThisMacHost`: the connector host as a plugin's page asks for it (`ThisMacConnectorHost`, declared in
+  `BrowserCore`), over the same `LocalPrograms`: what a plugin needs of it, and Run on This Mac, which installs and
+  links a host as This Mac's Install does.
 - `AppRoot` gives the package the sign-in, the address check, the open Marfa and closing a Marfa (`SetupServices`,
   `ThisMacContext`).
 

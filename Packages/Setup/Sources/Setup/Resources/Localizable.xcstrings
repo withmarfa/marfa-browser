@@ -348,7 +348,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Update Automatically"
+            "value" : "Update automatically"
           }
         }
       }
@@ -524,7 +524,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Remove the Host from This Mac"
+            "value" : "Remove the host from this Mac"
           }
         }
       }
@@ -634,7 +634,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Its Files"
+            "value" : "Its files"
           }
         }
       }
@@ -700,7 +700,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Remove Marfa from This Mac"
+            "value" : "Remove Marfa from this Mac"
           }
         }
       }
@@ -855,6 +855,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This Mac"
+          }
+        }
+      }
+    },
+    "pluginHost.failed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The connector host couldn’t be installed. The log says why."
+          }
+        }
+      }
+    },
+    "pluginHost.linkedElsewhere" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The connector host on this Mac is linked to %@. Remove it on This Mac to link it here."
+          }
+        }
+      }
+    },
+    "pluginHost.needsYou" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The connector host on this Mac needs you. See This Mac."
+          }
+        }
+      }
+    },
+    "pluginHost.notRunning" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The connector host on this Mac isn’t running."
           }
         }
       }
@@ -1492,7 +1536,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Its Files"
+            "value" : "Its files"
           }
         }
       }

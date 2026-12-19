@@ -195,7 +195,7 @@ extension LocalPrograms {
         }
     }
 
-    private func readHost(open address: URL?) async {
+    func readHost(open address: URL?) async {
         guard jobs[.host] == nil, let host else {
             if self.host == nil { connectorHost = .notInstalled }
             return
