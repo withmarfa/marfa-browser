@@ -443,7 +443,7 @@ private let renderRestoreReport =
         OwnerSurface(
             server: try scripted.server(), held: held, scopes: nil, instanceID: renderInstanceID, clientID: clientID,
             instanceHost: "mine.test.marfa.so", unsaved: nil, navigation: NavigationHub(),
-            sync: RenderSync(state: state), types: { types }, typeCounts: { counts },
+            sync: RenderSync(state: state), types: { types }, typeCounts: { _ in counts },
             tags: { TagReading(tags: tags, completeness: .complete) }, folders: folders, signOut: {},
             signInAgain: { _ in })
     }

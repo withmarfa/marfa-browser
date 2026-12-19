@@ -23,8 +23,9 @@ protocol TypeDefinitionSource: Sendable {
 
 /// Where the owner's item counts by type are read from.
 protocol OwnerCountSource: Sendable {
-    /// How many items of each type the Marfa holds, by the type's ID, in every state.
-    func typeCounts() async throws -> [String: Int]
+    /// How many items of each type the Marfa holds, by the type's ID: in every state, or only those neither archived
+    /// nor in the Bin.
+    func typeCounts(everyState: Bool) async throws -> [String: Int]
 }
 
 /// Where a type sits on the page.
@@ -235,8 +236,11 @@ final class TypesModel: OwnerDraftHolding {
     /// Why the last change to one type was not made, by the type.
     private(set) var problems: [String: TypeProblem] = [:]
     private(set) var conflicts: [String: TypeConflict] = [:]
-    /// How many items each type holds, by the type's ID, or `nil` where no read has answered yet.
+    /// How many items each type holds in every state, by the type's ID, or `nil` where no read has answered yet.
     private(set) var counts: [String: Int]?
+    /// How many items a type's list shows, by the type's ID: the type's and its subtypes', neither archived nor in the
+    /// Bin. `nil` where no read has answered yet.
+    private(set) var listedCounts: [String: Int]?
     var drafts: [String: TypeTextDraft] = [:]
     /// What the owner has typed in the New Type sheet.
     ///
@@ -274,6 +278,9 @@ final class TypesModel: OwnerDraftHolding {
     /// How many items the type holds, or `nil` where the count is not known.
     func count(of id: String) -> Int? { counts?[id] }
 
+    /// How many items the type's list shows, or `nil` where the count is not known.
+    func listedCount(of id: String) -> Int? { listedCounts?[id] }
+
     func rows(in group: TypeGroup) -> [TypeRow] { rows.filter { $0.group == group } }
     func row(_ id: String) -> TypeRow? { rows.first { $0.id == id } }
 
@@ -305,8 +312,11 @@ final class TypesModel: OwnerDraftHolding {
             return nil
         }
         // A count read that fails keeps the counts last read, so a type that holds items is not taken for an empty one.
-        if let itemCounts, let fresh = try? await itemCounts.typeCounts() {
-            counts = fresh
+        if let itemCounts {
+            if let fresh = try? await itemCounts.typeCounts(everyState: true) { counts = fresh }
+            if let fresh = try? await itemCounts.typeCounts(everyState: false) {
+                listedCounts = Self.familyCounts(fresh, types: types)
+            }
         }
         let shown = types.filter { !Self.isHidden($0.id, ownVendor: ownVendor) }
         rows = shown.map { TypeRow(type: $0, group: Self.group(of: $0)) }.sorted {
@@ -315,6 +325,21 @@ final class TypesModel: OwnerDraftHolding {
         drafts = drafts.filter { $0.value.hasChanges }
         load = .loaded
         return types
+    }
+
+    /// Each type's count with its subtypes' counts added, as a list of the type shows them.
+    static func familyCounts(_ counts: [String: Int], types: [ItemType]) -> [String: Int] {
+        let parents = Dictionary(types.map { ($0.id, $0.parent) }, uniquingKeysWith: { first, _ in first })
+        var totals = Dictionary(types.map { ($0.id, 0) }, uniquingKeysWith: { first, _ in first })
+        for (id, count) in counts {
+            var next: String? = id
+            var seen: Set<String> = []
+            while let current = next, seen.insert(current).inserted {
+                totals[current, default: 0] += count
+                next = parents[current] ?? nil
+            }
+        }
+        return totals
     }
 
     static func isHidden(_ id: String, ownVendor: String?) -> Bool {

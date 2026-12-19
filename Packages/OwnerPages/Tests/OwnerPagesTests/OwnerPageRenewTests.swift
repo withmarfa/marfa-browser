@@ -38,7 +38,7 @@ struct OwnerPageRenewTests {
         let surface = OwnerSurface(
             server: try scripted.server(), held: [], scopes: nil, instanceID: nil, clientID: nil,
             instanceHost: "marfa.test", unsaved: nil, navigation: NavigationHub(), sync: FollowingSync(),
-            types: { [] }, typeCounts: { [:] }, tags: { TagReading(tags: [], completeness: .complete) },
+            types: { [] }, typeCounts: { _ in [:] }, tags: { TagReading(tags: [], completeness: .complete) },
             folders: NoFolders(), signOut: {},
             signInAgain: { _ in })
         let files = surface.models.fileStores

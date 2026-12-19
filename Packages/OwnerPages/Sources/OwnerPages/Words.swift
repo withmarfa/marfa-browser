@@ -231,7 +231,6 @@ enum Words: String, CaseIterable, Sendable {
     case typeDescription = "type.description"
     case typeIdentifier = "type.identifier"
     case typeIdentifierFixed = "type.identifierFixed"
-    case typeItems = "type.items"
     case typeFeed = "type.feed"
     case typeFeedBin = "type.feedBin"
     case typeFeedNever = "type.feedNever"
