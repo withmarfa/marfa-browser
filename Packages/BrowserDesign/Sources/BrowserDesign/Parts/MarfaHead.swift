@@ -32,7 +32,8 @@ public struct MarfaHead<Leading: View, Controls: View>: View {
     ///   - controls: The page's buttons, at the right of the title.
     public init(
         _ title: Text, crumb: [Text] = [], crumbAction: (@MainActor () -> Void)? = nil, count: Text? = nil,
-        facts: [Text] = [], lead: Text? = nil, @ViewBuilder leading: () -> Leading, @ViewBuilder controls: () -> Controls
+        facts: [Text] = [], lead: Text? = nil, @ViewBuilder leading: () -> Leading,
+        @ViewBuilder controls: () -> Controls
     ) {
         self.title = title
         self.crumb = crumb
