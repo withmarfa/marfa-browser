@@ -70,6 +70,9 @@ final class AppRoot {
         instanceID: { [weak self] in self?.connection?.opened?.instance.id }, defaults: defaults)
     /// The programs the app installs on this Mac, which an install keeps working on when its window closes.
     let programs: LocalPrograms
+    /// The Apple bridge the app carries, which This Mac and the plugins' pages show. Work started on a page carries on
+    /// when the page closes.
+    let bridge: AppleBridge
     /// Decides every quit: the Quit command's, a quit Apple Event's (an update's relaunch is one) and any other
     /// `terminate(_:)` AppKit asks about.
     ///
@@ -139,10 +142,16 @@ final class AppRoot {
         #endif
 
         #if DEBUG
-        // A Debug build installs Marfa only into the test root `MARFA_INSTALL_TEST_ROOT` names, never the person's own.
+        // A Debug build installs Marfa only into the test root `MARFA_INSTALL_TEST_ROOT` names, never the person's own,
+        // and runs the bridge only in the test home, as its own child.
         programs = LocalPrograms.inTestRoot(environment: environment, records: defaults)
+        bridge = AppleBridge.inTestHome(environment: environment, appName: Self.displayName(of: bundle))
         #else
         programs = LocalPrograms.onThisMac(records: defaults)
+        bridge = AppleBridge.onThisMac(
+            appName: Self.displayName(of: bundle),
+            isInApplications: LocalPrograms.isInApplications(
+                bundle.bundleURL, home: FileManager.default.homeDirectoryForCurrentUser))
         #endif
 
         #if DEBUG
@@ -161,6 +170,8 @@ final class AppRoot {
         watchFileCacheLimit()
         let account = account
         exportSchedule = Task { await account.runSchedule() }
+        let bridge = bridge
+        Task { await bridge.turnOnAtLaunch() }
         Task.detached(priority: .utility) { MarfaShellBackend.removeLeftoverFiles() }
 
         links.context = AppLinkContext(root: self)
@@ -239,6 +250,7 @@ final class AppRoot {
                     control: { [weak connection] in
                         ServerControl(server: connection?.server ?? server, address: instance.address)
                     }, hostName: computerName, appName: bundleDisplayName),
+                bridge: bridge,
                 signOut: { [weak self] in await self?.signOut() },
                 signInAgain: { [weak self] session in await self?.allowMore(using: session) })
         }
@@ -253,7 +265,9 @@ final class AppRoot {
                 },
                 yourMarfa: { [weak self] section in
                     if section == .thisMac, let self {
-                        return AnyView(ThisMacPage(programs: programs, context: thisMacContext(connection, instance)))
+                        return AnyView(
+                            ThisMacPage(
+                                programs: programs, context: thisMacContext(connection, instance), bridge: bridge))
                     }
                     return owner?.pane(for: section) ?? OwnerPages.placeholder(for: section)
                 },
@@ -386,7 +400,11 @@ final class AppRoot {
     }
 
     private var bundleDisplayName: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? bundleIdentifier
+        Self.displayName(of: .main)
+    }
+
+    private static func displayName(of bundle: Bundle) -> String {
+        bundle.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? bundle.bundleIdentifier ?? "app"
     }
 
     /// Where a sign-in through the browser is kept: the keychain for a Release build, and memory for a Debug build,

@@ -127,9 +127,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// Answers every quit Apple Event still waiting that the app quits.
+    /// Answers every quit Apple Event still waiting that the app quits, and stops the bridge a Debug build ran.
     func applicationWillTerminate(_ notification: Notification) {
         root.quitDecision.ended()
+        root.bridge.appEnded()
+    }
+
+    /// Reads the bridge again, as the person may have changed its permissions in System Settings while away.
+    func applicationDidBecomeActive(_ notification: Notification) {
+        let bridge = root.bridge
+        Task { await bridge.read() }
     }
 
     /// Asks whether to quit, for a `terminate(_:)` the app did not start itself.
