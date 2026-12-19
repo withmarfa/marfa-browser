@@ -98,8 +98,8 @@ final class RowDetails {
         var textIsCurrent: Bool
         /// What the card reads beyond the item, if anything.
         var more: MoreToRead?
-        /// The ``RowDetails/moreGeneration`` that `card.rows` or `member` was read in, or `nil` until it is read for
-        /// the item as it is.
+        /// The ``RowDetails/moreGeneration`` that `card.rows`, `member` or `card.cover` was read in, or `nil` until it
+        /// is read for the item as it is.
         var moreRead: Int?
         /// A collection's first member, as last read.
         var member: Item?
@@ -126,9 +126,10 @@ final class RowDetails {
     /// What borrows a cover, and what lends one: only an album, never a playlist, a series or a channel.
     nonisolated static let mediaType = "core.media"
     nonisolated static let albumType = "core.media.album"
-    /// The most cards whose rows or member are read together.
+    /// The most cards whose rows, member or cover are read together.
     static let moreBatch = 12
-    /// The most cards waiting for their rows or member; past it, those asked for longest ago wait to be asked again.
+    /// The most cards waiting for their rows, member or cover; past it, those asked for longest ago wait to be asked
+    /// again.
     static let moreWaiting = 48
     /// How many rows a table's card reads, and of how many columns: more than a card shows.
     static let tableRows = 12
@@ -158,7 +159,7 @@ final class RowDetails {
     @ObservationIgnored private var asks = 0
     @ObservationIgnored private var types: [String: ItemType?] = [:]
     @ObservationIgnored private var lineages: [String: [String]] = [:]
-    /// Moves on when every card's rows and member must be read again, as when the copy reads everything again.
+    /// Moves on when every card's rows, member and cover must be read again, as when the copy reads everything again.
     private var moreGeneration = 0
     @ObservationIgnored private var moreWanted: [String: (more: MoreToRead, asked: Int)] = [:]
     @ObservationIgnored private var readingMore: Set<String> = []
@@ -455,7 +456,8 @@ final class RowDetails {
         }
     }
 
-    /// Reads a table's first rows, a conversation's last messages or a collection's first member for each card.
+    /// Reads a table's first rows, a conversation's last messages, a collection's first member or the cover an album
+    /// lends for each card.
     ///
     /// A card whose read fails shows what it would without it, and is not read again until its item or its rows
     /// change.
