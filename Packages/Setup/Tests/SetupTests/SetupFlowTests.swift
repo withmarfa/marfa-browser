@@ -728,8 +728,9 @@ import Testing
 
         let anyway = Task { await flow.installAnyway(using: FakeBrowser().open) }
         try await reach { flow.step == .installing }
-        let warning = "The proof of who made Marfa release 0.0.157 could not be fetched, so its install script runs "
-            + "checked only against the release's own checksum file."
+        let warning =
+            "The proof of who made Marfa release 0.0.157 could not be fetched, so its install script runs checked only "
+            + "against the release's own checksum file."
         installer.send(.progress(.warning(warning)))
         installer.send(.finish(try report()))
         await anyway.value

@@ -283,8 +283,9 @@ struct SetupStepView: View {
 
     // MARK: S13c
 
-    /// Asks whether to install a release whose proof of who made it could not be downloaded. Neither choice is the
-    /// default: Return chooses nothing.
+    /// Asks whether to install a release whose proof of who made it could not be downloaded.
+    ///
+    /// Neither choice is the default, so Return chooses nothing.
     private func proofUnavailable(_ failure: InstallFailure) -> some View {
         SetupWindow(
             title: Text(verbatim: Words.proofUnavailableTitle.string),
