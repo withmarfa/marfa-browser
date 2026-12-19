@@ -69,10 +69,11 @@ struct ActivityPage: View {
         return VStack(alignment: .leading, spacing: 0) {
             OwnerTable(
                 nameTitle: Text(Words.activityColumnWhat.string),
+                // A narrow table keeps what happened longest, then when, then who did it.
                 columns: [
-                    OwnerColumn(Text(Words.activityColumnWhen.string), width: 150, priority: 3, kind: .numeric),
-                    OwnerColumn(Text(Words.activityColumnWho.string), width: 170, priority: 2),
-                    OwnerColumn(Text(Words.activityColumnAction.string), width: 170, priority: 1),
+                    OwnerColumn(Text(Words.activityColumnWhen.string), width: 150, priority: 2, kind: .numeric),
+                    OwnerColumn(Text(Words.activityColumnWho.string), width: 170, priority: 1),
+                    OwnerColumn(Text(Words.activityColumnAction.string), width: 170, priority: 3),
                 ],
                 rows: log.entries,
                 selection: $selection,
