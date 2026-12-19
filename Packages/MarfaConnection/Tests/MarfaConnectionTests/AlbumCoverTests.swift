@@ -10,24 +10,24 @@ import Testing
 /// Which album lends a song its cover, read from the song's links, and how the card follows the album.
 @MainActor
 struct AlbumCoverTests {
-    private static let fields = [
+    static let fields = [
         TypeField(name: "title", type: "string", declaredBy: "core.media"),
         TypeField(name: "thumbnail", type: "thumbnail", declaredBy: "core.media"),
     ]
-    private static let picture: JSONValue = .string("data:image/png;base64,AA==")
+    static let picture: JSONValue = .string("data:image/png;base64,AA==")
 
-    private static func type(_ id: String, parent: String? = nil) -> ItemType {
+    static func type(_ id: String, parent: String? = nil) -> ItemType {
         ItemType(id: id, label: id, parent: parent, fields: fields, titleField: "title")
     }
 
-    private static let types = [
+    static let types = [
         type("core.media"), type("core.media.song", parent: "core.media"),
         type("core.media.album", parent: "core.media"), type("user.box-set", parent: "core.media.album"),
         type("core.media.series", parent: "core.media"), type("core.media.episode", parent: "core.media"),
         type(RowDetails.collectionType), type("apple-music.playlist", parent: RowDetails.collectionType),
     ]
 
-    private static func item(
+    static func item(
         _ id: String, _ type: String, picture: JSONValue? = nil, state: ItemState = .active
     ) -> Item {
         var item = Fixtures.item(id, title: id, extra: picture.map { ["thumbnail": $0] } ?? [:], state: state)
@@ -35,22 +35,22 @@ struct AlbumCoverTests {
         return item
     }
 
-    private static func song(_ id: String = "s", picture: JSONValue? = nil) -> Item {
+    static func song(_ id: String = "s", picture: JSONValue? = nil) -> Item {
         item(id, "core.media.song", picture: picture)
     }
 
-    private static func album(_ id: String, picture: JSONValue? = Self.picture, state: ItemState = .active) -> Item {
+    static func album(_ id: String, picture: JSONValue? = Self.picture, state: ItemState = .active) -> Item {
         item(id, "core.media.album", picture: picture, state: state)
     }
 
     /// A link from `from` into the collection `to`, made `minute` minutes into the day, which sets its order.
-    private static func link(_ from: String, _ to: String, at minute: Int) -> Edge {
+    static func link(_ from: String, _ to: String, at minute: Int) -> Edge {
         var edge = ReadFixtures.edge("l-\(from)-\(to)", from, to, MarfaShellBackend.inCollection)
         edge.createdAt = String(format: "2026-01-01T00:%02d:00Z", minute)
         return edge
     }
 
-    private static func details(_ items: [Item], _ edges: [Edge]) -> (FakeCopy, RowDetails) {
+    static func details(_ items: [Item], _ edges: [Edge]) -> (FakeCopy, RowDetails) {
         let fake = WorkingCopy.fake(items: items, edges: edges, itemTypes: types)
         return (fake, RowDetails(copy: fake.copy, sources: SourceNames(load: nil)))
     }

@@ -194,6 +194,7 @@ struct CardFacesTests {
             case .thumbnail?: return "thumbnail"
             case .file(_, _, let isPage)?: return isPage ? "page" : "picture"
             case .map?: return "map"
+            case .cover?: return "cover"
             case nil: return "none"
             }
         }
@@ -210,6 +211,49 @@ struct CardFacesTests {
         #expect(source("core.note", CardContent(place: Self.place)) == "none")
     }
 
+    @Test func anAlbumsCoverComesAfterTheItemsOwnPicturesAndBeforeAMapOrAPage() {
+        func source(_ card: CardContent, type: String = "core.media.song", thumbnail: Bool = false) -> CardSource? {
+            var row = ItemRow.make("s", type: type)
+            row.card = card
+            row.hasThumbnail = thumbnail
+            return CardSource.of(row, lineage: ItemPageKind.lineage(of: type, in: names))
+        }
+        let cover = CardCover.album(id: "al", updated: Self.now)
+        let lent = CardSource.cover(id: "al", updated: Self.now)
+        #expect(source(CardContent(cover: cover), thumbnail: true) == .thumbnail)
+        #expect(
+            source(CardContent(mimeType: "image/png", file: Self.pdf, cover: cover))
+                == .file(Self.pdf, mimeType: "image/png", isPage: false))
+        #expect(source(CardContent(cover: cover)) == lent)
+        #expect(source(CardContent(place: Self.place, cover: cover), type: "core.event") == lent)
+        #expect(source(CardContent(mimeType: "application/pdf", file: Self.pdf, cover: cover)) == lent)
+        #expect(source(CardContent(cover: .unread)) == nil)
+        #expect(source(CardContent(cover: CardCover.none)) == nil)
+    }
+
+    @Test func aLentCoverIsKeptAsTheAlbumsOwnPicture() throws {
+        var album = ItemRow.make("al", type: "core.media.album", updated: Self.now)
+        album.hasThumbnail = true
+        var song = ItemRow.make("s", type: "core.media.song")
+        song.card = CardContent(cover: .album(id: "al", updated: Self.now))
+        let lent = try #require(ask(song))
+        #expect(lent.id == "s")
+        #expect(lent.kind == .picture)
+        #expect(lent.key == ask(album)?.key)
+
+        song.card = CardContent(cover: .album(id: "al", updated: Self.now.addingTimeInterval(60)))
+        #expect(ask(song)?.key != lent.key)
+    }
+
+    @Test func aSongWaitsForItsAlbumsBeforeShowingItsIcon() {
+        #expect(face("core.media.song", CardContent(cover: .unread)) == "blank")
+        #expect(face("core.media.song", CardContent(cover: CardCover.none)) == "icon ")
+        #expect(face("core.media.song", CardContent(cover: .album(id: "al", updated: Self.now))) == "icon ")
+        #expect(
+            face("core.media.song", CardContent(cover: .album(id: "al", updated: Self.now)), picture: .reading)
+                == "blank")
+    }
+
     @Test func aCollectionAsksForItsFirstMembersPicture() {
         var member = ItemRow.make("m", type: "core.file")
         member.hasThumbnail = true
@@ -218,6 +262,12 @@ struct CardFacesTests {
         #expect(ask(collection)?.id == "m")
         collection.card = CardContent(member: .unread)
         #expect(ask(collection) == nil)
+
+        var song = ItemRow.make("s", type: "core.media.song")
+        song.card = CardContent(cover: .album(id: "al", updated: Self.now))
+        collection.card = CardContent(member: .first(song))
+        #expect(ask(collection)?.id == "s")
+        #expect(ask(collection)?.source == .cover(id: "al", updated: Self.now))
     }
 
     @Test func aMapIsDrawnAtAFewWidthsAndInTheCardsStyle() throws {

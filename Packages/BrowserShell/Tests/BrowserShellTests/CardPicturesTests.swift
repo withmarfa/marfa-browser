@@ -10,6 +10,8 @@ import Testing
 @MainActor
 private final class CountingThumbnails: ItemPreviewing {
     private(set) var calls = 0
+    /// The items whose own picture was asked for, in order.
+    private(set) var asked: [String] = []
     private(set) var inFlight = 0
     private(set) var mostInFlight = 0
     private var held: [CheckedContinuation<Void, Never>] = []
@@ -21,7 +23,10 @@ private final class CountingThumbnails: ItemPreviewing {
         self.holds = holds
     }
 
-    func thumbnail(of itemID: String) async throws -> ItemThumbnail? { await answer() }
+    func thumbnail(of itemID: String) async throws -> ItemThumbnail? {
+        asked.append(itemID)
+        return await answer()
+    }
 
     func cardMap(of place: CardPlace, size: CGSize, scale: CGFloat, dark: Bool) async -> ItemThumbnail? {
         await answer()
@@ -205,6 +210,41 @@ struct CardPicturesTests {
         #expect(
             try ask(place("a"), matWidth: pictures.matWidth(measured: nil, at: .grid)).key
                 == ask(place("a"), matWidth: 203).key)
+    }
+
+    @Test func manySongsOfOneAlbumReadItsCoverOnce() async throws {
+        let files = CountingThumbnails(thumbnail: try aPicture(), holds: true)
+        let pictures = CardPictures(settle: .zero)
+        let asks = try (0..<20).map { try ask(song("s\($0)")) }
+        let tasks = asks.map { ask in Task { await pictures.picture(for: ask, from: files) } }
+        try await reach { files.heldCount == 1 }
+        files.releaseOne()
+        for task in tasks { #expect(await task.value != nil) }
+        #expect(files.asked == ["al"])
+        _ = await pictures.picture(for: try ask(song("s20")), from: files)
+        #expect(files.calls == 1)
+    }
+
+    @Test func aCoverStillShowsWhenTheFirstCardAskingForItLeaves() async throws {
+        let files = CountingThumbnails(thumbnail: try aPicture(), holds: true)
+        let pictures = CardPictures(settle: .zero)
+        let (first, second) = (try ask(song("s1")), try ask(song("s2")))
+        let leaving = Task { await pictures.picture(for: first, from: files) }
+        try await reach { files.heldCount == 1 }
+        let staying = Task { await pictures.picture(for: second, from: files) }
+        leaving.cancel()
+        files.releaseOne()
+        #expect(await leaving.value == nil)
+        try await reach { files.heldCount == 1 }
+        files.releaseOne()
+        #expect(await staying.value != nil)
+        #expect(files.calls == 2)
+    }
+
+    private func song(_ id: String) -> ItemRow {
+        var row = ItemRow.make(id, type: "core.media.song")
+        row.card = CardContent(cover: .album(id: "al", updated: Date(timeIntervalSince1970: 1_000_000)))
+        return row
     }
 
     private func place(_ id: String) -> ItemRow {

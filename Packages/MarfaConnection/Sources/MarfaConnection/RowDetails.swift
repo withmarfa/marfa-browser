@@ -595,7 +595,7 @@ final class RowDetails {
     /// The album that lends `id` its cover: the first, in the order its links to collections were made, that is an
     /// album or a type beneath one, is outside the Bin and has a picture. The answer also names every item the links
     /// read lead to, up to that album, since a change to any of them can change it.
-    private func cover(of id: String) async -> (cover: CardCover, from: Set<String>) {
+    func cover(of id: String) async -> (cover: CardCover, from: Set<String>) {
         var from: Set<String> = []
         var cursor: String?
         repeat {
