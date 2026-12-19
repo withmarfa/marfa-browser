@@ -316,6 +316,12 @@ private final class RSSPath: Sendable {
             words: "The connector host wasn’t installed, because the check of who made this release failed. If "
                 + "there’s an update to Marfa Browser, installing it and then trying again may help.")
         try draw(surface, "P6b-RSS-Host-Proof-Failed", folder, name, colorScheme)
+        host.state = .installFailed
+        host.needs[nil] = ThisMacNeed(
+            .whereItRuns,
+            words: "The connector host wasn’t installed, because your Marfa still lists the one from the last install. "
+                + "The Marfa isn’t answering.")
+        try draw(surface, "P6c-RSS-Host-Still-Listed", folder, name, colorScheme)
 
         host.state = .linked(thisMacID)
         host.needs = [:]
