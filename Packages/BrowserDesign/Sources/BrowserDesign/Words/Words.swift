@@ -320,18 +320,18 @@ extension Words {
     }
 
     /// "Started at 09:14", with the time as the system formats it.
-    public static func startedAt(_ when: Date) -> LocalizedStringResource {
+    static func startedAt(_ when: Date) -> LocalizedStringResource {
         let time = when.formatted(date: .omitted, time: .shortened)
         return LocalizedStringResource("message.startedAt", defaultValue: "Started at \(time)", bundle: bundle)
     }
 
     /// "More for Lisbon in May", the name VoiceOver reads for a row's More menu.
-    public static func moreFor(_ name: String) -> LocalizedStringResource {
+    static func moreFor(_ name: String) -> LocalizedStringResource {
         LocalizedStringResource("tip.moreFor", defaultValue: "More for \(name)", bundle: bundle)
     }
 
     /// "2 more", the quiet row that closes a list cut short.
-    public static func andMore(_ count: Int) -> LocalizedStringResource {
+    static func andMore(_ count: Int) -> LocalizedStringResource {
         LocalizedStringResource("message.andMore", defaultValue: "\(count) more", bundle: bundle)
     }
 
