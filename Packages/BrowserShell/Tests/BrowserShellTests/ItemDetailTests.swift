@@ -421,6 +421,18 @@ struct ItemDetailTests {
         #expect(model.rows.isEmpty)
     }
 
+    @Test func aTableInTheBinSaysItsRowsShowOnceRestoredAndNeverThatItHasNoColumns() async {
+        let model = TableModel()
+        #expect(TableItemPage.shown(inBin: true, model: model) == .inBin)
+        let backend = FakeBackend()
+        await model.load("plain", from: backend)
+        #expect(TableItemPage.shown(inBin: false, model: model) == .noColumns)
+        #expect(TableItemPage.shown(inBin: true, model: model) == .inBin)
+        backend.tableFails = true
+        await model.load("plain", from: backend)
+        #expect(TableItemPage.shown(inBin: false, model: model) == .cantRead)
+    }
+
     @Test func aMessageAfterOneOfTheSameDayShowsOnlyTheTime() {
         let later = now.addingTimeInterval(600)
         let shown = MessageRow.time(of: later, after: now, calendar: calendar)

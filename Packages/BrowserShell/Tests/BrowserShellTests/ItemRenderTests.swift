@@ -190,6 +190,9 @@ import enum Marfa.ItemState
             table: TablePage(
                 columns: [CardTable.Column("Category"), CardTable.Column("Amount", isNumber: true)], rows: [])),
         Case(
+            name: "K09-table-in-bin", type: "core.table", inBin: true,
+            table: TablePage(columns: [CardTable.Column("Category")], rows: [])),
+        Case(
             name: "K05-bookmark-narrow", type: "core.bookmark", width: 420, beside: true,
             detail: ItemDetail(
                 properties: ["url": .string("https://www.example.com/a/very/long/address/to/sintra-by-train/")])),

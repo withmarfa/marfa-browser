@@ -252,6 +252,7 @@ enum Words: String, CaseIterable, Sendable {
     case noColumnsHint = "itemPage.noColumnsHint"
     case cantReadRows = "itemPage.cantReadRows"
     case cantReadRowsHint = "itemPage.cantReadRowsHint"
+    case rowsShowWhenRestored = "itemPage.rowsShowWhenRestored"
     case showMoreRows = "itemPage.showMoreRows"
 
     // MARK: Deleting

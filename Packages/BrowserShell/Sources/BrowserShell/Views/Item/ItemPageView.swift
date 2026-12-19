@@ -436,7 +436,7 @@ struct ItemFileHost<Editor: View>: View {
             case .conversation:
                 ConversationPage(row: row, reader: reader, openItem: openItem)
             case .table:
-                TableItemPage(row: row, reader: reader, forms: forms)
+                TableItemPage(row: row, inBin: inBin, reader: reader, forms: forms)
             case .viewer(let url, let kind):
                 viewer(url, kind)
             }

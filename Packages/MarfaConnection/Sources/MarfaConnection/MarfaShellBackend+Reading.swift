@@ -173,9 +173,12 @@ extension MarfaShellBackend {
     }
 
     public func tableRows(of tableID: String, after cursor: String?, limit: Int) async throws -> TablePage {
-        guard let item = try await copy.items.get([tableID]).rows.first,
-            let declared = item.properties["columns"]?.object?.members, !declared.isEmpty
-        else { return TablePage(columns: [], rows: []) }
+        guard let item = try await copy.items.get([tableID], includingBin: true).rows.first else {
+            throw DataError.notHereYet
+        }
+        guard let declared = item.properties["columns"]?.object?.members, !declared.isEmpty else {
+            return TablePage(columns: [], rows: [])
+        }
         let columns = Array(declared.prefix(Self.mostTableColumns))
         let page = try await reads.rows(
             of: tableID, in: RowDetails.tableName, RowsQuery(limit: limit, cursor: cursor, columns: columns.map(\.key)))

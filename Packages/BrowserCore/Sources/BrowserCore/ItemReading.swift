@@ -189,7 +189,8 @@ public protocol ItemReading: AnyObject, Sendable {
     /// A page of the messages of a conversation, at most `limit`, after the `next` of the page before.
     func messages(of conversationID: String, after cursor: String?, limit: Int) async throws -> MessagePage
     /// A page of the rows of a table item, at most `limit`, after the `next` of the page before; a table that declares
-    /// no columns has none.
+    /// no columns has none. Throws for a table the copy does not hold, and for one in the Bin, whose rows the Marfa
+    /// does not give.
     func tableRows(of tableID: String, after cursor: String?, limit: Int) async throws -> TablePage
 }
 

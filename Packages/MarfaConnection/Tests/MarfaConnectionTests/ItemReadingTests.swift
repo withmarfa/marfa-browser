@@ -438,8 +438,8 @@ struct MessageReadTests {
 
 @MainActor
 struct TableReadTests {
-    private func table(_ id: String, columns: JSONObject?) -> Item {
-        var item = ShellFixtures.item(id, title: "Bills", type: "core.table")
+    private func table(_ id: String, columns: JSONObject?, state: ItemState = .active) -> Item {
+        var item = ShellFixtures.item(id, title: "Bills", type: "core.table", state: state)
         if let columns { item.properties["columns"] = .object(columns) }
         return item
     }
@@ -472,6 +472,19 @@ struct TableReadTests {
         #expect(rig.reads.rowsAsked == [nil, "1"])
         #expect(rig.reads.tablesAsked == ["table", "table"])
         #expect(rig.reads.columnsAsked == [["item", "amount", "who"], ["item", "amount", "who"]])
+    }
+
+    @Test func aTableInTheBinKeepsItsColumnsAndOneNotHeldCannotBeRead() async throws {
+        let columns = try JSONObject(json: #"{"item": {"type": "string"}}"#)
+        let rig = try Rig(items: [table("t", columns: columns, state: .trashed)])
+        let page = try await rig.backend.tableRows(of: "t", after: nil, limit: 10)
+        #expect(page.columns.map(\.name) == ["Item"], "A table in the Bin is not one that names no columns.")
+        #expect(rig.reads.rowsAsked == [nil])
+
+        await #expect(throws: DataError.notHereYet) {
+            try await rig.backend.tableRows(of: "missing", after: nil, limit: 10)
+        }
+        #expect(rig.reads.rowsAsked == [nil])
     }
 
     @Test func aTableThatDeclaresNoColumnsHasNoRowsAndReadsNone() async throws {

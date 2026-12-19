@@ -2240,6 +2240,17 @@
         }
       }
     },
+    "itemPage.rowsShowWhenRestored" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The rows show once the table is restored."
+          }
+        }
+      }
+    },
     "itemPage.showMoreMessages" : {
       "extractionState" : "manual",
       "localizations" : {

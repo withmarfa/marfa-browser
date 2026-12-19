@@ -5,9 +5,11 @@ import SwiftUI
 /// A table's page: its title and description, then its rows under the columns it names, in the system's table, read a
 /// page at a time.
 ///
-/// The page only reads. A cell shows its value as the table's card does.
+/// The page only reads. A cell shows its value as the table's card does. A table in the Bin reads no rows: the
+/// Marfa gives none until it is restored.
 struct TableItemPage: View {
     let row: ItemRow
+    let inBin: Bool
     let reader: any ItemReading
     let forms: any ItemMaking
     @State private var model = TableModel()
@@ -37,21 +39,40 @@ struct TableItemPage: View {
             PageColumn(.list) { rows }
                 .padding(.vertical, Spacing.step24)
         }
-        .task(id: key) { await model.load(row.id, from: reader) }
+        .task(id: key) { if !inBin { await model.load(row.id, from: reader) } }
         .task(id: key) { await description.read(row.id, type: row.type, forms: forms, reader: reader) }
     }
 
-    @ViewBuilder private var rows: some View {
+    /// What the page shows under its heading.
+    enum Shown: Equatable {
+        case reading, inBin, cantRead, noColumns, noRows, rows
+    }
+
+    static func shown(inBin: Bool, model: TableModel) -> Shown {
+        if inBin { return .inBin }
         switch model.state {
-        case .loading:
+        case .loading: return .reading
+        case .failed: return .cantRead
+        case .ready where model.columns.isEmpty: return .noColumns
+        case .ready where model.rows.isEmpty: return .noRows
+        case .ready: return .rows
+        }
+    }
+
+    @ViewBuilder private var rows: some View {
+        switch Self.shown(inBin: inBin, model: model) {
+        case .reading:
             LoadingSpinner(Text(verbatim: Words.readingRows.string))
-        case .failed:
+        case .inBin:
+            EmptyState(
+                Text(verbatim: Words.cantReadRows.string), detail: Text(verbatim: Words.rowsShowWhenRestored.string))
+        case .cantRead:
             EmptyState(Text(verbatim: Words.cantReadRows.string), detail: Text(verbatim: Words.cantReadRowsHint.string))
-        case .ready where model.columns.isEmpty:
+        case .noColumns:
             EmptyState(Text(verbatim: Words.noColumns.string), detail: Text(verbatim: Words.noColumnsHint.string))
-        case .ready where model.rows.isEmpty:
+        case .noRows:
             EmptyState(Text(verbatim: Words.noRows.string), detail: Text(verbatim: Words.noRowsHint.string))
-        case .ready:
+        case .rows:
             VStack(alignment: .leading, spacing: Spacing.step12) {
                 Table(model.rows) {
                     TableColumnForEach(Array(model.columns.enumerated()), id: \.offset) { index, column in
