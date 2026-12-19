@@ -30,7 +30,7 @@ struct OwnerPageRenewTests {
         let scripted = try await ScriptedMarfa.start { request in
             switch request.path {
             case "/blobs/stores": .ok("{\"data\":[],\"min_copies\":1}")
-            case "/blobs/orphans": .ok("{\"data\":[]}")
+            case "/blobs/orphans": .ok("{\"data\":[],\"next\":null,\"count\":0,\"size_bytes\":0,\"found_at\":null}")
             default: .ok(usageBody)
             }
         }
@@ -79,7 +79,7 @@ struct UnusedFilesReadTests {
 
         #expect(stores.load == .loaded)
         #expect(stores.usage != nil)
-        #expect(stores.orphans.isEmpty)
+        #expect(stores.unused == nil)
         #expect(stores.orphansProblem != nil)
         #expect(stores.usageProblem == nil)
     }

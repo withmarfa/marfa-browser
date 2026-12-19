@@ -137,7 +137,8 @@ extension Words {
 
     /// The catalog keys of the words below.
     static let formattedKeys: Set<String> = [
-        "address.plainHTTP", "connection.differentMarfa", "connection.firstOpen", "data.filter",
+        "account.exportLacking", "account.exportLackingOne", "account.exportUnchecked", "address.plainHTTP",
+        "connection.differentMarfa", "connection.firstOpen", "data.filter",
         "grant.changingExtension", "grant.changingLinks", "grant.changingType", "grant.readingExtension",
         "grant.readingLinks", "grant.readingType", "held.discardRemoves", "held.discardRemovesKeeping",
         "held.forSignIn", "held.permission", "held.waiting", "held.sentInstead", "held.stay", "held.titleWaiting",
@@ -147,6 +148,36 @@ extension Words {
         "save.tooLargeBy", "signOut.failureLine", "signOut.kept", "signOut.reached",
         "signOut.stillSignedIn", "signOut.textNotKept",
     ]
+
+    /// Why an export is not at the name the owner chose, and where it is, for an archive that lacks the contents of
+    /// `missing` files, or whose file list could not be read when `missing` is `nil`.
+    static func exportKeptApart(missing: Int?, wanted: URL, keptAt: URL) -> String {
+        let name = wanted.lastPathComponent
+        let path = NSString(string: keptAt.path(percentEncoded: false)).abbreviatingWithTildeInPath
+        switch missing {
+        case nil:
+            return String(
+                localized: LocalizedStringResource(
+                    "account.exportUnchecked",
+                    defaultValue:
+                        "The export couldn’t be checked for missing files, so it isn’t saved as \(name). It’s kept at \(path). Move it to keep it.",
+                    bundle: bundle))
+        case 1?:
+            return String(
+                localized: LocalizedStringResource(
+                    "account.exportLackingOne",
+                    defaultValue:
+                        "The export lacks the contents of 1 file, so it isn’t saved as \(name). It’s kept at \(path). Move it to keep it.",
+                    bundle: bundle))
+        case let count?:
+            return String(
+                localized: LocalizedStringResource(
+                    "account.exportLacking",
+                    defaultValue:
+                        "The export lacks the contents of \(count.formatted()) files, so it isn’t saved as \(name). It’s kept at \(path). Move it to keep it.",
+                    bundle: bundle))
+        }
+    }
 
     static func addressPlainHTTP(_ origin: String) -> String {
         String(

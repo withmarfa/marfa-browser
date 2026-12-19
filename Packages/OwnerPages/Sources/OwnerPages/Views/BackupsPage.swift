@@ -203,6 +203,8 @@ struct BackupsPage: View {
                         Text(
                             verbatim: Words.archiveExported(
                                 exported.bytes.formatted(.byteCount(style: .file)), exported.file.lastPathComponent)))
+                } else if let kept = backups.keptApart {
+                    RowDetail(Text(verbatim: Words.archiveKeptApart(kept)), tone: .needsYou)
                 }
             } trailing: {
                 CommandButton(.standard, isSmall: true, action: { Task { await chooseAndExport() } }) {

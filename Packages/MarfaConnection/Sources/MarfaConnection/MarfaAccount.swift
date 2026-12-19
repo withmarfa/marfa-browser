@@ -20,15 +20,16 @@ public final class MarfaAccount: AccountControl {
         public var username: @Sendable (Server) async throws -> String?
         /// The wire names of the permissions the key in use holds.
         public var keyPermissions: @Sendable (Server) async throws -> [String]
-        /// Writes everything the Marfa holds to the file, moving it into place once whole.
-        public var export: @Sendable (Server, URL) async throws -> Void
+        /// Writes everything the Marfa holds to the file, moving it into place once whole, and says where the archive is
+        /// and whether it holds every file's contents.
+        public var export: @Sendable (Server, URL) async throws -> (savedAt: URL, files: ArchiveFileCheck)
         /// The bytes the store file at the URL takes on disk.
         public var storeSize: @Sendable (URL) async throws -> Int64
 
         public init(
             username: @escaping @Sendable (Server) async throws -> String?,
             keyPermissions: @escaping @Sendable (Server) async throws -> [String],
-            export: @escaping @Sendable (Server, URL) async throws -> Void,
+            export: @escaping @Sendable (Server, URL) async throws -> (savedAt: URL, files: ArchiveFileCheck),
             storeSize: @escaping @Sendable (URL) async throws -> Int64 = { try await WorkingCopy.sizeOnDisk(of: $0) }
         ) {
             self.username = username
@@ -41,7 +42,8 @@ public final class MarfaAccount: AccountControl {
             username: { try await $0.ownerProfile().username },
             keyPermissions: { try await $0.currentKey().permissions.map(\.rawValue) },
             export: { server, destination in
-                _ = try await server.exportArchive(to: destination, filter: ArchiveFilter(state: .any))
+                let made = try await server.exportArchive(to: destination, filter: ArchiveFilter(state: .any))
+                return (made.savedAt, made.files)
             })
     }
 
@@ -155,10 +157,20 @@ public final class MarfaAccount: AccountControl {
         guard let server = connection()?.server else {
             throw AccountFailure(reason: Words.accountNoMarfa.string)
         }
+        let made: (savedAt: URL, files: ArchiveFileCheck)
         do {
-            try await calls.export(server, destination)
+            made = try await calls.export(server, destination)
         } catch {
             throw AccountFailure(reason: Connection.reason(for: error))
+        }
+        // The package leaves `destination` as it was for an archive that is not whole, so this is not an export.
+        switch made.files {
+        case .complete, .noFileList: return
+        case .lacking(let missing):
+            throw AccountFailure(
+                reason: Words.exportKeptApart(missing: missing.count, wanted: destination, keptAt: made.savedAt))
+        case .unreadable:
+            throw AccountFailure(reason: Words.exportKeptApart(missing: nil, wanted: destination, keptAt: made.savedAt))
         }
     }
 

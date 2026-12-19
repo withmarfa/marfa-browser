@@ -119,13 +119,12 @@ struct StoragePage: View {
     private var unused: some View {
         let files = surface.models.fileStores
         let settings = surface.models.settings
-        let orphans = files.orphans
-        let bytes = orphans.reduce(Int64(0)) { $0 + $1.size }
+        let unused = files.unused.flatMap { $0.count > 0 ? $0 : nil }
         let note = files.orphansProblem.map { Text(verbatim: $0.message(keepingDraft: false)) }
         // A failed read is said where the list would be; a list already read is kept, and the failure goes under it.
         return SurfaceSection(
             Text(Words.storageUnused.string),
-            caption: orphans.isEmpty ? nil : note
+            caption: unused == nil ? nil : note
         ) {
             if let enabled = settings.value(.blobCleanupEnabled) {
                 RemoveUnusedRow(settings: settings, enabled: enabled)
@@ -133,18 +132,19 @@ struct StoragePage: View {
             if let grace = settings.value(.blobCleanupGraceSeconds) {
                 KeepUnusedRow(settings: settings, graceSeconds: grace)
             }
-            if let newest = orphans.map(\.reportedAt).max() {
-                SurfaceRow(
-                    Text(
-                        verbatim: orphans.count == 1
-                            ? Words.unusedOne(bytes.formatted(.byteCount(style: .file)))
-                            : Words.unusedSummary(orphans.count, bytes.formatted(.byteCount(style: .file)))),
-                    detail: Text(verbatim: Words.found(Words.when(newest))))
+            if let unused {
+                let size = unused.bytes.formatted(.byteCount(style: .file))
+                let summary = Text(
+                    verbatim: unused.count == 1 ? Words.unusedOne(size) : Words.unusedSummary(unused.count, size))
+                if let foundAt = unused.foundAt {
+                    SurfaceRow(summary, detail: Text(verbatim: Words.found(Words.when(foundAt))))
+                } else {
+                    SurfaceRow(summary)
+                }
             } else if let problem = files.orphansProblem {
                 SurfaceRow(Text(verbatim: problem.message(keepingDraft: false)))
             } else if files.canManage {
-                // Without the read, nothing is known about unused files, so nothing is said; the page's notice says why.
-                SurfaceRow(Text(Words.storageNoneUnused.string))
+                SurfaceRow(Text((files.noUnusedFiles ? Words.storageNoneUnused : Words.storageNoScanResult).string))
             }
         }
     }

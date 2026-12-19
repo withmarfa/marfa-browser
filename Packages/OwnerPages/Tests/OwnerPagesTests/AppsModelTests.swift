@@ -81,4 +81,27 @@ struct AppsModelTests {
         #expect(apps.removal == AppDataRemovalTotal(removedItems: 3, remainingItems: 4))
         #expect(apps.problem != nil)
     }
+
+    @Test func disconnectingAnAppAndItsDataNamesTheInstanceSoAnotherMarfaAtTheAddressIsNotHit() async throws {
+        let instance = "01a1011b-b5e5-7be6-8f3b-77492475b5a4"
+        let scripted = try await ScriptedMarfa.start { request in
+            switch (request.method, request.path) {
+            case ("GET", "/grants"): return .ok(grantsJSON(scopes: ["user.note:read"]))
+            case ("DELETE", "/grants/g-1"): return .ok("{}")
+            default: return .refusal(404, "not_found")
+            }
+        }
+        defer { scripted.stop() }
+        let apps = AppsModel(
+            context: OwnerContext(
+                server: try scripted.server(), grants: FixedGrants.everything, instanceID: instance, clientID: "browser"
+            ))
+        await apps.reload()
+
+        #expect(await apps.disconnect(try #require(apps.grants.first), revokingKeys: false, removingData: true))
+
+        let sent = try #require(scripted.writes.first)
+        #expect(sent.method == "DELETE" && sent.path == "/grants/g-1")
+        #expect(sent.headers["x-marfa-instance-id"] == instance)
+    }
 }

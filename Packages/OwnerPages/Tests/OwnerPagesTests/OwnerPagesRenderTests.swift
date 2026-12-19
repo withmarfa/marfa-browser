@@ -57,7 +57,8 @@ private let renderStores =
 
 private let renderOrphans =
     "{\"data\":[{\"hash\":\"ab12cd\",\"mime_type\":\"image/jpeg\",\"size_bytes\":2048000,"
-    + "\"reported_at\":\"2026-12-11T20:00:00Z\"}]}"
+    + "\"reported_at\":\"2026-12-11T20:00:00Z\"}],\"next\":null,\"count\":1,\"size_bytes\":2048000,"
+    + "\"found_at\":\"2026-12-11T20:00:00Z\"}"
 
 private let renderProfile = #"{"name":"Ada Lovelace","username":"ada","email":"ada@example.com","avatar":null}"#
 

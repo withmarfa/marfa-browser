@@ -12,6 +12,39 @@
         }
       }
     },
+    "account.exportLacking": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The export lacks the contents of %1$@ files, so it isn’t saved as %2$@. It’s kept at %3$@. Move it to keep it."
+          }
+        }
+      }
+    },
+    "account.exportLackingOne": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The export lacks the contents of 1 file, so it isn’t saved as %1$@. It’s kept at %2$@. Move it to keep it."
+          }
+        }
+      }
+    },
+    "account.exportUnchecked": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The export couldn’t be checked for missing files, so it isn’t saved as %1$@. It’s kept at %2$@. Move it to keep it."
+          }
+        }
+      }
+    },
     "account.noMarfa": {
       "extractionState": "manual",
       "localizations": {

@@ -17,6 +17,27 @@ private let backupsJSON =
 
 private let reportJSON = "{\"imported\":4,\"duplicates\":120,\"blobs_imported\":2,\"secrets_to_set\":[\"OPENAI_KEY\"]}"
 
+/// A gzip of a file list that names two files, both carried.
+private let wholeList = "H4sIAAAAAAAA/6tWykgszlCyUirOSDQyNbNKpBAo6SgVlySWpAJNTE4sKspMTVGq5apGsySZQoDVEgBMmFnbygAAAA=="
+
+/// A gzip of a file list that names three files, one of them lost.
+private let lackingList =
+    "H4sIAAAAAAAA/6tWykgszlCyUirOSDQyNbNKpBAo6SgVlySWpAJNTE4sKspMTVGq5apGsySJQoBkSU5+cQkWG5IpBFi9AQCViT9ILAEAAA=="
+
+/// A tar of a manifest and a file list, as the Marfa's export writes one.
+private func archive(fileList: String) throws -> Data {
+    func entry(_ name: String, _ content: Data) -> Data {
+        var header = Data(count: 512)
+        header.replaceSubrange(0..<name.utf8.count, with: Data(name.utf8))
+        let size = String(content.count, radix: 8)
+        let field = String(repeating: "0", count: 11 - size.count) + size + "\0"
+        header.replaceSubrange(124..<136, with: Data(field.utf8))
+        return header + content + Data(count: (512 - content.count % 512) % 512)
+    }
+    let list = try #require(Data(base64Encoded: fileList))
+    return entry("manifest.json", Data("{}".utf8)) + entry("files.ndjson.gz", list) + Data(count: 1024)
+}
+
 @MainActor
 private func model(
     _ scripted: ScriptedMarfa, grants: any OwnerGrants = FixedGrants.everything,
@@ -246,6 +267,67 @@ struct BackupsPageLogicTests {
             notes.map(\.words) == [Words.backupsReportTypesWithoutWriter.string, Words.backupsReportPrevious.string])
         #expect(notes.first?.lines == ["user.note"])
         #expect(notes.last?.lines == ["Delete backups/x only once the old Marfa no longer runs."])
+    }
+
+    @Test func anArchiveThatLacksFilesIsKeptApartAndSaidSo() async throws {
+        let tar = try archive(fileList: lackingList)
+        let scripted = try await ScriptedMarfa.start { request in
+            request.path == "/export" ? .file(tar) : .ok(backupsJSON)
+        }
+        defer { scripted.stop() }
+        let backups = try model(scripted)
+        let folder = FileManager.default.temporaryDirectory.appending(path: "backups-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let wanted = folder.appending(path: "a.tar")
+
+        await backups.exportArchive(to: wanted)
+
+        #expect(backups.exported == nil, "An archive that lacks files is not shown as saved.")
+        let kept = try #require(backups.keptApart)
+        #expect(kept.missing == 1)
+        #expect(kept.wanted == wanted)
+        #expect(kept.keptAt != wanted)
+        #expect(FileManager.default.fileExists(atPath: kept.keptAt.path(percentEncoded: false)))
+        #expect(!FileManager.default.fileExists(atPath: wanted.path(percentEncoded: false)))
+        #expect(Words.archiveKeptApart(kept).contains("1 file"))
+    }
+
+    @Test func anArchiveWhoseFileListCannotBeReadIsKeptApartToo() async throws {
+        let scripted = try await ScriptedMarfa.start { request in
+            request.path == "/export" ? .file(Data(count: 1024)) : .ok(backupsJSON)
+        }
+        defer { scripted.stop() }
+        let backups = try model(scripted)
+        let folder = FileManager.default.temporaryDirectory.appending(path: "backups-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+
+        await backups.exportArchive(to: folder.appending(path: "a.tar"))
+
+        #expect(backups.exported == nil)
+        #expect(try #require(backups.keptApart).missing == nil)
+    }
+
+    @Test func aWholeArchiveIsSavedWhereTheOwnerChose() async throws {
+        let tar = try archive(fileList: wholeList)
+        let scripted = try await ScriptedMarfa.start { request in
+            request.path == "/export" ? .file(tar) : .ok(backupsJSON)
+        }
+        defer { scripted.stop() }
+        let backups = try model(scripted)
+        let folder = FileManager.default.temporaryDirectory.appending(path: "backups-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let wanted = folder.appending(path: "a.tar")
+
+        await backups.exportArchive(to: wanted)
+
+        #expect(backups.keptApart == nil)
+        let saved = try #require(backups.exported)
+        #expect(saved.file == wanted)
+        #expect(saved.bytes == Int64(tar.count))
+        #expect(FileManager.default.fileExists(atPath: wanted.path(percentEncoded: false)))
     }
 
     @Test func aRefusalIsHeldForTheActItBelongsTo() async throws {

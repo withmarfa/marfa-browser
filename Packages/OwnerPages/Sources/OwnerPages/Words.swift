@@ -381,6 +381,7 @@ enum Words: String, CaseIterable, Sendable {
     case storageCopyOne = "storage.copyOne"
     case storageUnused = "storage.unused"
     case storageNoneUnused = "storage.noneUnused"
+    case storageNoScanResult = "storage.noScanResult"
 
     // MARK: action, for plugins and hosts
     case actionAddHost = "action.addHost"
@@ -877,6 +878,9 @@ extension Words {
         "backups.restoreTitle",
         "backups.restoreArchiveTitleNamed",
         "backups.exported",
+        "backups.keptLackingOne",
+        "backups.keptLacking",
+        "backups.keptUnchecked",
         "backups.every",
         "backups.tookBackup",
     ])
@@ -1406,6 +1410,38 @@ extension Words {
         String(
             localized: LocalizedStringResource(
                 "backups.exported", defaultValue: "Saved \(size) to \(name).", bundle: bundle))
+    }
+
+    /// Why an exported archive is not at the name the owner chose, and where it is.
+    ///
+    /// "The archive lacks the contents of 3 files, so it isn’t saved as Marfa.tar. It’s kept at ~/Downloads/Marfa.tar.incomplete.
+    /// Move it to keep it."
+    static func archiveKeptApart(_ kept: ArchiveKeptApart) -> String {
+        let name = kept.wanted.lastPathComponent
+        let path = NSString(string: kept.keptAt.path(percentEncoded: false)).abbreviatingWithTildeInPath
+        switch kept.missing {
+        case nil:
+            return String(
+                localized: LocalizedStringResource(
+                    "backups.keptUnchecked",
+                    defaultValue:
+                        "The archive couldn’t be checked for missing files, so it isn’t saved as \(name). It’s kept at \(path). Move it to keep it.",
+                    bundle: bundle))
+        case 1?:
+            return String(
+                localized: LocalizedStringResource(
+                    "backups.keptLackingOne",
+                    defaultValue:
+                        "The archive lacks the contents of 1 file, so it isn’t saved as \(name). It’s kept at \(path). Move it to keep it.",
+                    bundle: bundle))
+        case let count?:
+            return String(
+                localized: LocalizedStringResource(
+                    "backups.keptLacking",
+                    defaultValue:
+                        "The archive lacks the contents of \(count.formatted()) files, so it isn’t saved as \(name). It’s kept at \(path). Move it to keep it.",
+                    bundle: bundle))
+        }
     }
 
     /// "Every 30 minutes, when anything changed", for an interval the pop-up has no choice for.
