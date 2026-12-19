@@ -365,6 +365,43 @@ final class PageModel {
         listing.prefetch(window)
     }
 
+    // periphery:ignore - Equality compares each field, which tells the loop when the listing has read again.
+    struct ListingReads: Equatable {
+        var listing: ObjectIdentifier
+        var count: Int
+        var completeness: Completeness
+        var isLoading: Bool
+    }
+
+    /// What says the listing has read again: a new listing, a new count or completeness, or the end of a read.
+    var listingReads: ListingReads? {
+        listing.map {
+            ListingReads(
+                listing: ObjectIdentifier($0), count: $0.count, completeness: $0.completeness, isLoading: $0.isLoading)
+        }
+    }
+
+    /// Asks again for the rows on screen each time the listing has read again, until the task ends.
+    ///
+    /// A read can let go of rows the screen still shows, and the screen asks only when its rows change, so a list
+    /// standing still would stay blank. Asking for rows the listing holds reads nothing, so nothing changes at rest.
+    func keepScreenRead() async {
+        var last: ListingReads?
+        for await reads in Observations({ @MainActor [self] in listingReads }) {
+            guard reads != last else { continue }
+            last = reads
+            guard let reads, !reads.isLoading else { continue }
+            askForScreen()
+        }
+    }
+
+    /// Asks the listing for the rows on screen and its margin, whether or not it was asked for them before.
+    func askForScreen() {
+        guard let listing, let window = viewport.window(count: listing.count) else { return }
+        lastPrefetch = window
+        listing.prefetch(window)
+    }
+
     // MARK: Selection
 
     /// The ID of the row at `index` of the list shown.
