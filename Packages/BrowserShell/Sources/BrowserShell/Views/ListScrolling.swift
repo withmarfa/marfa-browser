@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// Scrolls a list to a row until the row is where it was asked to be.
@@ -116,12 +117,13 @@ extension View {
     /// Scrolls the row the selection ends at clear of the selection bar as the bar comes up over it, as when the last
     /// row in view is selected.
     ///
-    /// It leaves a list being put back to `restoresListSpot`, which clears the row itself.
+    /// It leaves a list being put back to `restoresListSpot`, which clears the row itself. It waits out a double-click
+    /// first, so the second click of one lands on the row the first one selected.
     func keepsSelectedRowClearOfBar(model: ShellModel, proxy: ScrollViewProxy) -> some View {
         task(id: model.page.selectionBarCover) {
-            guard model.page.selectionBarCover > 0, !model.placeIsHidden, !model.page.isRestoringListSpot else {
-                return
-            }
+            guard model.page.selectionBarCover > 0 else { return }
+            try? await Task.sleep(for: .seconds(NSEvent.doubleClickInterval))
+            guard !Task.isCancelled, !model.placeIsHidden, !model.page.isRestoringListSpot else { return }
             await RowScroll.clearSelected(model: model, proxy: proxy)
         }
     }
