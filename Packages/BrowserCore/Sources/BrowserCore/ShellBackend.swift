@@ -403,6 +403,10 @@ public protocol ItemCounting: AnyObject, Sendable {
     /// Marfa can answer, so it throws while the Marfa cannot be reached, and a caller shows no count rather than an old
     /// one.
     func typeCounts(for query: ItemQuery) async throws -> [String: Int]
+
+    /// Says each time the copy's edges change, or it reads everything again, which a list that leaves out items by an
+    /// edge needs, since an edge alone moves an item into or out of it. Each call gives a stream of its own.
+    func edgeChanges() -> AsyncStream<Void>
 }
 
 /// Everything the shell asks of the data layer beyond listings and documents.

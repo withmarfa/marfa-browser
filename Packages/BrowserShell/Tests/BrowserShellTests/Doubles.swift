@@ -235,6 +235,7 @@ final class FakeBackend: ShellBackend {
     /// What the catalog reads throw while it is set.
     var catalogFailure: (any Error)?
     private var catalogListeners: [AsyncStream<CatalogChange>.Continuation] = []
+    private var edgeListeners: [AsyncStream<Void>.Continuation] = []
     /// How many times each part of the catalog was read.
     private(set) var typeReads = 0
     private(set) var viewReads = 0
@@ -280,6 +281,17 @@ final class FakeBackend: ShellBackend {
     /// Tells every stream the catalog changed.
     func changeCatalog(_ change: CatalogChange) {
         for listener in catalogListeners { listener.yield(change) }
+    }
+
+    func edgeChanges() -> AsyncStream<Void> {
+        let (stream, continuation) = AsyncStream.makeStream(of: Void.self)
+        edgeListeners.append(continuation)
+        return stream
+    }
+
+    /// Tells every stream an edge changed.
+    func changeEdges() {
+        for listener in edgeListeners { listener.yield() }
     }
 
     /// How many streams of changes are open.

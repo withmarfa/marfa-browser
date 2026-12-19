@@ -102,4 +102,29 @@ struct CatalogChangeTests {
         await reader.value
         #expect(await eventually { letGo.isRaised })
     }
+
+    // MARK: Edge changes
+
+    @Test func anEdgeAddedOrRemovedSaysEdges() async throws {
+        let rig = try Rig()
+        var changes = rig.backend.edgeChanges().makeAsyncIterator()
+        for rows in [ChangedRows(edges: ["e"]), ChangedRows(removedEdges: ["e"])] {
+            rig.fake.sendUpdate(CopyUpdate(reread: .parts(.init(rows: rows)), connection: .following))
+            #expect(await changes.next() != nil)
+        }
+    }
+
+    @Test func readingEverythingAgainSaysEdges() async throws {
+        let rig = try Rig()
+        var changes = rig.backend.edgeChanges().makeAsyncIterator()
+        rig.fake.sendUpdate(CopyUpdate(reread: .everything, connection: .following))
+        #expect(await changes.next() != nil)
+    }
+
+    @Test func anItemTableViewOrQueueChangeSaysNothingOfEdges() {
+        #expect(!MarfaShellBackend.changesEdges(.parts(.init(rows: ChangedRows(items: ["a"], removedItems: ["b"])))))
+        #expect(!MarfaShellBackend.changesEdges(.parts(.init(queue: true))))
+        #expect(!MarfaShellBackend.changesEdges(.parts(.init(views: true))))
+        #expect(!MarfaShellBackend.changesEdges(.parts(.init(catalog: true))))
+    }
 }

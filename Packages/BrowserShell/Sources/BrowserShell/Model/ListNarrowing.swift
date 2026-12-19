@@ -142,6 +142,12 @@ enum PlaceQuery {
         place == .feed || place == .library || place == .allItems
     }
 
+    /// Whether the query names parts or an edge, so a change of edges alone can change what it selects.
+    static func namesEdges(_ query: ItemQuery) -> Bool {
+        guard let filter = query.filters.filter else { return false }
+        return ["part ", "edge[", "backref["].contains { filter.contains($0) }
+    }
+
     /// Every item, parts included, narrowed by `narrowing`: what the Marfa holds, and what a new view starts from.
     static func everyItem(narrowing: ListNarrowing = ListNarrowing()) -> ItemQuery? {
         var narrowing = narrowing

@@ -813,6 +813,7 @@ final class RenderBackend: ShellBackend {
     {
         RenderWorld.drawn(file).map { .made(ItemThumbnail(bytes: $0)) } ?? .none
     }
+    func edgeChanges() -> AsyncStream<Void> { AsyncStream { $0.finish() } }
     func typeCounts(for query: ItemQuery) async throws -> [String: Int] {
         RenderWorld.select(query, from: RenderWorld.rows).reduce(into: [:]) { $0[$1.type, default: 0] += 1 }
     }

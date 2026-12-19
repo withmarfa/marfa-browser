@@ -393,23 +393,7 @@ private struct TypeRow: View {
                         of: type.id, counts: counts, chosen: chosen, total: listing.total))
             }
         TypeTabs(tabs, selection: selection, filterIsOn: filterIsOn, onFilter: onFilter)
-            .task(id: CountKey(query: model.page.typeCountQuery, items: model.marfa.overview.count)) {
-                await readCounts()
-            }
-    }
-
-    // periphery:ignore - Equality compares each field, which tells SwiftUI when to run again.
-    private struct CountKey: Equatable {
-        let query: ItemQuery?
-        let items: Int
-    }
-
-    /// Reads the counts after a short wait, so a run of changes asks once.
-    private func readCounts() async {
-        guard let query = model.page.typeCountQuery, model.page.tabCounts !== model.marfa.typeCounts else { return }
-        try? await Task.sleep(for: .milliseconds(250))
-        guard !Task.isCancelled else { return }
-        await model.page.typeCounts.load(query, from: model.backend)
+            .task { await model.page.keepTypeCounts() }
     }
 
     private var selection: Binding<String> {
