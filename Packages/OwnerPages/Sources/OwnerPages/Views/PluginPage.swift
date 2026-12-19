@@ -514,7 +514,7 @@ struct PluginPage: View {
                         Text(verbatim: choice.title).tag(choice.id)
                     }
                 }
-                .scaledFrame(width: ControlWidth.text)
+                .scaledFrame(maxWidth: ControlWidth.text)
                 PopUp(
                     Text(Words.labelTier.string),
                     selection: Binding(

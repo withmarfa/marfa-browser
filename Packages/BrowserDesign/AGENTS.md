@@ -102,6 +102,8 @@ it).
   the same for pop-ups, switches and fields. Both set nothing at 13, so the system's own controls stay as they are.
 - `barCommandMenu()` draws a menu that has a primary action as the bar's capsule command, at any text size.
 - Icons beside words and the Standard bar grow with the text too.
+- A page's title and a `fillingTrailing()` row keep their name whole: when the controls beside it would leave it too
+  little room, they go under it (`NameAndControls`).
 
 ## Render tests
 

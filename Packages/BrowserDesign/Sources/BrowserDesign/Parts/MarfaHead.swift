@@ -108,6 +108,16 @@ struct MarfaHeadGallery: View {
                     CommandButton(.run, action: nothing)
                 })
             MarfaHead(
+                Text(verbatim: "Apple Reminders"),
+                crumb: [Text(verbatim: "Plugins"), Text(verbatim: "Apple Reminders")],
+                facts: [Text(verbatim: "Version 0.0.32"), Text(verbatim: "By WithMarfa")],
+                leading: { Tile(.plugin, large: true) },
+                controls: {
+                    CommandButton(action: nothing) { Text(verbatim: "Run Now") }
+                    CommandButton(action: nothing) { Text(verbatim: "Pause") }
+                    CommandButton(role: .destructive, action: nothing) { Text(verbatim: "Remove") }
+                })
+            MarfaHead(
                 Text(verbatim: "Plugins"), count: Text(verbatim: "6"), note: Text(verbatim: "installed"),
                 leading: { Tile(.plugin, large: true) },
                 controls: {
