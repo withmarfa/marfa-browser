@@ -34,6 +34,9 @@ final class BackupsModel {
     private(set) var restored: RestoreReport?
     /// The size of the archive last exported, and where it went.
     private(set) var exported: (file: URL, bytes: Int64)?
+    /// The archive last exported that was not saved where the owner chose, because it lacks files' contents or could not
+    /// be checked.
+    private(set) var keptApart: ArchiveKeptApart?
     private(set) var work: BackupsWork?
 
     private let context: OwnerContext
@@ -132,11 +135,18 @@ final class BackupsModel {
         guard work == nil else { return }
         begin(.exporting)
         exported = nil
+        keptApart = nil
         defer { work = nil }
         switch await context.call({ server throws(MarfaError) in
             try await server.exportArchive(to: file, filter: ArchiveFilter(state: .any), timeout: Self.archiveTimeout)
         }) {
-        case .success(let bytes): exported = (file, bytes)
+        case .success(let made):
+            switch made.files {
+            case .complete, .noFileList: exported = (made.savedAt, made.byteCount)
+            case .lacking(let missing):
+                keptApart = ArchiveKeptApart(wanted: file, keptAt: made.savedAt, missing: missing.count)
+            case .unreadable: keptApart = ArchiveKeptApart(wanted: file, keptAt: made.savedAt, missing: nil)
+            }
         case .failure(let failure): fail(failure, in: .exporting)
         }
     }
@@ -168,6 +178,17 @@ final class BackupsModel {
     /// The owner read the restore's report.
     func closeReport() { restored = nil }
 
+}
+
+/// An exported archive the package did not save where the owner chose: it lacks the contents of some files, or its file
+/// list could not be read, so it is not a whole backup.
+struct ArchiveKeptApart: Equatable {
+    /// Where the owner asked for it.
+    let wanted: URL
+    /// Where it is.
+    let keptAt: URL
+    /// How many files it lacks, or `nil` when that could not be read.
+    let missing: Int?
 }
 
 /// Where backups go, as far as the page knows: set, nowhere, or not known because the settings are not read.

@@ -26,10 +26,15 @@ final class ScriptedMarfa: Sendable {
         let status: Int
         let body: String
         let headers: [String: String]
+        /// The body as bytes, which a reply that is not text sets, in place of `body`.
+        var bytes: Data?
 
         static func ok(_ body: String) -> Reply { Reply(status: 200, body: body, headers: [:]) }
 
         static func status(_ status: Int, _ body: String) -> Reply { Reply(status: status, body: body, headers: [:]) }
+
+        /// An answer that is bytes, such as an archive.
+        static func file(_ bytes: Data) -> Reply { Reply(status: 200, body: "", headers: [:], bytes: bytes) }
 
         /// A refusal in the Marfa's shape.
         static func refusal(
@@ -174,8 +179,9 @@ final class ScriptedMarfa: Sendable {
             var head = "HTTP/1.1 \(reply.status) Answered\r\ncontent-type: application/json\r\n"
             head += "x-marfa-contract: \(marfaContractVersion)\r\n"
             for (name, value) in reply.headers { head += "\(name): \(value)\r\n" }
-            head += "content-length: \(reply.body.utf8.count)\r\nconnection: close\r\n\r\n\(reply.body)"
-            connection.send(content: Data(head.utf8), completion: .contentProcessed { _ in connection.cancel() })
+            let body = reply.bytes ?? Data(reply.body.utf8)
+            head += "content-length: \(body.count)\r\nconnection: close\r\n\r\n"
+            connection.send(content: Data(head.utf8) + body, completion: .contentProcessed { _ in connection.cancel() })
         }
     }
 }

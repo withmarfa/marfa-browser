@@ -1,6 +1,7 @@
 import BrowserCore
 import Foundation
 import Marfa
+import MarfaAPI
 import MarfaTesting
 import TestSupport
 import Testing
@@ -41,7 +42,10 @@ struct MarfaAccountTests {
             Issue.record("The account asked the Marfa for the key's permissions.")
             return []
         },
-        export: { _, _ in Issue.record("The account exported.") })
+        export: { _, destination in
+            Issue.record("The account exported.")
+            return (destination, .complete)
+        })
 
     @Test func withNoMarfaOpenThereIsNoAccount() async throws {
         let account = MarfaAccount(
@@ -175,6 +179,65 @@ struct MarfaAccountTests {
         await #expect(throws: AccountFailure(reason: Words.accountNoMarfa.string)) {
             try await account.exportEverything(to: FileManager.default.temporaryDirectory.appending(path: "x.tar"))
         }
+    }
+
+    @Test func anExportTheMarfaCouldNotCheckIsNotSaidToBeSaved() async throws {
+        let connection = await openConnection()
+        let wanted = FileManager.default.temporaryDirectory.appending(path: "mira.tar")
+        let kept = FileManager.default.temporaryDirectory.appending(path: "mira.tar.incomplete")
+        let account = MarfaAccount(
+            connection: { connection }, sync: { nil }, signOut: {}, unsavedText: UnsavedText(),
+            calls: Self.exporting { _ in (kept, .unreadable) })
+
+        await #expect(
+            throws: AccountFailure(reason: Words.exportKeptApart(missing: nil, wanted: wanted, keptAt: kept))
+        ) { try await account.exportEverything(to: wanted) }
+        await connection.close()
+    }
+
+    @Test func anExportThatLacksFilesNamesWhatLacksAndWhereItIs() async throws {
+        let connection = await openConnection()
+        let wanted = FileManager.default.temporaryDirectory.appending(path: "mira.tar")
+        let kept = FileManager.default.temporaryDirectory.appending(path: "mira.tar.incomplete")
+        let account = MarfaAccount(
+            connection: { connection }, sync: { nil }, signOut: {}, unsavedText: UnsavedText(),
+            calls: Self.exporting { _ in (kept, .lacking([])) })
+
+        await #expect(
+            throws: AccountFailure(reason: Words.exportKeptApart(missing: 0, wanted: wanted, keptAt: kept))
+        ) { try await account.exportEverything(to: wanted) }
+        await connection.close()
+    }
+
+    @Test func aWholeExportIsDone() async throws {
+        let connection = await openConnection()
+        let wanted = FileManager.default.temporaryDirectory.appending(path: "mira.tar")
+        let account = MarfaAccount(
+            connection: { connection }, sync: { nil }, signOut: {}, unsavedText: UnsavedText(),
+            calls: Self.exporting { destination in (destination, .complete) })
+
+        try await account.exportEverything(to: wanted)
+        await connection.close()
+    }
+
+    @Test func theWordsForAnExportKeptApartCountTheFilesAndNameBothFiles() {
+        let wanted = URL(filePath: "/Users/mira/Marfa.tar")
+        let kept = URL(filePath: "/private/tmp/Marfa.tar.incomplete")
+        let one = Words.exportKeptApart(missing: 1, wanted: wanted, keptAt: kept)
+        let many = Words.exportKeptApart(missing: 3, wanted: wanted, keptAt: kept)
+        #expect(one.contains("1 file,"))
+        #expect(many.contains("3 files,"))
+        for text in [one, many] {
+            #expect(text.contains("Marfa.tar"))
+            #expect(text.contains("/private/tmp/Marfa.tar.incomplete"))
+        }
+    }
+
+    private static func exporting(
+        _ made: @escaping @Sendable (URL) -> (savedAt: URL, files: ArchiveFileCheck)
+    ) -> MarfaAccount.Calls {
+        MarfaAccount.Calls(
+            username: { _ in nil }, keyPermissions: { _ in [] }, export: { _, destination in made(destination) })
     }
 
     @Test func signingOutIsTheAppsOwnSignOut() async {

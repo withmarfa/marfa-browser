@@ -3,12 +3,20 @@ import Marfa
 import MarfaAPI
 import Observation
 
+/// What the last scan for files nothing uses found, for the whole list.
+struct UnusedFiles: Equatable {
+    let count: Int
+    let bytes: Int64
+    /// When the scan finished, or `nil` when the last scan did not succeed.
+    let foundAt: Date?
+}
+
 /// Where the Marfa keeps its files, and the files nothing uses.
 @MainActor @Observable
 final class FileStoresModel {
     private(set) var load: OwnerLoad = .notLoaded
     private(set) var stores: BlobStores?
-    private(set) var orphans: [BlobOrphan] = []
+    private(set) var unused: UnusedFiles?
     private(set) var usage: StorageUsage?
     /// Why the unused files could not be read, which the Unused Files section says.
     private(set) var orphansProblem: OwnerFailure?
@@ -37,8 +45,9 @@ final class FileStoresModel {
         case .failure(let failure):
             load = .failed(failure)
         }
-        switch await context.call({ server throws(MarfaError) in try await server.blobOrphans() }) {
-        case .success(let read): orphans = read
+        switch await context.call({ server throws(MarfaError) in try await server.blobOrphans(limit: 1) }) {
+        case .success(let page):
+            unused = UnusedFiles(count: page.count, bytes: page.size, foundAt: page.foundAt)
         case .failure(let failure): orphansProblem = failure
         }
         switch await context.call({ server throws(MarfaError) in try await server.storageUsage() }) {

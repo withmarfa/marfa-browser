@@ -329,7 +329,7 @@ public final class Connection {
             return .stayedSignedIn(.failed(reason))
         }
         switch result {
-        case .signedOut(let unsent, let discarded, let removed):
+        case .signedOut(let unsent, let discarded, let removed, _):
             closed(driver)
             return await endSignIn(kept: removed ? 0 : unsent, discarded: discarded, reached: creates.reached)
         case .canceled:
