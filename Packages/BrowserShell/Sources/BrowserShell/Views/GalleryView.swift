@@ -46,9 +46,7 @@ struct GalleryView<Header: View>: View {
                 guard let moved else { return }
                 keyScroll?.cancel()
                 keyScroll = Task {
-                    await RowScroll.scroll(to: model.page.lines(.gallery).line(of: moved.index), proxy: proxy) {
-                        model.page.viewport.visible.contains(moved.index)
-                    }
+                    await RowScroll.scroll(to: moved.target, grid: .gallery, model: model, proxy: proxy)
                 }
             }
             .onCommand(#selector(NSResponder.selectAll(_:))) { model.page.selectAll() }

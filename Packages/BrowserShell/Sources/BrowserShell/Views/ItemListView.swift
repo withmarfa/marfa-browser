@@ -57,9 +57,7 @@ struct ItemListView<Header: View>: View {
                 guard let moved else { return }
                 keyScroll?.cancel()
                 keyScroll = Task {
-                    await RowScroll.scroll(to: moved.index, proxy: proxy) {
-                        model.page.viewport.visible.contains(moved.index)
-                    }
+                    await RowScroll.scroll(to: moved.target, grid: .list, model: model, proxy: proxy)
                 }
             }
             .onCommand(#selector(NSResponder.selectAll(_:))) { model.page.selectAll() }

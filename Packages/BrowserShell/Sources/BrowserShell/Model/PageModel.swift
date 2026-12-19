@@ -453,4 +453,7 @@ extension PageModel {
 struct RowToReveal: Equatable {
     var index: Int
     var count: Int
+
+    /// Where the list scrolls to: the very top, header and all, for the first row, and the row just into view else.
+    var target: ListScrollTarget { ListScrollTarget(index: index, atTop: index == 0) }
 }
