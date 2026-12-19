@@ -1,6 +1,7 @@
 import BrowserCore
 import Foundation
 import Marfa
+import TestSupport
 import Testing
 
 @testable import BrowserShell
@@ -99,5 +100,116 @@ struct TypeCountQueryTests {
         #expect(try model(at: .home).page.typeCountQuery == nil)
         #expect(try model(at: .bin).page.typeCountQuery == nil)
         #expect(try model(at: .type("core.note")).page.typeCountQuery == nil)
+    }
+}
+
+/// What reads the type tabs' counts again, so a tab never keeps a number a change elsewhere has made wrong.
+@MainActor
+struct TypeCountEdgeTests {
+    private func rig(at place: Place) throws -> Rig {
+        let rig = try Rig(world: [.make("a")], place: place)
+        rig.backend.typeCountList = ["core.note": 1]
+        rig.model.sync()
+        return rig
+    }
+
+    /// How many times the Marfa was asked for the page's own counts, apart from the shared counts every window keeps.
+    private func reads(_ rig: Rig) -> Int {
+        rig.backend.typeCountsAsked.filter { $0 == rig.model.page.typeCountQuery }.count
+    }
+
+    /// Follows the counts as the list's page does, and waits for the first read.
+    private func keeping(_ rig: Rig) async throws -> Task<Void, Never> {
+        rig.marfa.start()
+        let page = rig.model.page
+        let following = Task { await page.keepTypeCounts() }
+        try await reach { reads(rig) > 0 }
+        return following
+    }
+
+    @Test(arguments: [Place.feed, .library, .allItems])
+    func anEdgeAloneReadsTheCountsAgainWherePartsAreLeftOut(place: Place) async throws {
+        let rig = try rig(at: place)
+        defer { rig.marfa.stop() }
+        let following = try await keeping(rig)
+        defer { following.cancel() }
+        let before = reads(rig)
+        rig.backend.changeEdges()
+        try await reach { reads(rig) > before }
+    }
+
+    @Test func aRunOfEdgesIsOneRead() async throws {
+        let rig = try rig(at: .feed)
+        defer { rig.marfa.stop() }
+        let following = try await keeping(rig)
+        defer { following.cancel() }
+        let before = reads(rig)
+        for _ in 0..<20 {
+            rig.backend.changeEdges()
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        try await reach { reads(rig) > before }
+        #expect(!(await eventually(timeout: .milliseconds(600)) { reads(rig) > before + 1 }))
+    }
+
+    @Test func aPlaceThatNamesNeitherPartsNorAnEdgeReadsNothingForAnEdgeAlone() async throws {
+        let rig = try rig(at: .tag("lisbon"))
+        defer { rig.marfa.stop() }
+        let following = try await keeping(rig)
+        defer { following.cancel() }
+        let key = rig.model.page.typeCountKey
+        let before = reads(rig)
+        rig.backend.changeEdges()
+        try await reach { rig.marfa.edgeChanges > 0 }
+        #expect(rig.model.page.typeCountKey == key)
+        #expect(!(await eventually(timeout: .milliseconds(600)) { reads(rig) > before }))
+    }
+
+    @Test func aFeedThatShowsPartsReadsNothingForAnEdgeAlone() async throws {
+        let rig = try rig(at: .feed)
+        var narrowing = rig.model.page.narrowing
+        narrowing.showsParts = true
+        rig.model.page.setNarrowing(narrowing)
+        defer { rig.marfa.stop() }
+        let following = try await keeping(rig)
+        defer { following.cancel() }
+        let before = reads(rig)
+        rig.backend.changeEdges()
+        try await reach { rig.marfa.edgeChanges > 0 }
+        #expect(!(await eventually(timeout: .milliseconds(600)) { reads(rig) > before }))
+    }
+
+    @Test(arguments: [Place.feed, .library, .allItems, .tag("lisbon")])
+    func pickingATypeOrChangingTheOrderReadsNothingAgain(place: Place) async throws {
+        let rig = try rig(at: place)
+        defer { rig.marfa.stop() }
+        let following = try await keeping(rig)
+        defer { following.cancel() }
+        let before = reads(rig)
+        var narrowing = rig.model.page.narrowing
+        narrowing.choose(type: "core.note")
+        rig.model.page.setNarrowing(narrowing)
+        narrowing.ascending = true
+        rig.model.page.setNarrowing(narrowing)
+        #expect(!(await eventually(timeout: .milliseconds(600)) { reads(rig) > before }))
+    }
+
+    @Test func aPlaceNamesEdgesWhereItLeavesPartsOutAndTheNarrowingDoesNotShowThem() {
+        var narrowing = ListNarrowing()
+        for place in [Place.feed, .library, .allItems] {
+            #expect(PlaceQuery.namesEdges(place, narrowing: narrowing))
+        }
+        #expect(!PlaceQuery.namesEdges(.tag("lisbon"), narrowing: narrowing))
+        narrowing.showsParts = true
+        #expect(!PlaceQuery.namesEdges(.feed, narrowing: narrowing))
+    }
+
+    @Test func aConditionThatMerelyContainsTheWordPartOrEdgeNamesNoEdge() {
+        var narrowing = ListNarrowing()
+        narrowing.conditions = [
+            FilterCondition(field: .tag, value: "part time"), FilterCondition(field: .type, value: "edge[x]"),
+        ]
+        #expect(!PlaceQuery.namesEdges(.tag("lisbon"), narrowing: narrowing))
+        #expect(PlaceQuery.namesEdges(.feed, narrowing: narrowing))
     }
 }

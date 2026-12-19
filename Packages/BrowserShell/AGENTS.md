@@ -12,6 +12,7 @@ adds how lists and the panel's properties behave, so a change to them keeps thes
   closes what belonged to the old place.
 - **A title counts `listing.total`, not `count`, and shows no number for `nil`.** A list has none while its copy fills
   or before its last page is read; the Bin asks the Marfa for its count, and a failed count gives none.
+- **An edge alone re-reads type counts** where the place leaves parts out (`PlaceQuery.namesEdges`).
 - **The list is hand-built and keyed by item.** Rows are keyed by the item, with the index range the listing is asked
   for. A list holds IDs and reads only the rows on screen and a margin around them, through `ItemListing`.
 - **A list keeps its place.** `PageView` always draws the place's list sheet first. Beside an item it is folded, and

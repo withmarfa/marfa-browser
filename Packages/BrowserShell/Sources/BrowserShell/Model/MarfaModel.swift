@@ -25,6 +25,9 @@ public final class MarfaModel {
     /// The count of each type among all the Marfa's items, for the New menu and the type tabs where they count every
     /// item.
     let typeCounts = TypeCountModel()
+    /// How many times the copy's edges have changed since the model started, which a list that leaves items out by an
+    /// edge reads its type counts again for.
+    private(set) var edgeChanges = 0
     /// The changes the Marfa has not taken, for the bar's status and its popover.
     let heldChanges: HeldChangeList
     /// The Marfa's property changes that could not be saved after their control went, from every window.
@@ -97,6 +100,9 @@ public final class MarfaModel {
             Task { await catalog.follow() },
             Task { await Self.reread(catalog, whenOnlineAgain: overview) },
             Task { await Self.keepTypeCounts(typeCounts, of: overview, from: backend) },
+            Task { [weak self] in
+                for await _ in backend.edgeChanges() { self?.edgeChanges += 1 }
+            },
             Task { await heldChanges.run() },
         ]
     }

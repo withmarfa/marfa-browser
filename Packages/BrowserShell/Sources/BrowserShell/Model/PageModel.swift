@@ -237,6 +237,46 @@ final class PageModel {
     /// The counts the type tabs show: the shared ones where the tabs count every item, else the list's own.
     var tabCounts: TypeCountModel { typeCountQuery == MarfaModel.unnarrowedCountQuery ? marfa.typeCounts : typeCounts }
 
+    /// What the type tabs read their counts again for: the query, how many items the Marfa holds, and, where the place
+    /// leaves parts out, how often the copy's edges changed.
+    // periphery:ignore - Equality compares each field, which tells the page when to read again.
+    struct TypeCountKey: Equatable {
+        let query: ItemQuery?
+        let items: Int
+        let edges: Int
+    }
+
+    var typeCountKey: TypeCountKey {
+        let namesEdges = PlaceQuery.namesEdges(place, narrowing: narrowing)
+        return TypeCountKey(
+            query: typeCountQuery, items: marfa.overview.count, edges: namesEdges ? marfa.edgeChanges : 0)
+    }
+
+    /// Reads the type counts each time ``typeCountKey`` changes, until the task ends, after a short wait so a run of
+    /// changes asks once.
+    func keepTypeCounts() async {
+        var reading: Task<Void, Never>?
+        var last: TypeCountKey?
+        defer { reading?.cancel() }
+        for await key in Observations({ @MainActor [self] in typeCountKey }) {
+            // The key reads the whole narrowing, so it also fires for a change that leaves it equal.
+            guard key != last else { continue }
+            last = key
+            reading?.cancel()
+            reading = Task { [self] in
+                try? await Task.sleep(for: .milliseconds(250))
+                guard !Task.isCancelled else { return }
+                await readTypeCounts()
+            }
+        }
+    }
+
+    /// Reads the list's own type counts, where the tabs do not count every item.
+    func readTypeCounts() async {
+        guard let query = typeCountQuery, tabCounts !== marfa.typeCounts else { return }
+        await typeCounts.load(query, from: marfa.backend)
+    }
+
     /// The query the type tabs count: the list shown with no type chosen, so each tab counts what it would list.
     ///
     /// It is `nil` where the place has no type tabs.

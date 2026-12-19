@@ -50,6 +50,32 @@ extension MarfaShellBackend {
             groups.map { ($0.key, Int(clamping: $0.count)) }, uniquingKeysWith: { first, second in first + second })
     }
 
+    public func edgeChanges() -> AsyncStream<Void> {
+        Self.edgeChanges(following: copy.updates())
+    }
+
+    /// A signal for each update of `updates` that changes an edge, which ends with `updates` and stops the following of
+    /// `updates` when dropped.
+    ///
+    /// The core reports both ends of an edge as changed items too, but an item change says nothing of which kind it is,
+    /// so the edges are named here. A run of them waiting to be read is one signal.
+    static func edgeChanges(following updates: some AsyncSequence<CopyUpdate, Never> & Sendable) -> AsyncStream<Void> {
+        let (stream, continuation) = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
+        let following = Task {
+            for await update in updates where Self.changesEdges(update.reread) { continuation.yield() }
+            continuation.finish()
+        }
+        continuation.onTermination = { _ in following.cancel() }
+        return stream
+    }
+
+    static func changesEdges(_ reread: Reread) -> Bool {
+        switch reread {
+        case .everything: true
+        case .parts(let parts): !parts.rows.edges.isEmpty || !parts.rows.removedEdges.isEmpty
+        }
+    }
+
     /// The server's count filters for what a list selects, without the list's types.
     ///
     /// A list holds active items unless it names states, and the server counts every state unless it is told, so the
