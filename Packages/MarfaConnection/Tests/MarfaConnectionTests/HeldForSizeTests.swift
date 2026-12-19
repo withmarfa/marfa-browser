@@ -79,7 +79,10 @@ struct HeldForSizeTests {
 
         let held = try await updates(fake)
         #expect(held.count == 1)
-        #expect(HeldWrite.standing(of: try #require(held.first)) == .refused)
+        guard case .refused? = held.first?.verdict else {
+            Issue.record("The held write was \(String(describing: held.first?.verdict)), not refused.")
+            return
+        }
         #expect(string(of: held.first?.body["properties"]?.object?["body"]) == long.body, "The queue holds the text.")
 
         let short = DocumentEdit(body: String(repeating: "\u{E9}", count: 100))
@@ -302,5 +305,6 @@ private final class ScriptedKeeper: CopyKeeping {
     @concurrent func sendNow() async -> SyncCounts { await driver.sendNow() }
     var counts: SyncCounts { driver.counts }
     func countChanges() -> AsyncStream<SyncCounts> { driver.countChanges() }
+    func standings(of writes: [QueuedWrite]) -> [String: WriteStanding] { driver.standings(of: writes) }
     @concurrent func catchUpNow() async -> Date? { await driver.catchUpNow() }
 }

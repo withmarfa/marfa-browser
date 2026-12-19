@@ -7,7 +7,7 @@ import Observation
 /// not taken.
 ///
 /// It keeps no queue of its own. Counts, fill and time come from ``SyncStatus``, the held writes from the copy's queue,
-/// and Send Again is a write through the keeper, the app's one path for writes.
+/// each where the keeper says it stands, and Send Again is a write through the keeper, the app's one path for writes.
 @MainActor
 @Observable
 public final class MarfaChanges: ChangeReading {
@@ -49,7 +49,7 @@ public final class MarfaChanges: ChangeReading {
     /// listed without them.
     public func heldChanges() async throws -> [HeldChange] {
         let queue = try await copy.queue.all()
-        let held = HeldWrite.unsent(in: queue)
+        let held = HeldWrite.unsent(in: queue, by: keeper.standings(of: queue))
         guard !held.isEmpty else { return [] }
         let ids = Array(Set(held.compactMap(\.itemID))).sorted()
         var items: [String: Item] = [:]
@@ -133,7 +133,7 @@ public final class MarfaChanges: ChangeReading {
             guard let write = writes[held.id] else { return nil }
             let item = held.itemID.flatMap { items[$0] }
             let type = item?.type ?? typeID(of: write, item: nil)
-            let goes = held.standing.willSend
+            let goes = held.standing.willBeSent
             let names = type.flatMap { fields[$0] }
             let text = goes ? nil : keptText(of: write, names: names)
             return HeldChange(
@@ -235,17 +235,19 @@ public final class MarfaChanges: ChangeReading {
 enum HeldReasons {
     static func why(_ held: HeldWrite, verdict: Verdict?) -> String? {
         switch held.standing {
-        case .waiting: nil
-        case .waitingForSignIn: Words.saveBlockedCredentialRefused.string
+        case .willSend, .willRelease: nil
+        case .waitsForSignIn: Words.saveBlockedCredentialRefused.string
         case .needsPermission(let grant): Words.saveBlockedGrant(SignOutQuestion.words(for: grant))
-        case .waitingOn: Words.heldWaitingOn.string
+        case .sourceUnclaimed(let source): Words.saveBlockedGrant(Words.grantAddingFrom(source))
+        case .waitsOn: Words.heldWaitingOn.string
         case .refused:
             if case .refused(let refusal)? = verdict { why(refusal) } else { nil }
-        case .held:
-            switch verdict {
-            case .blocked(let reason, let refusal)?: why(blocked: reason, refusal: refusal)
-            case .dead?: Words.saveDead.string
-            default: nil
+        case .dead: Words.saveDead.string
+        case .blocked(let reason):
+            if case .blocked(_, let refusal)? = verdict {
+                why(blocked: reason, refusal: refusal)
+            } else {
+                why(blocked: reason, refusal: nil)
             }
         }
     }

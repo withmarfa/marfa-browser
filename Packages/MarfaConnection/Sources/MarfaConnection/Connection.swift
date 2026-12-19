@@ -268,15 +268,20 @@ public final class Connection {
     /// Ends the sign-in, so the person has to sign in again, and drops no text or write without telling the person.
     ///
     /// The copy's driver runs the sign-out. Each round asks every text field to save, then reads the writes the Marfa
-    /// has not taken and, if there are any the person has not answered for as they now stand, asks `decide` what to do:
-    /// send them, keep them in the copy, discard what ``SignOutQuestion/discards`` names, or stay signed in. After a
-    /// send it asks again about what is left. After Keep on This Mac or a discard it runs one more round, and asks again
-    /// when a write stands differently from what the person was told, or when the Marfa took a write the person chose to
-    /// discard. A field that cannot keep its text stops the sign-out, and so does a choice to stay; either way the copy
-    /// stays open and its driver goes on sending. While Allow More is under way the person stays signed in.
+    /// has not taken and, if there are any the person has not answered for as they now stand, asks `decide` what to do,
+    /// with each write where the driver says it stands (``CopyDriver/standings(of:)``): send them, keep them in the
+    /// copy, discard what ``SignOutQuestion/discards`` names, or stay signed in. After a send it asks again about what
+    /// is left. After Keep on This Mac or a discard it runs one more round, and asks again when a write stands
+    /// differently from what the person was told, or when the Marfa took a write the person chose to discard. A field
+    /// that cannot keep its text stops the sign-out, and so does a choice to stay; either way the copy stays open and
+    /// its driver goes on sending. While Allow More is under way the person stays signed in.
     ///
     /// Then the copy closes, the connection stops saying a copy is open, and the sign-in ends. The copy's store stays on
     /// this Mac with what is left in it, which goes after the next sign-in to this Marfa.
+    ///
+    /// With no copy open there is no driver to say where a write stands, so nothing is asked: every text field saves,
+    /// the sign-in ends, and the store keeps every write. The result counts the unsent writes the store holds, when it
+    /// can be read.
     ///
     /// - Parameters:
     ///   - text: Every text field that writes Marfa data.
@@ -291,7 +296,7 @@ public final class Connection {
         guard case .open(let instance, let driver) = state else {
             let report = await text.flushAll(reportShown: true)
             guard report.canProceed else { return .stayedSignedIn(.textNotKept(report)) }
-            return await endSignIn(kept: 0, discarded: 0)
+            return await endSignIn(kept: await keptWithoutACopy(), discarded: 0)
         }
         let store: URL
         do {
@@ -312,7 +317,8 @@ public final class Connection {
                 },
                 deciding: { question in
                     await creates.settle(in: driver.copy)
-                    let asked = SignOutQuestion(question, host: instance.address.host())
+                    let asked = SignOutQuestion(
+                        question, standings: driver.standings(of: question.writes), host: instance.address.host())
                     let choice = await decide(asked)
                     let decision = asked.decision(for: choice)
                     if case .discard(let ids) = decision {
@@ -339,6 +345,15 @@ public final class Connection {
             closed(driver, failing: reason)
             return .stayedSignedIn(.failed(reason))
         }
+    }
+
+    /// How many unsent writes the store of the Marfa last opened here holds, or 0 when there is none or it cannot be
+    /// read, as while another copy writes it.
+    private func keptWithoutACopy() async -> Int {
+        guard let known = stores.knownInstance(at: address), let store = try? stores.store(forInstance: known.id),
+            let held = try? await WorkingCopy.unsentWrites(in: store)
+        else { return 0 }
+        return held.writes.count
     }
 
     /// Ends the sign-in once no copy is open.

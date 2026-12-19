@@ -139,10 +139,12 @@ extension Words {
     static let formattedKeys: Set<String> = [
         "account.exportLacking", "account.exportLackingOne", "account.exportUnchecked", "address.plainHTTP",
         "connection.differentMarfa", "connection.firstOpen", "data.filter",
-        "grant.changingExtension", "grant.changingLinks", "grant.changingType", "grant.readingExtension",
+        "grant.addingFrom", "grant.changingExtension", "grant.changingLinks", "grant.changingType",
+        "grant.readingExtension",
         "grant.readingLinks", "grant.readingType", "held.discardRemoves", "held.discardRemovesKeeping",
         "held.forSignIn", "held.permission", "held.waiting", "held.sentInstead", "held.stay", "held.titleWaiting",
-        "held.refused", "held.setAside", "held.behind", "organise.fieldNotText", "organise.needsField",
+        "held.refused", "held.setAside", "held.keySpent", "held.behind", "organise.fieldNotText",
+        "organise.needsField",
         "save.blockedGrant",
         "save.refusedField", "save.refusedGrant", "save.refusedWhy", "save.refusedError",
         "save.tooLargeBy", "signOut.failureLine", "signOut.kept", "signOut.reached",
@@ -213,6 +215,12 @@ extension Words {
 
     // MARK: Grants
 
+    static func grantAddingFrom(_ source: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "grant.addingFrom", defaultValue: "adding items from \(source)", bundle: bundle))
+    }
+
     static func grantChangingExtension(_ name: String) -> String {
         String(
             localized: LocalizedStringResource(
@@ -256,7 +264,8 @@ extension Words {
         String(
             localized: LocalizedStringResource(
                 "held.discardRemoves",
-                defaultValue: "Discard Changes removes \(removed) changes that will not be sent.", bundle: bundle))
+                defaultValue: "Discard Changes removes \(removed) changes that this Mac is not sending.",
+                bundle: bundle))
     }
 
     /// The changes removed and the others kept on this Mac, each with its own plural.
@@ -265,7 +274,7 @@ extension Words {
             localized: LocalizedStringResource(
                 "held.discardRemovesKeeping",
                 defaultValue:
-                    "Discard Changes removes \(removed) changes that will not be sent, and keeps the other \(kept) on this Mac.",
+                    "Discard Changes removes \(removed) changes that this Mac is not sending, and keeps the other \(kept) on this Mac.",
                 bundle: bundle))
     }
 
@@ -329,12 +338,22 @@ extension Words {
                 bundle: bundle))
     }
 
+    /// Writes blocked on a spent key after the driver released them once, which the next driver releases once more.
+    static func heldKeySpent(_ count: Int) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "held.keySpent",
+                defaultValue:
+                    "Your Marfa did not accept \(count) changes after this Mac sent them again. This Mac tries them once more after you sign in to this Marfa again.",
+                bundle: bundle))
+    }
+
     static func heldBehind(_ count: Int) -> String {
         String(
             localized: LocalizedStringResource(
                 "held.behind",
                 defaultValue:
-                    "\(count) changes depend on changes that will not be sent, so this Mac will not send them either.",
+                    "\(count) changes depend on changes that have not reached your Marfa, so this Mac sends them only after they do.",
                 bundle: bundle))
     }
 

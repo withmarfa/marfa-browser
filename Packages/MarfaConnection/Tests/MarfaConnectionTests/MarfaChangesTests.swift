@@ -17,15 +17,16 @@ struct MarfaChangesTests {
             queuedAt: "2026-01-01T00:00:00Z")
     }
 
-    private func changes(_ queue: [QueuedWrite]) -> [HeldChange] {
+    /// The changes for `queue`, each write standing as `standing`.
+    private func changes(_ queue: [QueuedWrite], standing: WriteStanding) -> [HeldChange] {
         MarfaChanges.changes(
-            of: HeldWrite.unsent(in: queue), in: queue,
-            items: ["a": .init(title: "Plan", type: "core.note")],
+            of: queue.map { HeldWrite(id: $0.id, itemID: $0.itemId, standing: standing, dependsOn: $0.dependsOn) },
+            in: queue, items: ["a": .init(title: "Plan", type: "core.note")],
             fields: ["core.note": .init(title: "title", body: "body")])
     }
 
     @Test func aWriteWithNoAnswerIsWaitingWithNoReasonAndNoText() {
-        let held = changes([write("w", body: ["properties": .object(["body": .string("x")])])])
+        let held = changes([write("w", body: ["properties": .object(["body": .string("x")])])], standing: .willSend)
         #expect(held.count == 1)
         #expect(held[0].standing == .waiting)
         #expect(held[0].reason == nil)
@@ -37,11 +38,12 @@ struct MarfaChangesTests {
     @Test func aRefusedWriteKeepsItsTextByteForByteAndGivesItsReason() {
         let text = "  Line one\r\n\tcafe\u{301}  \n"
         let refusal = Refusal(reason: "invalid", message: "The title is too long.")
-        let held = changes([
-            write(
-                "w", verdict: .refused(refusal),
-                body: ["properties": .object(["title": .string("T"), "body": .string(text)])])
-        ])
+        let held = changes(
+            [
+                write(
+                    "w", verdict: .refused(refusal),
+                    body: ["properties": .object(["title": .string("T"), "body": .string(text)])])
+            ], standing: .refused)
         #expect(held[0].standing == .refused)
         #expect(held[0].reason == HeldReasons.why(refusal))
         #expect(held[0].text?.title == "T")
@@ -71,7 +73,7 @@ struct MarfaChangesTests {
         _ = try await fake.copy.items.updateAsRead(
             "a", Edit(properties: ["place": .string("Porto")], baseVersion: version, exact: true))
         _ = try await fake.copy.queue.drain()
-        let keeper = RecordingKeeper(copy: fake.copy)
+        let keeper = driver(fake)
         let held = try await MarfaChanges(
             copy: fake.copy, keeper: keeper, sync: SyncStatus(copy: fake.copy, keeper: keeper)
         )
@@ -110,7 +112,7 @@ struct MarfaChangesTests {
                 ])
         ]
         let held = MarfaChanges.changes(
-            of: HeldWrite.unsent(in: queue), in: queue, items: [:],
+            of: [HeldWrite(id: "c", itemID: "n", standing: .refused)], in: queue, items: [:],
             fields: ["app.recipe": .init(title: "name", body: "method")])
         #expect(held[0].text == KeptText(title: "Soup", body: "  Boil.\r\n"))
         #expect(held[0].itemType == "app.recipe")
@@ -124,21 +126,21 @@ struct MarfaChangesTests {
                 "w", verdict: .refused(Refusal(reason: "x")),
                 body: ["properties": .object(["body": .string("mine")])])
         ]
-        let held = changes(queue)
+        let held = changes(queue, standing: .refused)
         #expect(held[0].canOpen)
         #expect(held[0].text == KeptText(body: "mine"))
     }
 
     @Test func aWriteBlockedAfterAServerRestoreOrAnInstanceChangeCannotOpenOrGoAgain() {
         for reason in [BlockedReason.serverRestored, .instanceChanged] {
-            let held = changes([write("w", verdict: .blocked(reason: reason))])
+            let held = changes([write("w", verdict: .blocked(reason: reason))], standing: .blocked(reason))
             #expect(!held[0].canSendAgain)
             #expect(!held[0].canOpen)
         }
     }
 
     @Test func aChangeRecordsWhenItWasQueued() {
-        let held = changes([write("w")])
+        let held = changes([write("w")], standing: .willSend)
         #expect(held[0].queuedAt == ISO8601DateFormatter().date(from: "2026-01-01T00:00:00Z"))
     }
 
@@ -184,7 +186,7 @@ struct MarfaChangesTests {
         fake.verdict = { _ in .refused(Refusal(reason: "x")) }
         _ = try await fake.copy.items.update("a", Edit(properties: ["body": .string("x")], baseVersion: 1))
         _ = try await fake.copy.queue.drain()
-        let keeper = RecordingKeeper(copy: fake.copy)
+        let keeper = driver(fake)
         let reading = MarfaChanges(
             copy: fake.copy, keeper: keeper, sync: SyncStatus(copy: fake.copy, keeper: keeper),
             readItems: { _ in throw LookupFailed() })
@@ -193,5 +195,16 @@ struct MarfaChangesTests {
         #expect(held[0].standing == .refused)
         #expect(held[0].itemTitle == nil)
         #expect(held[0].text == KeptText(body: "x"))
+    }
+
+    /// Each standing the driver gives is one row: waiting while the driver will send the write, and otherwise not
+    /// taken, with why and with the text it carried.
+    @Test(arguments: EveryStanding.cases)
+    func eachStandingIsAWaitingOrANotTakenRow(_ standing: EveryStanding) throws {
+        let queue = [write("w", verdict: standing.verdict, body: ["properties": .object(["body": .string("mine")])])]
+        let row = try #require(changes(queue, standing: standing.standing).first)
+        #expect(row.standing == (standing.willBeSent ? .waiting : .refused))
+        #expect(row.reason == standing.reason)
+        #expect(row.text == (standing.willBeSent ? nil : KeptText(body: "mine")))
     }
 }
