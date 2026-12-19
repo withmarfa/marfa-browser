@@ -15,6 +15,11 @@ extension Words {
                 "activity.kept", defaultValue: "Kept for \(days) days.", bundle: bundle))
     }
 
+    /// "3 items", for any count but one.
+    static func activityItems(_ count: Int) -> String {
+        String(localized: LocalizedStringResource("activity.items", defaultValue: "\(count) items", bundle: bundle))
+    }
+
     static func unsentChanges(_ count: Int) -> String {
         String(
             localized: LocalizedStringResource(

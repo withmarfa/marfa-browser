@@ -208,7 +208,37 @@ struct OwnerRowsTests {
         #expect(ActivityPage.verb(of: "type.register") == "Added")
         #expect(ActivityPage.verb(of: "config.update") == "Changed")
         #expect(ActivityPage.verb(of: "key.revoke") == "Revoked")
-        #expect(ActivityPage.verb(of: "connector.rewrite_request") == "Connector rewrite request")
+        #expect(ActivityPage.verb(of: "connector.rewrite_request") == "Rewrite requested")
+        #expect(ActivityPage.verb(of: "items.trash_named") == "Moved to Bin")
+        #expect(ActivityPage.verb(of: "rows.write") == "Rows changed")
+        #expect(ActivityPage.verb(of: "auth.sign_in.success") == "Signed in")
+        #expect(ActivityPage.verb(of: "owner.passkey.added") == "Added")
+        #expect(ActivityPage.verb(of: "connector.hold") == "Connector hold")
+    }
+
+    @Test func activityNamesAThingByItsKindNeverItsIdentifier() async throws {
+        let entries = [
+            entry("a1", action: "edge.create", resource: "edge", id: "01a28ece", details: "{\"edge_type\":\"about\"}"),
+            entry("a2", action: "items.trash", resource: "item", details: "{\"ids\":[\"i1\",\"i2\"],\"trashed\":2}"),
+            entry("a3", action: "key.create", resource: "key", id: "k_7f3a"),
+            entry("a4", action: "type.register", resource: "type", id: "acme.recipe"),
+            entry("a5", action: "passkey.added", resource: "passkey", id: "p_1", details: "{\"name\":\"MacBook\"}"),
+            entry("a6", action: "unheard.thing", resource: "unheard_thing", id: "u_1"),
+        ]
+        let scripted = try await ScriptedMarfa.start { request in
+            request.path == "/audit"
+                ? .ok("{\"data\":[\(entries.joined(separator: ","))]}") : .refusal(404, "not_found")
+        }
+        defer { scripted.stop() }
+        let log = AuditLogModel(
+            context: OwnerContext(server: try scripted.server(), grants: FixedGrants.everything, instanceID: instance))
+
+        await log.reload()
+
+        #expect(
+            log.entries.map { ActivityPage.what($0, in: log) } == [
+                "Edge about", "2 items", "Key", "Type acme.recipe", "Passkey MacBook", "Unheard thing",
+            ])
     }
 
     @Test func theWordsWithANumberOrATimeAreFilled() {
@@ -218,10 +248,14 @@ struct OwnerRowsTests {
     }
 }
 
-private func entry(_ id: String, item: String? = nil) -> String {
-    let resource = item.map { "\"\($0)\"" } ?? "null"
+private func entry(
+    _ id: String, item: String? = nil, action: String = "item.update", resource: String = "item",
+    id resourceID: String? = nil, details: String = "{}"
+) -> String {
+    let named = (item ?? resourceID).map { "\"\($0)\"" } ?? "null"
     return
-        "{\"id\":\"\(id)\",\"created_at\":\"2026-12-12T09:14:00Z\",\"actor\":null,\"key_id\":null,\"action\":\"item.update\",\"resource_type\":\"item\",\"resource_id\":\(resource),\"client_ip\":null,\"details\":{}}"
+        "{\"id\":\"\(id)\",\"created_at\":\"2026-12-12T09:14:00Z\",\"actor\":null,\"key_id\":null,\"action\":\"\(action)\","
+        + "\"resource_type\":\"\(resource)\",\"resource_id\":\(named),\"client_ip\":null,\"details\":\(details)}"
 }
 
 /// Item titles from a fixed list, keeping each batch of IDs it is asked for.
