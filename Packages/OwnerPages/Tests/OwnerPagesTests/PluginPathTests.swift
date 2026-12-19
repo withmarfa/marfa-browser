@@ -1,7 +1,9 @@
+import AppKit
 import BrowserCore
 import Foundation
 import Marfa
 import MarfaAPI
+import SwiftUI
 import Synchronization
 import TestSupport
 import Testing
@@ -356,6 +358,31 @@ struct PluginPathTests {
         #expect(connectors.host(ofPlugin: "rss")?.id == F.serverID)
         #expect(surface.models.plugins.installed.first?.connectorHost == F.serverID)
         #expect(connectors.movedWhileInstalling["rss"] == F.serverID)
+    }
+
+    @Test func thePageSaysWhereTheConnectorWasPutOnlyUntilItOpensAgainEvenWhileTheMarfaIsNotAnswering() async throws {
+        let marfa = PathMarfa()
+        let scripted = try await ScriptedMarfa.start { marfa.answer($0) }
+        defer { scripted.stop() }
+        let host = FakeThisMacHost(.canInstall)
+        host.install = {
+            marfa.add(thisMacID, "MacBook Pro")
+            marfa.put("rss", on: F.serverID)
+            return thisMacID
+        }
+        host.installing.open()
+        let surface = try surface(scripted, host: host)
+        let connectors = surface.models.connectors
+        await surface.models.plugins.refreshInstalled()
+        await connectors.reloadHosts()
+        await surface.runOnThisMac(plugin: "rss")
+        #expect(connectors.movedWhileInstalling["rss"] == F.serverID)
+
+        try #require(surface.sync as? RenderSync).state = .notAnswering(lastAnswered: nil)
+        surface.pluginsPlace = .plugin("rss")
+        let page = OffscreenHost(surface.pane(for: .plugins), in: .light, size: NSSize(width: 800, height: 900))
+
+        try await settle(try #require(page.view.window)) { connectors.movedWhileInstalling["rss"] == nil }
     }
 
     @Test func runOnThisMacRunsOnceAtATimeForAPlugin() async throws {

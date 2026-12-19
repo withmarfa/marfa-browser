@@ -50,6 +50,8 @@ struct PluginPage: View {
             }
         }
         .task(id: name) {
+            // Also while the Marfa isn't answering, when the page opens without reading again.
+            clearRefusals()
             if plugin?.connector != nil { _ = surface.models.connectors.model(forPlugin: name) }
         }
         .onChange(of: NeedLine(plugin: name, words: nextNeed(connector))) { earlier, now in
