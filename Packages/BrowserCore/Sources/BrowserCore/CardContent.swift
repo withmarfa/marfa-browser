@@ -22,11 +22,14 @@ public struct CardContent: Hashable, Sendable {
     public var rows: CardRows?
     /// A collection's first member, or `nil` for an item that is not a collection.
     public var member: CardMember?
+    /// The cover an album lends the item, or `nil` for an item that borrows none: one with a picture of its own, or
+    /// one that is not media.
+    public var cover: CardCover?
 
     public init(
         text: [CardBlock]? = [], status: CardStatus? = nil, start: CardStart? = nil, duration: Double? = nil,
         mimeType: String? = nil, file: CardFile? = nil, place: CardPlace? = nil, rows: CardRows? = nil,
-        member: CardMember? = nil
+        member: CardMember? = nil, cover: CardCover? = nil
     ) {
         self.text = text
         self.status = status
@@ -37,7 +40,20 @@ public struct CardContent: Hashable, Sendable {
         self.place = place
         self.rows = rows
         self.member = member
+        self.cover = cover
     }
+}
+
+/// The picture an album lends an item that has none of its own, such as a song.
+///
+/// The picture stays on the album: a card reads the album's own thumbnail.
+public enum CardCover: Hashable, Sendable {
+    /// The item's albums are being read.
+    case unread
+    /// No album the item is in has a picture.
+    case none
+    /// The album that lends its picture, and when it last changed, which names the picture.
+    case album(id: String, updated: Date)
 }
 
 /// The file an item holds, as a card needs it to make a picture of it.

@@ -60,8 +60,9 @@ public final class SourceNames {
 /// The copy answers these asynchronously and cheaply, for the rows a view asks for and no others. A row is drawn at
 /// once from the item, and this fills in what the copy adds, so a list never waits for it.
 ///
-/// A card that shows more than its item, a table's first rows, a conversation's last messages or a collection's first
-/// member, reads it after the item's details, in a queue of its own that reads the cards asked for last first.
+/// A card that shows more than its item, a table's first rows, a conversation's last messages, a collection's first
+/// member or the cover an album lends, reads it after the item's details, in a queue of its own that reads the cards
+/// asked for last first.
 @MainActor
 @Observable
 final class RowDetails {
@@ -104,6 +105,8 @@ final class RowDetails {
         var member: Item?
         /// Whether a collection's first member has been read at least once, so `member` being `nil` means it has none.
         var memberRead: Bool
+        /// The items the links that decided `card.cover` lead to, so a change to any of them reads it again.
+        var coverFrom: Set<String> = []
     }
 
     /// What a card reads beyond its item.
@@ -114,10 +117,15 @@ final class RowDetails {
         case messages
         /// A collection's first member.
         case member
+        /// The cover an album lends an item of media with no picture of its own.
+        case cover
     }
 
     static let batch = 100
     nonisolated static let collectionType = "core.collection"
+    /// What borrows a cover, and what lends one: only an album, never a playlist, a series or a channel.
+    nonisolated static let mediaType = "core.media"
+    nonisolated static let albumType = "core.media.album"
     /// The most cards whose rows or member are read together.
     static let moreBatch = 12
     /// The most cards waiting for their rows or member; past it, those asked for longest ago wait to be asked again.
@@ -129,6 +137,8 @@ final class RowDetails {
     static let messageCount = 6
     /// How many links to a collection its card reads to find its first member.
     static let memberLinks = 50
+    /// How many of an item's links to collections are read at a time to find the album that lends it a cover.
+    static let coverLinks = 50
 
     let copy: WorkingCopy
     let sources: SourceNames
@@ -193,13 +203,16 @@ final class RowDetails {
         }
     }
 
-    /// A table's rows or a collection's first member changed, so that card reads them again.
+    /// A table's rows, a collection's first member or an album a card may borrow from changed, so that card reads
+    /// them again.
     private func rowsChanged(_ rows: ChangedRows) {
         let tables = Set(rows.tables.map(\.itemId))
         let items = Set(rows.items + rows.removedItems)
         guard !tables.isEmpty || !items.isEmpty else { return }
         let changed = details.filter { id, detail in
-            detail.moreRead != nil && (tables.contains(id) || detail.member.map { items.contains($0.id) } == true)
+            detail.moreRead != nil
+                && (tables.contains(id) || detail.member.map { items.contains($0.id) } == true
+                    || !detail.coverFrom.isDisjoint(with: items))
         }
         for id in changed.keys { details[id]?.moreRead = nil }
     }
@@ -315,19 +328,17 @@ final class RowDetails {
         for (index, entry) in wanted.enumerated() where pending[entry.item.id] == nil {
             let item = entry.item
             let stamp = Stamp(item)
-            let thumbnails = itemTypes[index]?.fields.filter { $0.type == "thumbnail" }.map(\.name) ?? []
-            let hasThumbnail = thumbnails.contains { field in
-                guard let value = item.properties[field] else { return false }
-                return value != .null
-            }
+            let hasThumbnail = Self.hasThumbnail(item, type: itemTypes[index])
             var card = Self.card(of: item, type: itemTypes[index])
             let before = kept[item.id]
-            let more = mores[index]
-            // The rows and member read before stay on the card until they are read again.
+            // An item with a picture of its own borrows none.
+            let more = mores[index] == .cover && hasThumbnail ? nil : mores[index]
+            // The rows, member and cover read before stay on the card until they are read again.
             if more == .table || more == .messages { card.rows = before?.card.rows ?? .unread }
-            // A collection's member is read again on every read, since a change to its links moves the epoch; the member
-            // read last stays on the card until then.
-            let moreRead = before?.stamp == stamp && more != .member ? before?.moreRead : nil
+            if more == .cover { card.cover = before?.card.cover ?? .unread }
+            // A collection's member and a lent cover are read again on every read, since a change to links moves the
+            // epoch; what was read last stays on the card until then.
+            let moreRead = before?.stamp == stamp && more != .member && more != .cover ? before?.moreRead : nil
             var textIsCurrent = true
             if let body = item.body, !body.isEmpty {
                 if let before, before.textIsCurrent, before.stamp == stamp {
@@ -346,7 +357,8 @@ final class RowDetails {
                 stamp: stamp, epoch: readEpoch, name: names?[index].name ?? item.title, hasThumbnail: hasThumbnail,
                 childCount: totals[item.id], preview: names?[index].preview, card: card, textIsCurrent: textIsCurrent,
                 more: more, moreRead: moreRead, member: more == .member ? before?.member : nil,
-                memberRead: more == .member && before?.memberRead == true)
+                memberRead: more == .member && before?.memberRead == true,
+                coverFrom: more == .cover ? before?.coverFrom ?? [] : [])
         }
         details = evicting(kept)
 
@@ -404,7 +416,16 @@ final class RowDetails {
         if lineage.contains(collectionType) { return .member }
         if lineage.contains("core.conversation") { return .messages }
         if lineage.contains("core.table") { return .table }
+        if lineage.contains(mediaType) { return .cover }
         return nil
+    }
+
+    /// Whether `item` holds a value in a field its type declares as a thumbnail.
+    nonisolated static func hasThumbnail(_ item: Item, type: ItemType?) -> Bool {
+        type?.fields.contains { field in
+            guard field.type == "thumbnail", let value = item.properties[field.name] else { return false }
+            return value != .null
+        } == true
     }
 
     private func wantMore(_ id: String, _ more: MoreToRead) {
@@ -444,6 +465,7 @@ final class RowDetails {
         let held = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         var rows: [String: CardRows] = [:]
         var members: [String: Item] = [:]
+        var covers: [String: (cover: CardCover, from: Set<String>)] = [:]
         var conversations: [(id: String, newestFirst: [TableRow])] = []
         for entry in wanted {
             guard let item = held[entry.id] else { continue }
@@ -459,6 +481,8 @@ final class RowDetails {
                 }
             case .member:
                 members[item.id] = await firstMember(of: item.id)
+            case .cover:
+                covers[item.id] = await cover(of: item.id)
             }
         }
         let messages = await Self.messages(of: conversations.map(\.newestFirst))
@@ -472,6 +496,9 @@ final class RowDetails {
             case .member:
                 kept[entry.id]?.member = members[entry.id]
                 kept[entry.id]?.memberRead = true
+            case .cover:
+                kept[entry.id]?.card.cover = covers[entry.id]?.cover ?? CardCover.none
+                kept[entry.id]?.coverFrom = covers[entry.id]?.from ?? []
             }
         }
         details = kept
@@ -563,6 +590,34 @@ final class RowDetails {
             if !(await lineage(of: member.type)).contains(Self.collectionType) { return member }
         }
         return nil
+    }
+
+    /// The album that lends `id` its cover: the first, in the order its links to collections were made, that is an
+    /// album or a type beneath one, is outside the Bin and has a picture. The answer also names every item the links
+    /// read lead to, up to that album, since a change to any of them can change it.
+    private func cover(of id: String) async -> (cover: CardCover, from: Set<String>) {
+        var from: Set<String> = []
+        var cursor: String?
+        repeat {
+            guard
+                let page = try? await copy.edges.from(
+                    id, types: [MarfaShellBackend.inCollection], limit: Self.coverLinks, after: cursor)
+            else { return (.none, from) }
+            let targets = page.edges.map(\.toId).filter { $0 != id }
+            let found = (try? await copy.items.get(targets).rows) ?? []
+            let held = Dictionary(found.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            for target in targets {
+                from.insert(target)
+                guard let album = held[target], album.state != .trashed,
+                    await lineage(of: album.type).contains(Self.albumType),
+                    Self.hasThumbnail(album, type: await itemType(album.type))
+                else { continue }
+                let updated = album.updatedDate ?? album.createdDate ?? .distantPast
+                return (.album(id: album.id, updated: updated), from)
+            }
+            cursor = page.nextCursor
+        } while cursor != nil
+        return (.none, from)
     }
 
     /// The members the links name, by the `position` each link holds, then the most recently added first.
