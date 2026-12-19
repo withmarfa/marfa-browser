@@ -191,7 +191,7 @@ struct ShellCard: View {
             model.page.select(only: index)
             model.openRow(at: index)
         } else {
-            model.open(row.id)
+            model.open(row.id, type: row.type)
         }
     }
 }

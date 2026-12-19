@@ -39,9 +39,13 @@ struct SavedPicture {
 enum CardFaces {
     static let collectionType = "core.collection"
 
-    static func isCollection(_ row: ItemRow, names: TypeNames) -> Bool {
-        ItemPageKind.lineage(of: row.type, in: names).contains(collectionType)
+    /// Whether `type` is a collection, which opens as its collection's page: a type with `core.collection` above it,
+    /// such as an Apple Notes folder or a Reminders list.
+    static func isCollection(type: String, names: TypeNames) -> Bool {
+        ItemPageKind.lineage(of: type, in: names).contains(collectionType)
     }
+
+    static func isCollection(_ row: ItemRow, names: TypeNames) -> Bool { isCollection(type: row.type, names: names) }
 
     static func face(
         for row: ItemRow, picture: CardPictureRead, names: TypeNames, now: Date = .now, calendar: Calendar = .current

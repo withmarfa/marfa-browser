@@ -29,6 +29,8 @@ adds how lists and the panel's properties behave, so a change to them keeps thes
 - **The gallery's lines are `ListLines`:** each day starts a line. A line finds a day starting part way along it from
   rows it has read, and `PageModel` keeps it until the query changes. Moves and scrolls count lines through
   `PageModel.lines(_:)`, never an index divided by the columns.
+- **A collection opens as its page, from anywhere.** A caller with the row passes its type to `ShellModel.open`; one
+  read as a collection later gives way to its page with no history step (`showCollectionInstead`).
 - **Add Tag in the menus opens the Add Tag sheet,** for the open item too: the panel's Tags row can be out of view.
 - **Escape keeps the keys' place.** It clears only the selection (`clear(keepingPlace:)`), so the next arrow moves on
   from the row the selection was at, not from an end of the list.
@@ -81,9 +83,9 @@ adds how lists and the panel's properties behave, so a change to them keeps thes
 ## Quick Look
 
 - **Quick Look follows the selection.** Each window's `ShellModel` has its own `QuickLook`, which reads the file of
-  the item the selection ends at and reads it again each time that item changes, by a key or a click. The system's
-  shared panel finds the window's `QuickLookController` after the window in the responder chain; SwiftUI's
-  `quickLookPreview(_:)` shows one file and keeps the arrows for itself.
+  the item the selection ends at, again each time that item changes. The system's shared panel finds the window's
+  `QuickLookController` after the window in the responder chain; SwiftUI's `quickLookPreview(_:)` shows one file and
+  keeps the arrows for itself.
 - **The panel's keys are the list's.** An arrow or a page key in the panel goes through `ListKeys.act`. Space and Escape
   close Quick Look and leave the selection.
 
@@ -174,7 +176,8 @@ adds how lists and the panel's properties behave, so a change to them keeps thes
   audio, video), or its text read only (`TextFileViewer`: UTF-8 text of at most 1 MB, in a selectable monospaced view),
   or its name, type and size with Quick Look and Open With… (`FileInfoPage`). A text file over the cap, or one that is
   not UTF-8, shows the information page. A file that is not held or cannot be read shows the problem page.
-- **The editor is for every other item.** `ItemFileHost.content` decides it from the item's kind and the file's state.
+- **The editor is for every other item but a conversation and a table** (`ItemFileHost.content`). A table's page
+  (`TableItemPage`) only reads its rows, a page at a time (`TableModel`), in the system's `Table`.
 - **Open With, Save a Copy and Print act on the file the page shows** (`ItemFileCommands`, told by `ItemFileHost`), and
   are dimmed until it shows, so none waits for a file not on this Mac. Each takes its own `fileCopy`, so another app
   never edits the page's or the Marfa's copy. No Show in Finder: the copy keeps bytes under their hash, not a file.
@@ -200,12 +203,11 @@ adds how lists and the panel's properties behave, so a change to them keeps thes
   no window to read the environment from, so the app gives `ShellCommands` the choice (`menuIcons`), and an item shows
   its symbol only under With Icons. The commands are listed in `fileSections`, `editSections`, `viewSections` and
   `goSections`, and each has a symbol, so a menu's items all show one or none do.
-- **With no browser window, the menus still work.** While no browser window has the keyboard (every one closed, or Settings
-  or the setup window in front), New Item, Quick Add, Search Items, Search Commands and the Go places stay enabled
-  (`NoWindowCommands`). Choosing one hands the command to the shared `NavigationHub` and brings a browser window forward,
-  opened first when none is open (the app's `ShownWindow.bringForward`), and the window that opens takes the request as an
-  item's own window's request is taken. A command that acts on an item stays dimmed. The Window menu's item named for the
-  app (Command-0) shows the browser window the same way. With no Marfa open, the commands stay dimmed.
+- **With no browser window, the menus still work.** While none has the keyboard (all closed, or Settings or setup in
+  front), New Item, Quick Add, Search Items, Search Commands and the Go places stay enabled (`NoWindowCommands`). One
+  chosen goes to the shared `NavigationHub` and brings a browser window forward, opening one if none is open (the app's
+  `ShownWindow.bringForward`), which takes it as it takes an item window's request. Item commands stay dimmed, and every
+  command with no Marfa open. Command-0 shows the browser window the same way.
 - **Each command is under the menu that lists it.** A command's `menu` is the menu whose `fileSections`, `editSections`,
   `viewSections` or `goSections` hold it, because the Shortcuts pane groups by it. A command no menu item or palette row
   can run is not in the catalog.

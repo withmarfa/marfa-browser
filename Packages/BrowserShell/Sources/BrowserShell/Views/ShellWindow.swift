@@ -51,6 +51,7 @@ struct ShellWindow: View {
         .onChange(of: model.navigation.openItemID) { model.sync() }
         .onChange(of: model.navigation.openRequest) { model.sync() }
         .onChange(of: model.page.goneOpenItemID) { model.page.dropGoneOpenItemFromSelection() }
+        .onChange(of: model.openCollectionID, initial: true) { model.showCollectionInstead() }
         .onChange(of: model.pendingWindow) { _, value in
             guard let value else { return }
             model.pendingWindow = nil

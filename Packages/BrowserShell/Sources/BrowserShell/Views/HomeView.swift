@@ -50,7 +50,9 @@ private struct HomeFavourites: View {
                 FavouriteTiles {
                     ForEach(0..<model.page.homeFavouriteCount, id: \.self) { index in
                         if let row = favourites.row(at: index) {
-                            FavouriteTile(Text(verbatim: RowText.name(row)), open: { model.open(row.id) }) {
+                            FavouriteTile(
+                                Text(verbatim: RowText.name(row)), open: { model.open(row.id, type: row.type) }
+                            ) {
                                 ItemTypeIcon(type: row.type, names: model.marfa.catalog.typeNames)
                             }
                             .contextMenu { RowMenu(model: model, row: row, index: index).menuItemIcons() }
@@ -118,14 +120,14 @@ private struct HomeList: View {
                                     Text(verbatim: ShellDates.when(row.created)), width: ColumnWidth.date,
                                     alignment: .trailing)
                             }
-                            .clicks(select: nil) { model.open(row.id) }
-                            .modifier(OpensFromKeyboard(isOn: true) { model.open(row.id) })
+                            .clicks(select: nil) { model.open(row.id, type: row.type) }
+                            .modifier(OpensFromKeyboard(isOn: true) { model.open(row.id, type: row.type) })
                             .itemElement(
                                 label: [
                                     RowText.name(row), model.marfa.catalog.typeNames.label(row.type),
                                     ShellDates.when(row.created),
                                 ].joined(separator: ", ")
-                            ) { model.open(row.id) }
+                            ) { model.open(row.id, type: row.type) }
                             .contextMenu { RowMenu(model: model, row: row, index: index).menuItemIcons() }
                         } else {
                             Color.clear.scaledFrame(height: RowHeight.list)

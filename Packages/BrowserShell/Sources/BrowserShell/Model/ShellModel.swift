@@ -223,7 +223,13 @@ final class ShellModel {
     /// hold.
     ///
     /// Opening it in this window leaves a new item's page, which asks first when the page holds words.
-    func open(_ id: String, as opening: ItemOpening? = nil) {
+    /// Opens the item `id`, or the page of a collection, which a `type` known as the item opens tells at once; an item
+    /// found to be a collection only once it is read gives way to the page then (`showCollectionInstead`).
+    func open(_ id: String, type: String? = nil, as opening: ItemOpening? = nil) {
+        if let type, CardFaces.isCollection(type: type, names: marfa.catalog.typeNames) {
+            openCollection(id)
+            return
+        }
         if let windowItem {
             openFromItemWindow(id, as: opening, in: windowItem)
             return
@@ -250,12 +256,49 @@ final class ShellModel {
 
     func openRow(at index: Int) {
         guard let id = page.id(at: index) else { return }
-        openListed(id)
+        if page.listsCollections { openCollection(id) } else { open(id, type: page.listing?.row(at: index)?.type) }
     }
 
-    /// Opens an item of the list shown: on the list of every collection, the collection's page, and otherwise the item.
+    /// Opens an item of the list shown, the one the selection ends at: on the list of every collection, the
+    /// collection's page, and otherwise the item.
     func openListed(_ id: String) {
-        if page.listsCollections { go(to: .collection(id)) } else { open(id) }
+        if page.listsCollections { return openCollection(id) }
+        let row = page.listing.flatMap { listing in
+            page.selection.cursorIndex(count: listing.count, idAt: listing.id(at:)).flatMap(listing.row(at:))
+        }
+        open(id, type: row?.id == id ? row?.type : nil)
+    }
+
+    /// Shows the page of the collection `id`, which only a browser window has: an item's own window hands it to one.
+    func openCollection(_ id: String) {
+        if let windowItem {
+            navigation.open(id, as: .fullPane)
+            windowItem.bringBrowserForward()
+        } else {
+            go(to: .collection(id))
+        }
+    }
+
+    /// The open item once it is read and is a collection, which shows as its collection's page instead.
+    var openCollectionID: String? {
+        guard case .present(let row)? = (windowItem?.watcher ?? page.watcher)?.status,
+            CardFaces.isCollection(row, names: marfa.catalog.typeNames)
+        else { return nil }
+        return row.id
+    }
+
+    /// Shows the open item's collection page in place of the item once it is read and is a collection.
+    ///
+    /// It is no new step of history. An item's own window hands the item to a browser window and closes.
+    func showCollectionInstead() {
+        guard let id = openCollectionID else { return }
+        if let windowItem {
+            openCollection(id)
+            windowItem.close()
+        } else if navigation.openItemID == id {
+            navigation.showInstead(.collection(id))
+            sync()
+        }
     }
 
     /// Closes the open item, or a new item's page, which is all Close does while one shows.
