@@ -223,8 +223,9 @@ final class ShellModel {
     /// hold.
     ///
     /// Opening it in this window leaves a new item's page, which asks first when the page holds words.
-    /// Opens the item `id`, or the page of a collection, which a `type` known as the item opens tells at once; an item
-    /// found to be a collection only once it is read gives way to the page then (`showCollectionInstead`).
+    ///
+    /// A collection opens as its page at once when the caller passes its `type`; otherwise it gives way to its page
+    /// once it is read (`showCollectionInstead`).
     func open(_ id: String, type: String? = nil, as opening: ItemOpening? = nil) {
         if let type, CardFaces.isCollection(type: type, names: marfa.catalog.typeNames) {
             openCollection(id)
