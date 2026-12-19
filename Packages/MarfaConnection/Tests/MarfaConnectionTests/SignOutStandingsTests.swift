@@ -58,7 +58,8 @@ struct EveryStanding: Sendable, CustomTestStringConvertible {
             willBeSent: false,
             reason: "Your sign-in does not allow adding items from readwise, so your Marfa did not accept this change.",
             choices: [.keepCopy, .stay], discarded: false,
-            message: "Your sign-in does not allow adding items from readwise, so your Marfa does not accept one change."),
+            message: "Your sign-in does not allow adding items from readwise, so your Marfa does not accept one change."
+        ),
         EveryStanding(
             standing: .waitsOn("root"), verdict: nil, willBeSent: false,
             reason: "It depends on a change that will not be sent, so this Mac will not send it either.",
@@ -221,8 +222,9 @@ struct SignOutStandingsTests {
 
     // MARK: A write blocked on a spent key
 
-    /// The driver releases a write blocked on a spent key once. Blocked again after that, it is not sent again, so
-    /// the question, the popover and the Account pane all count it as stuck.
+    /// A write the driver released once and the Marfa blocked again is stuck in the question, popover and Account pane.
+    ///
+    /// The driver releases a write blocked on a spent key once, so after that it is not sent again.
     @Test func aSpentKeyTheDriverReleasedOnceIsStuckEverywhere() async throws {
         let fake = try await fake(["a": .blocked(reason: .keySpent)])
         let (connection, driver) = try await open(fake)
@@ -259,8 +261,9 @@ struct SignOutStandingsTests {
         #expect(result == .signedOut(kept: 0, discarded: 1))
     }
 
-    /// A write blocked on a spent key the driver has not released yet still goes: Send Now releases it and sends it.
-    /// Blocked again, it is stuck, and the question asked again says so.
+    /// A write blocked on a spent key the driver will still release waits, until Send Now releases it and it is stuck.
+    ///
+    /// Send Now releases it and sends it. Blocked again, it is stuck, and the question asked again says so.
     ///
     /// The first question is answered while the Marfa blocks the write, so the driver's answer changes while the question
     /// is on screen: the driver asks again, and the new question reads each write's standing again.
@@ -356,10 +359,38 @@ struct SignOutStandingsTests {
                 + "that will not be sent, and keeps the other one on this Mac.")
     }
 
+    /// Discard Changes takes out exactly the writes the question names, whatever each stands as, and keeps the rest:
+    /// a write that needs a permission and one the driver will still send stay.
+    @Test func discardTakesOutExactlyWhatTheQuestionNamesAndKeepsTheRest() async throws {
+        let permission = Refusal(reason: "forbidden", grant: EveryStanding.grant)
+        let fake = try await fake([
+            "a": .refused(Refusal(reason: "validation_error")), "b": .dead, "c": .blocked(reason: .failingAlone),
+            "d": .blocked(reason: .keySpent), "e": .blocked(reason: .credentialRefused, refusal: permission), "f": nil,
+        ])
+        let (connection, driver) = try await open(fake)
+        _ = await driver.sendNow()
+        var named: Set<String> = []
+        for item in ["a", "b", "c", "d"] { named.insert(try await id(of: item, in: fake)) }
+
+        var questions: [SignOutQuestion] = []
+        let result = await connection.signOut(flushing: UnsavedText()) { question in
+            questions.append(question)
+            return questions.count == 1 ? .discard : .stay
+        }
+        #expect(questions.count == 1, "Nothing left stands differently from what the question said.")
+        let question = try #require(questions.first)
+        #expect(Set(question.discards.map(\.id)) == named)
+        #expect(
+            question.message.hasSuffix(
+                "Discard Changes removes 4 changes that will not be sent, and keeps the other 2 on this Mac."))
+        #expect(result == .signedOut(kept: 0, discarded: 4))
+    }
+
     // MARK: With no driver
 
-    /// With no copy open there is no driver to say where a write stands, so nothing is asked and nothing is promised.
-    /// The store keeps every write, and the sign-out says how many stay on this Mac.
+    /// A sign-out with no copy open asks nothing, keeps every write in the store and says how many stay on this Mac.
+    ///
+    /// With no copy open there is no driver to say where a write stands, so nothing is promised about any write.
     @Test func aSignOutWithNoOpenCopyKeepsEveryWriteInTheStoreAndSaysHowMany() async throws {
         let stores = Self.stores()
         let connection = await open(stores: stores) { store in

@@ -244,7 +244,9 @@ enum HeldReasons {
             if case .refused(let refusal)? = verdict { why(refusal) } else { nil }
         case .dead: Words.saveDead.string
         case .blocked(let reason):
-            if case .blocked(_, let refusal)? = verdict { why(blocked: reason, refusal: refusal) } else {
+            if case .blocked(_, let refusal)? = verdict {
+                why(blocked: reason, refusal: refusal)
+            } else {
                 why(blocked: reason, refusal: nil)
             }
         }
