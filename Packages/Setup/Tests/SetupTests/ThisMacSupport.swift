@@ -14,8 +14,6 @@ let hostProofUnavailable = InstallFailure(
 let hostProofFailed = InstallFailure(
     stage: .downloading, kind: .proofFailed,
     reason: "The proof of connector host release 0.4.2 does not hold. Nothing was installed.")
-let hostRunsUnchecked =
-    "The proof of who made connector host release 0.4.2 could not be fetched, so its install script runs unchecked."
 
 /// Builds a canned answer from its JSON, and fails the call, not the test run, when the JSON no longer decodes.
 private func fixture<Value>(_ make: () throws -> Value) throws(InstallFailure) -> Value {
@@ -59,7 +57,7 @@ final class FakeLocalMarfa: MarfaInstalling {
         if let gate, !(await gate.wait()) { throw canceled }
     }
 
-    func install(requiringProof: Bool, progress: @escaping @Sendable (LocalMarfa.Progress) -> Void)
+    func install(_ configuration: InstallConfiguration, progress: @escaping @Sendable (LocalMarfa.Progress) -> Void)
         async throws(InstallFailure) -> InstallReport
     {
         try await call("install")
@@ -104,7 +102,7 @@ final class FakeHost: ConnectorHostInstalling {
     /// How the release's proof of who made it turns out, which `LocalConnectorHost` learns before anything runs.
     enum Proof {
         case holds
-        /// It can't be downloaded: an install that requires it fails, and one that doesn't warns and goes on.
+        /// It can't be downloaded, which fails every install.
         case unavailable
         /// It doesn't hold, which fails every install.
         case fails
@@ -126,8 +124,6 @@ final class FakeHost: ConnectorHostInstalling {
         var calls: [String] = []
         var links: [URL] = []
         var arguments: [[String]] = []
-        /// Whether each install asked for the release's proof, in order.
-        var proofRequired: [Bool] = []
         var gate: Gate?
     }
 
@@ -146,19 +142,16 @@ final class FakeHost: ConnectorHostInstalling {
     }
 
     func install(
-        link: URL, arguments: [String], requiringProof: Bool,
-        progress: @escaping @Sendable (LocalConnectorHost.Progress) -> Void
+        link: URL, arguments: [String], progress: @escaping @Sendable (LocalConnectorHost.Progress) -> Void
     ) async throws(InstallFailure) {
         let proof = state.withLock {
             $0.links.append(link)
             $0.arguments.append(arguments)
-            $0.proofRequired.append(requiringProof)
             return $0.proof
         }
         switch proof {
         case .holds: break
-        case .unavailable where requiringProof: throw hostProofUnavailable
-        case .unavailable: progress(.warning(hostRunsUnchecked))
+        case .unavailable: throw hostProofUnavailable
         case .fails: throw hostProofFailed
         }
         try await call("install")

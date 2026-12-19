@@ -689,18 +689,17 @@ import Testing
 
     // MARK: The release's proof
 
-    private static let proofUnavailable = InstallFailure(
-        stage: .downloading, kind: .proofUnavailable,
-        reason: "The proof of who made Marfa release 0.0.157 could not be fetched, so nothing was installed.")
+    private static let asked = SetupFlow.Step.proofUnavailable(marfaProofUnavailable, release: "0.0.157")
 
-    /// The setup window at S13c, after an install whose release's proof could not be downloaded.
+    /// The setup window at S13c, after an install of Marfa 0.0.157 whose proof could not be downloaded.
     private func atTheQuestion(_ installer: SteppedInstaller) async throws -> SetupFlow {
         let flow = flow(installer: installer)
         flow.setUpOne()
         flow.chooseThisMac()
+        installer.newest = "0.0.157"
         let run = Task { await flow.install(using: FakeBrowser().open) }
         try await reach { flow.step == .installing }
-        installer.send(.fail(Self.proofUnavailable))
+        installer.send(.fail(marfaProofUnavailable))
         await run.value
         return flow
     }
@@ -720,11 +719,11 @@ import Testing
         #expect(installer.proofRequired == [true])
     }
 
-    @Test func aReleaseWhoseProofCannotBeDownloadedAsksThenInstallsWithoutItOnce() async throws {
+    @Test func installAnywayInstallsTheReleaseItAskedAboutWithoutItsProofOnce() async throws {
         let installer = SteppedInstaller()
         let flow = try await atTheQuestion(installer)
-        #expect(flow.step == .proofUnavailable(Self.proofUnavailable))
-        #expect(installer.proofRequired == [true])
+        #expect(flow.step == Self.asked)
+        installer.newest = "0.0.158"
 
         let anyway = Task { await flow.installAnyway(using: FakeBrowser().open) }
         try await reach { flow.step == .installing }
@@ -737,7 +736,24 @@ import Testing
 
         #expect(flow.programs.warnings == [warning])
         #expect(flow.step == .chooseOwner)
+        #expect(installer.releases == [nil, "0.0.157"])
         #expect(installer.proofRequired == [true, false])
+    }
+
+    @Test func tryAgainAtTheQuestionInstallsTheNewestReleaseOnlyWithItsProof() async throws {
+        let installer = SteppedInstaller()
+        let flow = try await atTheQuestion(installer)
+        #expect(flow.canTryAgain)
+        installer.newest = "0.0.158"
+
+        let again = Task { await flow.install(using: FakeBrowser().open) }
+        try await reach { flow.step == .installing }
+        installer.send(.finish(try report()))
+        await again.value
+
+        #expect(flow.step == .chooseOwner)
+        #expect(installer.releases == [nil, nil])
+        #expect(installer.proofRequired == [true, true])
     }
 
     @Test func cancelAtTheQuestionInstallsNothingAndInstallAsksAgain() async throws {
@@ -749,10 +765,25 @@ import Testing
 
         let again = Task { await flow.install(using: FakeBrowser().open) }
         try await reach { flow.step == .installing }
-        installer.send(.fail(Self.proofUnavailable))
+        installer.send(.fail(marfaProofUnavailable))
         await again.value
-        #expect(flow.step == .proofUnavailable(Self.proofUnavailable))
+        #expect(flow.step == Self.asked)
         #expect(installer.proofRequired == [true, true])
+    }
+
+    @Test func aProofThatCannotBeDownloadedBeforeTheReleaseIsKnownOffersOnlyTryAgain() async throws {
+        let installer = SteppedInstaller()
+        let flow = flow(installer: installer)
+        flow.setUpOne()
+        flow.chooseThisMac()
+
+        let run = Task { await flow.install(using: FakeBrowser().open) }
+        try await reach { flow.step == .installing }
+        installer.send(.fail(marfaProofUnavailable))
+        await run.value
+
+        #expect(flow.step == .notInstalled(marfaProofUnavailable))
+        #expect(flow.canTryAgain)
     }
 
     @Test func aReleaseWhoseProofFailsIsRefusedWithNoWayPast() async throws {
@@ -795,9 +826,9 @@ import Testing
 
         let again = Task { await flow.install(using: FakeBrowser().open) }
         try await reach { flow.step == .installing }
-        installer.send(.fail(Self.proofUnavailable))
+        installer.send(.fail(marfaProofUnavailable))
         await again.value
-        #expect(flow.step == .proofUnavailable(Self.proofUnavailable))
+        #expect(flow.step == Self.asked)
         #expect(installer.proofRequired == [true, false, true])
     }
 

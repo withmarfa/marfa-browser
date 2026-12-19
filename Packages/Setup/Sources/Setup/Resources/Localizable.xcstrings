@@ -502,7 +502,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Not installed. The check of who made this release failed."
+            "value" : "Not installed. The check of who made this release failed. If there’s an update to %@, installing it and then trying again may help."
           }
         }
       }
@@ -513,7 +513,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Not installed. This release couldn’t be checked, because the proof of who made it couldn’t be downloaded."
+            "value" : "Not installed, because the proof of who made it couldn’t be downloaded. Trying again usually works."
           }
         }
       }
@@ -964,7 +964,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The check of who made this release failed. Nothing was changed on this Mac."
+            "value" : "The check of who made this release failed, so nothing was changed on this Mac. If there’s an update to %@, installing it and then trying again may help."
           }
         }
       }
@@ -975,7 +975,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The proof of who made this release of Marfa couldn’t be downloaded. This can happen when you’re offline or GitHub is busy. Nothing was installed."
+            "value" : "This release can’t be confirmed as made by Marfa, because the proof of who made it couldn’t be downloaded. That’s most often a dropped connection or a busy GitHub, and trying again usually works. A release that was tampered with looks the same. If you install it anyway, it runs on this Mac with the same access you have."
           }
         }
       }
@@ -986,7 +986,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This release couldn’t be checked"
+            "value" : "Marfa %@ couldn’t be checked"
           }
         }
       }

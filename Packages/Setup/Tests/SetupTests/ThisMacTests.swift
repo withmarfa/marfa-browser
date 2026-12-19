@@ -143,18 +143,7 @@ private func failInstallUnread(_ host: FakeHost) {
 
     // MARK: The release's proof
 
-    @Test func aHostWhoseProofHoldsInstallsWithoutAsking() async throws {
-        let host = FakeHost()
-        host.set { $0.installs = try? hostStatus() }
-        let control = FakeControl()
-        let programs = thisMac(host: host)
-        await programs.readThisMac(open: control)
-        await programs.installHost(on: control, named: "Mira’s Mac")
-        #expect(programs.connectorHost == .installed(try hostStatus()))
-        #expect(host.state.withLock { $0.proofRequired } == [true])
-    }
-
-    @Test func aHostWhoseProofCannotBeDownloadedAsksAndItsMarfaForgetsTheHostItMade() async throws {
+    @Test func aHostWhoseProofCannotBeDownloadedIsNotInstalledAndItsMarfaForgetsTheHostItMade() async throws {
         let host = FakeHost()
         host.set { $0.proof = .unavailable }
         let control = FakeControl()
@@ -171,40 +160,36 @@ private func failInstallUnread(_ host: FakeHost) {
         #expect(
             row.line
                 == RowLine(
-                    words: "Not installed. This release couldn’t be checked, because the proof of who made it "
-                        + "couldn’t be downloaded.",
+                    words: "Not installed, because the proof of who made it couldn’t be downloaded. Trying again "
+                        + "usually works.",
                     needsYou: true))
-        #expect(row.end == .buttons([RowButton(action: .declineInstall), RowButton(action: .installAnyway)]))
+        #expect(row.end == .buttons([RowButton(action: .declineInstall), RowButton(action: .tryAgain)]))
         #expect(!rows(programs, page).showsHostControls)
     }
 
-    @Test func installAnywayInstallsTheHostWithoutItsProofOnceAndShowsItsWarning() async throws {
+    @Test func tryAgainAfterTheProofCouldNotBeDownloadedInstallsTheHostOnlyWithItsProof() async throws {
         let host = FakeHost()
-        let gate = Gate()
         host.set {
             $0.proof = .unavailable
             $0.installs = try? hostStatus()
         }
         let control = FakeControl()
         let programs = thisMac(host: host)
-        let page = context(control)
         await programs.readThisMac(open: control)
         await programs.installHost(on: control, named: "Mira’s Mac")
-        host.set { $0.gate = gate }
 
-        let anyway = Task { await programs.installHostAnyway(on: control, named: "Mira’s Mac") }
-        try await reach { gate.arrivals == 1 }
-        try await reach { rows(programs, page).host.line == RowLine(words: hostRunsUnchecked) }
-        #expect(rows(programs, page).host.end == .working("Installing"))
-        gate.open()
-        await anyway.value
+        await programs.installHost(on: control, named: "Mira’s Mac")
+        #expect(control.state.withLock { $0.created.count } == 2)
+        #expect(programs.connectorHost == .proofUnavailable)
+        #expect(!host.calls.contains("install"))
 
+        host.set { $0.proof = .holds }
+        await programs.installHost(on: control, named: "Mira’s Mac")
         #expect(programs.connectorHost == .installed(try hostStatus()))
-        #expect(host.state.withLock { $0.proofRequired } == [true, false])
-        #expect(control.state.withLock { $0.created } == ["Mira’s Mac", "Mira’s Mac"])
+        #expect(control.state.withLock { $0.forgotten } == ["host-1", "host-1"])
     }
 
-    @Test func cancelAtTheQuestionInstallsNothingAndInstallAsksAgain() async throws {
+    @Test func cancelAfterTheProofCouldNotBeDownloadedInstallsNothing() async throws {
         let host = FakeHost()
         host.set { $0.proof = .unavailable }
         let control = FakeControl()
@@ -215,10 +200,7 @@ private func failInstallUnread(_ host: FakeHost) {
         programs.declineHostInstall(open: control.address)
         #expect(programs.connectorHost == .notInstalled)
         #expect(!host.calls.contains("install"))
-
-        await programs.installHost(on: control, named: "Mira’s Mac")
-        #expect(programs.connectorHost == .proofUnavailable)
-        #expect(host.state.withLock { $0.proofRequired } == [true, true])
+        #expect(control.state.withLock { $0.created.count } == 1)
     }
 
     @Test func aHostWhoseProofFailsIsRefusedWithNoWayPast() async throws {
@@ -233,33 +215,16 @@ private func failInstallUnread(_ host: FakeHost) {
         #expect(programs.connectorHost == .proofFailed(HostFailure(log: hostProofFailed.reason)))
         #expect(control.state.withLock { $0.forgotten } == ["host-1"])
         let row = rows(programs, page).host
-        #expect(row.line == RowLine(words: "Not installed. The check of who made this release failed.", needsYou: true))
+        #expect(
+            row.line
+                == RowLine(
+                    words: "Not installed. The check of who made this release failed. If there’s an update to Marfa "
+                        + "Browser, installing it and then trying again may help.",
+                    needsYou: true))
         #expect(row.end == .buttons([RowButton(action: .showHostLog)]))
 
-        await programs.installHostAnyway(on: control, named: "Mira’s Mac")
         await programs.installHost(on: control, named: "Mira’s Mac")
-        #expect(host.state.withLock { $0.proofRequired } == [true])
-    }
-
-    @Test func anInstallWithoutTheProofThatLosesItsConnectionFailsLikeAnyInstall() async throws {
-        let host = FakeHost()
-        host.set { $0.proof = .unavailable }
-        let control = FakeControl()
-        let programs = thisMac(host: host)
-        await programs.readThisMac(open: control)
-        await programs.installHost(on: control, named: "Mira’s Mac")
-        host.set {
-            $0.installFailure = InstallFailure(
-                stage: .installing, kind: .network, reason: "The release could not be downloaded.")
-        }
-
-        await programs.installHostAnyway(on: control, named: "Mira’s Mac")
-        #expect(programs.connectorHost == .failed(HostFailure(log: "The release could not be downloaded.")))
-        #expect(control.state.withLock { $0.forgotten } == ["host-1", "host-1"])
-
-        await programs.installHost(on: control, named: "Mira’s Mac")
-        #expect(programs.connectorHost == .proofUnavailable)
-        #expect(host.state.withLock { $0.proofRequired } == [true, false, true])
+        #expect(control.state.withLock { $0.created.count } == 1)
     }
 
     @Test func anInstalledHostIsCheckedOnceAndSaysItIsUpToDate() async throws {

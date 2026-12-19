@@ -5,11 +5,8 @@ import MarfaInstall
 
 /// What installs and looks after the connector host on this Mac: `LocalConnectorHost`, or a stand-in in a test.
 protocol ConnectorHostInstalling: Sendable {
-    /// Installs the host and links it with `link`, running nothing until the release's proof of who made it is
-    /// checked, unless `requiringProof` is off.
     func install(
-        link: URL, arguments: [String], requiringProof: Bool,
-        progress: @escaping @Sendable (LocalConnectorHost.Progress) -> Void
+        link: URL, arguments: [String], progress: @escaping @Sendable (LocalConnectorHost.Progress) -> Void
     ) async throws(InstallFailure)
     func status() async throws(InstallFailure) -> ConnectorHostStatus?
     func checkForUpdate() async throws(InstallFailure) -> ConnectorHostUpdate
@@ -18,14 +15,7 @@ protocol ConnectorHostInstalling: Sendable {
     func remove() async throws(InstallFailure)
 }
 
-extension LocalConnectorHost: ConnectorHostInstalling {
-    func install(
-        link: URL, arguments: [String], requiringProof: Bool, progress: @escaping @Sendable (Progress) -> Void
-    ) async throws(InstallFailure) {
-        try await LocalConnectorHost(configuration: configuration.requiringProof(requiringProof)).install(
-            link: link, arguments: arguments, progress: progress)
-    }
-}
+extension LocalConnectorHost: ConnectorHostInstalling {}
 
 /// Why the open Marfa refused or failed a call, in words a person can read.
 public struct ControlFailure: Error, Sendable, Hashable {

@@ -152,9 +152,6 @@ struct ThisMacContent: View {
         case .install, .tryAgain:
             guard let control = context.control else { return }
             Task { await programs.installHost(on: control, named: context.hostName) }
-        case .installAnyway:
-            guard let control = context.control else { return }
-            Task { await programs.installHostAnyway(on: control, named: context.hostName) }
         case .declineInstall: programs.declineHostInstall(open: context.control?.address)
         case .showHostLog:
             switch programs.connectorHost {
@@ -229,7 +226,6 @@ private struct ProgramRowView: View {
         case .update, .updateHost: Words.actionUpdate.string
         case .showMarfaLog, .showHostLog: Words.actionShowLog.string
         case .install: Words.actionInstall.string
-        case .installAnyway: Words.actionInstallAnyway.string
         case .declineInstall: Words.actionCancel.string
         case .tryAgain, .retryUnlisting, .settleHost: Words.actionTryAgain.string
         case .checkForUpdates: Words.actionCheckForUpdates.string

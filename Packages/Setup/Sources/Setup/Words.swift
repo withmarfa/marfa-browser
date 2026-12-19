@@ -39,9 +39,7 @@ enum Words: String, CaseIterable, Sendable {
     case notInstalledTitle = "notInstalled.title"
     case notStartedSay = "notStarted.say"
     case notStartedTitle = "notStarted.title"
-    case proofFailedSay = "proofFailed.say"
     case proofUnavailableSay = "proofUnavailable.say"
-    case proofUnavailableTitle = "proofUnavailable.title"
     case stepDownload = "step.download"
     case stepInstall = "step.install"
     case stepStart = "step.start"
@@ -134,7 +132,6 @@ enum Words: String, CaseIterable, Sendable {
     case hostNotThisBuild = "host.notThisBuild"
     case hostWhat = "host.what"
     case hostFailed = "host.failed"
-    case hostProofFailed = "host.proofFailed"
     case hostProofUnavailable = "host.proofUnavailable"
     case hostLinked = "host.linked"
     case hostNotLinked = "host.notLinked"
@@ -188,6 +185,7 @@ extension Words {
         "host.linkedTo",
         "host.mayBeListedElsewhere",
         "host.named",
+        "host.proofFailed",
         "host.stillListedElsewhere",
         "marfa.filesAt",
         "marfa.filesInHome",
@@ -217,6 +215,8 @@ extension Words {
         "problem.rolledBack",
         "problem.unreadable",
         "problem.updateFailed",
+        "proofFailed.say",
+        "proofUnavailable.title",
         "ready.say",
         "refusal.noMarfa",
         "refusal.notAllowed",
@@ -340,6 +340,23 @@ extension Words {
                 bundle: bundle))
     }
 
+    static func proofUnavailableTitle(_ release: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "proofUnavailable.title", defaultValue: "Marfa \(release) couldn’t be checked", bundle: bundle))
+    }
+
+    static func proofFailedSay(_ app: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "proofFailed.say",
+                defaultValue: """
+                    The check of who made this release failed, so nothing was changed on this Mac. If there’s an \
+                    update to \(app), installing it and then trying again may help.
+                    """,
+                bundle: bundle))
+    }
+
     static func marfaNamed(_ release: String) -> String {
         String(localized: LocalizedStringResource("marfa.named", defaultValue: "Marfa \(release)", bundle: bundle))
     }
@@ -454,6 +471,17 @@ extension Words {
             localized: LocalizedStringResource(
                 "host.mayBeListedElsewhere",
                 defaultValue: "The install didn’t finish. \(address) may still list the connector host.",
+                bundle: bundle))
+    }
+
+    static func hostProofFailed(_ app: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "host.proofFailed",
+                defaultValue: """
+                    Not installed. The check of who made this release failed. If there’s an update to \(app), \
+                    installing it and then trying again may help.
+                    """,
                 bundle: bundle))
     }
 

@@ -40,13 +40,6 @@ import Testing
             ),
             ("Y10b-1-Not-Installed", { $0.connectorHost = .notInstalled }),
             ("Y10b-2-Installing", { $0.connectorHost = .installing }),
-            (
-                "Y10b-2b-Installing-Unchecked",
-                {
-                    $0.connectorHost = .installing
-                    $0.hostWarning = hostRunsUnchecked
-                }
-            ),
             ("Y10b-3-Could-Not-Install", { $0.connectorHost = .failed(HostFailure(log: "the link has expired")) }),
             (
                 "Y10b-4-Installed",

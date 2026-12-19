@@ -27,9 +27,6 @@ import Testing
             reason: "the server did not answer on port 8613\nsee the log", code: "install")
         let download = InstallFailure(
             stage: .downloading, kind: .network, reason: "The install script could not be downloaded.")
-        let unchecked = InstallFailure(
-            stage: .downloading, kind: .proofUnavailable,
-            reason: "The proof of who made Marfa release 0.0.157 could not be fetched, so nothing was installed.")
         let refused = InstallFailure(
             stage: .downloading, kind: .proofFailed,
             reason: "Marfa release 0.0.157 has no proof of who made it that can be checked, so nothing was installed.")
@@ -128,7 +125,10 @@ import Testing
             ),
             ("S13-Install-Failed", { flow, _ in flow.show(.notInstalled(starting)) }),
             ("S13b-Not-Installed", { flow, _ in flow.show(.notInstalled(download)) }),
-            ("S13c-Not-Checked", { flow, _ in flow.show(.proofUnavailable(unchecked)) }),
+            (
+                "S13c-Not-Checked",
+                { flow, _ in flow.show(.proofUnavailable(marfaProofUnavailable, release: "0.0.157")) }
+            ),
             ("S13d-Check-Failed", { flow, _ in flow.show(.notInstalled(refused)) }),
             (
                 "S14-Claim-This-Mac",
