@@ -307,8 +307,6 @@ public enum PartSize {
     public static let paletteBarButton: CGFloat = 28
     /// How far the capsule sits in from the palette's foot and its trailing side.
     public static let paletteBarInset: CGFloat = 10
-    /// The room the list keeps clear at its end for the capsule.
-    public static let paletteBarRoom: CGFloat = 52
     /// The Actions panel.
     public static let actionsPanel: CGFloat = 300
     /// The Actions panel's field.

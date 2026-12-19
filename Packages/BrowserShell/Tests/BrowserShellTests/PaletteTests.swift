@@ -136,6 +136,39 @@ struct PaletteCommandsTests {
         #expect(EmptyMarfaView.ways(for: rig.model).map(\.title) == [.addFiles])
     }
 
+    /// An exact title ranks above one that starts with the words, which ranks above a word that starts with them and a
+    /// title that holds them; letters scattered through a title match nothing.
+    @Test func exactAndPrefixMatchesRankFirstAndScatteredLettersMatchNothing() {
+        let titles = ["Agent reviews", "Renew passport", "News", "New", "New Item"]
+        let found = PaletteResults.narrow(titles, to: "new", title: { $0 }, isEnabled: { _ in true })
+        #expect(found == ["New", "News", "New Item", "Renew passport"])
+        #expect(PaletteResults.score("agent reviews", "new") == nil)
+    }
+
+    /// Typed words give each kind of thing its own heading, the kind with the best match first, and leave out a kind
+    /// that matches nothing.
+    @Test func eachKindHasItsOwnSectionAndTheBestMatchLeads() {
+        let groups = [
+            PaletteSection(id: "commands", heading: "Commands", entries: [.command(.newItem), .command(.newView)]),
+            PaletteSection(id: "types", heading: "Types", entries: [.place(.type("core.note"), title: "Notes")]),
+            PaletteSection(id: "tags", heading: "Tags", entries: [.place(.tag("news"), title: "news")]),
+            PaletteSection(id: "views", heading: "Views", entries: [.place(.view("v"), title: "Reading")]),
+        ]
+        let none = PaletteSection(id: "items", heading: "Items", entries: [])
+        let title: (PaletteEntry) -> String = { entry in
+            switch entry {
+            case .command(let command): command.title
+            case .place(_, let title): title
+            default: ""
+            }
+        }
+        let sections = PaletteResults.sections(groups, found: none, to: "news", title: title, isEnabled: { _ in true })
+        #expect(sections.map(\.heading) == ["Tags"])
+        let new = PaletteResults.sections(groups, found: none, to: "new", title: title, isEnabled: { _ in true })
+        #expect(new.map(\.id) == ["commands", "tags"])
+        #expect(new.first?.entries.allSatisfy { if case .command = $0 { true } else { false } } == true)
+    }
+
     @Test func aCommandThatCannotRunRanksAfterOneThatCan() {
         let found = PaletteResults.narrow(
             [BrowserCommand.archive, .addTag], to: "a", title: \.title,
