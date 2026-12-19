@@ -167,6 +167,10 @@ import Testing
         #expect(configuration.name == "mitest-a7bf97")
         #expect(configuration.port == 18301)
         #expect(!configuration.autostart)
+        #expect(configuration.requireReleaseProof)
+        let unchecked = configuration.requiringProof(false)
+        #expect(!unchecked.requireReleaseProof)
+        #expect(unchecked.requiringProof(true) == configuration)
         for missing in environment.keys {
             #expect(LocalPrograms.testConfiguration(environment: environment.filter { $0.key != missing }) == nil)
         }

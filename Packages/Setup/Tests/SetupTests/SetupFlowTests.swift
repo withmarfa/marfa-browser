@@ -687,6 +687,129 @@ import Testing
         #expect(flow.step == .chooseOwner)
     }
 
+    // MARK: The release's proof
+
+    private static let proofUnavailable = InstallFailure(
+        stage: .downloading, kind: .proofUnavailable,
+        reason: "The proof of who made Marfa release 0.0.157 could not be fetched, so nothing was installed.")
+
+    /// The setup window at S13c, after an install whose release's proof could not be downloaded.
+    private func atTheQuestion(_ installer: SteppedInstaller) async throws -> SetupFlow {
+        let flow = flow(installer: installer)
+        flow.setUpOne()
+        flow.chooseThisMac()
+        let run = Task { await flow.install(using: FakeBrowser().open) }
+        try await reach { flow.step == .installing }
+        installer.send(.fail(Self.proofUnavailable))
+        await run.value
+        return flow
+    }
+
+    @Test func aReleaseWhoseProofHoldsInstallsWithoutAsking() async throws {
+        let installer = SteppedInstaller()
+        let flow = flow(installer: installer)
+        flow.setUpOne()
+        flow.chooseThisMac()
+
+        let run = Task { await flow.install(using: FakeBrowser().open) }
+        try await reach { flow.step == .installing }
+        installer.send(.finish(try report()))
+        await run.value
+
+        #expect(flow.step == .chooseOwner)
+        #expect(installer.proofRequired == [true])
+    }
+
+    @Test func aReleaseWhoseProofCannotBeDownloadedAsksThenInstallsWithoutItOnce() async throws {
+        let installer = SteppedInstaller()
+        let flow = try await atTheQuestion(installer)
+        #expect(flow.step == .proofUnavailable(Self.proofUnavailable))
+        #expect(installer.proofRequired == [true])
+
+        let anyway = Task { await flow.installAnyway(using: FakeBrowser().open) }
+        try await reach { flow.step == .installing }
+        let warning = "The proof of who made Marfa release 0.0.157 could not be fetched, so its install script runs "
+            + "checked only against the release's own checksum file."
+        installer.send(.progress(.warning(warning)))
+        installer.send(.finish(try report()))
+        await anyway.value
+
+        #expect(flow.programs.warnings == [warning])
+        #expect(flow.step == .chooseOwner)
+        #expect(installer.proofRequired == [true, false])
+    }
+
+    @Test func cancelAtTheQuestionInstallsNothingAndInstallAsksAgain() async throws {
+        let installer = SteppedInstaller()
+        let flow = try await atTheQuestion(installer)
+        flow.back()
+        #expect(flow.step == .thisMac)
+        #expect(installer.installCount == 1)
+
+        let again = Task { await flow.install(using: FakeBrowser().open) }
+        try await reach { flow.step == .installing }
+        installer.send(.fail(Self.proofUnavailable))
+        await again.value
+        #expect(flow.step == .proofUnavailable(Self.proofUnavailable))
+        #expect(installer.proofRequired == [true, true])
+    }
+
+    @Test func aReleaseWhoseProofFailsIsRefusedWithNoWayPast() async throws {
+        let installer = SteppedInstaller()
+        let flow = flow(installer: installer)
+        flow.setUpOne()
+        flow.chooseThisMac()
+        let failed = InstallFailure(
+            stage: .downloading, kind: .proofFailed,
+            reason: "The proof of Marfa release 0.0.157 does not hold. Nothing was installed.")
+
+        let run = Task { await flow.install(using: FakeBrowser().open) }
+        try await reach { flow.step == .installing }
+        installer.send(.fail(failed))
+        await run.value
+        #expect(flow.step == .notInstalled(failed))
+        #expect(!flow.canTryAgain)
+
+        await flow.installAnyway(using: FakeBrowser().open)
+        await flow.install(using: FakeBrowser().open)
+        #expect(flow.step == .notInstalled(failed))
+        #expect(installer.proofRequired == [true])
+    }
+
+    @Test func anInstallWithoutTheProofThatLosesItsConnectionFailsLikeAnyInstall() async throws {
+        let installer = SteppedInstaller()
+        let flow = try await atTheQuestion(installer)
+        let offline = InstallFailure(
+            stage: .downloading, kind: .network, reason: "The install script could not be downloaded.")
+
+        let anyway = Task { await flow.installAnyway(using: FakeBrowser().open) }
+        try await reach { flow.step == .installing }
+        installer.send(.fail(offline))
+        await anyway.value
+        #expect(flow.step == .notInstalled(offline))
+        #expect(flow.canTryAgain)
+
+        let again = Task { await flow.install(using: FakeBrowser().open) }
+        try await reach { flow.step == .installing }
+        installer.send(.fail(Self.proofUnavailable))
+        await again.value
+        #expect(flow.step == .proofUnavailable(Self.proofUnavailable))
+        #expect(installer.proofRequired == [true, false, true])
+    }
+
+    @Test func closingTheWindowOrQuittingAtTheQuestionLeavesNothingUnderWay() async throws {
+        let installer = SteppedInstaller()
+        let flow = try await atTheQuestion(installer)
+        #expect(!flow.asksBeforeClosing)
+        #expect(!flow.programs.isInstalling)
+        #expect(!flow.programs.hasWorkToFinish)
+
+        flow.windowClosed()
+        flow.start()
+        #expect(flow.step == .signIn)
+        #expect(installer.installCount == 1)
+    }
+
     // MARK: The setup link
 
     @Test func openPageAgainMakesAFreshSetupLink() async throws {

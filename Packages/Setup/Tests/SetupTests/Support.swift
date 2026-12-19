@@ -37,7 +37,7 @@ final class SteppedInstaller: MarfaInstalling {
     private let next: AsyncStream<Step>.Continuation
     private let links = Mutex<[SetupLink?]>([])
     private let linkFailure = Mutex<InstallFailure?>(nil)
-    private let installs = Mutex(0)
+    private let installs = Mutex<[Bool]>([])
     private let linksAsked = Mutex(0)
     private let cancels = Mutex(false)
     private let ends = Mutex(false)
@@ -58,7 +58,10 @@ final class SteppedInstaller: MarfaInstalling {
 
     func failLinks(_ failure: InstallFailure) { linkFailure.withLock { $0 = failure } }
 
-    var installCount: Int { installs.withLock { $0 } }
+    var installCount: Int { installs.withLock { $0.count } }
+
+    /// Whether each install asked for the release's proof, in order.
+    var proofRequired: [Bool] { installs.withLock { $0 } }
 
     var linkCount: Int { linksAsked.withLock { $0 } }
 
@@ -69,10 +72,10 @@ final class SteppedInstaller: MarfaInstalling {
     /// Whether the last install has returned.
     var hasEnded: Bool { ends.withLock { $0 } }
 
-    func install(progress: @escaping @Sendable (LocalMarfa.Progress) -> Void) async throws(InstallFailure)
-        -> InstallReport
+    func install(requiringProof: Bool, progress: @escaping @Sendable (LocalMarfa.Progress) -> Void)
+        async throws(InstallFailure) -> InstallReport
     {
-        installs.withLock { $0 += 1 }
+        installs.withLock { $0.append(requiringProof) }
         let result = await withTaskCancellationHandler {
             await runSteps(progress: progress)
         } onCancel: {
