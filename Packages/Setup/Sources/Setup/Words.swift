@@ -32,7 +32,7 @@ enum Words: String, CaseIterable, Sendable {
     case claimSay = "claim.say"
     case claimTitle = "claim.title"
 
-    // MARK: installing (S12, S13, S13c)
+    // MARK: installing (S12, S13, S13c, S13d)
     case installingSay = "installing.say"
     case installingTitle = "installing.title"
     case notInstalledSay = "notInstalled.say"
