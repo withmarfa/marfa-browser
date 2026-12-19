@@ -1,4 +1,5 @@
 import AppKit
+import BrowserCore
 import BrowserDesign
 import Marfa
 import MarfaAPI
@@ -134,7 +135,10 @@ struct HostsPage: View {
                         if let reason = connectors.rowProblems[host.id] {
                             RowDetail(Text(verbatim: reason), tone: .needsYou)
                         } else {
-                            RowDetail(Text(verbatim: Self.hostLine(host)), tone: host.isLinked ? .quiet : .needsYou)
+                            let line = Self.hostLine(host)
+                            RowDetail(
+                                Text(verbatim: host.id == surface.thisMacHostID ? Words.thisMacLine(line) : line),
+                                tone: host.isLinked ? .quiet : .needsYou)
                         }
                     } trailing: {
                         HStack(spacing: Spacing.step8) {
@@ -188,7 +192,7 @@ struct HostsPage: View {
                 HostedConnector(plugin: $0.name, title: $0.title, version: $0.version.description, keyMinted: false)
             }
         if !rows.isEmpty {
-            table(BrowsePluginsPage.heading(Words.headingNoHost.string, count: rows.count), rows: rows)
+            table(BrowsePluginsPage.heading(Words.noHost.string, count: rows.count), rows: rows)
         }
     }
 
@@ -247,10 +251,7 @@ struct HostsPage: View {
                 }),
             width: .fixed(ControlWidth.choice)
         ) {
-            ForEach(connectors.hosts) { host in
-                Label(host.name, systemImage: Symbol.devices.systemName).tag(host.id)
-            }
-            Text(Words.noHost.string).tag("")
+            HostChoices(hosts: connectors.hosts, thisMac: surface.thisMacHostID)
         }
         .disabled(!connectors.canManage)
         .ownerWriteControl(needs: .connectorsManage)
@@ -300,8 +301,8 @@ struct HostsPage: View {
     }
 
     private func reload() async {
-        let connectors = surface.models.connectors
-        await connectors.reloadHosts()
+        await surface.thisMacHost.read()
+        await surface.models.connectors.reloadHosts()
         await surface.models.plugins.refreshInstalled()
     }
 }

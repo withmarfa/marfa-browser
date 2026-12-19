@@ -234,6 +234,11 @@ final class AppRoot {
                 },
                 tags: { try await backend.tagReading() },
                 folders: MarfaFolders(server: server),
+                thisMacHost: ThisMacHost(
+                    programs: programs,
+                    control: { [weak connection] in
+                        ServerControl(server: connection?.server ?? server, address: instance.address)
+                    }, hostName: computerName),
                 signOut: { [weak self] in await self?.signOut() },
                 signInAgain: { [weak self] session in await self?.allowMore(using: session) })
         }

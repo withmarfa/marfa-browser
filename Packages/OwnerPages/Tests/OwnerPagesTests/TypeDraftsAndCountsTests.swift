@@ -188,7 +188,8 @@ struct SectionCountsTests {
             server: try scripted.server(), held: [], scopes: nil, instanceID: instance, clientID: nil,
             instanceHost: "marfa.test", unsaved: nil, navigation: NavigationHub(), sync: sync,
             types: { [ItemType(id: "user.note", label: "Note", revision: "r1", origin: .registered)] },
-            typeCounts: { [:] }, tags: { tags }, folders: NoFolders(), signOut: {}, signInAgain: { _ in })
+            typeCounts: { [:] }, tags: { tags }, folders: NoFolders(), thisMacHost: FakeThisMacHost(), signOut: {},
+            signInAgain: { _ in })
     }
 
     /// The section list counts the types and tags when the copy connects, and reads them once: a later sync does not read again.
@@ -206,7 +207,7 @@ struct SectionCountsTests {
             },
             typeCounts: { [:] },
             tags: { TagReading(tags: [TagUse(name: "plan", count: 1)], completeness: .complete) },
-            folders: NoFolders(), signOut: {}, signInAgain: { _ in })
+            folders: NoFolders(), thisMacHost: FakeThisMacHost(), signOut: {}, signInAgain: { _ in })
         // Lets the surface's first read, made while the copy is still opening, run before the copy connects.
         await Task.yield()
         #expect(reads.withLock { $0 } == 0, "Nothing is read while the copy has not connected.")
@@ -241,7 +242,7 @@ struct SectionCountsTests {
             instanceHost: "marfa.test", unsaved: nil, navigation: NavigationHub(), sync: sync,
             types: { [ItemType(id: "user.note", label: "Note", revision: "r1", origin: .registered)] },
             typeCounts: { [:] }, tags: { TagReading(tags: [], completeness: .complete) },
-            folders: NoFolders(), signOut: {}, signInAgain: { _ in })
+            folders: NoFolders(), thisMacHost: FakeThisMacHost(), signOut: {}, signInAgain: { _ in })
         #expect(await eventually { surface.models.connectors.load.failure != nil })
         #expect(surface.models.plugins.load.failure != nil)
         #expect(surface.sectionCounts[.plugins] == nil)

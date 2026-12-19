@@ -1,10 +1,13 @@
+import BrowserCore
 import BrowserDesign
 import Marfa
 import MarfaAPI
 import SwiftUI
 
-/// One installed plugin: how it stands, its connector's runs, settings, sign-in and where its records land, its types,
-/// and the way to remove it.
+/// One installed plugin: how it stands and what it needs next, where its connector runs, its settings, sign-in, where
+/// its records land and its runs, its types, and the way to remove it.
+///
+/// The sections run in the order the plugin's needs are met, and the line under the status names the first unmet one.
 struct PluginPage: View {
     let surface: OwnerSurface
     let name: String
@@ -34,16 +37,31 @@ struct PluginPage: View {
                 refusals(plugin)
                 if plugin.connector != nil, let connector {
                     status(plugin, connector)
-                    connectorSection(connector)
+                    WhereItRunsSection(
+                        surface: surface, plugin: plugin, connector: connector, choose: choose,
+                        runOnThisMac: runOnThisMac)
+                    settingsSection(connector)
                     signInSection(plugin, connector)
                     mappingSection(plugin, connector)
                     previewsSection(plugin, connector)
+                    PluginRunsSection(connector: connector)
                 }
                 typesSection(plugin)
             }
         }
         .task(id: name) {
             if plugin?.connector != nil { _ = surface.models.connectors.model(forPlugin: name) }
+        }
+        .onChange(of: NeedLine(plugin: name, words: nextNeed(connector))) { earlier, now in
+            guard let connector, earlier.plugin == now.plugin,
+                PluginNeeds.asksFirstRun(
+                    needed: earlier.words, needs: now.words, control: connector.control,
+                    hasRun: connector.connector?.lastRun != nil)
+            else { return }
+            Task { await connector.runNow() }
+        }
+        .task(id: awaitsRun(connector) ? name : nil) {
+            if awaitsRun(connector) { await connector?.follow() }
         }
         .onChange(of: plugin == nil, initial: true) { leaveIfGone() }
         .onDisappear {
@@ -136,6 +154,8 @@ struct PluginPage: View {
                         CommandButton(action: { Task { await connector.runNow() } }) {
                             Text(Words.actionRunNow.string)
                         }
+                        .disabled(plugin.connectorHost == nil)
+                        .help(Text(verbatim: plugin.connectorHost == nil ? Words.pluginRunsOnNoHost.string : ""))
                         if connector.isPaused {
                             CommandButton(action: { Task { await resume(connector) } }) {
                                 Text(Words.actionResume.string)
@@ -161,23 +181,48 @@ struct PluginPage: View {
         }
     }
 
-    /// The connector's state and its last run, and why the last change was refused.
-    private func status(_ plugin: Plugin, _ connector: ConnectorModel) -> some View {
-        let plugins = surface.models.plugins
-        let state = PluginStatus.of(
+    /// What a plugin needs next, as the page last said it.
+    private struct NeedLine: Equatable {
+        let plugin: String
+        let words: String?
+    }
+
+    /// The line that names what the plugin needs next, from the page's own reads, or `nil` when it needs nothing.
+    private func nextNeed(_ connector: ConnectorModel?) -> String? {
+        guard let plugin, let connector else { return nil }
+        return PluginNeeds.next(
+            for: plugin, onThisMac: surface.thisMacNeeds(of: plugin), gaps: connector.gaps,
+            problem: connector.connector?.problems.first?.message)
+    }
+
+    private func pageStatus(_ plugin: Plugin, _ connector: ConnectorModel) -> PluginStatus {
+        PluginStatus.of(
             plugin, registration: connector.connector, control: connector.control,
-            hasUpdate: plugins.update(for: plugin) != nil)
+            needsOwner: nextNeed(connector) != nil, hasUpdate: surface.models.plugins.update(for: plugin) != nil,
+            onPage: true)
+    }
+
+    /// Whether the page waits for a run to be reported: the connector's first, or one the owner asked for.
+    private func awaitsRun(_ connector: ConnectorModel?) -> Bool {
+        guard let plugin, let connector else { return false }
+        let status = pageStatus(plugin, connector)
+        return status == .waiting || status == .askedToRun
+    }
+
+    /// The connector's state and its last run, then what it needs next.
+    private func status(_ plugin: Plugin, _ connector: ConnectorModel) -> some View {
+        let state = pageStatus(plugin, connector)
         return VStack(alignment: .leading, spacing: Spacing.tight) {
             HStack(spacing: Spacing.step12) {
-                RowStatus(
-                    Text(verbatim: state.words), tone: state.needsOwner ? .needsYou : .quiet,
-                    says: state == .needsYou)
-                Text(verbatim: Self.lastRun(connector.connector?.lastRun))
-                    .textStyle(.callout)
-                    .foregroundStyle(DesignColor.textSecondary)
+                RowStatus(Text(verbatim: state.words), tone: state.tone, says: state == .needsYou)
+                if state != .waiting {
+                    Text(verbatim: Self.lastRun(connector.connector?.lastRun))
+                        .textStyle(.callout)
+                        .foregroundStyle(DesignColor.textSecondary)
+                }
             }
-            if let reason = Self.reason(plugin, connector) {
-                RowDetail(Text(verbatim: reason), tone: .needsYou)
+            if let next = nextNeed(connector) {
+                RowDetail(Text(verbatim: next), tone: .needsYou)
             }
         }
         .padding(.horizontal, Spacing.textEdge)
@@ -185,11 +230,14 @@ struct PluginPage: View {
 
     /// Shows every refusal the owner's last change to the plugin met.
     ///
-    /// These are a Runs On move, an Update and a Remove. A plugin without a connector shows the last two.
+    /// These are a change to its connector, a Runs on move, an Update and a Remove. A plugin without a connector shows
+    /// the last two.
     @ViewBuilder private func refusals(_ plugin: Plugin) -> some View {
         let plugins = surface.models.plugins
+        let connectors = surface.models.connectors
         let reasons = Self.refusals(
-            move: surface.models.connectors.rowProblems[plugin.name],
+            connector: connectors.openModel(forPlugin: plugin.name)?.problem?.message(keepingDraft: false),
+            move: connectors.rowProblems[plugin.name],
             update: Self.failedReason(plugins.progress[plugin.name]),
             removal: plugins.rowProblems[plugin.name])
         if !reasons.isEmpty {
@@ -202,8 +250,8 @@ struct PluginPage: View {
         }
     }
 
-    static func refusals(move: String?, update: String?, removal: String?) -> [String] {
-        [move, update, removal].compactMap(\.self)
+    static func refusals(connector: String?, move: String?, update: String?, removal: String?) -> [String] {
+        [connector, move, update, removal].compactMap(\.self)
     }
 
     /// The reason an install or update was refused, or `nil` when it was not.
@@ -222,90 +270,18 @@ struct PluginPage: View {
         }
     }
 
-    /// Why the connector needs the owner, or why the last change was refused.
-    static func reason(_ plugin: Plugin, _ connector: ConnectorModel) -> String? {
-        if let failure = connector.problem { return failure.message(keepingDraft: false) }
-        if plugin.connectorHost == nil { return Words.pluginNoHostReason.string }
-        if let problem = connector.connector?.problems.first { return problem.message }
-        return nil
-    }
+    // MARK: Settings
 
-    // MARK: Connector
-
-    @ViewBuilder private func connectorSection(_ connector: ConnectorModel) -> some View {
-        SurfaceSection(
-            Text(Words.headingConnector.string),
-            caption: connector.missing.isEmpty ? nil : Text(Words.settingsMissingCaption.string)
-        ) {
-            if !connector.canManage {
-                SurfaceRow(Text(verbatim: OwnerPage.connectors.lockedLine))
-            } else {
-                intervalRow(connector)
-                hostRow()
-                ForEach(connector.settings?.settings ?? []) { setting in
+    @ViewBuilder private func settingsSection(_ connector: ConnectorModel) -> some View {
+        if connector.canManage, let settings = connector.settings?.settings, !settings.isEmpty {
+            SurfaceSection(
+                Text(Words.headingSettings.string),
+                caption: connector.missing.isEmpty ? nil : Text(Words.settingsMissingCaption.string)
+            ) {
+                ForEach(settings) { setting in
                     settingRow(setting, connector)
                 }
             }
-        }
-    }
-
-    private func intervalRow(_ connector: ConnectorModel) -> some View {
-        let chosen = connector.control?.runEveryMinutesSet ?? 0
-        let choices =
-            ConnectorModel.intervals.contains(chosen) || chosen == 0
-            ? ConnectorModel.intervals : (ConnectorModel.intervals + [chosen]).sorted()
-        return SurfaceRow(Text(Words.runsEvery.string)) {
-            PopUp(
-                Text(Words.runsEvery.string),
-                selection: Binding(
-                    get: { chosen },
-                    set: { minutes in Task { await connector.setInterval(minutes: minutes == 0 ? nil : minutes) } }),
-                width: .fixed(ControlWidth.text)
-            ) {
-                Text(verbatim: Words.intervalDefault(Self.interval(connector.control?.runEveryMinutesDefault ?? 0)))
-                    .tag(0)
-                ForEach(choices, id: \.self) { minutes in
-                    Text(verbatim: Self.interval(minutes)).tag(minutes)
-                }
-            }
-            .disabled(connector.control == nil)
-            .ownerWriteControl(needs: .connectorsManage)
-        }
-    }
-
-    /// "15 Minutes", "1 Hour", "6 Hours" or "1 Day".
-    static func interval(_ minutes: Int) -> String {
-        switch minutes {
-        case 1440: Words.intervalDay.string
-        case 60: Words.intervalHour.string
-        case let minutes where minutes % 60 == 0: Words.intervalHours(minutes / 60)
-        default: Words.intervalMinutes(minutes)
-        }
-    }
-
-    private func hostRow() -> some View {
-        let connectors = surface.models.connectors
-        let current = connectors.host(ofPlugin: name)?.id ?? ""
-        return SurfaceRow(Text(Words.runsOn.string)) {
-            PopUp(
-                Text(Words.runsOn.string),
-                selection: Binding(
-                    get: { current },
-                    set: { chosen in
-                        if connectors.moveRevokesKey(ofPlugin: name, to: chosen.isEmpty ? nil : chosen) {
-                            pendingMove = chosen
-                        } else {
-                            Task { await move(to: chosen) }
-                        }
-                    }),
-                width: .fixed(ControlWidth.text)
-            ) {
-                ForEach(connectors.hosts) { host in
-                    Label(host.name, systemImage: Symbol.devices.systemName).tag(host.id)
-                }
-                Text(Words.noHost.string).tag("")
-            }
-            .ownerWriteControl(needs: .connectorsManage)
         }
     }
 
@@ -593,6 +569,8 @@ struct PluginPage: View {
                     }
                     .menuStyle(.button)
                     .fixedSize()
+                    .disabled(plugin.connectorHost == nil)
+                    .help(Text(verbatim: plugin.connectorHost == nil ? Words.previewNoHost.string : ""))
                     .ownerWriteControl(needs: .connectorsManage)
                 }
                 ForEach(connector.previews.sorted { $0.createdAt > $1.createdAt }) { preview in
@@ -657,6 +635,29 @@ struct PluginPage: View {
         case 0: return Words.rewriteNothingTitle.string
         case 1: return Words.rewriteOneTitle.string
         default: return Words.rewriteTitle(count)
+        }
+    }
+
+    /// Moves the connector to the host with this ID, or to none with `""`, asking first when the move revokes a key.
+    private func choose(_ destination: String) {
+        if surface.models.connectors.moveRevokesKey(ofPlugin: name, to: destination.isEmpty ? nil : destination) {
+            pendingMove = destination
+        } else {
+            Task { await move(to: destination) }
+        }
+    }
+
+    /// Runs the connector on this Mac's host, asking first when the move revokes a key; the host is installed and
+    /// linked first when this Mac has none.
+    private func runOnThisMac() {
+        if let id = surface.thisMacHostID, surface.models.connectors.moveRevokesKey(ofPlugin: name, to: id) {
+            pendingMove = id
+            return
+        }
+        Task {
+            guard await surface.models.connectors.runOnThisMac(plugin: name, host: surface.thisMacHost) else { return }
+            await surface.models.connectors.openModel(forPlugin: name)?.reload()
+            await surface.models.plugins.refreshInstalled()
         }
     }
 
@@ -740,6 +741,7 @@ struct PluginPage: View {
         }
         await surface.models.types.reload()
         guard plugin?.connector != nil else { return }
+        await surface.thisMacHost.read()
         let connectors = surface.models.connectors
         await connectors.reloadHosts()
         let connector = connectors.model(forPlugin: name)

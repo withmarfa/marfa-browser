@@ -1,0 +1,329 @@
+import BrowserCore
+import Foundation
+import Marfa
+import MarfaAPI
+import Synchronization
+import TestSupport
+import Testing
+
+@testable import OwnerPages
+
+private typealias F = PluginFixtures
+
+private let registrationID = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a60"
+private let thisMacID = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5d"
+
+/// A scripted Marfa with two hosts, Studio Mac and Server, and RSS on none; it assigns as the owner asks.
+private final class PathMarfa: Sendable {
+    let hosts = Mutex<[(id: String, name: String, connectors: [String])]>([
+        (F.studioID, "Studio Mac", []), (F.serverID, "Server", []),
+    ])
+    /// The runs of RSS's registration, newest first.
+    let runs: [String]
+
+    init(runs: Int = 0) {
+        self.runs = (0..<runs).map { F.run("run-\($0)", connector: registrationID) }
+    }
+
+    func add(_ id: String, _ name: String) { hosts.withLock { $0.append((id, name, [])) } }
+
+    func put(_ plugin: String, on host: String?) {
+        hosts.withLock { all in
+            for index in all.indices { all[index].connectors.removeAll { $0 == plugin } }
+            if let index = all.firstIndex(where: { $0.id == host }) { all[index].connectors.append(plugin) }
+        }
+    }
+
+    func answer(_ request: ScriptedMarfa.Request) -> ScriptedMarfa.Reply {
+        switch (request.method, request.path) {
+        case ("GET", "/connector-hosts"):
+            return .ok(
+                F.hosts(
+                    hosts.withLock { all in
+                        all.map { F.host($0.id, name: $0.name, connectors: $0.connectors.map { ($0, false) }) }
+                    }))
+        case ("PUT", let path) where path.hasSuffix("/connector"):
+            let plugin = String(path.split(separator: "/")[1])
+            let host = request.json?["host"] as? String
+            put(plugin, on: host)
+            let shown = host.map { "\"\($0)\"" } ?? "null"
+            return .ok("{\"plugin\":\"\(plugin)\",\"source\":\"\(plugin)\",\"host\":\(shown),\"key_minted\":false}")
+        case ("GET", "/connectors/\(registrationID)/runs"):
+            return runPage(request.query)
+        default:
+            return .refusal(404, "not_found")
+        }
+    }
+
+    /// A page of runs from the cursor, which is the index of the first, at most `limit` long, and a page short of its
+    /// limit at the first cursor, as the Marfa may answer.
+    private func runPage(_ query: String) -> ScriptedMarfa.Reply {
+        let items = URLComponents(string: "?" + query)?.queryItems ?? []
+        let start = items.first { $0.name == "cursor" }?.value.flatMap { Int($0) } ?? 0
+        let limit = items.first { $0.name == "limit" }?.value.flatMap { Int($0) } ?? 50
+        let end = min(runs.count, start + (start == 0 ? min(limit, 3) : limit))
+        let next = end < runs.count ? "\"\(end)\"" : "null"
+        return .ok("{\"data\":[\(runs[start..<end].joined(separator: ","))],\"next_cursor\":\(next)}")
+    }
+}
+
+@Suite(.timeLimit(.minutes(1)))
+@MainActor
+struct PluginPathTests {
+    private func connectors(_ scripted: ScriptedMarfa) throws -> ConnectorsModel {
+        ConnectorsModel(
+            context: OwnerContext(server: try scripted.server(), grants: FixedGrants.everything, instanceID: F.instance)
+        )
+    }
+
+    private func assignments(_ scripted: ScriptedMarfa) -> [String?] {
+        scripted.writes.filter { $0.method == "PUT" }.map { $0.json?["host"] as? String }
+    }
+
+    // MARK: The next step
+
+    @Test func whereItRunsComesFirst() async throws {
+        let rss = try await F.decodedPlugin(F.plugin("rss", title: "RSS", connector: true))
+        let everything = ConnectorGaps(missing: ["Feeds"], needsSignIn: true)
+
+        #expect(
+            PluginNeeds.next(for: rss, onThisMac: [], gaps: everything, problem: "Refused.")
+                == Words.nextChooseHost.string)
+        let failed = ThisMacNeed(.whereItRuns, words: "The connector host couldn’t be installed.")
+        let notRunning = ThisMacNeed(.onThisMac, words: "The connector host on this Mac isn’t running.")
+        #expect(
+            PluginNeeds.next(for: rss, onThisMac: [notRunning, failed], gaps: everything, problem: nil)
+                == failed.words)
+    }
+
+    @Test func thenThisMacThenTheSettingsThenTheSignInThenAProblem() async throws {
+        let rss = try await F.decodedPlugin(F.plugin("rss", title: "RSS", connector: true, host: F.studioID))
+        let notRunning = ThisMacNeed(.onThisMac, words: "The connector host on this Mac isn’t running.")
+        let one = ConnectorGaps(missing: ["Feeds"], needsSignIn: true)
+
+        #expect(PluginNeeds.next(for: rss, onThisMac: [notRunning], gaps: one, problem: "Refused.") == notRunning.words)
+        #expect(PluginNeeds.next(for: rss, onThisMac: [], gaps: one, problem: "Refused.") == Words.nextFillIn("Feeds"))
+        #expect(
+            PluginNeeds.next(
+                for: rss, onThisMac: [], gaps: ConnectorGaps(missing: ["Feeds", "Token"], needsSignIn: false),
+                problem: nil) == Words.nextFillInRequired.string)
+        #expect(
+            PluginNeeds.next(
+                for: rss, onThisMac: [], gaps: ConnectorGaps(missing: [], needsSignIn: true), problem: "Refused.")
+                == Words.nextSignIn("RSS"))
+        #expect(PluginNeeds.next(for: rss, onThisMac: [], gaps: .none, problem: "Refused.") == "Refused.")
+        #expect(PluginNeeds.next(for: rss, onThisMac: [], gaps: .none, problem: nil) == nil)
+    }
+
+    @Test func aTypeFamilyNeedsNothing() async throws {
+        let tickets = try await F.decodedPlugin(F.plugin("tickets", title: "Tickets", types: ["a"]))
+
+        #expect(PluginNeeds.next(for: tickets, onThisMac: [], gaps: .none, problem: nil) == nil)
+    }
+
+    @Test func theGapsNameTheEmptySettingsByLabelAndASignInNotMade() async throws {
+        let settings = try await F.decoded(
+            "{\"plugin\":\"rss\",\"missing\":[\"feeds\"],\"settings\":[{\"name\":\"feeds\",\"label\":\"Feeds\","
+                + "\"kind\":\"text\",\"required\":true,\"secret\":true,\"set\":false,\"value\":null,\"default\":null}]}"
+        ) { try await $0.connectorSettings(ofPlugin: "rss") }
+        let signIn = { (state: String) in
+            try await F.decoded("{\"plugin\":\"rss\",\"status\":\"\(state)\"}") {
+                try await $0.connectorSignIn(ofPlugin: "rss")
+            }
+        }
+
+        #expect(
+            ConnectorGaps.of(settings: settings, signIn: nil) == ConnectorGaps(missing: ["Feeds"], needsSignIn: false))
+        #expect(ConnectorGaps.of(settings: nil, signIn: try await signIn("none")).needsSignIn)
+        #expect(!ConnectorGaps.of(settings: nil, signIn: try await signIn("signed_in")).needsSignIn)
+    }
+
+    // MARK: The status
+
+    @Test func aConnectorThatNeverRanSaysSoAndOnItsPageWaitsForItsFirstRun() async throws {
+        let rss = try await F.decodedPlugin(F.plugin("rss", title: "RSS", connector: true, host: F.studioID))
+        let control = try await F.decoded(F.control("rss", paused: false, host: F.studioID)) {
+            try await $0.connectorControl(ofPlugin: "rss")
+        }
+        let asked = try await F.decoded(
+            F.control("rss", paused: false, host: F.studioID, runAsked: "2026-12-12T09:00:00Z")
+        ) { try await $0.connectorControl(ofPlugin: "rss") }
+        let ran = { (outcome: String) in
+            let run = F.run("r", connector: registrationID, outcome: outcome)
+            return try await F.decoded("{\"data\":[\(F.registration(registrationID, source: "rss", lastRun: run))]}") {
+                try #require(try await $0.connectors().first)
+            }
+        }
+
+        #expect(
+            PluginStatus.of(rss, registration: nil, control: control, needsOwner: false, hasUpdate: false) == .notRunYet
+        )
+        #expect(
+            PluginStatus.of(rss, registration: nil, control: control, needsOwner: false, hasUpdate: false, onPage: true)
+                == .waiting)
+        #expect(
+            PluginStatus.of(rss, registration: nil, control: asked, needsOwner: false, hasUpdate: false, onPage: true)
+                == .waiting)
+        #expect(
+            PluginStatus.of(
+                rss, registration: try await ran("succeeded"), control: asked, needsOwner: false, hasUpdate: false,
+                onPage: true) == .askedToRun)
+        #expect(
+            PluginStatus.of(rss, registration: nil, control: asked, needsOwner: false, hasUpdate: false) == .notRunYet)
+        #expect(
+            PluginStatus.of(rss, registration: nil, control: control, needsOwner: true, hasUpdate: false) == .needsYou)
+        #expect(
+            PluginStatus.of(
+                rss, registration: try await ran("succeeded"), control: control, needsOwner: false, hasUpdate: false)
+                == .active)
+        #expect(
+            PluginStatus.of(
+                rss, registration: try await ran("failed"), control: control, needsOwner: true, hasUpdate: false)
+                == .failed)
+        #expect(PluginStatus.waiting.words == Words.pluginWaiting.string)
+        #expect(PluginStatus.notRunYet.words == Words.pluginNotRunYet.string)
+    }
+
+    @Test func meetingTheLastNeedAsksANewConnectorToRunOnce() async throws {
+        let control = try await F.decoded(F.control("rss", paused: false, host: F.studioID)) {
+            try await $0.connectorControl(ofPlugin: "rss")
+        }
+        let paused = try await F.decoded(F.control("rss", paused: true, host: F.studioID)) {
+            try await $0.connectorControl(ofPlugin: "rss")
+        }
+        let asked = try await F.decoded(
+            F.control("rss", paused: false, host: F.studioID, runAsked: "2026-12-12T09:00:00Z")
+        ) { try await $0.connectorControl(ofPlugin: "rss") }
+
+        #expect(PluginNeeds.asksFirstRun(needed: "Fill in Feeds.", needs: nil, control: control, hasRun: false))
+        #expect(!PluginNeeds.asksFirstRun(needed: nil, needs: nil, control: control, hasRun: false))
+        #expect(
+            !PluginNeeds.asksFirstRun(
+                needed: "Fill in Feeds.", needs: "Sign in to RSS.", control: control, hasRun: false))
+        #expect(!PluginNeeds.asksFirstRun(needed: "Fill in Feeds.", needs: nil, control: control, hasRun: true))
+        #expect(!PluginNeeds.asksFirstRun(needed: "Fill in Feeds.", needs: nil, control: paused, hasRun: false))
+        #expect(!PluginNeeds.asksFirstRun(needed: "Fill in Feeds.", needs: nil, control: asked, hasRun: false))
+        #expect(!PluginNeeds.asksFirstRun(needed: "Fill in Feeds.", needs: nil, control: nil, hasRun: false))
+    }
+
+    // MARK: Run on This Mac
+
+    @Test func runOnThisMacAssignsTheConnectorToThisMacsLinkedHost() async throws {
+        let marfa = PathMarfa()
+        let scripted = try await ScriptedMarfa.start { marfa.answer($0) }
+        defer { scripted.stop() }
+        let connectors = try connectors(scripted)
+        await connectors.reloadHosts()
+        let host = FakeThisMacHost(.linked(F.studioID))
+
+        #expect(await connectors.runOnThisMac(plugin: "rss", host: host))
+
+        #expect(host.installs == 0)
+        #expect(assignments(scripted) == [F.studioID])
+        #expect(connectors.host(ofPlugin: "rss")?.id == F.studioID)
+        #expect(!connectors.isRunningOnThisMac("rss"))
+    }
+
+    @Test func runOnThisMacInstallsAndLinksAHostFirstWhenThisMacHasNone() async throws {
+        let marfa = PathMarfa()
+        let scripted = try await ScriptedMarfa.start { marfa.answer($0) }
+        defer { scripted.stop() }
+        let connectors = try connectors(scripted)
+        await connectors.reloadHosts()
+        let host = FakeThisMacHost(.failed)
+        host.install = {
+            marfa.add(thisMacID, "MacBook Pro")
+            return thisMacID
+        }
+        host.installing.open()
+
+        #expect(await connectors.runOnThisMac(plugin: "rss", host: host))
+
+        #expect(host.installs == 1)
+        #expect(assignments(scripted) == [thisMacID])
+        #expect(connectors.host(ofPlugin: "rss")?.name == "MacBook Pro")
+    }
+
+    @Test func aHostThatIsNotLinkedAssignsNothing() async throws {
+        let marfa = PathMarfa()
+        let scripted = try await ScriptedMarfa.start { marfa.answer($0) }
+        defer { scripted.stop() }
+        let connectors = try connectors(scripted)
+        let failing = FakeThisMacHost(.canInstall)
+        failing.installing.open()
+        let elsewhere = FakeThisMacHost(.unavailable("The connector host on this Mac is linked to other.marfa.so."))
+
+        #expect(!(await connectors.runOnThisMac(plugin: "rss", host: failing)))
+        #expect(!(await connectors.runOnThisMac(plugin: "rss", host: elsewhere)))
+
+        #expect(failing.state == .failed)
+        #expect(assignments(scripted).isEmpty)
+    }
+
+    @Test func aConnectorAssignedElsewhereDuringTheInstallStaysThere() async throws {
+        let marfa = PathMarfa()
+        let scripted = try await ScriptedMarfa.start { marfa.answer($0) }
+        defer { scripted.stop() }
+        let connectors = try connectors(scripted)
+        await connectors.reloadHosts()
+        let host = FakeThisMacHost(.canInstall)
+        host.install = {
+            marfa.add(thisMacID, "MacBook Pro")
+            marfa.put("rss", on: F.serverID)
+            return thisMacID
+        }
+        host.installing.open()
+
+        #expect(!(await connectors.runOnThisMac(plugin: "rss", host: host)))
+
+        #expect(assignments(scripted).isEmpty)
+        #expect(connectors.host(ofPlugin: "rss")?.id == F.serverID)
+    }
+
+    @Test func runOnThisMacRunsOnceAtATimeForAPlugin() async throws {
+        let marfa = PathMarfa()
+        let scripted = try await ScriptedMarfa.start { marfa.answer($0) }
+        defer { scripted.stop() }
+        let connectors = try connectors(scripted)
+        let host = FakeThisMacHost(.canInstall)
+        host.install = {
+            marfa.add(thisMacID, "MacBook Pro")
+            return thisMacID
+        }
+
+        let first = Task { await connectors.runOnThisMac(plugin: "rss", host: host) }
+        #expect(await eventually { host.installing.arrivals == 1 })
+        #expect(connectors.isRunningOnThisMac("rss"))
+        #expect(!(await connectors.runOnThisMac(plugin: "rss", host: host)))
+        host.installing.open()
+
+        #expect(await first.value)
+        #expect(host.installs == 1)
+        #expect(assignments(scripted) == [thisMacID])
+        #expect(!connectors.isRunningOnThisMac("rss"))
+    }
+
+    // MARK: Runs
+
+    @Test func theRunsAreTheNewestFiveThenTwentyMoreAtATime() async throws {
+        let marfa = PathMarfa(runs: 27)
+        let scripted = try await ScriptedMarfa.start { marfa.answer($0) }
+        defer { scripted.stop() }
+        let connector = ConnectorModel(
+            context: OwnerContext(
+                server: try scripted.server(), grants: FixedGrants.everything, instanceID: F.instance),
+            plugin: "rss")
+
+        await connector.reloadRuns(of: registrationID)
+        #expect(connector.runs.map(\.id) == (0..<5).map { "run-\($0)" })
+        #expect(connector.canShowMoreRuns)
+
+        await connector.showMoreRuns(of: registrationID)
+        #expect(connector.runs.count == 25)
+        #expect(connector.canShowMoreRuns)
+
+        await connector.showMoreRuns(of: registrationID)
+        #expect(connector.runs.map(\.id) == (0..<27).map { "run-\($0)" })
+        #expect(!connector.canShowMoreRuns)
+    }
+}
