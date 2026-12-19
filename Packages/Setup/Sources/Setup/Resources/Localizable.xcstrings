@@ -452,6 +452,17 @@
         }
       }
     },
+    "host.notForgotten" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your Marfa still lists the host from the last install. %@"
+          }
+        }
+      }
+    },
     "host.notInstalled" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -888,6 +899,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The connector host on this Mac needs you. See This Mac."
+          }
+        }
+      }
+    },
+    "pluginHost.notForgotten" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The connector host wasn’t installed, because your Marfa still lists the one from the last install. %@"
           }
         }
       }

@@ -84,11 +84,12 @@ private let installFailed = ThisMacHostState.failed(ThisMacHostFailure(hasLog: t
         #expect(mac.need(of: ThisMacPlugin(host: "host-2")) == nil)
     }
 
-    @Test func aFailedInstallWhoseHostTheMarfaStillListsIsStillAFailure() async throws {
+    @Test func aFailedInstallWhoseHostTheMarfaStillListsIsStillAFailureThatTryAgainSaysIsStillListed() async throws {
         let host = FakeHost()
         host.set { $0.installFailure = InstallFailure(stage: .installing, kind: .refused, reason: "offline") }
         let control = FakeControl()
-        control.set { $0.deleteFailures = [ControlFailure(reason: "The Marfa isn’t answering.")] }
+        let notAnswering = ControlFailure(reason: "The Marfa isn’t answering.")
+        control.set { $0.deleteFailures = [notAnswering, notAnswering] }
         let mac = helper(thisMac(host: host), control)
         await mac.read()
 
@@ -98,6 +99,17 @@ private let installFailed = ThisMacHostState.failed(ThisMacHostFailure(hasLog: t
         #expect(
             mac.need(of: ThisMacPlugin(host: nil))
                 == ThisMacNeed(.whereItRuns, words: "The connector host couldn’t be installed. The log says why."))
+
+        #expect(await mac.link() == nil)
+
+        #expect(mac.state == installFailed)
+        #expect(
+            mac.need(of: ThisMacPlugin(host: nil))
+                == ThisMacNeed(
+                    .whereItRuns,
+                    words: "The connector host wasn’t installed, because your Marfa still lists the one from the last "
+                        + "install. The Marfa isn’t answering."))
+        #expect(control.state.withLock { $0.created.count } == 1)
     }
 
     @Test func aHostWhoseProofCannotBeDownloadedIsAFailureToTryAgainWithNoLog() async throws {

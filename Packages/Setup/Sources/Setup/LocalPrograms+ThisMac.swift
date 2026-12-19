@@ -106,6 +106,8 @@ public enum HostProblem: Sendable, Hashable {
     case personsHostRuns
     /// Taken off this Mac, whose state could not be read, so This Mac can't tell which Marfa lists it.
     case removedListingUnknown
+    /// The Marfa did not forget the host it made for the last install that did not finish, for this reason.
+    case notForgotten(String)
 }
 
 extension LocalPrograms {
@@ -453,16 +455,16 @@ extension LocalPrograms {
     /// and the host's installer runs with its one-time link.
     ///
     /// When the installer fails or stops before the host is linked, the Marfa is asked to forget the host it made, and
-    /// a host it does not forget shows as how the install ended until it does: trying again asks it first, and
-    /// installs only once it has. The host is kept on record until the Marfa forgets it, so a quit that stops waiting
-    /// for the Marfa still shows it next time.
+    /// a host it does not forget shows as how the install ended until it does: trying again asks it first, says why
+    /// when it does not, and installs only once it has. After a proof that failed, nothing installs again. The host is
+    /// kept on record until the Marfa forgets it, so a quit that stops waiting for the Marfa still shows it next time.
     ///
     /// The installer runs nothing until the release's proof of who made it holds. When the proof could not be
     /// downloaded, the host shows ``HostState/proofUnavailable``, and is never installed without it: the host's own
     /// install script would run unchecked with the Marfa's one-time link.
     func installHost(on control: any MarfaControl, named name: String) async {
         guard let host, jobs[.host] == nil else { return }
-        switch connectorHost {
+        switch shownHost(open: control.address) {
         case .notInstalled, .failed, .stillListed, .proofUnavailable: break
         default: return
         }
@@ -671,11 +673,17 @@ extension LocalPrograms {
     }
 
     /// Asks the Marfa to forget `listed`, forgets it here once the Marfa has, and says whether it did.
+    ///
+    /// When This Mac already shows `listed` as an install that did not finish, why the Marfa did not forget it is kept
+    /// as ``HostProblem/notForgotten(_:)``.
     private func unlist(_ listed: StillListed, on control: any MarfaControl) async -> Bool {
         do throws(ControlFailure) {
             try await control.deleteConnectorHost(id: listed.id)
         } catch {
-            guard error.isNotFound else { return false }
+            guard error.isNotFound else {
+                if unfinishedHost?.listed == listed { hostProblem = .notForgotten(error.reason) }
+                return false
+            }
         }
         forget(listed)
         return true

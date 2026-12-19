@@ -189,6 +189,7 @@ extension Words {
         "host.linkedTo",
         "host.mayBeListedElsewhere",
         "host.named",
+        "host.notForgotten",
         "host.proofFailed",
         "host.stillListedElsewhere",
         "marfa.filesAt",
@@ -211,6 +212,7 @@ extension Words {
         "owner.sayElsewhere",
         "page.lead",
         "pluginHost.linkedElsewhere",
+        "pluginHost.notForgotten",
         "pluginHost.proofFailed",
         "problem.dailyNotChanged",
         "problem.notChecked",
@@ -472,6 +474,13 @@ extension Words {
                 bundle: bundle))
     }
 
+    static func hostNotForgotten(_ reason: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "host.notForgotten", defaultValue: "Your Marfa still lists the host from the last install. \(reason)",
+                bundle: bundle))
+    }
+
     static func hostMayBeListedElsewhere(_ address: String) -> String {
         String(
             localized: LocalizedStringResource(
@@ -497,6 +506,17 @@ extension Words {
                 "pluginHost.linkedElsewhere",
                 defaultValue:
                     "The connector host on this Mac is linked to \(address). Remove it on This Mac to link it here.",
+                bundle: bundle))
+    }
+
+    static func pluginHostNotForgotten(_ reason: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "pluginHost.notForgotten",
+                defaultValue: """
+                    The connector host wasn’t installed, because your Marfa still lists the one from the last \
+                    install. \(reason)
+                    """,
                 bundle: bundle))
     }
 

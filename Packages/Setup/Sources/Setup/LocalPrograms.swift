@@ -100,7 +100,11 @@ public final class LocalPrograms {
     /// The connector host on this Mac as This Mac last read it, and the work under way on it.
     var connectorHost = HostState.unknown
     /// The host the Marfa made for the last install that did not finish, while its Marfa still lists it.
-    var unfinishedHost: UnfinishedHost?
+    var unfinishedHost: UnfinishedHost? {
+        didSet {
+            if unfinishedHost == nil, case .notForgotten = hostProblem { hostProblem = nil }
+        }
+    }
     /// The connector host's newest release, as the last check found it.
     public internal(set) var hostCheck: HostUpdateCheck?
     /// Why the last thing asked of the connector host did not happen.

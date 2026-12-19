@@ -64,10 +64,12 @@ public final class ThisMacHost: ThisMacConnectorHost {
     public func need(of plugin: ThisMacPlugin) -> ThisMacNeed? {
         guard let host = plugin.host else {
             let words: String? =
-                switch programs.shownHost(open: control.address) {
-                case .failed: Words.pluginHostFailed.string
-                case .proofUnavailable: Words.pluginHostProofUnavailable.string
-                case .proofFailed: Words.pluginHostProofFailed(appName)
+                switch (programs.shownHost(open: control.address), programs.hostProblem) {
+                case (.failed, .notForgotten(let reason)), (.proofUnavailable, .notForgotten(let reason)):
+                    Words.pluginHostNotForgotten(reason)
+                case (.failed, _): Words.pluginHostFailed.string
+                case (.proofUnavailable, _): Words.pluginHostProofUnavailable.string
+                case (.proofFailed, _): Words.pluginHostProofFailed(appName)
                 default: nil
                 }
             return words.map { ThisMacNeed(.whereItRuns, words: $0) }
