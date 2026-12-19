@@ -234,7 +234,10 @@ extension LocalPrograms {
     private func state(of host: any ConnectorHostInstalling, open address: URL? = nil) async -> HostState {
         do {
             guard let status = try await host.status() else { return listedState(open: address) }
-            if status.linked, let id = status.id { keep(StillListed(id: id, origin: status.origin)) }
+            if status.linked, let id = status.id {
+                if id == unfinishedHost?.listed.id { unfinishedHost = nil }
+                keep(StillListed(id: id, origin: status.origin))
+            }
             return .installed(status)
         } catch {
             return .unreadable(error)

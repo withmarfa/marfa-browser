@@ -526,6 +526,29 @@ private func failInstallUnread(_ host: FakeHost) {
         #expect(programs.connectorHost == .installed(try hostStatus()))
     }
 
+    @Test func aHostThatLinkedHereAfterAnUnfinishedInstallShowsAsRemovedOnceTakenOff() async throws {
+        let host = FakeHost()
+        let control = FakeControl()
+        let programs = thisMac(host: host)
+        let page = context(control)
+        await programs.readThisMac(open: control)
+        failInstallUnread(host)
+        await programs.installHost(on: control, named: "Mira’s Mac")
+        host.set {
+            $0.statusFailure = nil
+            $0.status = try? hostStatus()
+        }
+        await programs.settleHost(on: control)
+
+        control.set { $0.deleteFailures = [ControlFailure(reason: "The Marfa isn’t answering.")] }
+        await programs.removeHost(on: control)
+        let listed = StillListed(id: "host-1", origin: "http://localhost:8613")
+        #expect(programs.shownHost(open: control.address) == .stillListed(listed))
+        #expect(
+            rows(programs, page).host.line
+                == RowLine(words: "Removed from this Mac, but your Marfa still lists it.", needsYou: true))
+    }
+
     @Test func tryAgainAfterAnUnreadHostHasTheMarfaForgetAHostNotHere() async throws {
         let kept = try ScratchDefaults.make("LocalProgramsTests")
         let host = FakeHost()
