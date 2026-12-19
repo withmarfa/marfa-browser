@@ -4,11 +4,14 @@ import SwiftUI
 
 /// The settings window's own sizes.
 enum Metrics {
-    /// The whole window, its sidebar and the pane's head included.
+    /// The whole window, its sidebar and the pane's head included, at every text size.
     static let windowWidth: CGFloat = 780
     static let windowHeight: CGFloat = 700
     /// The list of panes.
     static let sidebar: CGFloat = 190
+    /// The most the list of panes grows to at a large text size, which holds the longest pane's name at 24 points and
+    /// leaves the panes the rest of the window.
+    static let sidebarMost: CGFloat = 240
     /// What the system adds above a titled window's content, which the settings window's content reaches under.
     ///
     /// The system counts it on top of the height the content asks for, so the content asks for that much less.
@@ -16,6 +19,9 @@ enum Metrics {
         let content = NSRect(x: 0, y: 0, width: 100, height: 100)
         return NSWindow.frameRect(forContentRect: content, styleMask: [.titled]).height - content.height
     }()
+    // The tiles and swatches below are pictures that hold no words, so they keep one size at every text size, as a
+    // gallery card's face does; the words beside them grow.
+
     /// A choice of the app's icon, drawn at the size of a small icon in the Dock.
     static let iconTile: CGFloat = 32
     /// A colour scheme's tile.
