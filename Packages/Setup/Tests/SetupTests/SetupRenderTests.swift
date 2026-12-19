@@ -119,7 +119,10 @@ import Testing
                 { flow, _ in
                     flow.programs.show(
                         .installing(.installing),
-                        warnings: ["Could not check who made this release: gh and cosign are not installed."])
+                        warnings: [
+                            "The proof of who made Marfa release 0.0.157 could not be fetched, so its install script "
+                                + "runs checked only against the release's own checksum file."
+                        ])
                     flow.show(.installing)
                 }
             ),
