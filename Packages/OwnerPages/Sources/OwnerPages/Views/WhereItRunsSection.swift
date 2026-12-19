@@ -66,7 +66,8 @@ struct WhereItRunsSection: View {
                             .ownerWriteControl(needs: .connectorsManage)
                         }
                     }
-                    // After a failed install the row holds only Show Log and Try Again; Show Hosts still moves it.
+                    // After a failed install that can be tried again, the row holds only Show Log, where there is
+                    // one, and Try Again; Show Hosts still moves it.
                     if current != nil || (!connectors.hosts.isEmpty && failure?.canTryAgain != true) {
                         hostPopUp(current: current?.id ?? "")
                     }
