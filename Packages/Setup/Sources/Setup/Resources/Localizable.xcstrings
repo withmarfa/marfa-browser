@@ -78,6 +78,17 @@
         }
       }
     },
+    "action.forgetHost" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forget Host"
+          }
+        }
+      }
+    },
     "action.install" : {
       "extractionState" : "manual",
       "localizations" : {

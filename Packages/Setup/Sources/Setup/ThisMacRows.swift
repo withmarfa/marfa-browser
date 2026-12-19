@@ -45,6 +45,9 @@ enum RowAction: Hashable {
     case checkForUpdates
     case updateHost
     case retryUnlisting
+    /// Asks the Marfa to forget the host it made for an install whose release failed its proof, which is never tried
+    /// again.
+    case forgetHost
     case settleHost
 }
 
@@ -233,7 +236,7 @@ struct ThisMacRows {
         case .proofFailed:
             // A host its Marfa still lists can be forgotten, though never installed again.
             var buttons = [RowButton(action: .showHostLog)]
-            if case .stillListed = programs.connectorHost { buttons.append(RowButton(action: .retryUnlisting)) }
+            if case .stillListed = programs.connectorHost { buttons.append(RowButton(action: .forgetHost)) }
             return ProgramRow(
                 name: name, line: endingLine(Words.hostProofFailed(context.appName)), end: .buttons(buttons))
         case .unreadable(let failure):

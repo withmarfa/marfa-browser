@@ -247,7 +247,7 @@ private func failInstallUnread(_ host: FakeHost) {
                     words: "Not installed. The check of who made this release failed. If there’s an update to Marfa "
                         + "Browser, installing it and then trying again may help.",
                     needsYou: true))
-        let buttons = RowEnd.buttons([RowButton(action: .showHostLog), RowButton(action: .retryUnlisting)])
+        let buttons = RowEnd.buttons([RowButton(action: .showHostLog), RowButton(action: .forgetHost)])
         #expect(row.end == buttons)
 
         await programs.installHost(on: control, named: "Mira’s Mac")
