@@ -30,8 +30,12 @@ struct EveryStanding: Sendable, CustomTestStringConvertible {
 
     static let grant = MissingGrant(kind: .type, name: "core.task", level: .write)
     private static let short = "It stays on this Mac and sends when you sign in to mira.marfa.so again."
-    private static let discardOne = "Discard Changes removes one change that will not be sent."
+    private static let discardOne = "Discard Changes removes one change that this Mac is not sending."
     private static let setAside = "This Mac set aside one change and will not send it. " + discardOne
+    /// The next driver releases a write blocked on a spent key once more, so nothing says it will never go.
+    static let keySpent =
+        "Your Marfa did not accept one change after this Mac sent it again. This Mac tries it once more after you sign "
+        + "in to this Marfa again."
 
     static let cases: [EveryStanding] = [
         EveryStanding(
@@ -62,9 +66,11 @@ struct EveryStanding: Sendable, CustomTestStringConvertible {
         ),
         EveryStanding(
             standing: .waitsOn("root"), verdict: nil, willBeSent: false,
-            reason: "It depends on a change that will not be sent, so this Mac will not send it either.",
+            reason: "It depends on a change that has not reached your Marfa, so this Mac sends it only after that "
+                + "change does.",
             choices: [.keepCopy, .stay], discarded: false,
-            message: "One change depends on changes that will not be sent, so this Mac will not send it either."),
+            message: "One change depends on changes that have not reached your Marfa, so this Mac sends it only after "
+                + "they do."),
         EveryStanding(
             standing: .refused, verdict: .refused(Refusal(reason: "invalid", message: "The title is too long.")),
             willBeSent: false, reason: HeldReasons.why(Refusal(reason: "invalid", message: "The title is too long.")),
@@ -75,9 +81,9 @@ struct EveryStanding: Sendable, CustomTestStringConvertible {
             choices: [.keepCopy, .discard, .stay], discarded: true, message: setAside),
         EveryStanding(
             standing: .blocked(.keySpent), verdict: .blocked(reason: .keySpent), willBeSent: false,
-            reason: "Your Marfa could not take this change after this Mac sent it again. It stays on this Mac until "
-                + "you choose Send Again.",
-            choices: [.keepCopy, .discard, .stay], discarded: true, message: setAside),
+            reason: "Your Marfa did not accept this change after this Mac sent it again. This Mac tries it once more "
+                + "the next time it opens your Marfa.",
+            choices: [.keepCopy, .discard, .stay], discarded: true, message: keySpent + " " + discardOne),
         EveryStanding(
             standing: .blocked(.failingAlone), verdict: .blocked(reason: .failingAlone), willBeSent: false,
             reason: "This change kept failing while other changes reached your Marfa, so this Mac set it aside and "
@@ -162,8 +168,11 @@ struct SignOutStandingsTests {
         #expect(question.discards.map(\.id) == ["r", "k"])
         #expect(!question.message.contains("go after you sign in"))
         #expect(
-            question.message.hasSuffix(
-                "Discard Changes removes 2 changes that will not be sent, and keeps the other one on this Mac."))
+            question.message
+                == "Your sign-in does not allow changing items of type core.task, so your Marfa does not accept one "
+                + "change. Your Marfa refused one change, so this Mac will not send it. " + EveryStanding.keySpent
+                + " Discard Changes removes 2 changes that this Mac is not sending, and keeps the other one on this "
+                + "Mac.")
     }
 
     /// Writes the driver will release and send again lose nothing by signing out, so the question is the short one.
@@ -188,10 +197,23 @@ struct SignOutStandingsTests {
         #expect(question.discards.map(\.id) == ["again"])
         #expect(
             question.message
-                == "One change has not reached your Marfa yet. This Mac set aside one change and will not send it. "
-                + "If you keep changes on this Mac, the ones that can still be sent go after you sign in to this Marfa "
-                + "again. Discard Changes removes one change that will not be sent, and keeps the other one on this "
-                + "Mac.")
+                == "One change has not reached your Marfa yet. " + EveryStanding.keySpent
+                + " If you keep changes on this Mac, the ones that can still be sent go after you sign in to this "
+                + "Marfa again. Discard Changes removes one change that this Mac is not sending, and keeps the other "
+                + "one on this Mac.")
+    }
+
+    /// Several spent keys the driver released once are told in one sentence.
+    @Test func severalSpentKeysAreToldTogether() {
+        let question = SignOutQuestion(writes: [
+            HeldWrite(id: "a", itemID: "a", standing: .blocked(.keySpent)),
+            HeldWrite(id: "b", itemID: "b", standing: .blocked(.keySpent)),
+        ])
+        #expect(
+            question.message
+                == "Your Marfa did not accept 2 changes after this Mac sent them again. This Mac tries them once more "
+                + "after you sign in to this Marfa again. Discard Changes removes 2 changes that this Mac is not "
+                + "sending.")
     }
 
     /// Every standing in one question: each write is counted once, by what the driver says.
@@ -208,10 +230,11 @@ struct SignOutStandingsTests {
                 == "2 changes have not reached your Marfa yet. One change can be sent only after you sign in to this "
                 + "Marfa again. Your sign-in does not allow adding items from readwise or changing items of type "
                 + "core.task, so your Marfa does not accept 2 changes. Your Marfa refused one change, so this Mac will "
-                + "not send it. This Mac set aside 3 changes and will not send them. One change depends on changes that "
-                + "will not be sent, so this Mac will not send it either. If you keep changes on this Mac, the ones that "
-                + "can still be sent go after you sign in to this Marfa again. Discard Changes removes 4 changes that "
-                + "will not be sent, and keeps the other 6 on this Mac.")
+                + "not send it. This Mac set aside 2 changes and will not send them. " + EveryStanding.keySpent
+                + " One change depends on changes that have not reached your Marfa, so this Mac sends it only after "
+                + "they do. If you keep changes on this Mac, the ones that can still be sent go after you sign in to "
+                + "this Marfa again. Discard Changes removes 4 changes that this Mac is not sending, and keeps the "
+                + "other 6 on this Mac.")
     }
 
     @Test func noWriteLeavesOnlySigningOutOrStaying() {
@@ -224,7 +247,8 @@ struct SignOutStandingsTests {
 
     /// A write the driver released once and the Marfa blocked again is stuck in the question, popover and Account pane.
     ///
-    /// The driver releases a write blocked on a spent key once, so after that it is not sent again.
+    /// The driver releases a write blocked on a spent key once, so it does not send it again. The next driver releases it
+    /// once more, so the words promise neither that it goes nor that it never does.
     @Test func aSpentKeyTheDriverReleasedOnceIsStuckEverywhere() async throws {
         let fake = try await fake(["a": .blocked(reason: .keySpent)])
         let (connection, driver) = try await open(fake)
@@ -256,9 +280,37 @@ struct SignOutStandingsTests {
         #expect(question.discards.map(\.id) == [id])
         #expect(
             question.message
-                == "This Mac set aside one change and will not send it. "
-                + "Discard Changes removes one change that will not be sent.")
+                == EveryStanding.keySpent + " Discard Changes removes one change that this Mac is not sending.")
         #expect(result == .signedOut(kept: 0, discarded: 1))
+    }
+
+    /// A spent key the driver released once and a refused write are told apart, and Discard Changes takes out both.
+    ///
+    /// The question promises neither will go, and says the spent key is tried once more after the next sign-in.
+    @Test func aSpentKeyAndARefusedWriteAreToldApartAndBothDiscarded() async throws {
+        let fake = try await fake([
+            "a": .refused(Refusal(reason: "validation_error")), "b": .blocked(reason: .keySpent),
+        ])
+        let (connection, driver) = try await open(fake)
+        _ = await driver.sendNow()
+        let (refused, spent) = try await (id(of: "a", in: fake), id(of: "b", in: fake))
+        let queue = try await fake.copy.queue.all()
+        #expect(driver.standings(of: queue) == [refused: .refused, spent: .blocked(.keySpent)])
+
+        var questions: [SignOutQuestion] = []
+        let result = await connection.signOut(flushing: UnsavedText()) { question in
+            questions.append(question)
+            return questions.count == 1 ? .discard : .stay
+        }
+        #expect(questions.count == 1, "Nothing left stands differently from what the question said.")
+        let question = try #require(questions.first)
+        #expect(question.choices == [.keepCopy, .discard, .stay])
+        #expect(Set(question.discards.map(\.id)) == [refused, spent])
+        #expect(
+            question.message
+                == "Your Marfa refused one change, so this Mac will not send it. " + EveryStanding.keySpent
+                + " Discard Changes removes 2 changes that this Mac is not sending.")
+        #expect(result == .signedOut(kept: 0, discarded: 2))
     }
 
     /// A write blocked on a spent key the driver will still release waits, until Send Now releases it and it is stuck.
@@ -290,9 +342,12 @@ struct SignOutStandingsTests {
         #expect(questions[1].isWaitingOnly, "The driver will release it and send it again.")
         #expect(questions[1].choices == [.signOut, .sendFirst, .stay])
         #expect(questions[1].message == "It stays on this Mac and sends when you sign in to marfa.example.com again.")
-        #expect(!questions[2].isWaitingOnly, "Released once and blocked again, it is not sent again.")
+        #expect(!questions[2].isWaitingOnly, "Released once and blocked again, this driver does not send it again.")
         #expect(questions[2].choices == [.keepCopy, .discard, .stay])
         #expect(questions[2].discards.map(\.id) == [id])
+        #expect(
+            questions[2].message
+                == EveryStanding.keySpent + " Discard Changes removes one change that this Mac is not sending.")
     }
 
     // MARK: A refused sign-in
@@ -354,9 +409,9 @@ struct SignOutStandingsTests {
         #expect(
             question.message
                 == "One change has not reached your Marfa yet. Your Marfa refused one change, so this Mac will not send "
-                + "it. This Mac set aside one change and will not send it. If you keep changes on this Mac, the ones "
-                + "that can still be sent go after you sign in to this Marfa again. Discard Changes removes 2 changes "
-                + "that will not be sent, and keeps the other one on this Mac.")
+                + "it. " + EveryStanding.keySpent + " If you keep changes on this Mac, the ones that can still be sent "
+                + "go after you sign in to this Marfa again. Discard Changes removes 2 changes that this Mac is not "
+                + "sending, and keeps the other one on this Mac.")
     }
 
     /// Discard Changes takes out exactly the writes the question names, whatever each stands as, and keeps the rest:
@@ -382,7 +437,7 @@ struct SignOutStandingsTests {
         #expect(Set(question.discards.map(\.id)) == named)
         #expect(
             question.message.hasSuffix(
-                "Discard Changes removes 4 changes that will not be sent, and keeps the other 2 on this Mac."))
+                "Discard Changes removes 4 changes that this Mac is not sending, and keeps the other 2 on this Mac."))
         #expect(result == .signedOut(kept: 0, discarded: 4))
     }
 

@@ -505,13 +505,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "One change depends on changes that will not be sent, so this Mac will not send it either."
+                  "value": "One change depends on changes that have not reached your Marfa, so this Mac sends it only after they do."
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld changes depend on changes that will not be sent, so this Mac will not send them either."
+                  "value": "%lld changes depend on changes that have not reached your Marfa, so this Mac sends them only after they do."
                 }
               }
             }
@@ -528,13 +528,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Discard Changes removes one change that will not be sent."
+                  "value": "Discard Changes removes one change that this Mac is not sending."
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Discard Changes removes %lld changes that will not be sent."
+                  "value": "Discard Changes removes %lld changes that this Mac is not sending."
                 }
               }
             }
@@ -548,7 +548,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Discard Changes removes %#@removed@ that will not be sent, and keeps the other %#@kept@ on this Mac."
+            "value": "Discard Changes removes %#@removed@ that this Mac is not sending, and keeps the other %#@kept@ on this Mac."
           },
           "substitutions": {
             "removed": {
@@ -625,6 +625,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "If you keep changes on this Mac, the ones that can still be sent go after you sign in to this Marfa again."
+          }
+        }
+      }
+    },
+    "held.keySpent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Your Marfa did not accept one change after this Mac sent it again. This Mac tries it once more after you sign in to this Marfa again."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Your Marfa did not accept %lld changes after this Mac sent them again. This Mac tries them once more after you sign in to this Marfa again."
+                }
+              }
+            }
           }
         }
       }
@@ -871,7 +894,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "It depends on a change that will not be sent, so this Mac will not send it either."
+            "value": "It depends on a change that has not reached your Marfa, so this Mac sends it only after that change does."
           }
         }
       }
@@ -1201,7 +1224,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your Marfa could not take this change after this Mac sent it again. It stays on this Mac until you choose Send Again."
+            "value": "Your Marfa did not accept this change after this Mac sent it again. This Mac tries it once more the next time it opens your Marfa."
           }
         }
       }

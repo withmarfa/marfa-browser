@@ -42,9 +42,10 @@ extension WriteStanding {
     /// Whether a send now carries the write: it has no answer yet, or the driver releases it once and sends it.
     var sendsNow: Bool { self == .willSend || self == .willRelease }
 
-    /// Whether Discard Changes withdraws the write itself: the copy set it aside, so the driver does not send it.
+    /// Whether Discard Changes withdraws the write itself: the copy set it aside, so this driver does not send it.
     ///
-    /// The driver withdraws no write blocked for a refused sign-in.
+    /// The driver withdraws no write blocked for a refused sign-in. A write blocked on a spent key goes once more with
+    /// the next driver, which does not know this one released it.
     var isWithdrawn: Bool {
         switch self {
         case .dead: true
@@ -119,7 +120,7 @@ public struct SignOutQuestion: Sendable, Hashable {
     /// The writes that will still be sent: now, or once the person signs in again.
     public var willSend: [HeldWrite] { writes.filter(\.standing.willBeSent) }
 
-    /// The writes that will not be sent as they are.
+    /// The writes this driver will not send as they are.
     var neverSends: [HeldWrite] { writes.filter { !$0.standing.willBeSent } }
 
     /// The writes Discard Changes takes out, counted by what the copy does when asked.
@@ -206,6 +207,7 @@ public struct SignOutQuestion: Sendable, Hashable {
         var missing: [String] = []
         var refused = 0
         var setAside = 0
+        var keySpent = 0
         var behind = 0
         for write in writes {
             switch write.standing {
@@ -214,6 +216,7 @@ public struct SignOutQuestion: Sendable, Hashable {
             case .needsPermission(let grant): missing.append(Self.words(for: grant))
             case .sourceUnclaimed(let source): missing.append(Words.grantAddingFrom(source))
             case .refused: refused += 1
+            case .blocked(.keySpent): keySpent += 1
             case .dead, .blocked: setAside += 1
             case .waitsOn: behind += 1
             }
@@ -233,6 +236,9 @@ public struct SignOutQuestion: Sendable, Hashable {
         }
         if setAside > 0 {
             sentences.append(Words.heldSetAside(setAside))
+        }
+        if keySpent > 0 {
+            sentences.append(Words.heldKeySpent(keySpent))
         }
         if behind > 0 {
             sentences.append(Words.heldBehind(behind))

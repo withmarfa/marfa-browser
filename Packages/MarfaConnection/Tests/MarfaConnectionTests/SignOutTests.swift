@@ -356,7 +356,7 @@ struct SignOutTests {
         #expect(question.willSend.isEmpty)
         #expect(question.choices == [.keepCopy, .discard, .stay])
         #expect(!question.message.contains("not reached your Marfa yet"))
-        #expect(question.message.contains("will not be sent"))
+        #expect(question.message.contains("this Mac will not send it"))
     }
 
     @Test func aRefusedWriteNoLongerBlocksTheSignOutOnceThePersonDiscardsIt() async throws {
@@ -650,7 +650,7 @@ struct SignOutTests {
         ])
         // Withdrawing `held` refuses `link`, which then can never go, so Discard Changes takes it.
         #expect(Set(question.discards.map(\.id)) == ["held", "link"])
-        let words = "Discard Changes removes 2 changes that will not be sent, and keeps the other one"
+        let words = "Discard Changes removes 2 changes that this Mac is not sending, and keeps the other one"
         #expect(question.message.contains(words))
     }
 
@@ -694,9 +694,10 @@ struct SignOutTests {
                 + "Your sign-in does not allow changing items of type core.task, so your Marfa does not accept one "
                 + "change. Your Marfa refused one change, so this Mac will not send it. "
                 + "This Mac set aside one change and will not send it. "
-                + "2 changes depend on changes that will not be sent, so this Mac will not send them either. "
-                + "If you keep changes on this Mac, the ones that can still be sent go after you sign in to this Marfa "
-                + "again. Discard Changes removes 3 changes that will not be sent, and keeps the other 3 on this Mac.")
+                + "2 changes depend on changes that have not reached your Marfa, so this Mac sends them only after "
+                + "they do. If you keep changes on this Mac, the ones that can still be sent go after you sign in to "
+                + "this Marfa again. Discard Changes removes 3 changes that this Mac is not sending, and keeps the "
+                + "other 3 on this Mac.")
     }
 
     @Test func aWriteWaitingOnOneThatNeedsAPermissionIsNotOfferedForDiscard() throws {

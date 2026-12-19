@@ -506,8 +506,8 @@ struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
     /// yet.
     ///
     /// Whether the driver will still send a blocked write is its `standing`, as the keeper gives it for the queue the
-    /// write was read in. A blocked write it will not send stays on this Mac until the person acts, and the save is
-    /// held.
+    /// write was read in. A blocked write it will not send stays on this Mac, and the save is held: the person may send
+    /// it again, and the next driver releases one blocked on a spent key once more.
     ///
     /// The version is the one the write's own answer gives. An answer without one falls back to `readAt`, the version
     /// the edit was based on, so the editor never claims a version it did not see. An edit the package moved to a

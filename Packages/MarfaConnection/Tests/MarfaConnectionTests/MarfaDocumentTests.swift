@@ -254,9 +254,11 @@ struct MarfaDocumentTests {
         }
         #expect(!SaveWords.blocked(.recordUnread).contains("restored"))
         #expect(SaveWords.blocked(.credentialRefused).contains("after you sign in again"))
-        #expect(SaveWords.blocked(.keySpent).contains("after this Mac sent it again"))
-        #expect(SaveWords.blocked(.keySpent).contains("until you choose Send Again"))
-        #expect(!SaveWords.blocked(.keySpent).contains("will not send"))
+        // The next driver releases a write blocked on a spent key once more, so its words promise neither way.
+        #expect(
+            SaveWords.blocked(.keySpent)
+                == "Your Marfa did not accept this change after this Mac sent it again. This Mac tries it once more "
+                + "the next time it opens your Marfa.")
     }
 
     @Test func anAnswerReachesOnlyTheDocumentThatMadeTheSave() async throws {
