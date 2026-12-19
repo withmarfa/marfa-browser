@@ -16,9 +16,9 @@ public final class SyncStatus {
     public private(set) var lastCaughtUp: Date?
     /// How far a fill has got, while one runs.
     public private(set) var fill: FillProgress?
-    /// The keeper's counts, in the package's terms: `unsent` writes are ones the driver sends by itself, `stuck` ones are
-    /// not sent until the app or the person acts (refused, blocked or dead writes, and the writes held behind them), and
-    /// `waiting` ones are held behind another write, also counted in `unsent` or `stuck`.
+    /// The keeper's counts, in the package's terms: `unsent` writes are ones the driver sends by itself, `stuck` ones
+    /// are not sent until the app or the person acts (refused, blocked or dead writes, and the writes held behind
+    /// them), and `waiting` ones are held behind another write, also counted in `unsent` or `stuck`.
     public private(set) var counts = SyncCounts.none
     /// Whether ``catchUpNow()`` is running.
     public private(set) var isCatchingUp = false

@@ -97,8 +97,8 @@ public struct HeldChange: Hashable, Sendable, Identifiable {
 ///
 /// `unsent` maps to `SyncCounts.unsent` in marfa-swift's `CopyDriver`: the writes the driver sends by itself, those
 /// held behind such a write included. It is not `SyncCounts.waiting`, which counts the held ones, whichever count they
-/// fall in. `refused` maps to `SyncCounts.stuck`: the writes not sent until the app or the person acts, which are refused,
-/// dead and blocked writes and those held behind them.
+/// fall in. `refused` maps to `SyncCounts.stuck`: the writes not sent until the app or the person acts, which are
+/// refused, dead and blocked writes and those held behind them.
 ///
 /// The counts only say whether anything is held and when to read it again. The changes the bar and the popover describe
 /// are the ones ``ChangeReading/heldChanges()`` lists.
