@@ -18,12 +18,6 @@ private final class PathMarfa: Sendable {
     let hosts = Mutex<[(id: String, name: String, connectors: [String])]>([
         (F.studioID, "Studio Mac", []), (F.serverID, "Server", []),
     ])
-    /// The runs of RSS's registration, newest first.
-    let runs: [String]
-
-    init(runs: Int = 0) {
-        self.runs = (0..<runs).map { F.run("run-\($0)", connector: registrationID) }
-    }
 
     func add(_ id: String, _ name: String) { hosts.withLock { $0.append((id, name, [])) } }
 
@@ -51,37 +45,28 @@ private final class PathMarfa: Sendable {
         case ("GET", "/plugins"):
             let host = hosts.withLock { all in all.first { $0.connectors.contains("rss") }?.id }
             return .ok(F.list([F.plugin("rss", title: "RSS", connector: true, host: host)]))
-        case ("GET", "/connectors/\(registrationID)/runs"):
-            return runPage(request.query)
         default:
             return .refusal(404, "not_found")
         }
-    }
-
-    /// A page of runs from the cursor, which is the index of the first, at most `limit` long, and a page short of its
-    /// limit at the first cursor, as the Marfa may answer.
-    private func runPage(_ query: String) -> ScriptedMarfa.Reply {
-        let items = URLComponents(string: "?" + query)?.queryItems ?? []
-        let start = items.first { $0.name == "cursor" }?.value.flatMap { Int($0) } ?? 0
-        let limit = items.first { $0.name == "limit" }?.value.flatMap { Int($0) } ?? 50
-        let end = min(runs.count, start + (start == 0 ? min(limit, 3) : limit))
-        let next = end < runs.count ? "\"\(end)\"" : "null"
-        return .ok("{\"data\":[\(runs[start..<end].joined(separator: ","))],\"next_cursor\":\(next)}")
     }
 }
 
 /// RSS's runs, newest first, a page at a time from a cursor that is the ID of the run before the page, as the Marfa's
 /// is, or, where `byPlace`, the place of the page's first run, as a Marfa's may be.
+///
+/// The first page is at most `firstPage` long, since a Marfa may answer fewer than the limit.
 private final class RunsMarfa: Sendable {
     let runs: Mutex<[String]>
     let byPlace: Bool
+    let firstPage: Int
     /// Holds each read of a later page while `holding`.
     let held = BlockingGate()
     let holding = Mutex(false)
 
-    init(runs: Int, byPlace: Bool = false) {
+    init(runs: Int, byPlace: Bool = false, firstPage: Int = .max) {
         self.runs = Mutex((0..<runs).reversed().map { "run-\($0)" })
         self.byPlace = byPlace
+        self.firstPage = firstPage
     }
 
     /// The connector reports a run.
@@ -95,7 +80,7 @@ private final class RunsMarfa: Sendable {
         if cursor != nil, holding.withLock({ $0 }) { held.hold() }
         let all = runs.withLock { $0 }
         let start = cursor.map { byPlace ? Int($0) ?? 0 : (all.firstIndex(of: $0) ?? all.count - 1) + 1 } ?? 0
-        let end = min(all.count, start + limit)
+        let end = min(all.count, start + (cursor == nil ? min(limit, firstPage) : limit))
         let next = end < all.count ? "\"\(byPlace ? "\(end)" : all[end - 1])\"" : "null"
         let page = all[start..<end].map { F.run($0, connector: registrationID) }
         return .ok("{\"data\":[\(page.joined(separator: ","))],\"next_cursor\":\(next)}")
@@ -479,13 +464,13 @@ struct PluginPathTests {
     }
 
     @Test func theRunsAreTheNewestFiveThenTwentyMoreAtATime() async throws {
-        let marfa = PathMarfa(runs: 27)
+        let marfa = RunsMarfa(runs: 27, firstPage: 3)
         let scripted = try await ScriptedMarfa.start { marfa.answer($0) }
         defer { scripted.stop() }
         let connector = try rss(scripted)
 
         await connector.reloadRuns(of: registrationID)
-        #expect(connector.runs.map(\.id) == (0..<5).map { "run-\($0)" })
+        #expect(connector.runs.map(\.id) == (22...26).reversed().map { "run-\($0)" })
         #expect(connector.canShowMoreRuns)
 
         await connector.showMoreRuns(of: registrationID)
@@ -493,7 +478,7 @@ struct PluginPathTests {
         #expect(connector.canShowMoreRuns)
 
         await connector.showMoreRuns(of: registrationID)
-        #expect(connector.runs.map(\.id) == (0..<27).map { "run-\($0)" })
+        #expect(connector.runs.map(\.id) == (0...26).reversed().map { "run-\($0)" })
         #expect(!connector.canShowMoreRuns)
     }
 }
