@@ -33,12 +33,18 @@ struct PictureViewer: View {
     var body: some View {
         Group {
             if let picture = loading.picture {
-                ScrollView([.horizontal, .vertical]) {
+                // Fit draws the whole picture in the room there is, so only a zoom scrolls.
+                Group {
                     if let zoom {
-                        Image(nsImage: picture.image)
-                            .resizable()
-                            .frame(width: picture.naturalSize.width * zoom, height: picture.naturalSize.height * zoom)
-                            .clipShape(.rect(cornerRadius: Radius.row))
+                        ScrollView([.horizontal, .vertical]) {
+                            Image(nsImage: picture.image)
+                                .resizable()
+                                .frame(
+                                    width: picture.naturalSize.width * zoom, height: picture.naturalSize.height * zoom
+                                )
+                                .clipShape(.rect(cornerRadius: Radius.row))
+                        }
+                        .defaultScrollAnchor(.center)
                     } else {
                         Image(nsImage: picture.image)
                             .resizable()
@@ -47,7 +53,6 @@ struct PictureViewer: View {
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
                 }
-                .defaultScrollAnchor(.center)
                 .bottomBar { ZoomBar(zoom: $zoom) }
             } else if loading.failed {
                 ViewerProblem()
