@@ -84,9 +84,13 @@ struct TableItemPage: View {
                     }
                 }
                 if model.hasMore {
-                    Button(Words.showMoreRows.string) { Task { await model.more(from: reader) } }
-                        .disabled(model.isLoadingMore)
-                        .padding(.horizontal, Spacing.textEdge)
+                    CommandButton(isSmall: true, minimumWidth: 0) {
+                        Task { await model.more(from: reader) }
+                    } label: {
+                        Text(verbatim: Words.showMoreRows.string)
+                    }
+                    .disabled(model.isLoadingMore)
+                    .padding(.horizontal, Spacing.textEdge)
                 }
             }
         }
