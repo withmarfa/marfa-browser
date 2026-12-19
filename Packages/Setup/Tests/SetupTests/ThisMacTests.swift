@@ -358,6 +358,7 @@ private func failInstallUnread(_ host: FakeHost) {
         await programs.readThisMac(open: control)
         await programs.removeHost(on: control)
         #expect(programs.connectorHost == .stillListed(StillListed(id: "host-1", origin: "http://localhost:8613")))
+        #expect(programs.hostFailure(open: control.address) == nil)
         let row = rows(programs, page).host
         #expect(row.line == RowLine(words: "Removed from this Mac, but your Marfa still lists it.", needsYou: true))
         #expect(row.end == .buttons([RowButton(action: .retryUnlisting, isMain: true)]))
@@ -428,22 +429,38 @@ private func failInstallUnread(_ host: FakeHost) {
         }
     }
 
-    @Test func aHostTheMarfaWouldNotForgetAfterAFailedInstallIsStillListedWithTryAgain() async throws {
+    @Test func aHostTheMarfaWouldNotForgetAfterAFailedInstallShowsTheFailureAndIsForgottenBeforeTryAgain()
+        async throws
+    {
         let host = FakeHost()
         host.set { $0.installFailure = InstallFailure(stage: .installing, kind: .refused, reason: "offline") }
         let control = FakeControl()
-        control.set { $0.deleteFailures = [ControlFailure(reason: "The Marfa isn’t answering.")] }
+        let notAnswering = ControlFailure(reason: "The Marfa isn’t answering.")
+        control.set { $0.deleteFailures = [notAnswering, notAnswering] }
         let programs = thisMac(host: host)
         let page = context(control)
         await programs.readThisMac(open: control)
         await programs.installHost(on: control, named: "Mira’s Mac")
         #expect(programs.connectorHost == .stillListed(StillListed(id: "host-1", origin: "http://localhost:8613")))
-        let row = rows(programs, page).host
-        #expect(row.line == RowLine(words: "Removed from this Mac, but your Marfa still lists it.", needsYou: true))
-        #expect(row.end == .buttons([RowButton(action: .retryUnlisting, isMain: true)]))
-        await programs.retryUnlisting(on: control)
+        #expect(programs.hostFailure(open: control.address) == HostFailure(log: "offline"))
+        let failed = rows(programs, page).host
+        #expect(failed.line == RowLine(words: "It couldn’t be installed. The log says why.", needsYou: true))
+        #expect(failed.end == .buttons([RowButton(action: .showHostLog), RowButton(action: .tryAgain)]))
+        await programs.readThisMac(open: control)
+        #expect(rows(programs, page).host == failed, "A read keeps the failure while the Marfa lists the host.")
+
+        host.set {
+            $0.installFailure = nil
+            $0.installs = try? hostStatus()
+        }
+        await programs.installHost(on: control, named: "Mira’s Mac")
+        #expect(control.state.withLock { $0.created } == ["Mira’s Mac"], "No second host while the first is listed.")
+        #expect(rows(programs, page).host == failed)
+
+        await programs.installHost(on: control, named: "Mira’s Mac")
         #expect(control.state.withLock { $0.forgotten } == ["host-1"])
-        #expect(programs.connectorHost == .notInstalled)
+        #expect(control.state.withLock { $0.created.count } == 2)
+        #expect(programs.connectorHost == .installed(try hostStatus()))
     }
 
     @Test func aFailedInstallWhoseHostCannotBeReadForgetsNothingAndSaysTheMarfaMayStillListIt() async throws {

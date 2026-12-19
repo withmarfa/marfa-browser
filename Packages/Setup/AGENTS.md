@@ -49,7 +49,9 @@ file before you change signing in, setting up or claiming a Marfa, or `LocalProg
   shows once it is removed.
 - **The connector host's Marfa lists the host until it is asked to forget it.** A host taken off this Mac, or made for
   an install that did not finish, that its Marfa still lists is kept in the app's settings, one for each Marfa, and
-  shown with Try Again until its Marfa forgets it.
+  shown with Try Again until its Marfa forgets it. One made for an install that did not finish shows, here and on a
+  plugin's page, as how that install ended, with its log, while the app runs. Its Try Again, where there is one, has
+  the Marfa forget the host first, and installs only once it has.
 - **After an install that did not finish, the Marfa is asked to forget its host only when a read of the host on this
   Mac says it is not linked here.** When the read fails, nothing is forgotten and Try Again reads again. A quit waits at
   most `forgetLimitAtQuit` (5 seconds) for that step, and the host stays on record.

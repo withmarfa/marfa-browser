@@ -26,8 +26,11 @@ public final class ThisMacHost: ThisMacConnectorHost {
 
     private var control: any MarfaControl { currentControl() }
 
+    /// A host the open Marfa still lists from an install that did not finish is that install as it ended, never one
+    /// to install again beside it.
     public var state: ThisMacHostState {
-        Self.state(of: programs.connectorHost, canInstall: programs.canInstallHost, open: control.address)
+        let address = control.address
+        return Self.state(of: programs.shownHost(open: address), canInstall: programs.canInstallHost, open: address)
     }
 
     static func state(of host: HostState, canInstall: Bool, open address: URL) -> ThisMacHostState {
@@ -51,16 +54,13 @@ public final class ThisMacHost: ThisMacConnectorHost {
     }
 
     public func need(of plugin: ThisMacPlugin) -> ThisMacNeed? {
-        switch programs.connectorHost {
-        case .failed where plugin.host == nil:
-            return ThisMacNeed(.whereItRuns, words: Words.pluginHostFailed.string)
-        case .installed(let status):
-            guard let host = plugin.host, state == .linked(host), !status.running, status.service?.installed == true
-            else { return nil }
-            return ThisMacNeed(.onThisMac, words: Words.pluginHostNotRunning.string)
-        default:
-            return nil
+        guard let host = plugin.host else {
+            return state == .failed ? ThisMacNeed(.whereItRuns, words: Words.pluginHostFailed.string) : nil
         }
+        guard case .installed(let status) = programs.connectorHost, state == .linked(host), !status.running,
+            status.service?.installed == true
+        else { return nil }
+        return ThisMacNeed(.onThisMac, words: Words.pluginHostNotRunning.string)
     }
 
     public func read() async {
@@ -82,7 +82,7 @@ public final class ThisMacHost: ThisMacConnectorHost {
     }
 
     public func showLog() {
-        guard case .failed(let failure) = programs.connectorHost, let file = HostLog.write(failure) else { return }
+        guard let failure = programs.hostLog(open: control.address), let file = HostLog.write(failure) else { return }
         NSWorkspace.shared.open(file)
     }
 }

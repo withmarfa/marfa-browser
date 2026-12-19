@@ -198,7 +198,7 @@ struct ThisMacRows {
     /// The connector host's row, which always shows.
     var host: ProgramRow {
         let name = Words.hostName.string
-        switch programs.connectorHost {
+        switch programs.shownHost(open: context.control?.address) {
         case .unknown:
             return ProgramRow(name: name, line: RowLine(words: Words.hostWhat.string), end: .buttons([]))
         case .notInstalled:

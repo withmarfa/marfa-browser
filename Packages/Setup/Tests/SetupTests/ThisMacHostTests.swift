@@ -82,6 +82,22 @@ import Testing
         #expect(mac.need(of: ThisMacPlugin(host: "host-2")) == nil)
     }
 
+    @Test func aFailedInstallWhoseHostTheMarfaStillListsIsStillAFailure() async throws {
+        let host = FakeHost()
+        host.set { $0.installFailure = InstallFailure(stage: .installing, kind: .refused, reason: "offline") }
+        let control = FakeControl()
+        control.set { $0.deleteFailures = [ControlFailure(reason: "The Marfa isn’t answering.")] }
+        let mac = helper(thisMac(host: host), control)
+        await mac.read()
+
+        #expect(await mac.link() == nil)
+
+        #expect(mac.state == .failed)
+        #expect(
+            mac.need(of: ThisMacPlugin(host: nil))
+                == ThisMacNeed(.whereItRuns, words: "The connector host couldn’t be installed. The log says why."))
+    }
+
     @Test func aStoppedHostIsANeedOnlyOfThePluginsItRuns() async throws {
         let host = FakeHost()
         host.set { $0.status = try? hostStatus(running: false) }
