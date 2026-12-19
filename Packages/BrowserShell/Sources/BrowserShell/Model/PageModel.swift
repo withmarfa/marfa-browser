@@ -78,6 +78,8 @@ final class PageModel {
     /// How the lists lay out their rows.
     private(set) var layout: ListLayout
     @ObservationIgnored var viewport = ListViewport()
+    /// How much of the list's foot the selection bar covers, which the list follows to keep the selected row clear of it.
+    private(set) var selectionBarCover: CGFloat = 0
     @ObservationIgnored private var lastPrefetch: Range<Int>?
     /// The row of a selection of several that the mouse went down on, which becomes the only one selected when the mouse
     /// comes up without a drag.
@@ -362,6 +364,12 @@ final class PageModel {
     }
 
     // MARK: Rows on screen
+
+    /// The selection bar covers `height` of the list's foot, or nothing when it does not show.
+    func selectionBarCovers(_ height: CGFloat) {
+        viewport.cover(foot: height)
+        selectionBarCover = height
+    }
 
     /// The list's scroll view shows these rows, and reads ahead of them.
     func rowsOnScreen(_ rows: Set<Int>) {

@@ -113,6 +113,19 @@ extension View {
         }
     }
 
+    /// Scrolls the row the selection ends at clear of the selection bar as the bar comes up over it, as when the last
+    /// row in view is selected.
+    ///
+    /// It leaves a list being put back to `restoresListSpot`, which clears the row itself.
+    func keepsSelectedRowClearOfBar(model: ShellModel, proxy: ScrollViewProxy) -> some View {
+        task(id: model.page.selectionBarCover) {
+            guard model.page.selectionBarCover > 0, !model.placeIsHidden, !model.page.isRestoringListSpot else {
+                return
+            }
+            await RowScroll.clearSelected(model: model, proxy: proxy)
+        }
+    }
+
     /// Keeps the selected row where it was on screen as the list folds beside an item or opens out again, which
     /// changes the height of what sits above the rows, and as the gallery's columns change, which moves the row into
     /// another line.

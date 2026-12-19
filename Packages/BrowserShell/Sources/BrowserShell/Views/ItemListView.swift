@@ -66,6 +66,7 @@ struct ItemListView<Header: View>: View {
             .restoresListSpot(model: model, proxy: proxy)
             .keepsPlaceAsFilterRowChanges(model: model, proxy: proxy)
             .keepsSelectedRowAsListFolds(model: model, proxy: proxy)
+            .keepsSelectedRowClearOfBar(model: model, proxy: proxy)
             // The page, no taller than the window, carries the place's name. A container round the rows alone is as tall
             // as the whole list, and VoiceOver landing on it scrolls the list to the container's middle.
             .accessibilityElement(children: .contain)
