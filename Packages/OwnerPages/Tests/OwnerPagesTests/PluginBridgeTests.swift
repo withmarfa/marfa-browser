@@ -44,6 +44,8 @@ struct PluginBridgeTests {
         let notApproved = facts(.running(port: 47219))
         #expect(notApproved.need?.words == Words.nextBridgeApprove.string)
         #expect(blue(notApproved) == [.approval])
+        let changesWait = facts(.running(port: 47219), .reminders(grants: [.fullDiskAccess: .on, .appAccess: .notSetUp]))
+        #expect(blue(changesWait) == [.approval])
 
         let approved = ThisMacBridgeStanding.reminders(approval: .approved(.now))
         #expect(facts(.running(port: 47219), approved, keySet: true).need == nil)
