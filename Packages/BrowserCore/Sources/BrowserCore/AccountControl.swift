@@ -45,8 +45,10 @@ public protocol AccountControl: AnyObject, Observable {
 
     /// Writes an archive of everything the Marfa holds, the bin included, to `destination`.
     ///
-    /// The archive arrives in a temporary file and moves to `destination` only once all of it has arrived. Cancelling
-    /// the task stops it and leaves `destination` as it was.
+    /// The archive arrives in a temporary file and moves to `destination` only once all of it has arrived and holds
+    /// every file's contents. An archive that lacks some, or whose file list cannot be read, is kept beside
+    /// `destination` instead, and the call throws words that say where it is. Cancelling the task stops it and leaves
+    /// `destination` as it was.
     func exportEverything(to destination: URL) async throws(AccountFailure)
 }
 
@@ -64,7 +66,8 @@ public struct AccountState: Sendable, Hashable {
     /// The changes the Marfa has not taken: those it has not answered yet and those it did not take, the same changes
     /// Sign Out asks about.
     public var unsent: Int
-    /// The changes among ``unsent`` that the Marfa did not take: it refused or blocked them, or they are dead.
+    /// The changes among ``unsent`` that are not sent until the person or the app acts: the Marfa refused or blocked
+    /// them, or they are dead, or they are held behind one that is.
     public var stuck: Int
     /// Whether the copy is filling from its Marfa, so the sizes of its files are not known until the fill ends.
     public var isFilling: Bool
