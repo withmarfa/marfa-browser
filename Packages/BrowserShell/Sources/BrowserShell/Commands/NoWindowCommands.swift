@@ -32,6 +32,7 @@ public struct NoWindowCommands {
     /// The commands that run with no window to act on.
     static let commands: [BrowserCommand] = [
         .newItem, .quickAdd, .searchItems, .searchCommands, .goHome, .goAllItems, .goLibrary, .goFeed, .goBin,
+        .goViews, .goCollections,
     ]
 
     func isEnabled(_ command: BrowserCommand) -> Bool {

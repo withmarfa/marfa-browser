@@ -84,7 +84,7 @@ public struct ShellCommands: Commands {
         [.find, .findNext, .findPrevious]
     ]
 
-    /// The commands the View menu adds, in the groups a divider sets apart.
+    /// The commands the View menu adds, in the groups a divider sets apart, before Enter Full Screen.
     static let viewSections: [[BrowserCommand]] = [
         [.showAsList, .showAsGallery, .toggleArchived],
         [.newView, .saveAsView, .deleteView],
@@ -94,7 +94,7 @@ public struct ShellCommands: Commands {
     /// The Go menu's commands, in the groups a divider sets apart.
     static let goSections: [[BrowserCommand]] = [
         [.back, .forward, .closeItem],
-        [.goHome, .goAllItems, .goLibrary, .goFeed, .goBin],
+        [.goHome, .goAllItems, .goLibrary, .goFeed, .goBin, .goViews, .goCollections],
         [.searchItems, .searchCommands],
     ]
 
@@ -131,9 +131,10 @@ public struct ShellCommands: Commands {
                 .disabled(!closeMarfa.isEnabled)
             }
         }
+        // The View menu has nothing of the system's above these, and Enter Full Screen under them.
         CommandGroup(after: .sidebar) {
-            Divider()
             sections(Self.viewSections)
+            Divider()
         }
         CommandMenu(Words.goMenu.string) {
             sections(Self.goSections)
