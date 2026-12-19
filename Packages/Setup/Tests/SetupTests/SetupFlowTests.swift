@@ -771,6 +771,9 @@ import Testing
         #expect(flow.step == .notInstalled(failed))
         #expect(!flow.canTryAgain)
 
+        // Ends an install that should not start, so a regression fails here instead of waiting.
+        installer.send(.fail(failed))
+        installer.send(.fail(failed))
         await flow.installAnyway(using: FakeBrowser().open)
         await flow.install(using: FakeBrowser().open)
         #expect(flow.step == .notInstalled(failed))
