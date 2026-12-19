@@ -20,7 +20,7 @@ struct TypePage: View {
     var body: some View {
         let types = surface.models.types
         OwnerPageView(
-            surface: surface, page: .types, width: .yourMarfa, hasContent: types.row(id) != nil,
+            surface: surface, page: .types, hasContent: types.row(id) != nil,
             load: types.load, reload: types.reload
         ) {
             head

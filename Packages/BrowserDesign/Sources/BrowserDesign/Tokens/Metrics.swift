@@ -401,10 +401,9 @@ public enum PageWidth: CGFloat, CaseIterable, Sendable {
     case reading = 640
     /// A recording's page: its title, its waveform and its transcript.
     case sound = 800
-    /// A page of Your Marfa: its settings, and its text.
-    case yourMarfa = 720
-    /// A page of Your Marfa with a table in it.
-    case yourMarfaWide = 960
+    /// Every page of Your Marfa and This Mac, so each page's column starts and ends where the others' do. It is wide
+    /// enough for a table to show every column.
+    case yourMarfa = 960
 }
 
 /// How faint a control is while it has nothing to do.

@@ -28,7 +28,7 @@ struct BrowsePluginsPage: View {
     var body: some View {
         let plugins = surface.models.plugins
         OwnerPageView(
-            surface: surface, page: .plugins, width: .yourMarfa, hasContent: plugins.catalogRead,
+            surface: surface, page: .plugins, hasContent: plugins.catalogRead,
             load: plugins.catalogRead ? .loaded : plugins.load, reload: reload
         ) {
             head

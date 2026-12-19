@@ -16,7 +16,7 @@ struct SettingsPage: View {
     var body: some View {
         let settings = surface.models.settings
         OwnerPageView(
-            surface: surface, page: .settings, width: .yourMarfa, hasContent: settings.listing != nil,
+            surface: surface, page: .settings, hasContent: settings.listing != nil,
             load: settings.load, reload: settings.reload
         ) {
             MarfaHead(Text(Words.sectionSettings.string)) {

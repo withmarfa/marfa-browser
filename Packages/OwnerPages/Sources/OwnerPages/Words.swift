@@ -163,6 +163,7 @@ enum Words: String, CaseIterable, Sendable {
     case foldersFollowing = "folders.following"
     case foldersPaused = "folders.paused"
     case foldersEmpty = "folders.empty"
+    case foldersEmptyDetail = "folders.emptyDetail"
     case foldersColumnFolder = "folders.column.folder"
     case foldersColumnWhere = "folders.column.where"
     case foldersColumnStatus = "folders.column.status"
@@ -641,6 +642,7 @@ enum Words: String, CaseIterable, Sendable {
     case appsNoOtherApps = "apps.noOtherApps"
     case appsLessAccessTitle = "apps.lessAccessTitle"
     case appsEmpty = "apps.empty"
+    case appsEmptyDetail = "apps.emptyDetail"
 
     // MARK: keys
     case keysNewKey = "keys.newKey"
@@ -679,6 +681,7 @@ enum Words: String, CaseIterable, Sendable {
     case keysLessAccessTitle = "keys.lessAccessTitle"
     case keysRevokeMessage = "keys.revokeMessage"
     case keysEmpty = "keys.empty"
+    case keysEmptyDetail = "keys.emptyDetail"
 
     // MARK: webhooks page
     case webhooksNew = "webhooks.new"

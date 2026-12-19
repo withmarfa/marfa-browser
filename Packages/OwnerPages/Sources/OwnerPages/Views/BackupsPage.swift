@@ -22,7 +22,7 @@ struct BackupsPage: View {
     var body: some View {
         let backups = surface.models.backups
         OwnerPageView(
-            surface: surface, page: .backups, width: .yourMarfa,
+            surface: surface, page: .backups,
             hasContent: backups.load == .loaded || !backups.backups.isEmpty,
             load: backups.load, reload: reload
         ) {
@@ -137,12 +137,7 @@ struct BackupsPage: View {
         let backups = surface.models.backups
         if backups.backups.isEmpty {
             if !backups.hasNoDestination, BackupPlace.of(surface.models.settings) != .nowhere {
-                EmptyState(
-                    Text(Words.backupsEmpty.string), detail: Text(Words.backupsEmptyDetail.string),
-                    actionTitle: Text(Words.backupsBackUpNow.string), actionSymbol: nil,
-                    onAction: { Task { await backups.backUpNow() } }
-                )
-                .ownerWriteControl(needs: .backupsManage)
+                EmptyState(Text(Words.backupsEmpty.string), detail: Text(Words.backupsEmptyDetail.string))
             }
         } else {
             SurfaceSection(Text(Words.backupsList.string), caption: Text(Words.backupsCaption.string), grouped: false) {

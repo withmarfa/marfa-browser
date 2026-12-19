@@ -16,7 +16,7 @@ struct AppsPage: View {
     var body: some View {
         let apps = surface.models.apps
         OwnerPageView(
-            surface: surface, page: .apps, width: .yourMarfaWide, hasContent: !apps.grants.isEmpty,
+            surface: surface, page: .apps, hasContent: !apps.grants.isEmpty,
             load: apps.load, reload: reload
         ) {
             MarfaHead(
@@ -26,7 +26,7 @@ struct AppsPage: View {
             ) { EmptyView() }
         } content: {
             if apps.grants.isEmpty {
-                EmptyState(Text(Words.appsEmpty.string))
+                EmptyState(Text(Words.appsEmpty.string), detail: Text(Words.appsEmptyDetail.string))
             } else {
                 table
             }

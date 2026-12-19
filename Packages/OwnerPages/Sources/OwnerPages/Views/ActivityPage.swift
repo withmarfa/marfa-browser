@@ -21,7 +21,7 @@ struct ActivityPage: View {
     var body: some View {
         let log = surface.models.auditLog
         OwnerPageView(
-            surface: surface, page: .activity, width: .yourMarfaWide, hasContent: !log.entries.isEmpty,
+            surface: surface, page: .activity, hasContent: !log.entries.isEmpty,
             load: log.load, reload: { await log.reload() }
         ) {
             head

@@ -13,7 +13,7 @@ struct JobsPage: View {
     var body: some View {
         let health = surface.models.health
         OwnerPageView(
-            surface: surface, page: .housekeeping, width: .yourMarfaWide, hasContent: health.metrics != nil,
+            surface: surface, page: .housekeeping, hasContent: health.metrics != nil,
             load: health.load, reload: reload
         ) {
             head

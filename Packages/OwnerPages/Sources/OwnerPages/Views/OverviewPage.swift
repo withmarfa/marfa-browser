@@ -12,7 +12,7 @@ struct OverviewPage: View {
     var body: some View {
         let overview = surface.models.overview
         OwnerPageView(
-            surface: surface, page: .account, width: .yourMarfa, hasContent: overview.overview != nil,
+            surface: surface, page: .account, hasContent: overview.overview != nil,
             load: overview.load, reload: reload
         ) {
             head
