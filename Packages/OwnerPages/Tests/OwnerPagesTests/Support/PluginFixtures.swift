@@ -1,5 +1,8 @@
 import CryptoKit
 import Foundation
+import Marfa
+import MarfaAPI
+import Testing
 
 /// Plugins, a published release and connector hosts in the Marfa's own shapes, for the scripted Marfa to answer with.
 enum PluginFixtures {
@@ -81,9 +84,54 @@ enum PluginFixtures {
 
     static func hosts(_ hosts: [String]) -> String { "{\"data\":[\(hosts.joined(separator: ","))]}" }
 
-    static func control(_ plugin: String, paused: Bool) -> String {
-        "{\"plugin\":\"\(plugin)\",\"source\":\"\(plugin)\",\"host\":null,\"registration\":null,\"paused\":\(paused),"
-            + "\"mapping_version\":1,\"rewrites\":0,\"previews\":0,\"run_every_minutes\":15,"
-            + "\"run_every_minutes_default\":15,\"run_every_minutes_set\":null}"
+    /// A connector's controls; `runAsked` is when the owner asked it to run, until that run is reported, and
+    /// `registration` the one its current key made.
+    static func control(
+        _ plugin: String, paused: Bool, host: String? = nil, runAsked: String? = nil, registration: String? = nil
+    ) -> String {
+        let quoted = { (text: String?) in text.map { "\"\($0)\"" } ?? "null" }
+        return
+            "{\"plugin\":\"\(plugin)\",\"source\":\"\(plugin)\",\"host\":\(quoted(host)),"
+            + "\"registration\":\(quoted(registration)),"
+            + "\"paused\":\(paused),\"run_requested_at\":\(quoted(runAsked)),\"mapping_version\":1,\"rewrites\":0,"
+            + "\"previews\":0,\"run_every_minutes\":15,\"run_every_minutes_default\":15,\"run_every_minutes_set\":null}"
+    }
+
+    /// One run a connector reported, finished at `finished`.
+    static func run(
+        _ id: String, connector: String, outcome: String = "succeeded", finished: String = "2026-12-12T09:00:00Z",
+        summary: String? = nil, error: String? = nil
+    ) -> String {
+        let quoted = { (text: String?) in text.map { "\"\($0)\"" } ?? "null" }
+        return
+            "{\"id\":\"\(id)\",\"connector_id\":\"\(connector)\",\"outcome\":\"\(outcome)\","
+            + "\"started_at\":\"2026-12-12T08:59:00Z\",\"finished_at\":\"\(finished)\",\"summary\":\(quoted(summary)),"
+            + "\"error\":\(quoted(error)),\"reported_at\":\"\(finished)\"}"
+    }
+
+    /// The registration a connector's host made for `source`, with its last run and the problems it reports.
+    static func registration(
+        _ id: String, source: String, lastRun: String? = nil, problems: [String: String] = [:]
+    ) -> String {
+        let reported = problems.map { "\"\($0.key)\":\"\($0.value)\"" }.joined(separator: ",")
+        return
+            "{\"id\":\"\(id)\",\"key_id\":\"key-\(source)\",\"source\":\"\(source)\",\"name\":\"\(source)\","
+            + "\"description\":null,\"registered_at\":\"2026-12-01T10:00:00Z\",\"updated_at\":\"2026-12-01T10:00:00Z\","
+            + "\"last_heartbeat_at\":\"2026-12-12T09:00:00Z\",\"read_only_types\":[],\"hold_expires_at\":null,"
+            + "\"host_sandbox\":null,\"problems\":{\(reported)},\"last_run\":\(lastRun ?? "null")}"
+    }
+
+    /// What `read` makes of `json` as the Marfa's answer, through marfa-swift's own decoding.
+    static func decoded<Value: Sendable>(
+        _ json: String, _ read: @Sendable (Server) async throws -> Value
+    ) async throws -> Value {
+        let scripted = try await ScriptedMarfa.start { _ in .ok(json) }
+        defer { scripted.stop() }
+        return try await read(try scripted.server())
+    }
+
+    /// One installed plugin as marfa-swift reads it.
+    static func decodedPlugin(_ json: String) async throws -> Plugin {
+        try #require(try await decoded(list([json])) { try await $0.plugins() }.first)
     }
 }

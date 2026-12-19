@@ -86,6 +86,8 @@ public final class OwnerSurface {
     var pluginsPlace: PluginsPlace = .list
     /// What the owner typed to search the published plugins, kept while they open one and come back.
     var pluginSearch = ""
+    /// This Mac's connector host, which a plugin's page asks what a plugin needs of it, and installs and links.
+    let thisMacHost: any ThisMacConnectorHost
 
     /// - Parameters:
     ///   - server: The Marfa the pages call.
@@ -101,6 +103,7 @@ public final class OwnerSurface {
     ///   - typeCounts: Reads how many items of each type the copy holds.
     ///   - tags: Reads the tags in use and how many items carry each.
     ///   - folders: The folders this Mac keeps in step with the Marfa.
+    ///   - thisMacHost: This Mac's connector host.
     ///   - signOut: Signs out as the app's Sign Out does, asking first about changes waiting to send.
     ///   - signInAgain: Signs in again through the session, so the owner can allow more.
     public convenience init(
@@ -109,14 +112,14 @@ public final class OwnerSurface {
         types: @escaping @Sendable () async throws -> [ItemType],
         typeCounts: @escaping @Sendable () async throws -> [String: Int],
         tags: @escaping @Sendable () async throws -> TagReading, folders: any OwnerFolders,
-        signOut: @escaping @MainActor () async -> Void,
+        thisMacHost: any ThisMacConnectorHost, signOut: @escaping @MainActor () async -> Void,
         signInAgain: @escaping @MainActor (WebAuthenticationSession) async -> Void
     ) {
         self.init(
             server: server, held: held, scopes: scopes, instanceID: instanceID, clientID: clientID,
             instanceHost: instanceHost, unsaved: unsaved, navigation: navigation, sync: sync, types: types,
-            typeCounts: typeCounts, tags: tags, plugins: PublishedPlugins(), folders: folders, signOut: signOut,
-            signInAgain: signInAgain)
+            typeCounts: typeCounts, tags: tags, plugins: PublishedPlugins(), folders: folders,
+            thisMacHost: thisMacHost, signOut: signOut, signInAgain: signInAgain)
     }
 
     /// Makes the pages with the published plugins read from `plugins`, as a test gives them.
@@ -126,7 +129,7 @@ public final class OwnerSurface {
         types: @escaping @Sendable () async throws -> [ItemType],
         typeCounts: @escaping @Sendable () async throws -> [String: Int],
         tags: @escaping @Sendable () async throws -> TagReading, plugins: any PluginCatalog,
-        folders: any OwnerFolders,
+        folders: any OwnerFolders, thisMacHost: any ThisMacConnectorHost,
         signOut: @escaping @MainActor () async -> Void,
         signInAgain: @escaping @MainActor (WebAuthenticationSession) async -> Void
     ) {
@@ -139,6 +142,7 @@ public final class OwnerSurface {
         self.sync = sync
         self.navigation = navigation
         self.instanceHost = instanceHost
+        self.thisMacHost = thisMacHost
         signOutAction = signOut
         signInAgainAction = signInAgain
         models = OwnerModels(
@@ -274,6 +278,51 @@ public final class OwnerSurface {
         let justConnected = connected && !wasConnected
         wasConnected = connected
         if justConnected { await readSectionCounts() }
+    }
+
+    // MARK: This Mac
+
+    /// What answers what a plugin needs on this Mac, asked in this order.
+    private var thisMacHelpers: [any ThisMacHelper] { [thisMacHost] }
+
+    /// What `plugin` needs on this Mac, from each helper that has something to say.
+    func thisMacNeeds(of plugin: Plugin) -> [ThisMacNeed] {
+        let asked = ThisMacPlugin(host: plugin.connectorHost)
+        return thisMacHelpers.compactMap { $0.need(of: asked) }
+    }
+
+    /// The ID of this Mac's host, while it is linked to the open Marfa.
+    var thisMacHostID: String? {
+        guard case .linked(let id) = thisMacHost.state else { return nil }
+        return id
+    }
+
+    /// What `plugin` needs next, from what the Plugins list last read of its connector and what this Mac says.
+    func nextNeed(of plugin: Plugin) -> String? {
+        let connectors = models.connectors
+        return PluginNeeds.next(
+            for: plugin, onThisMac: thisMacNeeds(of: plugin), gaps: connectors.gaps[plugin.name] ?? .none,
+            problem: plugin.connector.flatMap { connectors.registration(ofSource: $0.source) }?.problems.first?.message)
+    }
+
+    /// Reads what the Plugins list and Browse Plugins say of each installed connector: its registration, host,
+    /// controls, settings and sign-in, and how this Mac's host stands.
+    func readPluginStandings() async {
+        await thisMacHost.read()
+        let connectors = models.connectors
+        guard connectors.canManage else { return }
+        await connectors.reload()
+        await connectors.reloadControls(for: models.plugins.installed.filter { $0.connector != nil }.map(\.name))
+    }
+
+    /// Runs a plugin's connector on this Mac's host, then reads the connector and the plugins again.
+    ///
+    /// They are read whatever came of it, since the install can take long enough for the connector to be put elsewhere.
+    func runOnThisMac(plugin name: String) async {
+        let connectors = models.connectors
+        await connectors.runOnThisMac(plugin: name, host: thisMacHost)
+        await connectors.openModel(forPlugin: name)?.reload()
+        await models.plugins.refreshInstalled()
     }
 
     /// Whether a page's access lets it show its content, and its write controls act now.

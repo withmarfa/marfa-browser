@@ -41,6 +41,11 @@ Add a field or a type here only in a pull request that says why more than one pa
   (the `findTarget` environment value) as it appears, and the shell's Edit > Find commands act on it. `ItemEditor`'s
   note and the shell's PDF viewer each draw their own find, so the commands live in the shell. Both search new words
   through `FindTyping`, after the same pause.
+- `ThisMacHelper`, `ThisMacConnectorHost` and `ThisMacNeed`: what a plugin needs of a program on this Mac, which
+  `Setup` looks after and a plugin's page in `OwnerPages` shows. Each helper says what a plugin needs of it, in the
+  words of the page's next-step line, and the page asks the helpers in the order `OwnerSurface` lists them. The
+  connector host also says how it stands and links a host to the open Marfa, installing one through `LocalPrograms`
+  when this Mac has none. `AppRoot` makes the `Setup` side and gives it to `OwnerSurface`.
 - `AppPreferences`: the keys and value types of the app's own settings, stored in `UserDefaults`.
 - `FontCatalogue`: the font families an item's text can be set in, and the family a stored choice draws in when it is no
   longer installed.

@@ -96,9 +96,10 @@ struct PluginsPage: View {
         return SurfaceSection(caption: Text(Words.pluginsRemoveCaption.string)) {
             ForEach(plugins.installed(filter)) { plugin in
                 let update = plugins.update(for: plugin)?.version
+                let next = surface.nextNeed(of: plugin)
                 let status = PluginStatus.of(
                     plugin, registration: plugin.connector.flatMap { connectors.registration(ofSource: $0.source) },
-                    control: connectors.controls[plugin.name], hasUpdate: update != nil)
+                    control: connectors.controls[plugin.name], needsOwner: next != nil, hasUpdate: update != nil)
                 Button {
                     surface.pluginsPlace = .plugin(plugin.name)
                 } label: {
@@ -107,6 +108,8 @@ struct PluginsPage: View {
                     } detail: {
                         if let reason = plugins.rowProblems[plugin.name] {
                             RowDetail(Text(verbatim: reason), tone: .needsYou)
+                        } else if status == .needsYou, let next {
+                            RowDetail(Text(verbatim: next), tone: .needsYou)
                         } else {
                             RowDetail(
                                 Text(
@@ -115,13 +118,12 @@ struct PluginsPage: View {
                                         hostName: plugin.connectorHost.flatMap { id in
                                             connectors.hosts.first { $0.id == id }?.name
                                         },
+                                        onThisMac: plugin.connectorHost == surface.thisMacHostID,
                                         update: update)))
                         }
                     } trailing: {
                         HStack(spacing: Spacing.step8) {
-                            RowStatus(
-                                Text(verbatim: status.words), tone: status.needsOwner ? .needsYou : .quiet,
-                                says: status == .needsYou)
+                            RowStatus(Text(verbatim: status.words), tone: status.tone, says: status == .needsYou)
                             SymbolIcon(.forward, size: IconSize.rowChevron)
                                 .foregroundStyle(DesignColor.textTertiary)
                                 .accessibilityHidden(true)
@@ -153,14 +155,10 @@ struct PluginsPage: View {
         await surface.models.plugins.install(file: bytes)
     }
 
-    /// Reads the plugins, then what the list says of each connector: its registration, its host and whether it is paused.
+    /// Reads the plugins, then what the list says of each connector.
     private func reload() async {
-        let plugins = surface.models.plugins
-        await plugins.reload()
-        let connectors = surface.models.connectors
-        guard connectors.canManage else { return }
-        await connectors.reload()
-        await connectors.reloadControls(for: plugins.installed.filter { $0.connector != nil }.map(\.name))
+        await surface.models.plugins.reload()
+        await surface.readPluginStandings()
     }
 }
 

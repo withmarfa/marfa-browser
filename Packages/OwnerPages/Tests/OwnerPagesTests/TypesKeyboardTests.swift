@@ -81,8 +81,8 @@ struct TypesKeyboardTests {
             instanceID: "01a1011b-b5e5-7be6-8f3b-77492475b5a4", clientID: nil,
             instanceHost: "mine.test.marfa.so", unsaved: nil, navigation: NavigationHub(),
             sync: RenderSync(state: .connected), types: { types }, typeCounts: { [:] },
-            tags: { TagReading(tags: [], completeness: .complete) }, folders: NoFolders(), signOut: {},
-            signInAgain: { _ in })
+            tags: { TagReading(tags: [], completeness: .complete) }, folders: NoFolders(),
+            thisMacHost: FakeThisMacHost(), signOut: {}, signInAgain: { _ in })
         await surface.models.types.reload()
         let window = KeyWindow(
             contentRect: NSRect(x: 0, y: 0, width: 900, height: 700), styleMask: [.titled], backing: .buffered,

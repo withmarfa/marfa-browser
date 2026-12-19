@@ -12,6 +12,7 @@ enum Words: String, CaseIterable, Sendable {
     case actionContinueInBrowser = "action.continueInBrowser"
     case actionDone = "action.done"
     case actionDontQuit = "action.dontQuit"
+    case actionForgetHost = "action.forgetHost"
     case actionInstall = "action.install"
     case actionInstallAnyway = "action.installAnyway"
     case actionKeepInstalling = "action.keepInstalling"
@@ -144,6 +145,10 @@ enum Words: String, CaseIterable, Sendable {
     case hostRemoveRow = "host.removeRow"
     case hostCaption = "host.caption"
     case removeHostTitle = "removeHost.title"
+    case pluginHostFailed = "pluginHost.failed"
+    case pluginHostNeedsYou = "pluginHost.needsYou"
+    case pluginHostNotRunning = "pluginHost.notRunning"
+    case pluginHostProofUnavailable = "pluginHost.proofUnavailable"
 
     /// The words as a string.
     var string: String { String(localized: String.LocalizationValue(rawValue), bundle: .module) }
@@ -185,6 +190,7 @@ extension Words {
         "host.linkedTo",
         "host.mayBeListedElsewhere",
         "host.named",
+        "host.notForgotten",
         "host.proofFailed",
         "host.stillListedElsewhere",
         "marfa.filesAt",
@@ -206,6 +212,9 @@ extension Words {
         "owner.say",
         "owner.sayElsewhere",
         "page.lead",
+        "pluginHost.linkedElsewhere",
+        "pluginHost.notForgotten",
+        "pluginHost.proofFailed",
         "problem.dailyNotChanged",
         "problem.notChecked",
         "problem.notRemoved",
@@ -466,6 +475,13 @@ extension Words {
                 bundle: bundle))
     }
 
+    static func hostNotForgotten(_ reason: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "host.notForgotten", defaultValue: "Your Marfa still lists the host from the last install. \(reason)",
+                bundle: bundle))
+    }
+
     static func hostMayBeListedElsewhere(_ address: String) -> String {
         String(
             localized: LocalizedStringResource(
@@ -481,6 +497,37 @@ extension Words {
                 defaultValue: """
                     Not installed. The check of who made this release failed. If there’s an update to \(app), \
                     installing it and then trying again may help.
+                    """,
+                bundle: bundle))
+    }
+
+    static func pluginHostLinkedElsewhere(_ address: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "pluginHost.linkedElsewhere",
+                defaultValue:
+                    "The connector host on this Mac is linked to \(address). Remove it on This Mac to link it here.",
+                bundle: bundle))
+    }
+
+    static func pluginHostNotForgotten(_ reason: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "pluginHost.notForgotten",
+                defaultValue: """
+                    The connector host wasn’t installed, because your Marfa still lists the one from the last \
+                    install. \(reason)
+                    """,
+                bundle: bundle))
+    }
+
+    static func pluginHostProofFailed(_ app: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "pluginHost.proofFailed",
+                defaultValue: """
+                    The connector host wasn’t installed, because the check of who made this release failed. If \
+                    there’s an update to \(app), installing it and then trying again may help.
                     """,
                 bundle: bundle))
     }

@@ -1,3 +1,4 @@
+import BrowserDesign
 import Foundation
 import Marfa
 import MarfaAPI
@@ -107,7 +108,9 @@ struct PluginsModelTests {
         await plugins.reload()
         let installed = try #require(plugins.installed.first)
         #expect(plugins.update(for: installed)?.version.description == "1.2.0")
-        #expect(PluginStatus.of(installed, registration: nil, control: nil, hasUpdate: true) == .updateAvailable)
+        #expect(
+            PluginStatus.of(installed, registration: nil, control: nil, needsOwner: false, hasUpdate: true)
+                == .updateAvailable)
 
         await plugins.update(installed)
 
@@ -199,7 +202,7 @@ struct PluginsModelTests {
     }
 
     @Test func theRemoveAlertSaysWhatGoesAndWhatStays() async throws {
-        let connector = try await decodePlugin(
+        let connector = try await F.decodedPlugin(
             F.plugin("raindrop", title: "Raindrop.io", connector: true, types: ["common.bookmark"], edgeTypes: ["e1"]))
         let alert = PluginRemovalWords.alert(for: connector)
         #expect(
@@ -209,7 +212,7 @@ struct PluginsModelTests {
         #expect(alert.contains(Words.removeConnectorSettingsGo.string))
         #expect(alert.contains(Words.removeSourceKeeps.string))
 
-        let family = try await decodePlugin(F.plugin("tickets", title: "Tickets", types: ["a", "b", "c"]))
+        let family = try await F.decodedPlugin(F.plugin("tickets", title: "Tickets", types: ["a", "b", "c"]))
         let familyAlert = PluginRemovalWords.alert(for: family)
         #expect(familyAlert == Words.removeKeeps(Words.typeCount(3)))
         #expect(!familyAlert.contains(Words.removeConnectorGoes.string))
@@ -284,26 +287,28 @@ struct PluginsModelTests {
     }
 
     @Test func theStatusSaysWhatNeedsTheOwnerFirst() async throws {
-        let connector = try await decodePlugin(F.plugin("raindrop", title: "Raindrop.io", connector: true, host: "h1"))
-        let noHost = try await decodePlugin(F.plugin("raindrop", title: "Raindrop.io", connector: true))
-        let family = try await decodePlugin(F.plugin("tickets", title: "Tickets", types: ["a", "b"]))
+        let connector = try await F.decodedPlugin(
+            F.plugin("raindrop", title: "Raindrop.io", connector: true, host: "h1"))
+        let noHost = try await F.decodedPlugin(F.plugin("raindrop", title: "Raindrop.io", connector: true))
+        let family = try await F.decodedPlugin(F.plugin("tickets", title: "Tickets", types: ["a", "b"]))
 
-        #expect(PluginStatus.of(connector, registration: nil, control: nil, hasUpdate: false) == .active)
-        #expect(PluginStatus.of(noHost, registration: nil, control: nil, hasUpdate: true) == .needsYou)
-        #expect(PluginStatus.of(family, registration: nil, control: nil, hasUpdate: false) == .types(2))
-        #expect(PluginStatus.of(family, registration: nil, control: nil, hasUpdate: false).words == Words.typeCount(2))
-        #expect(!PluginStatus.active.needsOwner)
-        #expect(PluginStatus.needsYou.needsOwner && PluginStatus.failed.needsOwner)
-        #expect(PluginDetail.line(for: family, hostName: nil, update: nil) == Words.detailTypeFamily("1.0.0"))
         #expect(
-            PluginDetail.line(for: connector, hostName: "Studio Mac", update: nil)
+            PluginStatus.of(connector, registration: nil, control: nil, needsOwner: false, hasUpdate: false)
+                == .notRunYet)
+        #expect(
+            PluginStatus.of(noHost, registration: nil, control: nil, needsOwner: true, hasUpdate: true) == .needsYou)
+        let types = PluginStatus.of(family, registration: nil, control: nil, needsOwner: false, hasUpdate: false)
+        #expect(types == .types(2) && types.words == Words.typeCount(2))
+        #expect(PluginStatus.active.tone == .quiet && PluginStatus.waiting.tone == .working)
+        #expect(PluginStatus.needsYou.tone == .needsYou && PluginStatus.failed.tone == .needsYou)
+        #expect(
+            PluginDetail.line(for: family, hostName: nil, onThisMac: false, update: nil)
+                == Words.detailTypeFamily("1.0.0"))
+        #expect(
+            PluginDetail.line(for: connector, hostName: "Studio Mac", onThisMac: false, update: nil)
                 == Words.detailConnector("1.0.0") + " " + Words.runsOnHost("Studio Mac"))
-    }
-
-    /// Plugins as the Marfa's list gives them, read through marfa-swift's own decoding.
-    private func decodePlugin(_ json: String) async throws -> Plugin {
-        let scripted = try await ScriptedMarfa.start { _ in .ok(F.list([json])) }
-        defer { scripted.stop() }
-        return try #require(try await scripted.server().plugins().first)
+        #expect(
+            PluginDetail.line(for: connector, hostName: "Studio Mac", onThisMac: true, update: nil)
+                == Words.detailConnector("1.0.0") + " " + Words.pluginRunsOnThisMac.string)
     }
 }

@@ -78,6 +78,17 @@
         }
       }
     },
+    "action.forgetHost" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forget Host"
+          }
+        }
+      }
+    },
     "action.install" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -348,7 +359,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Update Automatically"
+            "value" : "Update automatically"
           }
         }
       }
@@ -452,6 +463,17 @@
         }
       }
     },
+    "host.notForgotten" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your Marfa still lists the host from the last install. %@"
+          }
+        }
+      }
+    },
     "host.notInstalled" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -524,7 +546,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Remove the Host from This Mac"
+            "value" : "Remove the host from this Mac"
           }
         }
       }
@@ -634,7 +656,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Its Files"
+            "value" : "Its files"
           }
         }
       }
@@ -700,7 +722,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Remove Marfa from This Mac"
+            "value" : "Remove Marfa from this Mac"
           }
         }
       }
@@ -855,6 +877,83 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This Mac"
+          }
+        }
+      }
+    },
+    "pluginHost.failed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The connector host couldn’t be installed. The log says why."
+          }
+        }
+      }
+    },
+    "pluginHost.linkedElsewhere" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The connector host on this Mac is linked to %@. Remove it on This Mac to link it here."
+          }
+        }
+      }
+    },
+    "pluginHost.needsYou" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The connector host on this Mac needs you. See This Mac."
+          }
+        }
+      }
+    },
+    "pluginHost.notForgotten" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The connector host wasn’t installed, because your Marfa still lists the one from the last install. %@"
+          }
+        }
+      }
+    },
+    "pluginHost.notRunning" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The connector host on this Mac isn’t running."
+          }
+        }
+      }
+    },
+    "pluginHost.proofFailed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The connector host wasn’t installed, because the check of who made this release failed. If there’s an update to %@, installing it and then trying again may help."
+          }
+        }
+      }
+    },
+    "pluginHost.proofUnavailable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The connector host wasn’t installed, because the proof of who made it couldn’t be downloaded. Trying again usually works."
           }
         }
       }
@@ -1492,7 +1591,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Its Files"
+            "value" : "Its files"
           }
         }
       }

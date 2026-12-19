@@ -82,6 +82,7 @@ enum Words: String, CaseIterable, Sendable {
 
     // MARK: actions
     case actionRunNow = "action.runNow"
+    case actionRunOnThisMac = "action.runOnThisMac"
     case actionConfirmClock = "action.confirmClock"
     case actionStop = "action.stop"
     case actionStopOnThisMac = "action.stopOnThisMac"
@@ -339,6 +340,8 @@ enum Words: String, CaseIterable, Sendable {
     case actionSyncNow = "action.syncNow"
     case actionShowStorage = "action.showStorage"
     case actionShowBackups = "action.showBackups"
+    case actionShowHosts = "action.showHosts"
+    case actionShowLog = "action.showLog"
 
     // MARK: overview
     case overviewNeedsYou = "overview.needsYou"
@@ -390,6 +393,7 @@ enum Words: String, CaseIterable, Sendable {
     case actionBrowsePlugins = "action.browsePlugins"
     case actionCopy = "action.copy"
     case actionInstall = "action.install"
+    case actionSetUp = "action.setUp"
     case actionInstallFromFile = "action.installFromFile"
     case actionMove = "action.move"
     case actionNewLink = "action.newLink"
@@ -422,7 +426,12 @@ enum Words: String, CaseIterable, Sendable {
     case pluginTypeOne = "plugin.typeOne"
     case edgeTypeOne = "plugin.edgeTypeOne"
     case pluginRunsOnNoHost = "plugin.runsOnNoHost"
-    case pluginNoHostReason = "plugin.noHostReason"
+    case pluginNotRunYet = "plugin.status.notRunYet"
+    case pluginWaiting = "plugin.status.waiting"
+    case pluginAskedToRun = "plugin.status.askedToRun"
+    case nextChooseHost = "plugin.next.chooseHost"
+    case nextFillInRequired = "plugin.next.fillInRequired"
+    case pluginRunsOnThisMac = "plugin.runsOnThisMac"
 
     // MARK: install
     case installBundleAltered = "install.bundleAltered"
@@ -445,14 +454,18 @@ enum Words: String, CaseIterable, Sendable {
     case removedKeptItems = "remove.keptItems"
 
     // MARK: plugin page
-    case headingConnector = "plugin.heading.connector"
+    case headingWhereItRuns = "plugin.heading.whereItRuns"
+    case headingSettings = "plugin.heading.settings"
     case headingSignIn = "plugin.heading.signIn"
     case headingWhereRecordsLand = "plugin.heading.whereRecordsLand"
     case headingPreviews = "plugin.heading.previews"
+    case headingRuns = "plugin.heading.runs"
     case headingTypes = "plugin.heading.types"
     case notRunYet = "plugin.notRunYet"
     case runsEvery = "plugin.runsEvery"
     case runsOn = "plugin.runsOn"
+    case hostInstallingHere = "plugin.hostInstalling"
+    case previewNoHost = "plugin.previewNoHost"
     case intervalHour = "interval.hour"
     case intervalDay = "interval.day"
     case settingRequired = "plugin.settingRequired"
@@ -493,7 +506,6 @@ enum Words: String, CaseIterable, Sendable {
     case hostsNoneTitle = "hosts.noneTitle"
     case hostsNoneDetail = "hosts.noneDetail"
     case headingMachines = "hosts.machines"
-    case headingNoHost = "hosts.notOnHost"
     case addHostMessage = "hosts.addMessage"
     case hostNamePrompt = "hosts.namePrompt"
     case linkCaption = "hosts.linkCaption"
@@ -839,6 +851,10 @@ extension Words {
         "plugin.lastRunSucceeded",
         "plugin.lastRunFailed",
         "plugin.signInTo",
+        "plugin.next.fillIn",
+        "plugin.next.signIn",
+        "plugin.hostNotLinked",
+        "plugin.movedWhileInstalling",
         "install.needsNewerServer",
         "remove.keeps",
         "remove.kept",
@@ -854,6 +870,8 @@ extension Words {
         "preview.asked",
         "hosts.connectorsOn",
         "hosts.linkedSeen",
+        "hosts.thisMacHost",
+        "hosts.thisMacLine",
         "hosts.linkWaiting",
         "hosts.linkFor",
         "hosts.removed",
@@ -1195,6 +1213,36 @@ extension Words {
             localized: LocalizedStringResource("plugin.signInTo", defaultValue: "Sign in to \(source)", bundle: bundle))
     }
 
+    /// "Fill in Feeds.", the next step of a connector with one required setting empty.
+    static func nextFillIn(_ label: String) -> String {
+        String(
+            localized: LocalizedStringResource("plugin.next.fillIn", defaultValue: "Fill in \(label).", bundle: bundle))
+    }
+
+    /// "Sign in to Raindrop.io.", the next step of a connector whose service needs a sign-in.
+    static func nextSignIn(_ source: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "plugin.next.signIn", defaultValue: "Sign in to \(source).", bundle: bundle))
+    }
+
+    /// "Mac mini isn’t linked yet.", a connector's host that has not linked.
+    static func hostNotLinked(_ host: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "plugin.hostNotLinked", defaultValue: "\(host) isn’t linked yet.", bundle: bundle))
+    }
+
+    /// "It now runs on Server, chosen while this Mac’s host was being installed.", when Run on This Mac found its
+    /// connector put on another host.
+    static func movedWhileInstalling(_ host: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "plugin.movedWhileInstalling",
+                defaultValue: "It now runs on \(host), chosen while this Mac’s host was being installed.",
+                bundle: bundle))
+    }
+
     /// Why a plugin was not installed: it needs a later Marfa than the one running.
     static func installNeedsNewerServer(_ marfa: String, _ server: String) -> String {
         String(
@@ -1249,17 +1297,17 @@ extension Words {
                 "interval.default", defaultValue: "Default (\(interval))", bundle: bundle))
     }
 
-    /// "Every 15 minutes", an interval in minutes.
+    /// "Every 15 Minutes", an interval in minutes.
     static func intervalMinutes(_ minutes: Int) -> String {
         String(
             localized: LocalizedStringResource(
-                "interval.minutes", defaultValue: "Every \(minutes) minutes", bundle: bundle))
+                "interval.minutes", defaultValue: "Every \(minutes) Minutes", bundle: bundle))
     }
 
-    /// "Every 6 hours", an interval in hours.
+    /// "Every 6 Hours", an interval in hours.
     static func intervalHours(_ hours: Int) -> String {
         String(
-            localized: LocalizedStringResource("interval.hours", defaultValue: "Every \(hours) hours", bundle: bundle))
+            localized: LocalizedStringResource("interval.hours", defaultValue: "Every \(hours) Hours", bundle: bundle))
     }
 
     /// "Move 12 Records?", for any count but zero and one.
@@ -1299,6 +1347,18 @@ extension Words {
         String(
             localized: LocalizedStringResource(
                 "hosts.linkedSeen", defaultValue: "Linked. Last seen \(when).", bundle: bundle))
+    }
+
+    /// "MacBook Pro (This Mac)", this Mac's host where hosts are listed.
+    static func thisMacHost(_ host: String) -> String {
+        String(
+            localized: LocalizedStringResource("hosts.thisMacHost", defaultValue: "\(host) (This Mac)", bundle: bundle))
+    }
+
+    /// "This Mac. Linked. Last seen a minute ago.", the line of this Mac's host on Hosts.
+    static func thisMacLine(_ line: String) -> String {
+        String(
+            localized: LocalizedStringResource("hosts.thisMacLine", defaultValue: "This Mac. \(line)", bundle: bundle))
     }
 
     /// "Waiting to link. Its link works until today at 09:31.", a host not yet linked.
