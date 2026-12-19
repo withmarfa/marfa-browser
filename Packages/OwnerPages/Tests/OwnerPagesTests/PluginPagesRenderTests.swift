@@ -118,6 +118,8 @@ private func answer(_ request: ScriptedMarfa.Request) -> ScriptedMarfa.Reply {
         let name = path.split(separator: "/")[1]
         return .ok(F.control(String(name), paused: name == "rss"))
     case ("GET", "/plugins/raindrop/connector/settings"): return .ok(raindropSettings)
+    case ("GET", let path) where path.hasSuffix("/connector/sign-in"):
+        return .refusal(409, "connector_sign_in_not_declared")
     case ("GET", "/plugins/raindrop/connector/mapping"): return .ok(raindropMapping)
     case ("GET", "/release/plugins.json"): return .ok(F.index(published))
     case ("GET", let path) where path.hasPrefix("/release/"):
@@ -200,6 +202,8 @@ private final class RSSPath: Sendable {
                 "{\"plugin\":\"rss\",\"missing\":\(now.feedsSet ? "[]" : "[\"feeds\"]"),\"settings\":["
                     + "{\"name\":\"feeds\",\"label\":\"Feeds\",\"kind\":\"text\",\"required\":true,"
                     + "\"secret\":true,\"multiline\":true,\"set\":\(now.feedsSet),\"value\":null,\"default\":null}]}")
+        case ("GET", let path) where path.hasSuffix("/connector/sign-in"):
+            return .refusal(409, "connector_sign_in_not_declared")
         case ("GET", "/plugins/rss/connector/mapping"):
             return .ok(
                 "{\"version\":1,\"rewrites\":[],\"kinds\":{"

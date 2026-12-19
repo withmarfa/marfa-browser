@@ -150,6 +150,43 @@ struct PluginPathTests {
         #expect(!ConnectorGaps.of(settings: nil, signIn: try await signIn("signed_in")).needsSignIn)
     }
 
+    @Test func aReadThatFailsKeepsWhatTheConnectorNeedsAndOnlyAServiceWithNoSignInNeedsNone() async throws {
+        let settings = Mutex<ScriptedMarfa.Reply>(
+            .ok(
+                "{\"plugin\":\"rss\",\"missing\":[\"feeds\"],\"settings\":[{\"name\":\"feeds\",\"label\":\"Feeds\","
+                    + "\"kind\":\"text\",\"required\":true,\"secret\":false,\"set\":false,\"value\":null,"
+                    + "\"default\":null}]}"))
+        let signIn = Mutex<ScriptedMarfa.Reply>(.ok("{\"plugin\":\"rss\",\"status\":\"none\"}"))
+        let scripted = try await ScriptedMarfa.start { request in
+            switch request.path {
+            case "/plugins/rss/connector": .ok(F.control("rss", paused: false, host: F.studioID))
+            case "/plugins/rss/connector/settings": settings.withLock { $0 }
+            case "/plugins/rss/connector/sign-in": signIn.withLock { $0 }
+            default: .refusal(404, "not_found")
+            }
+        }
+        defer { scripted.stop() }
+        let connectors = try connectors(scripted)
+        let both = ConnectorGaps(missing: ["Feeds"], needsSignIn: true)
+        await connectors.reloadControls(for: ["rss"])
+        #expect(connectors.gaps["rss"] == both)
+
+        let read = settings.withLock { $0 }
+        settings.withLock { $0 = .refusal(500, "internal") }
+        signIn.withLock { $0 = .refusal(500, "internal") }
+        await connectors.reloadControls(for: ["rss"])
+        #expect(connectors.gaps["rss"] == both)
+
+        settings.withLock { $0 = read }
+        signIn.withLock { $0 = .refusal(404, "not_found") }
+        await connectors.reloadControls(for: ["rss"])
+        #expect(connectors.gaps["rss"] == both)
+
+        signIn.withLock { $0 = .refusal(409, "connector_sign_in_not_declared") }
+        await connectors.reloadControls(for: ["rss"])
+        #expect(connectors.gaps["rss"] == ConnectorGaps(missing: ["Feeds"], needsSignIn: false))
+    }
+
     // MARK: The status
 
     @Test func aConnectorThatNeverRanSaysSoAndOnItsPageWaitsForItsFirstRun() async throws {

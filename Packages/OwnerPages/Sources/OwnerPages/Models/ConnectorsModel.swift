@@ -763,7 +763,8 @@ final class ConnectorsModel: OwnerDraftHolding {
     /// Reads the controls, settings and sign-in of the connectors of `plugins`, so a list can say which are paused
     /// and what each needs next.
     ///
-    /// A connector whose service declares no sign-in is refused one, which leaves it needing none.
+    /// A connector whose service declares no sign-in is refused one, which leaves it needing none. A read that fails
+    /// keeps what the last one found.
     func reloadControls(for plugins: [String]) async {
         guard canManage else { return }
         for name in plugins {
@@ -772,12 +773,18 @@ final class ConnectorsModel: OwnerDraftHolding {
             }
             guard case .success(let read) = control else { continue }
             controls[name] = read
-            let settings = try? await context.call({ server throws(MarfaError) in
+            let settings = await context.call { server throws(MarfaError) in
                 try await server.connectorSettings(ofPlugin: name)
-            }).get()
-            let signIn = try? await context.call({ server throws(MarfaError) in
-                try await server.connectorSignIn(ofPlugin: name)
-            }).get()
+            }
+            let signIn = await context.call { server throws(MarfaError) -> ConnectorSignInStatus? in
+                do throws(MarfaError) {
+                    return try await server.connectorSignIn(ofPlugin: name)
+                } catch {
+                    guard case .signInNotDeclared = error.connectorRefusal else { throw error }
+                    return nil
+                }
+            }
+            guard case .success(let settings) = settings, case .success(let signIn) = signIn else { continue }
             gaps[name] = .of(settings: settings, signIn: signIn)
         }
     }
