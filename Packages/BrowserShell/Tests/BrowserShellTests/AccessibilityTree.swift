@@ -39,10 +39,16 @@ import Testing
             return [.button, .menuButton, .popUpButton, .checkBox, .radioButton, .disclosureTriangle].contains(role)
         }
 
+        /// The element's children, which a SwiftUI container gives without conforming to `NSAccessibilityProtocol`.
+        var children: [Any] {
+            let children = NSSelectorFromString("accessibilityChildren")
+            guard object.responds(to: children) else { return [] }
+            return object.perform(children)?.takeUnretainedValue() as? [Any] ?? []
+        }
+
         /// The text of the element's descendants, which shows what an unnamed control draws.
         var childText: String {
-            let children = (object as? NSAccessibilityProtocol)?.accessibilityChildren() ?? []
-            return children.compactMap { child in
+            children.compactMap { child in
                 guard let object = child as? NSObject else { return nil }
                 let node = Node(object: object)
                 return [node.name, node.value, node.childText].filter { !$0.isEmpty }.joined(separator: " ")
@@ -110,7 +116,7 @@ import Testing
             found.append(object)
             // A scroll bar's own parts are the system's.
             if Node(object: object).role == .scrollBar { return }
-            for child in (element as? NSAccessibilityProtocol)?.accessibilityChildren() ?? [] { walk(child) }
+            for child in Node(object: object).children { walk(child) }
         }
         walk(host)
         return found.map(Node.init)

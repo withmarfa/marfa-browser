@@ -1949,17 +1949,6 @@
         }
       }
     },
-    "type.items" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "items"
-          }
-        }
-      }
-    },
     "type.keepMine" : {
       "extractionState" : "manual",
       "localizations" : {

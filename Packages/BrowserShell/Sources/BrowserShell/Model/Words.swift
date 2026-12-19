@@ -421,6 +421,7 @@ extension Words {
         "done.unarchive",
         "files.added",
         "files.notAdded",
+        "home.showAllIn",
         "itemFile.cantOpenFile",
         "itemFile.dayAndTime",
         "itemFile.defaultApp",

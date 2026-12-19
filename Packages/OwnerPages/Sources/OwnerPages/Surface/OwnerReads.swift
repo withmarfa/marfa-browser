@@ -6,9 +6,9 @@ import MarfaTypes
 
 /// The item counts by type, read from the copy.
 struct CopyCounts: OwnerCountSource {
-    let read: @Sendable () async throws -> [String: Int]
+    let read: @Sendable (_ everyState: Bool) async throws -> [String: Int]
 
-    func typeCounts() async throws -> [String: Int] { try await read() }
+    func typeCounts(everyState: Bool) async throws -> [String: Int] { try await read(everyState) }
 }
 
 /// The tags in use, read from the copy.

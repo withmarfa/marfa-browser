@@ -57,9 +57,7 @@ struct ItemListView<Header: View>: View {
                 guard let moved else { return }
                 keyScroll?.cancel()
                 keyScroll = Task {
-                    await RowScroll.scroll(to: moved.index, proxy: proxy) {
-                        model.page.viewport.visible.contains(moved.index)
-                    }
+                    await RowScroll.scroll(to: moved.target, model: model, proxy: proxy)
                 }
             }
             .onCommand(#selector(NSResponder.selectAll(_:))) { model.page.selectAll() }
@@ -71,7 +69,7 @@ struct ItemListView<Header: View>: View {
             // The page, no taller than the window, carries the place's name. A container round the rows alone is as tall
             // as the whole list, and VoiceOver landing on it scrolls the list to the container's middle.
             .accessibilityElement(children: .contain)
-            .accessibilityLabel(WindowTitle.text(for: model))
+            .accessibilityLabel(WindowTitle.place(for: model))
             .environment(\.selectionIsActive, appearsActive && focused)
         }
     }

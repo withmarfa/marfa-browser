@@ -93,7 +93,7 @@ struct ListPage: View {
             ViewsTitle(model: model)
             ViewRow(model: model, listing: nil)
         } else {
-            PageTitle(Text(verbatim: WindowTitle.text(for: model)))
+            PageTitle(Text(verbatim: WindowTitle.place(for: model)))
         }
     }
 }
@@ -246,14 +246,7 @@ struct ListHeader: View {
     }
 
     /// The name of the place, which for a collection is the collection's own name.
-    private var foldedName: String {
-        if case .collection = model.place, let name = model.page.placeItem?.row(at: 0).map(RowText.name),
-            !name.isEmpty
-        {
-            return name
-        }
-        return WindowTitle.text(for: model)
-    }
+    private var foldedName: String { WindowTitle.place(for: model) }
 
     /// The item type whose icon leads a folded heading.
     private var foldedType: String {
@@ -263,10 +256,8 @@ struct ListHeader: View {
 
     @ViewBuilder private var tabbedTop: some View {
         switch model.place {
-        case .allItems:
-            TypeRow(model: model, listing: listing, filterIsOn: showsFilters, onFilter: toggleFilters)
-        case .library, .feed, .tag:
-            PageTitle(Text(verbatim: WindowTitle.text(for: model)), count: count)
+        case .allItems, .library, .feed, .tag:
+            PageTitle(Text(verbatim: WindowTitle.place(for: model)), count: count)
             TypeRow(model: model, listing: listing, filterIsOn: showsFilters, onFilter: toggleFilters)
         case .view:
             ViewsTitle(model: model)
@@ -304,7 +295,7 @@ struct ListHeader: View {
         default:
             // The list of every collection is laid out in sections, as Home is, so its first sits as far down.
             PageTitle(
-                Text(verbatim: WindowTitle.text(for: model)), count: count,
+                Text(verbatim: WindowTitle.place(for: model)), count: count,
                 bottomSpace: model.page.listsCollections ? Spacing.step24 : Spacing.step12
             ) {
                 if model.page.listsCollections {
@@ -375,7 +366,8 @@ private struct TypeRow: View {
     let onFilter: @MainActor () -> Void
 
     var body: some View {
-        let types = model.marfa.catalog.types.filter { $0.id != BarPlace.collectionType }
+        let names = model.marfa.catalog.typeNames
+        let types = names.byShownPlural(model.marfa.catalog.types.filter { $0.id != BarPlace.collectionType })
         let counts = model.page.tabCounts.byType(in: model.marfa.catalog.types)
         let chosen = model.page.narrowing.types.first
         let tabTypes = ListHeaderRules.typeTabs(
@@ -388,7 +380,7 @@ private struct TypeRow: View {
             [TypeTab(id: Self.all, name: DesignWords.allTab.string, count: allCount)]
             + tabTypes.map { type in
                 TypeTab(
-                    id: type.id, name: type.plural,
+                    id: type.id, name: names.shownPlural(type.id),
                     count: ListHeaderRules.typeCount(
                         of: type.id, counts: counts, chosen: chosen, total: listing.total))
             }
@@ -583,13 +575,17 @@ struct ListSelectionBar: View {
                 SelectionAction(.delete) { model.perform(.moveToBin) },
             ]
         }
-        return [
-            SelectionAction(.moveToLibrary, showsWord: true) { model.perform(.keepInLibrary) },
-            SelectionAction(.addTag) { model.perform(.addTag) },
-            SelectionAction(.moveToFeed) { model.perform(.moveToFeed) },
-            SelectionAction(.archive) { model.perform(.archive) },
-            SelectionAction(.moveToBin) { model.perform(.moveToBin) },
-        ]
+        // The first move that applies shows its word; the other follows Add Tag where the selection is mixed.
+        let moves = model.page.selectionMoves
+        let toLibrary = SelectionAction(.moveToLibrary, showsWord: true) { model.perform(.keepInLibrary) }
+        let toFeed = SelectionAction(.moveToFeed, showsWord: !moves.toLibrary) { model.perform(.moveToFeed) }
+        return (moves.toLibrary ? [toLibrary] : [toFeed])
+            + [SelectionAction(.addTag) { model.perform(.addTag) }]
+            + (moves.toLibrary && moves.toFeed ? [toFeed] : [])
+            + [
+                SelectionAction(.archive) { model.perform(.archive) },
+                SelectionAction(.moveToBin) { model.perform(.moveToBin) },
+            ]
     }
 }
 

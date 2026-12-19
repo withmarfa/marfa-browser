@@ -42,6 +42,7 @@ struct NewItemPage: View {
                     .disabled(page.isLocked)
                 }
             }
+            .clearOfFloatingPanel()
         }
         .frame(maxHeight: .infinity, alignment: .top)
         .modifier(NewItemPanelPlacement(isShown: $panelShown) { panel.disabled(page.isLocked) })

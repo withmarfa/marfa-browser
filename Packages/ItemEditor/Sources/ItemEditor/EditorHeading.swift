@@ -74,7 +74,7 @@ struct EditorHeading: Equatable, Sendable {
 
     /// An SF Symbol as a picture the page can tint, since a web page has no symbols of its own: black on clear, in a
     /// square of `side` points, as a `data:` address.
-    @MainActor private static func symbol(_ symbol: Symbol, side: CGFloat) -> String? {
+    @MainActor static func symbol(_ symbol: Symbol, side: CGFloat) -> String? {
         let configuration = NSImage.SymbolConfiguration(pointSize: side, weight: .regular)
         guard
             let image = NSImage(systemSymbolName: symbol.systemName, accessibilityDescription: nil)?
@@ -85,10 +85,12 @@ struct EditorHeading: Equatable, Sendable {
         guard
             let bitmap = NSBitmapImageRep(
                 bitmapDataPlanes: nil, pixelsWide: pixels, pixelsHigh: pixels, bitsPerSample: 8, samplesPerPixel: 4,
-                hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0),
-            let context = NSGraphicsContext(bitmapImageRep: bitmap)
+                hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)
         else { return nil }
+        // Sized in points before the context is made, which takes its scale from the size; made first, the context
+        // draws in pixels and the symbol fills only a corner of the square.
         bitmap.size = NSSize(width: side, height: side)
+        guard let context = NSGraphicsContext(bitmapImageRep: bitmap) else { return nil }
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current = context
         let fit = min(side / max(image.size.width, 1), side / max(image.size.height, 1), 1)

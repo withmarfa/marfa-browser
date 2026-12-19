@@ -350,12 +350,15 @@ final class PageModel {
 
     // MARK: Narrowing
 
+    /// Narrows the list, and selects nothing once it lists other items: a selected item may no longer be among them.
     func setNarrowing(_ narrowing: ListNarrowing) {
         guard narrowing != self.narrowing else { return }
+        let listed = listing?.query.filters
         self.narrowing = narrowing
         narrowings[navigation.place] = narrowing
         lastPrefetch = nil
         updateListing()
+        if listing?.query.filters != listed { selection.clear() }
     }
 
     // MARK: Rows on screen
@@ -492,4 +495,7 @@ extension PageModel {
 struct RowToReveal: Equatable {
     var index: Int
     var count: Int
+
+    /// Where the list scrolls to: the very top, header and all, for the first row, and the row just into view else.
+    var target: ListScrollTarget { ListScrollTarget(index: index, atTop: index == 0) }
 }

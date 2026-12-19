@@ -203,7 +203,7 @@ enum PaletteCommands {
     }
 
     /// The commands of the Go group, in the order given.
-    static let go: [BrowserCommand] = [.goHome, .goAllItems, .goLibrary, .goFeed, .goBin]
+    static let go: [BrowserCommand] = [.goHome, .goAllItems, .goLibrary, .goFeed, .goBin, .goViews, .goCollections]
 
     /// The commands of the Add group, in the order given.
     static let add: [BrowserCommand] = [.newItem, .quickAdd, .addFiles, .newCollection, .newView, .addWebAddress]
@@ -240,6 +240,8 @@ enum PaletteCommands {
         case BrowserCommand.goHome.id: .home
         case BrowserCommand.goAllItems.id: .items
         case BrowserCommand.goBin.id: .bin
+        case BrowserCommand.goViews.id: .views
+        case BrowserCommand.goCollections.id: .collections
         default: nil
         }
     }

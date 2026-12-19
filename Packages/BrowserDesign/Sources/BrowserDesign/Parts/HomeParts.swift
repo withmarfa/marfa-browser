@@ -11,6 +11,7 @@ public struct SectionHeading<Icon: View>: View {
     private let title: Text
     private let count: Text?
     private let actionTitle: Text?
+    private let actionLabel: Text?
     private let onAction: (@MainActor () -> Void)?
     private let icon: Icon
 
@@ -20,15 +21,18 @@ public struct SectionHeading<Icon: View>: View {
     ///   - title: The section's name.
     ///   - count: How many it holds, such as "3,950" or "47 today".
     ///   - actionTitle: The button's words, Show All by default; `nil` with no `onAction` draws no button.
+    ///   - actionLabel: What VoiceOver says for the button where its words alone do not name the section, such as
+    ///     "Show all in Feed".
     ///   - onAction: What the button does.
     ///   - icon: The icon of a view or a collection, 14 square.
     public init(
-        _ title: Text, count: Text? = nil, actionTitle: Text? = nil, onAction: (@MainActor () -> Void)? = nil,
-        @ViewBuilder icon: () -> Icon
+        _ title: Text, count: Text? = nil, actionTitle: Text? = nil, actionLabel: Text? = nil,
+        onAction: (@MainActor () -> Void)? = nil, @ViewBuilder icon: () -> Icon
     ) {
         self.title = title
         self.count = count
         self.actionTitle = actionTitle
+        self.actionLabel = actionLabel
         self.onAction = onAction
         self.icon = icon()
     }
@@ -56,6 +60,7 @@ public struct SectionHeading<Icon: View>: View {
                         actionTitle ?? Text(Words.showAll)
                     }
                     .fixedSize()
+                    .accessibilityLabel(actionLabel ?? actionTitle ?? Text(Words.showAll))
                 }
             }
         }
@@ -67,9 +72,12 @@ public struct SectionHeading<Icon: View>: View {
 extension SectionHeading where Icon == EmptyView {
     /// Creates a heading of one of Home's own sections, with no icon.
     public init(
-        _ title: Text, count: Text? = nil, actionTitle: Text? = nil, onAction: (@MainActor () -> Void)? = nil
+        _ title: Text, count: Text? = nil, actionTitle: Text? = nil, actionLabel: Text? = nil,
+        onAction: (@MainActor () -> Void)? = nil
     ) {
-        self.init(title, count: count, actionTitle: actionTitle, onAction: onAction) { EmptyView() }
+        self.init(title, count: count, actionTitle: actionTitle, actionLabel: actionLabel, onAction: onAction) {
+            EmptyView()
+        }
     }
 }
 

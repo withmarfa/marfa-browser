@@ -98,7 +98,7 @@ public final class OwnerSurface {
     ///   - navigation: Where a page's button goes, such as Show Storage.
     ///   - sync: How the copy's sync stands.
     ///   - types: Reads the copy's item types.
-    ///   - typeCounts: Reads how many items of each type the copy holds.
+    ///   - typeCounts: Reads how many items of each type the copy holds, in every state or only those listed.
     ///   - tags: Reads the tags in use and how many items carry each.
     ///   - folders: The folders this Mac keeps in step with the Marfa.
     ///   - signOut: Signs out as the app's Sign Out does, asking first about changes waiting to send.
@@ -107,7 +107,7 @@ public final class OwnerSurface {
         server: Server, held: Set<InstancePermission>?, scopes: Set<String>?, instanceID: String?, clientID: String?,
         instanceHost: String, unsaved: UnsavedText?, navigation: NavigationHub, sync: any OwnerSync,
         types: @escaping @Sendable () async throws -> [ItemType],
-        typeCounts: @escaping @Sendable () async throws -> [String: Int],
+        typeCounts: @escaping @Sendable (_ everyState: Bool) async throws -> [String: Int],
         tags: @escaping @Sendable () async throws -> TagReading, folders: any OwnerFolders,
         signOut: @escaping @MainActor () async -> Void,
         signInAgain: @escaping @MainActor (WebAuthenticationSession) async -> Void
@@ -124,7 +124,7 @@ public final class OwnerSurface {
         server: Server, held: Set<InstancePermission>?, scopes: Set<String>?, instanceID: String?, clientID: String?,
         instanceHost: String, unsaved: UnsavedText?, navigation: NavigationHub, sync: any OwnerSync,
         types: @escaping @Sendable () async throws -> [ItemType],
-        typeCounts: @escaping @Sendable () async throws -> [String: Int],
+        typeCounts: @escaping @Sendable (_ everyState: Bool) async throws -> [String: Int],
         tags: @escaping @Sendable () async throws -> TagReading, plugins: any PluginCatalog,
         folders: any OwnerFolders,
         signOut: @escaping @MainActor () async -> Void,

@@ -60,9 +60,7 @@ struct TagsPage: View {
         } else {
             SurfaceSection(Text(Words.tagsMarfaOwn.string)) {
                 ForEach(listing.marfa, id: \.name) { tag in
-                    tagRow(
-                        tag, lead: tag.name == "favorite" ? .starFilled : .tag, note: note(of: tag.name),
-                        opens: false)
+                    tagRow(tag, lead: tag.name == "favorite" ? .starFilled : .tag, note: note(of: tag.name))
                 }
             }
             SurfaceSection(Text(Words.tagsYours.string)) {
@@ -70,7 +68,7 @@ struct TagsPage: View {
                     SurfaceRow(Text(Words.tagsNoMatch.string))
                 } else {
                     ForEach(listing.yours, id: \.name) { tag in
-                        tagRow(tag, lead: .tag, note: nil, opens: true)
+                        tagRow(tag, lead: .tag, note: nil)
                     }
                 }
             }
@@ -85,25 +83,10 @@ struct TagsPage: View {
         }
     }
 
-    /// A tag row.
-    ///
-    /// Marfa's own tags show their count but do not open, as the design has them.
-    @ViewBuilder private func tagRow(_ tag: TagUse, lead: Symbol, note: Text?, opens: Bool) -> some View {
-        let row = SurfaceRow(Text(verbatim: tag.name), detail: note) {
-            SymbolIcon(lead, size: PartSize.icon)
-                .foregroundStyle(DesignColor.textSecondary)
-        } trailing: {
-            Text(verbatim: "\(tag.count ?? 0)")
-                .textStyle(.body)
-                .monospacedDigit()
-                .foregroundStyle(DesignColor.textSecondary)
-        }
-        if opens {
-            NavRow(Text(verbatim: tag.name), count: tag.count, lead: lead) {
-                surface.navigation.go(to: .tag(tag.name))
-            }
-        } else {
-            row
+    /// A tag row, which opens the tag's items: Marfa's own tags too, which are tags like any other.
+    private func tagRow(_ tag: TagUse, lead: Symbol, note: Text?) -> some View {
+        NavRow(Text(verbatim: tag.name), note: note, count: tag.count, lead: lead) {
+            surface.navigation.go(to: .tag(tag.name))
         }
     }
 }

@@ -492,6 +492,50 @@ struct StatesTests {
         #expect(WindowTitle.text(for: rig.model) == "Tasks")
     }
 
+    @Test func theWindowTitleIsTheCollectionsNameThenTheOpenItemsTitle() async throws {
+        let rig = try Rig(
+            world: [.make("c1", title: "Lisbon"), .make("a", title: "Book the flights")], place: .collection("c1"))
+        rig.model.sync()
+        try await reach { WindowTitle.text(for: rig.model) == "Lisbon" }
+        rig.hub.show(item: "a")
+        rig.model.sync()
+        try await reach { WindowTitle.text(for: rig.model) == "Book the flights" }
+        #expect(WindowTitle.place(for: rig.model) == "Lisbon", "The page's own title stays the collection's name.")
+        rig.hub.show(item: nil)
+        rig.model.sync()
+        #expect(WindowTitle.text(for: rig.model) == "Lisbon")
+    }
+
+    @Test func twoTypesOfOneNameAreToldApartWhereBothCanAppearAndSortedByThatName() {
+        let names = TypeNames([
+            TypeEntry(id: "core.task", label: "Task", plural: "Tasks"),
+            TypeEntry(id: "common.ticket", label: "Ticket", plural: "Tickets"),
+            TypeEntry(id: "common.ticket.task", label: "Task", plural: "Tasks", parent: "common.ticket"),
+            TypeEntry(id: "rss.entry", label: "Entry", plural: "Entries"),
+            TypeEntry(id: "core.note", label: "Note", plural: "Notes"),
+        ])
+        #expect(names.shownPlural("core.task") == "Tasks (Marfa)")
+        #expect(names.shownPlural("common.ticket.task") == "Tasks (Tickets)")
+        #expect(names.shownLabel("common.ticket.task") == "Task (Tickets)")
+        #expect(names.shownPlural("core.note") == "Notes")
+        #expect(names.label("common.ticket.task") == "Task", "A row still names the type by its own name.")
+
+        let mixed = [
+            TypeEntry(id: "core.task", label: "Task", plural: "Tasks"),
+            TypeEntry(id: "rss.entry", label: "Entry", plural: "Entries"),
+            TypeEntry(id: "common.ticket.task", label: "Task", plural: "Tasks"),
+            TypeEntry(id: "core.note", label: "Note", plural: "Notes"),
+        ]
+        #expect(
+            names.byShownPlural(mixed).map(\.id) == ["rss.entry", "core.note", "core.task", "common.ticket.task"])
+
+        let same = TypeNames([
+            TypeEntry(id: "acme.one.task", label: "Task", plural: "Tasks"),
+            TypeEntry(id: "acme.two.task", label: "Task", plural: "Tasks"),
+        ])
+        #expect(same.shownPlural("acme.one.task") == "Tasks (acme.one.task)")
+    }
+
     @Test func quickLookNeedsOneItemWithAFile() async throws {
         let rig = try Rig(world: [.make("a")])
         rig.model.sync()

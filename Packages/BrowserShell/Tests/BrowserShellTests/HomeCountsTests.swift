@@ -46,4 +46,14 @@ struct HomeCountsTests {
         #expect(rig.model.page.homeCount(of: overview) == 2)
         #expect(rig.model.page.homeSummary == ShellWords.itemCount(2))
     }
+
+    @Test func theFooterCountsWhatAllItemsListsWithoutTheAttachedItems() throws {
+        let rig = try Rig(world: [.make("a"), .make("b"), .make("c")], place: .home)
+        rig.source.parts = ["c"]
+        rig.model.sync()
+
+        #expect(rig.marfa.overview.count == 3)
+        #expect(rig.model.page.homeCount(of: rig.model.page.homeAllItems) == 2)
+        #expect(rig.model.page.homeSummary == ShellWords.itemCount(2))
+    }
 }

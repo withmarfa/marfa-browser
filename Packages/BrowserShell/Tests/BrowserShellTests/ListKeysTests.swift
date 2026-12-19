@@ -309,7 +309,8 @@ extension RealWindowTests {
         private func isInView(_ index: Int, _ rig: Rig) -> Bool { rig.model.page.viewport.visible.contains(index) }
 
         @Test(arguments: [ListDisplay.list, .gallery])
-        func homeAndEndSelectTheFirstAndLastAndScrollThemIntoView(display: ListDisplay) async throws {
+        func homeAndEndSelectTheFirstAndLastAndScrollThemIntoViewWithHomeAtTheVeryTop(display: ListDisplay) async throws
+        {
             let (rig, window) = try await open(display)
             defer { window.close() }
 
@@ -319,9 +320,11 @@ extension RealWindowTests {
             #expect(isInView(rowCount - 1, rig))
 
             window.press(ListWindow.Key.home)
-            try await window.settle { isInView(0, rig) }
+            try await window.settle { window.scrollOffset.map { $0 <= 0.5 } ?? false }
             #expect(selected(rig) == 0)
             #expect(isInView(0, rig))
+            // Above the first row, so the page's title and filter row show again.
+            #expect((window.scrollOffset ?? .infinity) <= 0.5, "\(String(describing: window.scrollOffset))")
         }
 
         @Test(arguments: [ListDisplay.list, .gallery])

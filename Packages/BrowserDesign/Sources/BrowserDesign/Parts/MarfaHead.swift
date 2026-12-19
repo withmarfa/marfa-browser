@@ -14,7 +14,6 @@ public struct MarfaHead<Leading: View, Controls: View>: View {
     private let crumbAction: (@MainActor () -> Void)?
     private let title: Text
     private let count: Text?
-    private let note: Text?
     private let facts: [Text]
     private let lead: Text?
     private let leading: Leading
@@ -27,21 +26,19 @@ public struct MarfaHead<Leading: View, Controls: View>: View {
     ///   - crumb: Where the page is, from the first name to the last, which is the page's own. Empty for a page
     ///     that is not one step in.
     ///   - count: How many the page holds, such as "31".
-    ///   - note: A quiet word after the count, such as "items".
     ///   - facts: Quiet facts under the title, such as the server's address and its version.
     ///   - lead: One sentence saying what the page is.
     ///   - leading: What comes before the title: a ``Tile`` of the large size, or the Marfa mark.
     ///   - controls: The page's buttons, at the right of the title.
     public init(
         _ title: Text, crumb: [Text] = [], crumbAction: (@MainActor () -> Void)? = nil, count: Text? = nil,
-        note: Text? = nil, facts: [Text] = [],
-        lead: Text? = nil, @ViewBuilder leading: () -> Leading, @ViewBuilder controls: () -> Controls
+        facts: [Text] = [], lead: Text? = nil, @ViewBuilder leading: () -> Leading,
+        @ViewBuilder controls: () -> Controls
     ) {
         self.title = title
         self.crumb = crumb
         self.crumbAction = crumbAction
         self.count = count
-        self.note = note
         self.facts = facts
         self.lead = lead
         self.leading = leading()
@@ -54,7 +51,7 @@ public struct MarfaHead<Leading: View, Controls: View>: View {
                 PageCrumb(names: crumb, action: crumbAction)
             }
             PageTitle(
-                title, count: count, note: note, detail: factsLine,
+                title, count: count, detail: factsLine,
                 topSpace: crumb.isEmpty ? Spacing.step48 : 0,
                 bottomSpace: lead == nil ? 0 : Spacing.step8,
                 icon: { leading },
@@ -80,10 +77,10 @@ extension MarfaHead where Leading == EmptyView {
     /// Creates a head with nothing before its title.
     public init(
         _ title: Text, crumb: [Text] = [], crumbAction: (@MainActor () -> Void)? = nil, count: Text? = nil,
-        note: Text? = nil, facts: [Text] = [], lead: Text? = nil, @ViewBuilder controls: () -> Controls
+        facts: [Text] = [], lead: Text? = nil, @ViewBuilder controls: () -> Controls
     ) {
         self.init(
-            title, crumb: crumb, crumbAction: crumbAction, count: count, note: note, facts: facts, lead: lead,
+            title, crumb: crumb, crumbAction: crumbAction, count: count, facts: facts, lead: lead,
             leading: { EmptyView() }, controls: controls)
     }
 }
@@ -108,7 +105,7 @@ struct MarfaHeadGallery: View {
                     CommandButton(.run, action: nothing)
                 })
             MarfaHead(
-                Text(verbatim: "Plugins"), count: Text(verbatim: "6"), note: Text(verbatim: "installed"),
+                Text(verbatim: "Plugins"), count: Text(verbatim: "6"),
                 leading: { Tile(.plugin, large: true) },
                 controls: {
                     CommandButton(.add, symbol: .plus, action: nothing)

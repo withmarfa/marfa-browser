@@ -229,8 +229,8 @@ final class AppRoot {
                 instanceHost: instance.address.host() ?? instance.address.absoluteString,
                 unsaved: unsavedText, navigation: navigation, sync: data.sync,
                 types: { try await copy.catalog.itemTypes() },
-                typeCounts: {
-                    try await backend.typeCounts(for: ItemQuery(filters: ListFilters(allStates: true)))
+                typeCounts: { everyState in
+                    try await backend.typeCounts(for: ItemQuery(filters: ListFilters(allStates: everyState)))
                 },
                 tags: { try await backend.tagReading() },
                 folders: MarfaFolders(server: server),

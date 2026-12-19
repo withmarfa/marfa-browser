@@ -133,23 +133,30 @@ struct DeleteProgressSheet: View {
     }
 }
 
-/// The title of the window: where the browser is.
+/// The title of the window: the item open in it, or else where the browser is.
 @MainActor
 enum WindowTitle {
     static func text(for model: ShellModel) -> String {
-        switch model.place {
+        model.page.watcher?.row.map(RowText.name) ?? place(for: model)
+    }
+
+    /// The name of where the browser is, which a list's page title and its accessibility label take.
+    static func place(for model: ShellModel) -> String {
+        let names = model.marfa.catalog.typeNames
+        return switch model.place {
         case .home: Words.home.string
         case .allItems:
             model.page.narrowing.types.count == 1
-                ? model.marfa.catalog.typeNames.plural(model.page.narrowing.types[0]) : Words.allItems.string
+                ? names.shownPlural(model.page.narrowing.types[0]) : Words.allItems.string
         case .library: Words.library.string
         case .feed: Words.feed.string
         case .bin: Words.bin.string
-        case .type(let id): model.marfa.catalog.typeNames.plural(id)
+        case .type(let id): names.shownPlural(id)
         case .tag(let name): name
         case .view(let id): model.marfa.catalog.savedViews.first { $0.id == id }?.title ?? Words.items.string
         case .views: DesignWords.views.string
-        case .collection: Words.items.string
+        case .collection:
+            model.page.collectionName.isEmpty ? names.label(BarPlace.collectionType) : model.page.collectionName
         case .yourMarfa: Words.yourMarfa.string
         }
     }

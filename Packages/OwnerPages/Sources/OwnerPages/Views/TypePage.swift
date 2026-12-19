@@ -54,8 +54,7 @@ struct TypePage: View {
             Text(verbatim: row?.title ?? id),
             crumb: [Text(Words.sectionTypes.string), Text(verbatim: row?.title ?? id)],
             crumbAction: { back() },
-            count: types.count(of: id).map { Text(verbatim: "\($0)") },
-            note: types.count(of: id) == nil ? nil : Text(Words.typeItems.string),
+            count: types.listedCount(of: id).map { Text(verbatim: Words.itemCount($0)) },
             leading: {
                 if let row {
                     TypeIcon(

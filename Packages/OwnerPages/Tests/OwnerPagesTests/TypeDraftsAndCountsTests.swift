@@ -188,7 +188,7 @@ struct SectionCountsTests {
             server: try scripted.server(), held: [], scopes: nil, instanceID: instance, clientID: nil,
             instanceHost: "marfa.test", unsaved: nil, navigation: NavigationHub(), sync: sync,
             types: { [ItemType(id: "user.note", label: "Note", revision: "r1", origin: .registered)] },
-            typeCounts: { [:] }, tags: { tags }, folders: NoFolders(), signOut: {}, signInAgain: { _ in })
+            typeCounts: { _ in [:] }, tags: { tags }, folders: NoFolders(), signOut: {}, signInAgain: { _ in })
     }
 
     /// The section list counts the types and tags when the copy connects, and reads them once: a later sync does not read again.
@@ -204,7 +204,7 @@ struct SectionCountsTests {
                 reads.withLock { $0 += 1 }
                 return [ItemType(id: "user.note", label: "Note", revision: "r1", origin: .registered)]
             },
-            typeCounts: { [:] },
+            typeCounts: { _ in [:] },
             tags: { TagReading(tags: [TagUse(name: "plan", count: 1)], completeness: .complete) },
             folders: NoFolders(), signOut: {}, signInAgain: { _ in })
         // Lets the surface's first read, made while the copy is still opening, run before the copy connects.
@@ -240,7 +240,7 @@ struct SectionCountsTests {
             server: try scripted.server(), held: nil, scopes: nil, instanceID: instance, clientID: nil,
             instanceHost: "marfa.test", unsaved: nil, navigation: NavigationHub(), sync: sync,
             types: { [ItemType(id: "user.note", label: "Note", revision: "r1", origin: .registered)] },
-            typeCounts: { [:] }, tags: { TagReading(tags: [], completeness: .complete) },
+            typeCounts: { _ in [:] }, tags: { TagReading(tags: [], completeness: .complete) },
             folders: NoFolders(), signOut: {}, signInAgain: { _ in })
         #expect(await eventually { surface.models.connectors.load.failure != nil })
         #expect(surface.models.plugins.load.failure != nil)
@@ -304,7 +304,7 @@ private final class FlakyCounts: OwnerCountSource {
 
     func set(_ counts: [String: Int], fails: Bool = false) { answer.withLock { $0 = (counts, fails) } }
 
-    func typeCounts() async throws -> [String: Int] {
+    func typeCounts(everyState: Bool) async throws -> [String: Int] {
         try answer.withLock { held in
             if held.fails { throw MarfaError.invalid(message: "the counts did not answer") }
             return held.counts
