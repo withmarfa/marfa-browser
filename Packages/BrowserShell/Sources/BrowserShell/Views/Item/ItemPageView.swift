@@ -54,7 +54,7 @@ struct ItemPageView: View {
             } else if case .loading = status {
                 placeholderBar
             }
-            page(status)
+            page(status).clearOfFloatingPanel()
         }
         .frame(maxHeight: .infinity, alignment: .top)
         .readsScrolledItemTitle(into: $scrolledTitle)
