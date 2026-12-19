@@ -393,11 +393,15 @@ extension RealWindowTests {
             try await window.settle { rig.model.page.listing != nil }
             try scroll(window, toward: 0.2)
             try await window.settle()
+            // The last row in view is read with the selection bar up, which covers the rows at the foot of the list.
+            let first = try #require(rig.model.page.viewport.top)
+            rig.model.page.click(first, command: false, shift: false)
+            try await window.settle { rig.model.page.selection.count == 1 }
             let last = try #require(rig.model.page.viewport.visible.max())
             #expect(last > 100, "The list is far down.")
 
-            rig.model.page.click(last, command: true, shift: false)
-            try await window.settle { rig.model.page.selection.count == 1 }
+            rig.model.page.click(last, command: false, shift: false)
+            try await window.settle { rig.model.page.selection.ids == ["r\(last)"] }
             rig.model.page.display = display
             try await window.settle { rig.model.page.selectedRowPlace?.isClear == true }
             #expect(isInView(last, rig), "The selected row is in view.")
