@@ -777,6 +777,7 @@ enum Words: String, CaseIterable, Sendable {
 
     // MARK: webhooks page
     case webhooksNew = "webhooks.new"
+    case webhooksNewButton = "webhooks.newButton"
     case webhooksLead = "webhooks.lead"
     case webhooksEmpty = "webhooks.empty"
     case webhooksEmptyDetail = "webhooks.emptyDetail"

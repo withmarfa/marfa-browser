@@ -89,7 +89,7 @@ struct WebhooksPage: View {
             CommandButton(symbol: .plus) {
                 isMaking = true
             } label: {
-                Text(Words.webhooksNew.string)
+                Text(Words.webhooksNewButton.string)
             }
             .ownerWriteControl(needs: .webhooksManage)
         }
