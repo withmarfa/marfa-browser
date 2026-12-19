@@ -349,6 +349,25 @@ public final class OwnerSurface {
         await models.plugins.refreshInstalled()
     }
 
+    /// Whether this Mac's Apple bridge has approved the plugin named `plugin`, so removing the plugin revokes it.
+    func bridgeApproved(_ plugin: String) -> Bool {
+        guard case .approved? = bridge.standing(of: plugin)?.approval else { return false }
+        return true
+    }
+
+    /// Removes `plugin`, answering whether the Marfa removed it.
+    ///
+    /// Once it has, the page goes back to Plugins, and this Mac's Apple bridge revokes the plugin if it approved it.
+    func removePlugin(_ plugin: Plugin) async -> Bool {
+        let revokes = bridgeApproved(plugin.name)
+        guard await models.plugins.remove(plugin) != nil else { return false }
+        models.connectors.closeModel(forPlugin: plugin.name)
+        pluginsPlace = .list
+        // The plugin's key went with it, so only the bridge has anything to forget.
+        if revokes { await bridge.revoke(plugin.name, clearingWith: { true }) }
+        return true
+    }
+
     /// Whether a page's access lets it show its content, and its write controls act now.
     func access(_ page: OwnerPage) -> OwnerPageAccess {
         OwnerPageAccess.of(page, connection: sync.state, grants: grants)

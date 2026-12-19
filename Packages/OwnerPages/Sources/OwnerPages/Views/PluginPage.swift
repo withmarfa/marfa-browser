@@ -88,7 +88,7 @@ struct PluginPage: View {
                 Text(BrowserDesign.Words.remove)
             }
         } message: { plugin in
-            let revokes = bridgeApproved(plugin)
+            let revokes = surface.bridgeApproved(plugin.name)
             Text(
                 verbatim: [PluginRemovalWords.alert(for: plugin), revokes ? Words.removeBridgeRevokes.string : nil]
                     .compactMap(\.self).joined(separator: " "))
@@ -721,21 +721,8 @@ struct PluginPage: View {
     }
 
     /// Whether this Mac's Apple bridge has approved `plugin`, so removing it revokes the approval.
-    private func bridgeApproved(_ plugin: Plugin) -> Bool {
-        guard case .approved? = surface.bridge.standing(of: plugin.name)?.approval else { return false }
-        return true
-    }
-
     private func remove(_ plugin: Plugin) async {
-        let revokes = bridgeApproved(plugin)
-        if await surface.models.plugins.remove(plugin) != nil {
-            surface.models.connectors.closeModel(forPlugin: plugin.name)
-            surface.pluginsPlace = .list
-            // The plugin's key went with it, so only the bridge has anything to forget.
-            if revokes { await surface.bridge.revoke(plugin.name, clearingWith: { true }) }
-        } else {
-            leaveIfGone()
-        }
+        if await !surface.removePlugin(plugin) { leaveIfGone() }
     }
 
     /// Goes back to Plugins once a read shows the plugin is no longer installed, rather than show an empty page.
