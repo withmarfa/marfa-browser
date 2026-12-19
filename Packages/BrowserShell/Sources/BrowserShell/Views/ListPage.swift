@@ -197,7 +197,7 @@ struct ListHeader: View {
 
     /// Whether the filter row shows: where the place can be filtered, while the button shows it or a filter is set.
     @MainActor static func showsFilters(model: ShellModel, filtersShown: Bool) -> Bool {
-        canFilter(model.place) && (filtersShown || model.page.narrowing.hasFilters)
+        canFilter(model.place) && (filtersShown || model.page.narrowing.hasTokens)
     }
 
     private static func canFilter(_ place: Place) -> Bool {
@@ -497,8 +497,15 @@ private struct ListFilterRow: View {
     var body: some View {
         let narrowing = model.page.narrowing
         FilterRow(
-            hasFilters: narrowing.hasFilters, isEditing: $isEditing, onSave: model.page.canSaveAsView ? saveAsView : nil
+            hasFilters: narrowing.hasTokens, isEditing: $isEditing, onSave: model.page.canSaveAsView ? saveAsView : nil
         ) {
+            if narrowing.showsParts {
+                FilterToken(label: Words.filterField(.part), value: Words.partsShown.string) {
+                    var changed = model.page.narrowing
+                    changed.showsParts = false
+                    model.page.setNarrowing(changed)
+                }
+            }
             if let tier = narrowing.tier {
                 FilterToken(value: RowText.tier(tier.tier) ?? "") {
                     var changed = model.page.narrowing
@@ -538,7 +545,8 @@ private struct ListFilterEditor: View {
 
     init(model: ShellModel) {
         self.model = model
-        _draft = State(initialValue: FilterDraft(model.page.narrowing))
+        _draft = State(
+            initialValue: FilterDraft(model.page.narrowing, offersParts: PlaceQuery.leavesPartsOut(model.place)))
     }
 
     var body: some View {

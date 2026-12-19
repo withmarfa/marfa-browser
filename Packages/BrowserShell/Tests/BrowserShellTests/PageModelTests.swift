@@ -14,9 +14,12 @@ struct PageModelTests {
     private let page: PageModel
     private let told: PageTold
 
-    init(place: Place = .allItems, world: [ItemRow] = [.make("a"), .make("b"), .make("c")]) throws {
+    init(
+        place: Place = .allItems, world: [ItemRow] = [.make("a"), .make("b"), .make("c")], parts: Set<String> = []
+    ) throws {
         let defaults = try ScratchDefaults.make("page-tests")
         source.world = world
+        source.parts = parts
         hub = NavigationHub(place: place)
         let backend = FakeBackend()
         let services = BrowserServices(
@@ -67,6 +70,37 @@ struct PageModelTests {
         _ = page.sync()
         #expect(page.narrowing == narrowing)
         #expect(page.listing?.query.filters.types == ["core.note"])
+    }
+
+    // MARK: Attached items and comments
+
+    @Test func theFeedListsCountsAndSelectsAllWithoutParts() throws {
+        let tests = try PageModelTests(place: .feed, parts: ["b"])
+        let page = tests.page
+        let listing = try #require(page.listing)
+        #expect(listing.query.filters.filter == PlaceQuery.partsLeftOut)
+        #expect(page.shownQuery == listing.query)
+        #expect(page.typeCountQuery?.filters.filter == PlaceQuery.partsLeftOut)
+        page.selectAll()
+        #expect(page.selection.ids == ["a", "c"])
+    }
+
+    @Test func partsShownStayShownForThatPlaceAlone() throws {
+        let tests = try PageModelTests(place: .feed, parts: ["b"])
+        let page = tests.page
+        var narrowing = page.narrowing
+        narrowing.showsParts = true
+        page.setNarrowing(narrowing)
+        #expect(page.listing?.query.filters.filter == nil)
+
+        tests.hub.go(to: .library)
+        _ = page.sync()
+        #expect(page.listing?.query.filters.filter == PlaceQuery.partsLeftOut)
+
+        tests.hub.go(to: .feed)
+        _ = page.sync()
+        #expect(page.narrowing.showsParts)
+        #expect(page.listing?.query.filters.filter == nil)
     }
 
     // MARK: The Bin's listing

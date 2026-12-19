@@ -305,6 +305,10 @@ enum Words: String, CaseIterable, Sendable {
     // MARK: Lists
     /// The name of a field in the filter editor.
     case filterTag = "lists.filterTag"
+    /// The name of the filter that shows attached items and comments in a list that leaves them out.
+    case filterParts = "lists.filterParts"
+    /// The value of that filter.
+    case partsShown = "lists.partsShown"
 
     // MARK: Commands
     case commandSearchCommands = "commands.searchCommands"

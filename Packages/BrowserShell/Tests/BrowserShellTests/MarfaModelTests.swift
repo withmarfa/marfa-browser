@@ -38,6 +38,15 @@ struct MarfaModelTests {
         #expect(overview == ObjectIdentifier(second.marfa.overview))
     }
 
+    @Test func aMarfaOfOnlyAttachedItemsIsNotEmptyThoughTheFeedListsNone() throws {
+        let rig = try Rig(world: [.make("a")], parts: ["a"], place: .feed)
+        rig.model.sync()
+        #expect(rig.marfa.overview.query.filters.filter == nil)
+        #expect(rig.marfa.overview.count == 1)
+        #expect(!rig.marfa.isEmptyMarfa)
+        #expect(rig.model.page.listing?.count == 0)
+    }
+
     @Test func theMarfaMakesOneFavouritesListing() throws {
         let first = try Rig()
         #expect(first.marfa.favourites?.query.filters.tags == [ItemDetail.favouriteTag])

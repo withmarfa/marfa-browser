@@ -374,3 +374,32 @@ struct MarfaDataTests {
         #expect(await eventually { if case .offline = status.connection { true } else { false } })
     }
 }
+
+/// A list that leaves parts out, read from a real copy: the fake copy refuses every filter.
+@MainActor
+struct PartsListingTests {
+    @Test func anItemLeavesTheListWhileItCommentsOnAnotherAndComesBackAfter() async throws {
+        let store = FileManager.default.temporaryDirectory.appending(path: "parts-listing-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: store) }
+        let copy = try await WorkingCopy.open(store: store)
+        let host = try #require(
+            try await copy.items.create(Draft(type: "core.note", properties: ["title": "Plan"])).itemId)
+        let part = try #require(
+            try await copy.items.create(Draft(type: "core.note", properties: ["body": "Ship it"])).itemId)
+        let data = MarfaData(copy: copy, keeper: RecordingKeeper(copy: copy))
+        let plain = data.listing(for: ItemQuery(filters: ListFilters(filter: "part eq false")))
+        let anyOf = data.listing(
+            for: ItemQuery(
+                filters: ListFilters(filter: #"(type eq "core.note" OR type eq "core.task") AND part eq false"#)))
+        #expect(await eventually { plain.count == 2 && anyOf.count == 2 })
+
+        let edge = try #require(try await copy.edges.create(from: part, to: host, type: "comments-on").edgeId)
+        #expect(await eventually { plain.count == 1 && anyOf.count == 1 })
+        plain.prefetch(0..<1)
+        #expect(await eventually { plain.row(at: 0)?.id == host })
+
+        _ = try await copy.edges.delete(edge)
+        #expect(await eventually { plain.count == 2 && anyOf.count == 2 })
+        #expect(plain.error == nil)
+    }
+}

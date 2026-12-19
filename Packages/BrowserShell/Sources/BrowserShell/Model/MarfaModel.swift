@@ -19,7 +19,8 @@ public final class MarfaModel {
 
     /// The types, saved views and tags, kept current while the model runs.
     let catalog: MarfaCatalog
-    /// Every item in the Marfa, kept to say how many there are and how the copy is connected.
+    /// Every item in the Marfa, attached items and comments included, kept to say how many there are, whether there are
+    /// none, and how the copy is connected.
     let overview: any ItemListing
     /// The count of each type among all the Marfa's items, for the New menu and the type tabs where they count every
     /// item.
@@ -65,8 +66,7 @@ public final class MarfaModel {
         setAside = SetAsideChanges(editing: backend, unsaved: services.unsavedText)
         recent = RecentItems(instanceID: backend.instanceID, defaults: defaults)
         recentTypes = RecentTypes(defaults: defaults, instanceID: backend.instanceID)
-        overview = services.listings.listing(
-            for: PlaceQuery.query(for: .allItems, narrowing: ListNarrowing()) ?? ItemQuery())
+        overview = services.listings.listing(for: PlaceQuery.everyItem() ?? ItemQuery())
         favourites = PlaceQuery.query(for: .tag(ItemDetail.favouriteTag), narrowing: ListNarrowing()).map {
             services.listings.listing(for: $0)
         }
@@ -124,9 +124,9 @@ public final class MarfaModel {
         }
     }
 
-    /// The query of every item with no narrowing, which the New menu and an unnarrowed type row count.
+    /// The query of every item with no narrowing, parts included, which the New menu and a type row that lists them count.
     static var unnarrowedCountQuery: ItemQuery? {
-        guard var query = PlaceQuery.query(for: .allItems, narrowing: ListNarrowing()) else { return nil }
+        guard var query = PlaceQuery.everyItem() else { return nil }
         query.sort = nil
         return query
     }

@@ -38,6 +38,22 @@ import Testing
         try await drawNewView(folder: folder, name: name, colorScheme: colorScheme)
         try await drawChangeType(folder: folder, name: name, colorScheme: colorScheme)
         try await drawAddTag(folder: folder, name: name, colorScheme: colorScheme)
+        try await drawPartsFilter(folder: folder, name: name, colorScheme: colorScheme)
+    }
+
+    /// The Feed's filter popover with attached items and comments shown, at the limit of conditions it can hold.
+    private func drawPartsFilter(folder: URL, name: String, colorScheme: ColorScheme) async throws {
+        let backend = FakeBackend()
+        backend.tagList = [TagUse(name: "lisbon-2027", count: 23)]
+        let catalog = MarfaCatalog(backend: backend)
+        await catalog.read()
+        var draft = FilterDraft(ListNarrowing(tags: ["lisbon-2027"]), offersParts: true)
+        draft.add()
+        draft.change(draft.conditions[1].id, to: .part)
+        try await render(
+            FilterConditionsEditor(draft: .constant(draft), catalog: catalog)
+                .surface(DesignColor.panel, in: RoundedRectangle(cornerRadius: Radius.float), shadow: .float),
+            page: "K02-Filter-Attachments", folder: folder, name: name, colorScheme: colorScheme, height: 200)
     }
 
     /// New View as it opens, with no conditions, and with a name and two conditions.

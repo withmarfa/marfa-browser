@@ -2262,6 +2262,17 @@
         }
       }
     },
+    "lists.filterParts" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Attachments and Comments"
+          }
+        }
+      }
+    },
     "lists.filterTag" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2303,6 +2314,17 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "lists.partsShown" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shown"
           }
         }
       }

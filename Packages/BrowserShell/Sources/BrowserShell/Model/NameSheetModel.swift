@@ -277,8 +277,10 @@ final class NameSheetModel: SheetText {
     }
 
     /// The items New View's conditions select, as every list asks Marfa for them, or `nil` for any other sheet.
+    ///
+    /// It leaves out no attached item or comment: a view selects only what its conditions say.
     var query: ItemQuery? {
-        conditions.flatMap { PlaceQuery.query(for: .allItems, narrowing: $0.applied(to: ListNarrowing())) }
+        conditions.flatMap { PlaceQuery.everyItem(narrowing: $0.applied(to: ListNarrowing())) }
     }
 
     private func write(_ cleaned: String) async -> String? {

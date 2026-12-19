@@ -45,6 +45,18 @@ struct OrganisingSheetTests {
         #expect(rig.model.services.unsavedText.count == 0)
     }
 
+    @Test(arguments: [false, true])
+    func saveAsViewSavesWhetherTheListLeavesPartsOut(showsParts: Bool) async throws {
+        let rig = try rig(.feed)
+        var narrowing = rig.model.page.narrowing
+        narrowing.showsParts = showsParts
+        rig.model.page.setNarrowing(narrowing)
+        await sheet(rig, .saveAsView, text: "Feed").submit()
+        let saved = try #require(rig.backend.savedViews.first)
+        #expect(saved.query.filters.filter == (showsParts ? nil : PlaceQuery.partsLeftOut))
+        #expect(saved.query.filters.tier == .feed)
+    }
+
     @Test func aViewThatCannotBeSavedKeepsTheTextAndSaysWhy() async throws {
         let rig = try rig()
         rig.backend.organiseRefusal = "Marfa can’t be reached."
@@ -154,14 +166,13 @@ struct OrganisingSheetTests {
         #expect(self.sheet(rig, .saveAsView, text: "").conditions == nil)
     }
 
-    @Test func aNewViewWithNoConditionsListsWhatAllItemsLists() async throws {
+    @Test func aNewViewWithNoConditionsListsEveryItemWithItsParts() async throws {
         let rig = try rig()
-        let allItems = try #require(rig.model.page.shownQuery)
         let sheet = sheet(rig, .newView, text: " Everything ")
         await sheet.submit()
         let saved = try #require(rig.backend.savedViews.first)
         #expect(saved.title == "Everything")
-        #expect(saved.query == allItems)
+        #expect(saved.query == PlaceQuery.everyItem())
         #expect(saved.query.filters.filter == nil)
         #expect(rig.model.place == .view("view-1"))
         #expect(rig.marfa.catalog.savedViews.map(\.title) == ["Everything"])

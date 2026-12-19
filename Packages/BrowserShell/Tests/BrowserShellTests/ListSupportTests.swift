@@ -63,6 +63,51 @@ struct PlaceQueryTests {
         #expect(ListNarrowing(tags: ["a"], archived: .only).cleared.archived == .only)
     }
 
+    @Test(arguments: [Place.feed, .library, .allItems])
+    func theFeedTheLibraryAndAllItemsLeavePartsOutUntilAskedFor(place: Place) {
+        #expect(PlaceQuery.query(for: place, narrowing: ListNarrowing())?.filters.filter == "part eq false")
+        var shown = ListNarrowing()
+        shown.showsParts = true
+        #expect(PlaceQuery.query(for: place, narrowing: shown)?.filters.filter == nil)
+    }
+
+    @Test(arguments: [Place.type("core.note"), .tag("a"), .tag(ItemDetail.favouriteTag), .bin])
+    func otherPlacesListTheirParts(place: Place) {
+        #expect(PlaceQuery.query(for: place, narrowing: ListNarrowing())?.filters.filter == nil)
+    }
+
+    @Test func aCollectionAndAViewListTheirParts() {
+        let collection = PlaceQuery.query(for: .collection("c1"), narrowing: ListNarrowing())
+        #expect(collection?.filters.filter?.contains("part") == false)
+        let view = ItemQuery(filters: ListFilters(types: ["core.note"]))
+        #expect(PlaceQuery.query(for: .view("v"), narrowing: ListNarrowing(), view: view)?.filters.filter == nil)
+    }
+
+    @Test func partsAreLeftOutWhicheverOfTheConditionsAnItemMeets() {
+        var narrowing = ListNarrowing()
+        narrowing.conditions = [
+            FilterCondition(field: .type, value: "core.note"), FilterCondition(field: .type, value: "core.task"),
+        ]
+        narrowing.matchesAny = true
+        #expect(
+            PlaceQuery.query(for: .feed, narrowing: narrowing)?.filters.filter
+                == #"(type eq "core.note" OR type eq "core.task") AND part eq false"#)
+    }
+
+    @Test func everyItemHoldsTheParts() {
+        #expect(PlaceQuery.everyItem()?.filters.filter == nil)
+        let narrowed = PlaceQuery.everyItem(narrowing: ListNarrowing(tags: ["a"]))
+        #expect(narrowed?.filters.filter == nil)
+        #expect(narrowed?.filters.tags == ["a"])
+    }
+
+    @Test func clearingTheNarrowingKeepsThePartsShown() {
+        var narrowing = ListNarrowing(tags: ["a"])
+        narrowing.showsParts = true
+        #expect(narrowing.cleared.showsParts)
+        #expect(!narrowing.cleared.isNarrowed)
+    }
+
     @Test func theBinListsOnlyTrashedItems() {
         #expect(PlaceQuery.query(for: .bin, narrowing: ListNarrowing())?.filters.states == [.trashed])
     }
@@ -163,13 +208,15 @@ struct PlaceQueryTests {
     @Test func aStoredNarrowingKeepsItsSort() throws {
         let stored =
             #"{"types":[],"tags":[],"sort":"edited","ascending":false,"archived":"hide","#
-            + #""conditions":[],"matchesAny":false}"#
+            + #""conditions":[],"matchesAny":false,"showsParts":false}"#
         let narrowing = try JSONDecoder().decode(ListNarrowing.self, from: Data(stored.utf8))
         #expect(narrowing.sort == .edited)
     }
 
     @Test func aStoredNarrowingWithNoSortTakesThePlacesOwnOrder() throws {
-        let stored = #"{"types":[],"tags":[],"ascending":false,"archived":"hide","conditions":[],"matchesAny":false}"#
+        let stored =
+            #"{"types":[],"tags":[],"ascending":false,"archived":"hide","conditions":[],"matchesAny":false,"#
+            + #""showsParts":false}"#
         let narrowing = try JSONDecoder().decode(ListNarrowing.self, from: Data(stored.utf8))
         #expect(narrowing.sort == nil)
     }
