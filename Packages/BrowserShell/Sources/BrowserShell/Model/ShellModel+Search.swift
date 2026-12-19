@@ -67,7 +67,9 @@ extension ShellModel {
                 PaletteSection(id: "yourMarfa", heading: Words.yourMarfa.string, entries: yourMarfaEntries),
                 PaletteSection(
                     id: "types", heading: Words.paletteTypes.string,
-                    entries: marfa.catalog.types.map { .place(.type($0.id), title: marfa.catalog.typeNames.shownPlural($0.id)) }),
+                    entries: marfa.catalog.types.map {
+                        .place(.type($0.id), title: marfa.catalog.typeNames.shownPlural($0.id))
+                    }),
                 PaletteSection(
                     id: "views", heading: DesignWords.views.string,
                     entries: marfa.catalog.savedViews.map { .place(.view($0.id), title: $0.title) }),
