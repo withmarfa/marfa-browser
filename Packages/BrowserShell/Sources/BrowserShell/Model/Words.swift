@@ -239,6 +239,14 @@ enum Words: String, CaseIterable, Sendable {
     case cantReadMessages = "itemPage.cantReadMessages"
     case cantReadMessagesHint = "itemPage.cantReadMessagesHint"
     case readingMessages = "itemPage.readingMessages"
+    case readingRows = "itemPage.readingRows"
+    case noRows = "itemPage.noRows"
+    case noRowsHint = "itemPage.noRowsHint"
+    case noColumns = "itemPage.noColumns"
+    case noColumnsHint = "itemPage.noColumnsHint"
+    case cantReadRows = "itemPage.cantReadRows"
+    case cantReadRowsHint = "itemPage.cantReadRowsHint"
+    case showMoreRows = "itemPage.showMoreRows"
 
     // MARK: Deleting
     case deleteProgressReading = "delete.progressReading"

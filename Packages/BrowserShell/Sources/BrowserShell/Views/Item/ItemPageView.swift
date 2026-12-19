@@ -249,7 +249,7 @@ struct ItemPageView: View {
                 ItemFileHost(
                     itemID: row.id, kind: ItemPageKind.of(type: row.type, in: context.types), row: row,
                     holdsFile: ItemPageKind.holdsFile(type: row.type, in: context.types),
-                    inBin: inBin, files: context.files, reader: context.reader, facts: fileFacts,
+                    inBin: inBin, files: context.files, reader: context.reader, forms: context.forms, facts: fileFacts,
                     fileCommands: context.actions.fileCommands,
                     openItem: context.actions.openItem, webPictures: context.webPictures
                 ) {
@@ -378,6 +378,7 @@ struct ItemFileHost<Editor: View>: View {
     let inBin: Bool
     let files: any ItemFileAccess
     let reader: any ItemReading
+    let forms: any ItemMaking
     let facts: ItemFileFactsModel
     /// Told the file the page shows, for the file commands.
     let fileCommands: ItemFileCommands
@@ -392,6 +393,7 @@ struct ItemFileHost<Editor: View>: View {
         case reading
         case problem
         case conversation
+        case table
         case viewer(URL, ItemPageKind)
     }
 
@@ -408,6 +410,7 @@ struct ItemFileHost<Editor: View>: View {
     /// The page for the item's kind and the state of its file: a file with no viewer never gets the editor.
     static func content(kind: ItemPageKind, wantsFile: Bool, state: ItemFileLoad.State) -> Content {
         if kind == .conversation { return .conversation }
+        if kind == .table { return .table }
         guard wantsFile else { return .editor }
         switch state {
         case .loading: return .reading
@@ -432,6 +435,8 @@ struct ItemFileHost<Editor: View>: View {
                 }
             case .conversation:
                 ConversationPage(row: row, reader: reader, openItem: openItem)
+            case .table:
+                TableItemPage(row: row, reader: reader, forms: forms)
             case .viewer(let url, let kind):
                 viewer(url, kind)
             }
@@ -462,7 +467,7 @@ struct ItemFileHost<Editor: View>: View {
 
     @ViewBuilder private func viewer(_ url: URL, _ kind: ItemPageKind) -> some View {
         switch kind {
-        case .standard, .conversation: EmptyView()
+        case .standard, .conversation, .table: EmptyView()
         case .picture: PictureViewer(url: url)
         case .pdf: PDFViewer(url: url, facts: facts)
         case .webPage: WebPageViewer(url: url, pictures: webPictures)

@@ -34,6 +34,7 @@ import enum Marfa.ItemState
         var detail: ItemDetail?
         var transcript: String?
         var messages: [ConversationMessage]?
+        var table: TablePage?
         /// A page that cannot open another item, as in an item's own window.
         var cannotOpenItems = false
     }
@@ -171,6 +172,24 @@ import enum Marfa.ItemState
                     attachment: linked("Tickets.pdf", "core.file")),
             ]),
         Case(
+            name: "K09-table", type: "core.table", panel: true,
+            detail: ItemDetail(properties: ["body": .string("Monthly spending by category.")]),
+            table: TablePage(
+                columns: [
+                    CardTable.Column("Category"), CardTable.Column("Amount", isNumber: true),
+                    CardTable.Column("Paid"),
+                ],
+                rows: [
+                    ("Rent", 1450.0, true), ("Groceries", 412.5, true), ("Energy", 96.0, false),
+                    ("Transport", 128.4, true),
+                ].enumerated().map { index, row in
+                    TablePage.Row(id: "\(index)", cells: [.text(row.0), .number(row.1), .flag(row.2)])
+                }, next: "more")),
+        Case(
+            name: "K09-table-empty", type: "core.table",
+            table: TablePage(
+                columns: [CardTable.Column("Category"), CardTable.Column("Amount", isNumber: true)], rows: [])),
+        Case(
             name: "K05-bookmark-narrow", type: "core.bookmark", width: 420, beside: true,
             detail: ItemDetail(
                 properties: ["url": .string("https://www.example.com/a/very/long/address/to/sintra-by-train/")])),
@@ -221,6 +240,7 @@ import enum Marfa.ItemState
             backend.fileURLs["transcript"] = url
         }
         if let messages = item.messages { backend.messagePages = [nil: MessagePage(messages: messages)] }
+        if let table = item.table { backend.tablePages = [nil: table] }
         let source = FakeSource()
         if !item.notHere, !item.gone {
             source.world = [
@@ -279,6 +299,7 @@ import enum Marfa.ItemState
             TypeEntry(
                 id: "core.conversation", label: "Conversation", plural: "Conversations", icon: "lucide:message-square"),
             TypeEntry(id: "core.collection", label: "Collection", plural: "Collections", icon: "lucide:folder"),
+            TypeEntry(id: "core.table", label: "Table", plural: "Tables", icon: "lucide:table"),
             TypeEntry(
                 id: "core.file.webpage", label: "Web Page", plural: "Web Pages", parent: "core.file",
                 icon: "lucide:globe", isFile: true),

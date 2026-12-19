@@ -833,6 +833,9 @@ final class RenderBackend: ShellBackend {
     func messages(of conversationID: String, after cursor: String?, limit: Int) async throws -> MessagePage {
         MessagePage(messages: [])
     }
+    func tableRows(of tableID: String, after cursor: String?, limit: Int) async throws -> TablePage {
+        TablePage(columns: [], rows: [])
+    }
 }
 
 /// The model over the made-up Marfa.

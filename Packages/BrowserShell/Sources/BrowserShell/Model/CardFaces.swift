@@ -121,17 +121,18 @@ enum CardFaces {
     private static func table(_ table: CardTable, now: Date, calendar: Calendar) -> CardFace.Table {
         CardFace.Table(
             columns: table.columns.map { CardFace.Table.Column($0.name, isNumber: $0.isNumber) },
-            rows: table.rows.map { row in
-                row.map { cell in
-                    switch cell {
-                    case .empty: ""
-                    case .text(let text): text
-                    case .number(let number): number.formatted(.number)
-                    case .flag(let flag): flag ? Words.yes.string : Words.no.string
-                    case .date(let date): ShellDates.day(date.date, now: now, calendar: calendar)
-                    }
-                }
-            })
+            rows: table.rows.map { row in row.map { words(of: $0, now: now, calendar: calendar) } })
+    }
+
+    /// A table's cell as words, on a card and on the table's page.
+    static func words(of cell: CardCell, now: Date = .now, calendar: Calendar = .current) -> String {
+        switch cell {
+        case .empty: ""
+        case .text(let text): text
+        case .number(let number): number.formatted(.number)
+        case .flag(let flag): flag ? Words.yes.string : Words.no.string
+        case .date(let date): ShellDates.day(date.date, now: now, calendar: calendar)
+        }
     }
 
     /// What VoiceOver reads of a task's status on its card: the word, its date, and whether it is overdue.

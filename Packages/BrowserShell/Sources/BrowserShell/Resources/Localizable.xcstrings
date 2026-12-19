@@ -2042,6 +2042,28 @@
         }
       }
     },
+    "itemPage.cantReadRows" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can’t read the rows"
+          }
+        }
+      }
+    },
+    "itemPage.cantReadRowsHint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marfa Browser can’t read this table’s rows right now."
+          }
+        }
+      }
+    },
     "itemPage.dimensions" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2097,6 +2119,28 @@
         }
       }
     },
+    "itemPage.noColumns" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No columns"
+          }
+        }
+      }
+    },
+    "itemPage.noColumnsHint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This table names no columns, so it has nothing to show."
+          }
+        }
+      }
+    },
     "itemPage.noMessages" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2115,6 +2159,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This conversation has no messages on this Mac yet."
+          }
+        }
+      }
+    },
+    "itemPage.noRows" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No rows yet"
+          }
+        }
+      }
+    },
+    "itemPage.noRowsHint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This table has no rows on this Mac yet."
           }
         }
       }
@@ -2152,6 +2218,17 @@
         }
       }
     },
+    "itemPage.readingRows" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reading the rows…"
+          }
+        }
+      }
+    },
     "itemPage.showMoreMessages" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2159,6 +2236,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Show More Messages"
+          }
+        }
+      }
+    },
+    "itemPage.showMoreRows" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show More Rows"
           }
         }
       }

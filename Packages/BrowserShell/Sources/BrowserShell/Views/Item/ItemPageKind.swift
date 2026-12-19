@@ -19,6 +19,8 @@ enum ItemPageKind: Hashable {
     case fileInfo
     /// The messages of a conversation, in place of the editor.
     case conversation
+    /// The rows of a table, in place of the editor.
+    case table
 
     /// The page a type gets from its identifier and the types above it.
     ///
@@ -32,6 +34,7 @@ enum ItemPageKind: Hashable {
             case "core.file.audio": return .audio
             case "core.file.video": return .video
             case "core.conversation": return .conversation
+            case "core.table": return .table
             default: continue
             }
         }
@@ -59,7 +62,7 @@ enum ItemPageKind: Hashable {
     }
 
     /// Whether the page shows the item's file in place of the editor.
-    var isViewer: Bool { self != .standard && self != .conversation }
+    var isViewer: Bool { self != .standard && self != .conversation && self != .table }
 
     /// The type, then the types above it, nearest first.
     static func lineage(of id: String, in types: TypeNames) -> [String] {

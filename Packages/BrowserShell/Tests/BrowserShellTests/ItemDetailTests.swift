@@ -353,6 +353,74 @@ struct ItemDetailTests {
         #expect(model.messages.isEmpty)
     }
 
+    // MARK: A table's rows
+
+    private static let tableColumns = [CardTable.Column("Category"), CardTable.Column("Amount", isNumber: true)]
+
+    private func tableRow(_ id: String) -> TablePage.Row {
+        TablePage.Row(id: id, cells: [.text("Row \(id)"), .number(Double(id) ?? 0)])
+    }
+
+    @Test func aTableIsReadAPageAtATimeUnderItsColumns() async {
+        let backend = FakeBackend()
+        backend.tablePages = [
+            nil: TablePage(columns: Self.tableColumns, rows: [tableRow("1")], next: "c1"),
+            "c1": TablePage(columns: Self.tableColumns, rows: [tableRow("2")]),
+        ]
+        let model = TableModel()
+        await model.load("budget", from: backend)
+        #expect(model.state == .ready)
+        #expect(model.columns == Self.tableColumns)
+        #expect(model.rows.map(\.id) == ["1"], "Only the first page is read.")
+        #expect(model.hasMore)
+        await model.more(from: backend)
+        #expect(model.rows.map(\.id) == ["1", "2"])
+        #expect(!model.hasMore)
+        #expect(backend.tableAsked.map(\.cursor) == [nil, "c1"])
+        #expect(backend.tableAsked.allSatisfy { $0.limit == TableModel.pageSize })
+    }
+
+    @Test func aTableReadAgainKeepsAsManyRowsAsWereShown() async {
+        let backend = FakeBackend()
+        let size = TableModel.pageSize
+        let rows = (0..<(2 * size)).map { tableRow("\($0)") }
+        backend.tablePages = [
+            nil: TablePage(columns: Self.tableColumns, rows: Array(rows[..<size]), next: "c1"),
+            "c1": TablePage(columns: Self.tableColumns, rows: Array(rows[size...])),
+        ]
+        let model = TableModel()
+        await model.load("budget", from: backend)
+        await model.more(from: backend)
+        await model.load("budget", from: backend)
+        #expect(model.rows.count == 2 * size)
+        #expect(!model.hasMore)
+    }
+
+    @Test func aTableWithNoRowsOrNoColumnsIsReadyAndEmpty() async {
+        let backend = FakeBackend()
+        backend.tablePages = [nil: TablePage(columns: Self.tableColumns, rows: [])]
+        let model = TableModel()
+        await model.load("budget", from: backend)
+        #expect(model.state == .ready)
+        #expect(model.rows.isEmpty)
+        #expect(!model.columns.isEmpty)
+
+        backend.tablePages = [:]
+        let unnamed = TableModel()
+        await unnamed.load("plain", from: backend)
+        #expect(unnamed.state == .ready)
+        #expect(unnamed.columns.isEmpty)
+    }
+
+    @Test func aTableThatCannotBeReadSaysSo() async {
+        let backend = FakeBackend()
+        backend.tableFails = true
+        let model = TableModel()
+        await model.load("budget", from: backend)
+        #expect(model.state == .failed)
+        #expect(model.rows.isEmpty)
+    }
+
     @Test func aMessageAfterOneOfTheSameDayShowsOnlyTheTime() {
         let later = now.addingTimeInterval(600)
         let shown = MessageRow.time(of: later, after: now, calendar: calendar)

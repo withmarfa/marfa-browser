@@ -17,6 +17,9 @@ final class ScriptedReads: CopyReads {
     var copy: WorkingCopy?
     var rows: [String: [TableRowPage]] = [:]
     private(set) var rowsAsked: [String?] = []
+    /// The table and the columns each read of rows asked for.
+    private(set) var tablesAsked: [String] = []
+    private(set) var columnsAsked: [[String]?] = []
     /// What the first-item read answers, and the filters each read asked with.
     var firstItems: [Item] = []
     private(set) var listed: [ListFilters] = []
@@ -72,10 +75,17 @@ final class ScriptedReads: CopyReads {
         return total
     }
 
-    func messageRows(of id: String, after cursor: String?, limit: Int) async throws -> TableRowPage {
-        rowsAsked.append(cursor)
+    func names(of ids: [String]) async throws -> [String: String] {
+        let found = try await #require(copy).items.get(ids).rows
+        return Dictionary(uniqueKeysWithValues: found.map { ($0.id, $0.title ?? "") })
+    }
+
+    func rows(of id: String, in table: String, _ query: RowsQuery) async throws -> TableRowPage {
+        rowsAsked.append(query.cursor)
+        tablesAsked.append(table)
+        columnsAsked.append(query.columns)
         let pages = rows[id] ?? []
-        let index = cursor.flatMap(Int.init) ?? 0
+        let index = query.cursor.flatMap(Int.init) ?? 0
         return pages.indices.contains(index) ? pages[index] : TableRowPage()
     }
 }
@@ -422,5 +432,52 @@ struct MessageReadTests {
         #expect(second.messages.map(\.id) == ["r4"])
         #expect(second.next == nil)
         #expect(rig.reads.rowsAsked == [nil, "1"])
+        #expect(rig.reads.tablesAsked == ["messages", "messages"])
+    }
+}
+
+@MainActor
+struct TableReadTests {
+    private func table(_ id: String, columns: JSONObject?) -> Item {
+        var item = ShellFixtures.item(id, title: "Bills", type: "core.table")
+        if let columns { item.properties["columns"] = .object(columns) }
+        return item
+    }
+
+    @Test func aPageOfRowsHoldsTheDeclaredColumnsInOrderWithItemsByName() async throws {
+        let columns = try JSONObject(
+            json:
+                #"{"item": {"type": "string"}, "amount": {"type": "number", "label": "Cost"}, "who": {"type": "item"}}"#
+        )
+        let rig = try Rig(items: [table("t", columns: columns), ShellFixtures.item("ana", title: "Ana")])
+        rig.reads.rows["t"] = [
+            TableRowPage(
+                rows: [
+                    TableRow(id: "r1", values: ["item": "Rent", "amount": 1450, "who": "ana"], updatedAt: "x"),
+                    TableRow(id: "r2", values: ["item": "Gas"], updatedAt: "x"),
+                ], nextCursor: "1"),
+            TableRowPage(rows: [TableRow(id: "r3", values: ["item": "Water"], updatedAt: "x")]),
+        ]
+        let first = try await rig.backend.tableRows(of: "t", after: nil, limit: 2)
+        #expect(first.columns.map(\.name) == ["Item", "Cost", "Who"])
+        #expect(first.columns.map(\.isNumber) == [false, true, false])
+        #expect(first.rows.map(\.id) == ["r1", "r2"])
+        #expect(first.rows[0].cells == [.text("Rent"), .number(1450), .text("Ana")])
+        #expect(first.rows[1].cells == [.text("Gas"), .empty, .empty])
+        #expect(first.next == "1")
+
+        let second = try await rig.backend.tableRows(of: "t", after: first.next, limit: 2)
+        #expect(second.rows.map(\.id) == ["r3"])
+        #expect(second.next == nil)
+        #expect(rig.reads.rowsAsked == [nil, "1"])
+        #expect(rig.reads.tablesAsked == ["table", "table"])
+        #expect(rig.reads.columnsAsked == [["item", "amount", "who"], ["item", "amount", "who"]])
+    }
+
+    @Test func aTableThatDeclaresNoColumnsHasNoRowsAndReadsNone() async throws {
+        let rig = try Rig(items: [table("t", columns: nil)])
+        let page = try await rig.backend.tableRows(of: "t", after: nil, limit: 10)
+        #expect(page == TablePage(columns: [], rows: []))
+        #expect(rig.reads.rowsAsked.isEmpty)
     }
 }
