@@ -592,9 +592,10 @@ final class RowDetails {
         return nil
     }
 
-    /// The album that lends `id` its cover: the first, in the order its links to collections were made, that is an
-    /// album or a type beneath one, is outside the Bin and has a picture. The answer also names every item the links
-    /// read lead to, up to that album, since a change to any of them can change it.
+    /// The album that lends `id` its cover, and every item the links read lead to up to it.
+    ///
+    /// The album is the first, in the order the item's links to collections were made, that is an album or a type
+    /// beneath one, is outside the Bin and has a picture. A change to any item named can change it.
     func cover(of id: String) async -> (cover: CardCover, from: Set<String>) {
         var from: Set<String> = []
         var cursor: String?

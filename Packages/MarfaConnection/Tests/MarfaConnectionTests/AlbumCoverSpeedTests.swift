@@ -14,9 +14,11 @@ struct AlbumCoverSpeedTests {
         let songs = (0..<count).map { AlbumCoverTests.song("s\($0)") }
         let held =
             songs + [AlbumCoverTests.item("p", "apple-music.playlist")]
-            + (0..<count / 10).flatMap { [
-                AlbumCoverTests.album("bare\($0)", picture: nil), AlbumCoverTests.album("al\($0)"),
-            ] }
+            + (0..<count / 10).flatMap {
+                [
+                    AlbumCoverTests.album("bare\($0)", picture: nil), AlbumCoverTests.album("al\($0)"),
+                ]
+            }
         let links = songs.enumerated().flatMap { at, song in
             [
                 AlbumCoverTests.link(song.id, "p", at: 1), AlbumCoverTests.link(song.id, "bare\(at / 10)", at: 2),

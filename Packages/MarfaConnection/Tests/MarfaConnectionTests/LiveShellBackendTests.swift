@@ -81,7 +81,16 @@ struct Live {
 
     /// Makes a note on the server directly, so no copy holds it, and gives its id.
     func serverNote(titled title: String) async throws -> String {
-        let body: JSONValue = .object(["type": .string("core.note"), "properties": .object(["title": .string(title)])])
+        try await serverItem("core.note", ["title": .string(title)])
+    }
+
+    /// Makes an item on the server directly, as another app would, with its links of each type, and gives its id.
+    func serverItem(_ type: String, _ properties: JSONObject, links: [String: [String]] = [:]) async throws -> String {
+        var fields: JSONObject = ["type": .string(type), "properties": .object(properties)]
+        if !links.isEmpty {
+            fields["edges"] = .object(JSONObject(links.map { ($0.key, .array($0.value.map(JSONValue.string))) }))
+        }
+        let body: JSONValue = .object(fields)
         let answer = try JSONSerialization.jsonObject(with: try await send("POST", "items", body: body))
         let item = (answer as? [String: Any])?["item"] as? [String: Any]
         return try #require(item?["id"] as? String)
