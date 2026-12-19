@@ -52,7 +52,7 @@ private struct HomeFavourites: View {
                     ForEach(0..<model.page.homeFavouriteCount, id: \.self) { index in
                         if let row = favourites.row(at: index) {
                             FavouriteTile(
-                                Text(verbatim: RowText.name(row)), open: { model.open(row.id, type: row.type) }
+                                Text(verbatim: RowText.name(row)), open: { model.open(row.id, listed: row) }
                             ) {
                                 ItemTypeIcon(type: row.type, names: model.marfa.catalog.typeNames)
                             }
@@ -124,14 +124,14 @@ private struct HomeList: View {
                                     Text(verbatim: ShellDates.when(row.created)), width: ColumnWidth.date,
                                     alignment: .trailing)
                             }
-                            .clicks(select: nil) { model.open(row.id, type: row.type) }
-                            .modifier(OpensFromKeyboard(isOn: true) { model.open(row.id, type: row.type) })
+                            .clicks(select: nil) { model.open(row.id, listed: row) }
+                            .modifier(OpensFromKeyboard(isOn: true) { model.open(row.id, listed: row) })
                             .itemElement(
                                 label: [
                                     RowText.name(row), model.marfa.catalog.typeNames.label(row.type),
                                     ShellDates.when(row.created),
                                 ].joined(separator: ", ")
-                            ) { model.open(row.id, type: row.type) }
+                            ) { model.open(row.id, listed: row) }
                             .contextMenu { RowMenu(model: model, row: row, index: index).menuItemIcons() }
                         } else {
                             Color.clear.scaledFrame(height: RowHeight.list)

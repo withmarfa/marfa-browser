@@ -29,8 +29,8 @@ adds how lists and the panel's properties behave, so a change to them keeps thes
 - **The gallery's lines are `ListLines`:** each day starts a line. A line finds a day starting part way along it from
   rows it has read, and `PageModel` keeps it until the query changes. Moves and scrolls count lines through
   `PageModel.lines(_:)`, never an index divided by the columns.
-- **A collection opens as its page, from anywhere.** A caller with the row passes its type to `ShellModel.open`; one
-  read as a collection later gives way to its page with no history step (`showCollectionInstead`).
+- **A collection opens as its page, except one in the Bin.** A caller with the row passes it to `ShellModel.open`;
+  one read as a collection later gives way to its page with no history step (`showCollectionInstead`).
 - **Add Tag in the menus opens the Add Tag sheet,** for the open item too: the panel's Tags row can be out of view.
 - **Escape keeps the keys' place.** It clears only the selection (`clear(keepingPlace:)`), so the next arrow moves on
   from the row the selection was at, not from an end of the list.

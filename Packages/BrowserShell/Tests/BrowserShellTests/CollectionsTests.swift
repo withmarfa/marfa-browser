@@ -131,7 +131,7 @@ struct CollectionsTests {
         rig.backend.typeList.append(
             TypeEntry(id: "apple.notes.folder", label: "Folder", plural: "Folders", parent: Self.type))
         await rig.marfa.catalog.read()
-        rig.model.open("f1", type: "apple.notes.folder")
+        rig.model.open("f1", listed: .make("f1", type: "apple.notes.folder"))
         #expect(rig.model.place == .collection("f1"), "Home's cards open the page, as an Apple Notes folder's.")
         #expect(rig.model.navigation.openItemID == nil)
     }

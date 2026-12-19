@@ -403,7 +403,7 @@ struct RowMenu: View {
             CommandItem(.delete) { act(.moveToBin) }
         } else {
             CommandItem(.open) { act(.openItem) }
-            CommandItem(.openBesideTheList) { model.open(row.id, type: row.type, as: .besideList) }
+            CommandItem(.openBesideTheList) { model.open(row.id, listed: row, as: .besideList) }
             CommandItem(.openInNewWindow) { act(.openInNewWindow) }
             if model.marfa.catalog.typeNames.isFile(row.type) {
                 Button {

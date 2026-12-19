@@ -224,10 +224,10 @@ final class ShellModel {
     ///
     /// Opening it in this window leaves a new item's page, which asks first when the page holds words.
     ///
-    /// A collection opens as its page at once when the caller passes its `type`; otherwise it gives way to its page
-    /// once it is read (`showCollectionInstead`).
-    func open(_ id: String, type: String? = nil, as opening: ItemOpening? = nil) {
-        if let type, CardFaces.isCollection(type: type, names: marfa.catalog.typeNames) {
+    /// A collection opens as its page at once when the caller passes its `row`; otherwise it gives way to its page
+    /// once it is read (`showCollectionInstead`). A collection in the Bin opens as an item, with Restore.
+    func open(_ id: String, listed row: ItemRow? = nil, as opening: ItemOpening? = nil) {
+        if let row, row.id == id, opensAsCollection(row) {
             openCollection(id)
             return
         }
@@ -257,7 +257,12 @@ final class ShellModel {
 
     func openRow(at index: Int) {
         guard let id = page.id(at: index) else { return }
-        if page.listsCollections { openCollection(id) } else { open(id, type: page.listing?.row(at: index)?.type) }
+        if page.listsCollections { openCollection(id) } else { open(id, listed: page.listing?.row(at: index)) }
+    }
+
+    /// Whether the listed `row` opens as its collection's page: a collection that is not in the Bin.
+    private func opensAsCollection(_ row: ItemRow) -> Bool {
+        place != .bin && row.state != .trashed && CardFaces.isCollection(row, names: marfa.catalog.typeNames)
     }
 
     /// Opens an item of the list shown, the one the selection ends at: on the list of every collection, the
@@ -267,7 +272,7 @@ final class ShellModel {
         let row = page.listing.flatMap { listing in
             page.selection.cursorIndex(count: listing.count, idAt: listing.id(at:)).flatMap(listing.row(at:))
         }
-        open(id, type: row?.id == id ? row?.type : nil)
+        open(id, listed: row)
     }
 
     /// Shows the page of the collection `id`, which only a browser window has: an item's own window hands it to one.
@@ -281,8 +286,10 @@ final class ShellModel {
     }
 
     /// The open item once it is read and is a collection, which shows as its collection's page instead.
+    ///
+    /// On the Bin it stays an item, even once restored.
     var openCollectionID: String? {
-        guard case .present(let row)? = (windowItem?.watcher ?? page.watcher)?.status,
+        guard place != .bin, case .present(let row)? = (windowItem?.watcher ?? page.watcher)?.status,
             CardFaces.isCollection(row, names: marfa.catalog.typeNames)
         else { return nil }
         return row.id
