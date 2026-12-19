@@ -254,6 +254,7 @@ final class CountingKeeper: CopyKeeping {
 
     var counts: SyncCounts { driver.counts }
     func countChanges() -> AsyncStream<SyncCounts> { driver.countChanges() }
+    func standings(of writes: [QueuedWrite]) -> [String: WriteStanding] { driver.standings(of: writes) }
     @concurrent func catchUpNow() async -> Date? { await driver.catchUpNow() }
 }
 

@@ -62,7 +62,7 @@ final class OpenAlert {
 @MainActor
 struct SignOutPromptTests {
     private let question = SignOutQuestion(writes: [
-        HeldWrite(id: "w1", itemID: "a", standing: .waiting)
+        HeldWrite(id: "w1", itemID: "a", standing: .willSend)
     ])
 
     /// Starts asking `question` and returns once the prompt shows it.
