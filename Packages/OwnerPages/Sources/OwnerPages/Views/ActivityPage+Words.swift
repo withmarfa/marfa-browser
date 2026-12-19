@@ -105,7 +105,13 @@ extension ActivityPage {
         "owner.password.changed": .activityPasswordChanged, "owner.password.recovered": .activityPasswordReset,
         "instance.setup_code.issued": .activitySetupCodeIssued,
         "instance.setup_code.exchanged": .activitySetupCodeUsed,
-        "owner.recovery_code.issued": .activityRecoveryCodeIssued, "plugin.install": .activityInstalled,
+        "owner.recovery_code.issued": .activityRecoveryCodeIssued,
+        "owner.recovery_code.exchanged": .activityRecoveryCodeUsed,
+        "instance.setup_ticket.issued": .activitySetupCodeIssued, "auth.code.replayed": .activitySignInCodeUsedAgain,
+        "plugin.install": .activityInstalled, "plugin.connector_assign": .activityAssigned,
+        "connector.pause": .activityPaused, "connector.resume": .activityResumed,
+        "connector.run_request": .activityRunRequested, "connector.interval": .activityScheduleChanged,
+        "connector.interval_clear": .activityScheduleRemoved, "app_vendor.move": .activityMoved,
     ]
 
     /// The verb for an action by the last part of its name, such as `webhook.delete`.

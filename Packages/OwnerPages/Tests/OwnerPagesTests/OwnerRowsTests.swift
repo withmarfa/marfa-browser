@@ -219,6 +219,14 @@ struct OwnerRowsTests {
         #expect(ActivityPage.verb(of: "auth.sign_in.success") == "Signed in")
         #expect(ActivityPage.verb(of: "owner.passkey.added") == "Added")
         #expect(ActivityPage.verb(of: "connector.hold") == "Connector hold")
+        let named = [
+            "connector.pause": "Paused", "connector.resume": "Resumed", "connector.run_request": "Run requested",
+            "connector.interval": "Schedule changed", "connector.interval_clear": "Schedule removed",
+            "owner.recovery_code.exchanged": "Recovery code used",
+            "instance.setup_ticket.issued": "Setup code issued", "auth.code.replayed": "Sign-in code used again",
+            "app_vendor.move": "Moved", "plugin.connector_assign": "Assigned",
+        ]
+        for (action, shown) in named { #expect(ActivityPage.verb(of: action) == shown, "\(action)") }
     }
 
     @Test func activityNamesAThingByItsKindNeverItsIdentifier() async throws {
