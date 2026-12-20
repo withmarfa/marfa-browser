@@ -171,7 +171,7 @@ struct BridgeWalkThrough: View {
         if case .notStored(let reason) = bridge.standing(of: request.plugin)?.approval {
             return Words.walkApproveNotStored(reason)
         }
-        return request.cannotApprove
+        return request.cannotApprove?.isEmpty == false ? request.cannotApprove : nil
     }
 
     private func isUnderWay(_ step: WalkStep, _ facts: WalkFacts) -> Bool {

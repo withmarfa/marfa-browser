@@ -46,21 +46,28 @@ final class FakeBridge: ThisMacAppleBridge {
 
 extension ThisMacBridgeStanding {
     /// Apple Reminders as the bridge serves it, with every permission on and the answer it would give while running.
+    ///
+    /// The bridge holds a key while the approval is one it made, unless `holdsKey` says otherwise.
     static func reminders(
         approval: ThisMacBridgeApproval = .notApproved,
         grants: [ThisMacBridgeGrant: ThisMacGrantState] = [.fullDiskAccess: .on, .appAccess: .on],
+        holdsKey: Bool? = nil,
         answer: ThisMacBridgeAnswer? = .available(changesWait: false)
     ) -> Self {
         ThisMacBridgeStanding(
             app: "Reminders", keySetting: "apple_bridge_key", portSetting: "apple_bridge_port", defaultPort: 47219,
             readOnlySetting: "apple_reminders_read_only", readNeeds: [.fullDiskAccess], changeNeeds: [.appAccess],
-            grants: grants, approval: approval, answer: answer)
+            grants: grants, approval: approval, holdsKey: holdsKey ?? Self.holdsKey(approval), answer: answer)
     }
 
-    func with(approval: ThisMacBridgeApproval) -> Self {
+    func with(approval: ThisMacBridgeApproval, holdsKey: Bool? = nil) -> Self {
         ThisMacBridgeStanding(
             app: app, keySetting: keySetting, portSetting: portSetting, defaultPort: defaultPort,
             readOnlySetting: readOnlySetting, readNeeds: readNeeds, changeNeeds: changeNeeds, grants: grants,
-            approval: approval, answer: answer)
+            approval: approval, holdsKey: holdsKey ?? Self.holdsKey(approval), answer: answer)
+    }
+
+    private static func holdsKey(_ approval: ThisMacBridgeApproval) -> Bool {
+        if case .approved = approval { true } else { false }
     }
 }

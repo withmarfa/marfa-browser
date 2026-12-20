@@ -8,7 +8,7 @@ struct ThisMacBridgeTests {
             .starting, .running(port: 47219), .portInUse(port: 47219, byBridge: false), .failed("x"), .notRunning,
         ]
         let off: [ThisMacBridgeState] = [
-            .reading, .notCarried, .notInApplications, .off, .turnedOffInLoginItems, .carriedByAnother,
+            .reading, .notCarried, .off, .turnedOffInLoginItems, .carriedByAnother,
         ]
         #expect(on.allSatisfy { $0.isOn })
         #expect(!off.contains { $0.isOn })
@@ -19,7 +19,7 @@ struct ThisMacBridgeTests {
             ThisMacBridgeStanding(
                 app: "Reminders", keySetting: "key", portSetting: "port", defaultPort: 47219, readOnlySetting: nil,
                 readNeeds: [.fullDiskAccess, .appAccess], changeNeeds: [.appControl], grants: grants,
-                approval: .notApproved, answer: nil)
+                approval: .notApproved, holdsKey: false, answer: nil)
         }
         #expect(standing([:]).readNeedOff == nil)
         #expect(standing([.fullDiskAccess: .unknown, .appAccess: .on]).readNeedOff == nil)

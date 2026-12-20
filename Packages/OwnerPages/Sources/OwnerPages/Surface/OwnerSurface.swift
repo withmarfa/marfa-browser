@@ -303,12 +303,55 @@ public final class OwnerSurface {
     func pluginBridge(of plugin: Plugin, settings: ConnectorSettings?) -> PluginBridge? {
         guard plugin.connector != nil, let standing = bridge.standing(of: plugin.name) else { return nil }
         return PluginBridge(
-            standing: standing, state: bridge.state,
-            place: PluginBridge.place(
-                host: plugin.connectorHost, thisMac: thisMacHost.state,
-                hostName: models.connectors.hosts.first { $0.id == plugin.connectorHost }?.name),
+            standing: standing, state: bridge.state, place: bridgePlace(ofHost: plugin.connectorHost),
             keySet: PluginBridge.keySet(in: settings, standing.keySetting),
-            readOnly: PluginBridge.isOn(in: settings, standing.readOnlySetting))
+            readOnly: PluginBridge.isOn(in: settings, standing.readOnlySetting),
+            cannotAct: PluginBridge.cannotAct(thisMac: thisMacHost.state))
+    }
+
+    /// Where a plugin on the host with ID `host` runs, as far as this Mac's Apple bridge is concerned.
+    private func bridgePlace(ofHost host: String?) -> PluginBridge.Place {
+        PluginBridge.place(
+            host: host, thisMac: thisMacHost.state, hostName: models.connectors.hosts.first { $0.id == host }?.name)
+    }
+
+    /// Approves `plugin` in this Mac's Apple bridge, storing its key with `store`, then asks its `connector` to run
+    /// when a host runs it, so the new key is used at once rather than at the next run.
+    func approveOnBridge(
+        _ plugin: Plugin, connector: ConnectorModel, storingWith store: @escaping @MainActor (String, Int) async -> String?
+    ) async {
+        await bridge.approve(plugin.name, storingWith: store)
+        guard plugin.connectorHost != nil, case .approved? = bridge.standing(of: plugin.name)?.approval,
+            let control = connector.control, !control.isPaused, control.runRequestedAt == nil
+        else { return }
+        await connector.runNow()
+    }
+
+    /// What moving `plugin`'s connector asks the owner to agree to first, or `nil` when it moves at once: the key its
+    /// host made, which the move revokes, and approving it for the Apple bridge on the Mac it moves to.
+    ///
+    /// A move onto this Mac's host names the bridge only beside a key it revokes, since the page then leads to
+    /// approving it here; it names nothing when this Mac's bridge holds a key the Marfa holds, read from `settings`.
+    func moveQuestion(of plugin: Plugin, to move: ConnectorMove, settings: ConnectorSettings?) -> String? {
+        let connectors = models.connectors
+        let (place, revokes): (PluginBridge.Place, Bool) =
+            switch move {
+            case .noHost: (.noHost, connectors.moveRevokesKey(ofPlugin: plugin.name, to: nil))
+            case .host(let id): (bridgePlace(ofHost: id), connectors.moveRevokesKey(ofPlugin: plugin.name, to: id))
+            case .thisMac:
+                (.thisMac, thisMacHostID.map { connectors.moveRevokesKey(ofPlugin: plugin.name, to: $0) } ?? false)
+            }
+        let bridged: String? =
+            switch (place, pluginBridge(of: plugin, settings: settings)) {
+            case (_, nil), (.noHost, _): nil
+            case (.otherHost(let host), _): Words.moveBridgeTo(host)
+            case (.thisMac, let facts?): facts.standing.holdsKey && facts.keySet == true ? nil : Words.moveBridgeHere.string
+            }
+        let asksBridge = if case .otherHost = place { bridged != nil } else { false }
+        guard revokes || asksBridge else { return nil }
+        let host = connectors.host(ofPlugin: plugin.name)?.name ?? ""
+        let revoking = revokes ? (move == .noHost ? Words.moveRevokesToNoHost(host) : Words.moveRevokes(host)) : nil
+        return [revoking, bridged].compactMap(\.self).joined(separator: " ")
     }
 
     /// The ID of this Mac's host, while it is linked to the open Marfa.
@@ -349,17 +392,17 @@ public final class OwnerSurface {
         await models.plugins.refreshInstalled()
     }
 
-    /// Whether this Mac's Apple bridge has approved the plugin named `plugin`, so removing the plugin revokes it.
-    func bridgeApproved(_ plugin: String) -> Bool {
-        guard case .approved? = bridge.standing(of: plugin)?.approval else { return false }
-        return true
+    /// Whether removing `plugin` revokes it in this Mac's Apple bridge, from its connector's `settings`.
+    func removalRevokes(_ plugin: Plugin, settings: ConnectorSettings?) -> Bool {
+        pluginBridge(of: plugin, settings: settings)?.removalRevokes == true
     }
 
     /// Removes `plugin`, answering whether the Marfa removed it.
     ///
-    /// Once it has, the page goes back to Plugins, and this Mac's Apple bridge revokes the plugin if it approved it.
-    func removePlugin(_ plugin: Plugin) async -> Bool {
-        let revokes = bridgeApproved(plugin.name)
+    /// Once it has, the page goes back to Plugins, and this Mac's Apple bridge revokes the plugin when
+    /// ``removalRevokes(_:settings:)`` says so, from its connector's `settings` as they were before.
+    func removePlugin(_ plugin: Plugin, settings: ConnectorSettings?) async -> Bool {
+        let revokes = removalRevokes(plugin, settings: settings)
         guard await models.plugins.remove(plugin) != nil else { return false }
         models.connectors.closeModel(forPlugin: plugin.name)
         pluginsPlace = .list
@@ -395,4 +438,12 @@ public final class OwnerSurface {
         await signInAgainAction(session)
         asks.clear()
     }
+}
+
+/// Where a plugin's page moves its connector: to the host with an ID, to none, or onto this Mac's host by Run on This
+/// Mac, which installs and links one first when this Mac has none.
+enum ConnectorMove: Hashable, Sendable {
+    case host(String)
+    case noHost
+    case thisMac
 }

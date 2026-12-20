@@ -30,6 +30,7 @@ struct PluginBridge: Hashable, Sendable {
         case revoke
         case openApp
         case acceptNewSize
+        case showThisMac
     }
 
     /// What the plugin needs of the bridge next, and the button that meets it.
@@ -69,6 +70,12 @@ struct PluginBridge: Hashable, Sendable {
         var isMain = false
 
         var id: Kind { kind }
+
+        /// Whether the button may act while the page can't store or remove the plugin's key for the reason
+        /// `cannotStore`: Revoke still can, since the bridge revokes first and says when the Marfa keeps the key.
+        func canAct(cannotStore: String?) -> Bool {
+            canAct && (action == .revoke || cannotStore == nil)
+        }
     }
 
     let standing: ThisMacBridgeStanding
@@ -78,6 +85,27 @@ struct PluginBridge: Hashable, Sendable {
     let keySet: Bool?
     /// Whether the plugin's own setting keeps it read only.
     let readOnly: Bool
+    /// Why the page leaves this Mac's bridge alone for the plugin, or `nil` when it may act on it; empty while that
+    /// isn't known yet.
+    var cannotAct: String? = nil
+
+    /// Why the page may not act on this Mac's bridge with this Mac's host as it stands, or `nil` when it may.
+    ///
+    /// The bridge holds one key for each plugin, and only the Marfa this Mac's host is linked to can use it, so while
+    /// that is another Marfa, approving or revoking here would change that Marfa's key. A host not yet read is empty.
+    static func cannotAct(thisMac: ThisMacHostState) -> String? {
+        switch thisMac {
+        case .linkedToAnother(let address): Words.bridgeLinkedElsewhere(address)
+        case .unknown: ""
+        case .canInstall, .installing, .failed, .linked, .unavailable: nil
+        }
+    }
+
+    /// Whether removing the plugin revokes it in this Mac's bridge: the page may act on the bridge, and the bridge is
+    /// approving it or holds a key the Marfa also holds.
+    var removalRevokes: Bool {
+        cannotAct == nil && (standing.approval == .approving || (standing.holdsKey && keySet == true))
+    }
 
     /// Where a plugin runs on the host with ID `host`, from how this Mac's host stands and the name of the plugin's.
     ///
@@ -118,6 +146,7 @@ struct PluginBridge: Hashable, Sendable {
         case .otherHost(let host):
             return keySet == false ? Need(step: .onThisMac, words: Words.nextBridgeApproveOn(host)) : nil
         case .noHost:
+            if let cannotAct, !cannotAct.isEmpty { return Need(step: .onThisMac, words: cannotAct) }
             return Need(step: .whereItRuns, words: Words.nextBridgeRunHere.string)
         case .thisMac:
             break
@@ -125,17 +154,19 @@ struct PluginBridge: Hashable, Sendable {
         switch state {
         case .reading, .starting, .running, .carriedByAnother: break
         case .off: return Need(step: .onThisMac, words: Words.nextBridgeTurnOn.string, action: .turnOn)
-        case .notInApplications: return Need(step: .onThisMac, words: Words.bridgeNotInApplications.string)
         case .notCarried: return Need(step: .onThisMac, words: Words.bridgeNotCarried.string)
         case .turnedOffInLoginItems:
             return Need(step: .onThisMac, words: Words.nextBridgeNotRunning.string, action: .openLoginItems)
-        case .portInUse, .failed, .notRunning:
+        case .portInUse(_, byBridge: true):
+            return Need(step: .onThisMac, words: Words.nextBridgeChoosePort.string, action: .showThisMac)
+        case .portInUse(_, byBridge: false), .failed, .notRunning:
             return Need(step: .onThisMac, words: Words.nextBridgeNotRunning.string, action: .restart)
         }
         if let off = standing.readNeedOff {
             return Need(step: .onThisMac, words: Words.nextBridgeGive(off, app: standing.app), action: .setUp)
         }
         if needsApproval {
+            if let cannotAct, !cannotAct.isEmpty { return Need(step: .onThisMac, words: cannotAct) }
             return Need(step: .onThisMac, words: Words.nextBridgeApprove.string, action: approvalRow.action)
         }
         if case .unavailable(let reason, let message)? = standing.answer, stopsReads(reason) {
@@ -189,7 +220,7 @@ struct PluginBridge: Hashable, Sendable {
         case .portInUse(let port, let byBridge):
             Row(
                 kind: .bridge, line: Words.bridgePortInUse(port, byBridge: byBridge), tone: .needsYouDot,
-                action: .restart)
+                action: byBridge ? .showThisMac : .restart)
         case .failed(let reason):
             Row(kind: .bridge, line: Words.bridgeFailed.string, tone: .needsYouDot, action: .restart, tip: reason)
         case .notRunning:
@@ -197,7 +228,6 @@ struct PluginBridge: Hashable, Sendable {
         case .turnedOffInLoginItems:
             Row(kind: .bridge, line: Words.bridgeLoginItems.string, tone: .needsYouDot, action: .openLoginItems)
         case .carriedByAnother: Row(kind: .bridge, line: Words.bridgeAnother.string, tone: .needsYouDot)
-        case .notInApplications: Row(kind: .bridge, line: Words.bridgeNotInApplications.string, tone: .needsYou)
         case .notCarried: Row(kind: .bridge, line: Words.bridgeNotCarried.string)
         }
     }
@@ -230,8 +260,21 @@ struct PluginBridge: Hashable, Sendable {
         return Row(kind: .permissions, line: Words.bridgeGrantsOn(needed, app: app))
     }
 
-    /// Whether this Mac's bridge has approved the plugin and the Marfa holds its key.
+    /// Whether this Mac's bridge has approved the plugin and the Marfa holds its key, or why the page leaves the bridge
+    /// alone.
     var approvalRow: Row {
+        var row = standingRow
+        guard let cannotAct else { return row }
+        row.canAct = false
+        if !cannotAct.isEmpty {
+            row.line = cannotAct
+            row.tone = .needsYou
+            row.tip = nil
+        }
+        return row
+    }
+
+    private var standingRow: Row {
         let running = state.port != nil
         switch standing.approval {
         case .approving:

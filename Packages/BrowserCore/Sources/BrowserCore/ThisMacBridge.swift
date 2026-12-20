@@ -59,8 +59,6 @@ public enum ThisMacBridgeState: Hashable, Sendable {
     case reading
     /// This build doesn't run the bridge.
     case notCarried
-    /// The app isn't in Applications, so it doesn't turn the bridge on.
-    case notInApplications
     case off
     /// The person turned it off in System Settings, in Login Items.
     case turnedOffInLoginItems
@@ -109,13 +107,16 @@ public struct ThisMacBridgeStanding: Hashable, Sendable {
     /// How each need stands, as the running bridge reports it; empty while it doesn't run.
     public let grants: [ThisMacBridgeGrant: ThisMacGrantState]
     public let approval: ThisMacBridgeApproval
+    /// Whether the bridge holds a key for the plugin, whatever ``approval`` shows, as while it is approved again.
+    public let holdsKey: Bool
     /// What the bridge would answer the plugin now, or `nil` while it doesn't run or hasn't approved it.
     public let answer: ThisMacBridgeAnswer?
 
     public init(
         app: String, keySetting: String, portSetting: String, defaultPort: Int, readOnlySetting: String?,
         readNeeds: [ThisMacBridgeGrant], changeNeeds: [ThisMacBridgeGrant],
-        grants: [ThisMacBridgeGrant: ThisMacGrantState], approval: ThisMacBridgeApproval, answer: ThisMacBridgeAnswer?
+        grants: [ThisMacBridgeGrant: ThisMacGrantState], approval: ThisMacBridgeApproval, holdsKey: Bool,
+        answer: ThisMacBridgeAnswer?
     ) {
         self.app = app
         self.keySetting = keySetting
@@ -126,6 +127,7 @@ public struct ThisMacBridgeStanding: Hashable, Sendable {
         self.changeNeeds = changeNeeds
         self.grants = grants
         self.approval = approval
+        self.holdsKey = holdsKey
         self.answer = answer
     }
 
@@ -235,16 +237,19 @@ public struct ThisMacBridgeWalkThrough {
     public let hasHost: Bool
     /// Whether the plugin still needs approving, as when the Marfa holds no key from this Mac's bridge.
     public let needsApproval: Bool
-    /// Why the page can't store a key in the Marfa now, or `nil` when it can.
+    /// Why the page can't approve the plugin now, empty while it can't yet tell, or `nil` when it can.
     public let cannotApprove: String?
-    /// Stores the key, and the port when the plugin needs it, as ``ThisMacAppleBridge/approve(_:storingWith:)`` says.
-    public let store: @MainActor (_ key: String, _ port: Int) async -> String?
+    /// Approves the plugin through ``ThisMacAppleBridge/approve(_:storingWith:)``, with the page's store, and does
+    /// what the page does after.
+    public let approve: @MainActor () async -> Void
+    /// Closes the sheet and shows This Mac, where the bridge's port is changed.
+    public let showThisMac: @MainActor () -> Void
     /// Closes the sheet.
     public let close: @MainActor () -> Void
 
     public init(
         plugin: String, title: String, readOnly: Bool, hasHost: Bool, needsApproval: Bool, cannotApprove: String?,
-        store: @escaping @MainActor (_ key: String, _ port: Int) async -> String?,
+        approve: @escaping @MainActor () async -> Void, showThisMac: @escaping @MainActor () -> Void,
         close: @escaping @MainActor () -> Void
     ) {
         self.plugin = plugin
@@ -253,7 +258,8 @@ public struct ThisMacBridgeWalkThrough {
         self.hasHost = hasHost
         self.needsApproval = needsApproval
         self.cannotApprove = cannotApprove
-        self.store = store
+        self.approve = approve
+        self.showThisMac = showThisMac
         self.close = close
     }
 }

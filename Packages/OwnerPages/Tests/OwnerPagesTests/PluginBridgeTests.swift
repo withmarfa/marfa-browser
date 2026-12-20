@@ -9,24 +9,15 @@ import Testing
 
 private typealias F = PluginFixtures
 
-/// Apple Reminders' settings as the Marfa answers them, with its key set or not and its port set or left to its default.
-private func remindersSettings(keySet: Bool, port: Int? = nil) -> String {
-    """
-    {"plugin":"apple-reminders","missing":\(keySet ? "[]" : "[\"apple_bridge_key\"]"),"settings":[
-     {"name":"apple_bridge_key","label":"Bridge key","kind":"text","required":true,"secret":true,"set":\(keySet),"value":null,"default":null},
-     {"name":"apple_bridge_port","label":"Bridge port","kind":"number","required":false,"secret":false,"set":\(port != nil),"value":\(port.map(String.init) ?? "null"),"default":47219},
-     {"name":"apple_reminders_read_only","label":"Read only","kind":"boolean","required":false,"secret":false,"set":false,"value":null,"default":false}]}
-    """
-}
-
 @Suite(.timeLimit(.minutes(1)))
 @MainActor
 struct PluginBridgeTests {
     private func facts(
         _ state: ThisMacBridgeState, _ standing: ThisMacBridgeStanding = .reminders(),
-        place: PluginBridge.Place = .thisMac, keySet: Bool? = false, readOnly: Bool = false
+        place: PluginBridge.Place = .thisMac, keySet: Bool? = false, readOnly: Bool = false, cannotAct: String? = nil
     ) -> PluginBridge {
-        PluginBridge(standing: standing, state: state, place: place, keySet: keySet, readOnly: readOnly)
+        PluginBridge(
+            standing: standing, state: state, place: place, keySet: keySet, readOnly: readOnly, cannotAct: cannotAct)
     }
 
     private func blue(_ facts: PluginBridge) -> [PluginBridge.Row.Kind] { facts.rows.filter(\.isMain).map(\.kind) }
@@ -88,8 +79,61 @@ struct PluginBridgeTests {
         #expect(facts(.off, place: .noHost).need?.step == .whereItRuns)
     }
 
+    @Test func aHostLinkedToAnotherMarfaKeepsThePageOffTheBridgeAndSaysWhy() {
+        let elsewhere = Words.bridgeLinkedElsewhere("a.marfa.so")
+        #expect(PluginBridge.cannotAct(thisMac: .linkedToAnother("a.marfa.so")) == elsewhere)
+        #expect(PluginBridge.cannotAct(thisMac: .unknown) == "")
+        for state in [ThisMacHostState.linked(F.studioID), .canInstall, .installing, .unavailable("Needs you.")] {
+            #expect(PluginBridge.cannotAct(thisMac: state) == nil)
+        }
+
+        let notApproved = facts(.running(port: 47219), keySet: true, cannotAct: elsewhere)
+        #expect(notApproved.need?.words == elsewhere && notApproved.need?.action == nil)
+        #expect(notApproved.approvalRow.line == elsewhere && !notApproved.approvalRow.canAct)
+        #expect(blue(notApproved).isEmpty)
+        let approved = facts(
+            .running(port: 47219), .reminders(approval: .approved(.now)), keySet: true, cannotAct: elsewhere)
+        #expect(approved.approvalRow.action == .revoke && !approved.approvalRow.canAct)
+        #expect(facts(.off, place: .noHost, cannotAct: elsewhere).need?.words == elsewhere)
+
+        let unread = facts(.running(port: 47219), cannotAct: "")
+        #expect(!unread.approvalRow.canAct && unread.approvalRow.line == Words.bridgeNotApproved.string)
+    }
+
+    @Test func offlineDimsApprovingButNotRevoking() {
+        let approved = facts(.running(port: 47219), .reminders(approval: .approved(.now)), keySet: true)
+        #expect(approved.approvalRow.canAct(cannotStore: "Your Marfa isn’t answering."))
+        let notApproved = facts(.running(port: 47219))
+        #expect(!notApproved.approvalRow.canAct(cannotStore: "Your Marfa isn’t answering."))
+        #expect(notApproved.approvalRow.canAct(cannotStore: nil))
+    }
+
+    @Test func removingThePluginRevokesOnlyAKeyTheBridgeAndTheMarfaBothHold() {
+        let running = ThisMacBridgeState.running(port: 47219)
+        #expect(facts(running, .reminders(approval: .approved(.now)), keySet: true).removalRevokes)
+        #expect(facts(running, .reminders(approval: .notStored("refused"), holdsKey: true), keySet: true).removalRevokes)
+        #expect(facts(running, .reminders(approval: .approving), keySet: false).removalRevokes)
+
+        #expect(!facts(running, .reminders(approval: .approved(.now)), keySet: false).removalRevokes)
+        #expect(!facts(running, .reminders(approval: .approved(.now)), keySet: nil).removalRevokes)
+        #expect(!facts(running, .reminders(approval: .notStored("refused")), keySet: true).removalRevokes)
+        #expect(!facts(running, .reminders(), keySet: true).removalRevokes)
+        #expect(
+            !facts(running, .reminders(approval: .approved(.now)), keySet: true, cannotAct: "Linked elsewhere.")
+                .removalRevokes)
+    }
+
+    @Test func aPortAnotherBridgeHoldsLeadsToThisMacsChange() {
+        let held = facts(.portInUse(port: 47219, byBridge: true))
+        #expect(held.need?.words == Words.nextBridgeChoosePort.string && held.need?.action == .showThisMac)
+        #expect(held.bridgeRow.action == .showThisMac && blue(held) == [.bridge])
+
+        let other = facts(.portInUse(port: 47219, byBridge: false))
+        #expect(other.need?.action == .restart && other.bridgeRow.action == .restart)
+    }
+
     @Test func theSettingsTheBridgeFillsAreNoGapOfThePlugin() async throws {
-        let settings = try await F.decoded(remindersSettings(keySet: false)) {
+        let settings = try await F.decoded(F.remindersSettings(keySet: false)) {
             try await $0.connectorSettings(ofPlugin: "apple-reminders")
         }
         #expect(ConnectorGaps.of(settings: settings, signIn: nil).missing == ["Bridge key"])
@@ -120,8 +164,8 @@ struct PluginBridgeTests {
         let scripted = try await ScriptedMarfa.start { request in
             switch (request.method, request.path) {
             case ("GET", "/plugins/apple-reminders/connector"): .ok(F.control("apple-reminders", paused: false))
-            case ("GET", "/plugins/apple-reminders/connector/settings"): .ok(remindersSettings(keySet: false))
-            case ("PATCH", "/plugins/apple-reminders/connector/settings"): .ok(remindersSettings(keySet: true))
+            case ("GET", "/plugins/apple-reminders/connector/settings"): .ok(F.remindersSettings(keySet: false))
+            case ("PATCH", "/plugins/apple-reminders/connector/settings"): .ok(F.remindersSettings(keySet: true))
             default: .refusal(404, "not_found")
             }
         }
@@ -146,11 +190,11 @@ struct PluginBridgeTests {
         let scripted = try await ScriptedMarfa.start { request in
             switch (request.method, request.path) {
             case ("GET", "/plugins/apple-reminders/connector"): .ok(F.control("apple-reminders", paused: false))
-            case ("GET", "/plugins/apple-reminders/connector/settings"): .ok(remindersSettings(keySet: true))
+            case ("GET", "/plugins/apple-reminders/connector/settings"): .ok(F.remindersSettings(keySet: true))
             case ("PATCH", "/plugins/apple-reminders/connector/settings")
             where request.json?["apple_bridge_key"] is String:
                 .refusal(400, "validation_error", "made-by-the-bridge is refused")
-            case ("PATCH", "/plugins/apple-reminders/connector/settings"): .ok(remindersSettings(keySet: false))
+            case ("PATCH", "/plugins/apple-reminders/connector/settings"): .ok(F.remindersSettings(keySet: false))
             default: .refusal(404, "not_found")
             }
         }
@@ -180,6 +224,6 @@ extension ThisMacBridgeStanding {
         ThisMacBridgeStanding(
             app: app, keySetting: keySetting, portSetting: portSetting, defaultPort: defaultPort,
             readOnlySetting: readOnlySetting, readNeeds: readNeeds, changeNeeds: changeNeeds, grants: grants,
-            approval: approval, answer: answer)
+            approval: approval, holdsKey: holdsKey, answer: answer)
     }
 }

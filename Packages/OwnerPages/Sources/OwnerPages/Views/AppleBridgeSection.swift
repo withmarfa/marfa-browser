@@ -31,7 +31,7 @@ struct AppleBridgeSection: View {
             SurfaceSection(
                 Text(Words.bridgeHeading.string), caption: Text(Words.bridgeCaption.string),
                 action: Text(Words.actionShowThisMac.string),
-                onAction: { surface.navigation.go(to: .yourMarfa(.thisMac)) }
+                onAction: showThisMac
             ) {
                 ForEach(facts.rows) { row in
                     self.row(row)
@@ -109,8 +109,8 @@ struct AppleBridgeSection: View {
             } label: {
                 Text(verbatim: words(of: action))
             }
-            .disabled(!row.canAct || cannotStore != nil)
-            .help(Text(verbatim: cannotStore ?? ""))
+            .disabled(!row.canAct(cannotStore: cannotStore))
+            .help(Text(verbatim: action == .revoke ? "" : cannotStore ?? ""))
         default:
             CommandButton(kind, isSmall: true) {
                 act(action)
@@ -133,6 +133,7 @@ struct AppleBridgeSection: View {
         case .revoke: Words.actionRevoke.string
         case .openApp: Words.actionOpenApp(facts.standing.app)
         case .acceptNewSize: Words.actionAcceptNewSize.string
+        case .showThisMac: Words.actionShowThisMac.string
         }
     }
 
@@ -148,6 +149,7 @@ struct AppleBridgeSection: View {
         case .setUp: walking = true
         case .openApp: bridge.openApp(of: plugin.name)
         case .acceptNewSize: Task { await bridge.acceptLibrarySize(of: plugin.name) }
+        case .showThisMac: showThisMac()
         case .approve, .approveAgain, .tryAgain, .revoke: break
         }
     }
@@ -161,7 +163,12 @@ struct AppleBridgeSection: View {
     }
 
     private func approve() async {
-        await bridge.approve(plugin.name, storingWith: storeKey)
+        await surface.approveOnBridge(plugin, connector: connector, storingWith: storeKey)
+    }
+
+    private func showThisMac() {
+        walking = false
+        surface.navigation.go(to: .yourMarfa(.thisMac))
     }
 
     /// Stores the key the bridge made in the Marfa, and the bridge's port when the plugin's differs, then forgets both.
@@ -179,7 +186,8 @@ struct AppleBridgeSection: View {
     private var walkThrough: ThisMacBridgeWalkThrough {
         ThisMacBridgeWalkThrough(
             plugin: plugin.name, title: plugin.title, readOnly: facts.readOnly,
-            hasHost: plugin.connectorHost != nil, needsApproval: facts.needsApproval, cannotApprove: cannotStore,
-            store: storeKey, close: { walking = false })
+            hasHost: plugin.connectorHost != nil, needsApproval: facts.needsApproval,
+            cannotApprove: cannotStore ?? facts.cannotAct, approve: approve, showThisMac: showThisMac,
+            close: { walking = false })
     }
 }

@@ -107,6 +107,7 @@ struct WhereItRunsSection: View {
     static func cannotRunHere(_ state: ThisMacHostState) -> String? {
         switch state {
         case .unavailable(let reason): reason
+        case .linkedToAnother(let address): Words.hostLinkedElsewhere(address)
         case .unknown, .installing: ""
         case .canInstall, .failed, .linked: nil
         }

@@ -815,7 +815,6 @@ enum Words: String, CaseIterable, Sendable {
     case bridgeNotRunning = "plugin.bridge.notRunning"
     case bridgeLoginItems = "plugin.bridge.loginItems"
     case bridgeAnother = "plugin.bridge.another"
-    case bridgeNotInApplications = "plugin.bridge.notInApplications"
     case bridgeNotCarried = "plugin.bridge.notCarried"
     case bridgeFullDiskAccess = "plugin.bridge.fullDiskAccess"
     case bridgeReadOnlyEnough = "plugin.bridge.readOnlyEnough"
@@ -836,6 +835,8 @@ enum Words: String, CaseIterable, Sendable {
     case nextBridgeNotRunning = "plugin.next.bridgeNotRunning"
     case nextBridgeFullDiskAccess = "plugin.next.bridgeFullDiskAccess"
     case nextBridgeApprove = "plugin.next.bridgeApprove"
+    case nextBridgeChoosePort = "plugin.next.bridgeChoosePort"
+    case moveBridgeHere = "plugin.bridge.moveHere"
 
     /// The words as a string.
     var string: String { String(localized: String.LocalizationValue(rawValue), bundle: .module) }
@@ -921,6 +922,7 @@ extension Words {
         "hosts.removeLeaves",
         "hosts.moveRevokes",
         "hosts.moveRevokesNoHost",
+        "hosts.linkedElsewhere",
         "hosts.runsOnFor",
         "type.subtypeCount",
         "activity.kept",
@@ -1456,6 +1458,16 @@ extension Words {
                 "hosts.moveRevokesNoHost",
                 defaultValue:
                     "This revokes the key \(host) made for this connector. It doesn’t run until you choose a host.",
+                bundle: bundle))
+    }
+
+    /// Why Run on This Mac can't link this Mac's host: it is linked to the Marfa at `address`.
+    static func hostLinkedElsewhere(_ address: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "hosts.linkedElsewhere",
+                defaultValue:
+                    "The connector host on this Mac is linked to \(address). Remove it on This Mac to link it here.",
                 bundle: bundle))
     }
 

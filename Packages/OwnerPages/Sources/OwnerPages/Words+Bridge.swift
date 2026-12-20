@@ -18,7 +18,7 @@ extension Words {
         "plugin.bridge.reason.noData", "plugin.bridge.reason.noAccount", "plugin.bridge.reason.shape",
         "plugin.bridge.reason.appAccess", "plugin.bridge.reason.shortcut", "plugin.bridge.reason.changesControl",
         "plugin.bridge.reason.control", "plugin.bridge.reason.signedOut", "plugin.bridge.reason.shrank",
-        "plugin.bridge.reason.busy",
+        "plugin.bridge.reason.busy", "plugin.bridge.linkedElsewhere", "plugin.bridge.moveTo",
     ]
 
     private static func words(_ key: StaticString, _ value: String.LocalizationValue) -> String {
@@ -48,8 +48,20 @@ extension Words {
     static func bridgeOtherHost(_ host: String) -> String {
         words(
             "plugin.bridge.otherHost",
-            "\(host) runs this plugin, so the Apple bridge on \(host) answers it. Set it up in Marfa Browser on that Mac."
-        )
+            "\(host) runs this plugin, so the Apple bridge on \(host) answers it. Set it up on that Mac.")
+    }
+
+    /// Why the page leaves this Mac's bridge alone: this Mac's host is linked to the Marfa at `address`, whose
+    /// plugins the bridge's approvals are.
+    static func bridgeLinkedElsewhere(_ address: String) -> String {
+        words(
+            "plugin.bridge.linkedElsewhere",
+            "The connector host on this Mac is linked to \(address), so the Apple bridge here serves that Marfa.")
+    }
+
+    /// What moving a plugin onto `host`, on another machine, asks of the Apple bridge there.
+    static func moveBridgeTo(_ host: String) -> String {
+        words("plugin.bridge.moveTo", "Once it moves, approve it for the Apple bridge on \(host).")
     }
 
     /// The Runs on row's line for a plugin the bridge serves that `host`, on another machine, runs.
