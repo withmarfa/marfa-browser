@@ -3,7 +3,7 @@
   "strings" : {
     "plugin.bridge.heading" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Apple Bridge" } } } },
     "plugin.bridge.name" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Apple bridge" } } } },
-    "plugin.bridge.caption" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The Apple bridge is part of Marfa Browser. It holds Apple’s permissions on this Mac, and answers only the plugins you approve, each for its own app." } } } },
+    "plugin.bridge.caption" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Marfa Browser installs the Apple bridge, which runs on its own on this Mac. It holds Apple’s permissions, and answers only the plugins you approve, each for its own app." } } } },
     "plugin.bridge.permissions" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Permissions" } } } },
     "plugin.bridge.approval" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Approval" } } } },
     "action.showThisMac" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Show This Mac" } } } },
