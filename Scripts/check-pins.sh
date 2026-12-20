@@ -3,8 +3,9 @@
 # (which the app target imports Marfa through) and both committed Package.resolved files (the project's, and the
 # workspace's, which the tests are built from) must name the same marfa-swift; the setup package, the project (whose
 # Apple bridge helper imports AppleBridge), both files and the helper's version (APPLE_BRIDGE_VERSION in
-# Config/Base.xcconfig) the same apple-bridge; and the update package and both files the same Sparkle. It also fails while the workspace builds against a local marfa-swift
-# (Scripts/local-marfa-swift), so the override never reaches a pull request.
+# Config/Base.xcconfig) the same apple-bridge; and the update package and both files the same Sparkle. It also fails
+# while the workspace builds against a local marfa-swift (Scripts/local-marfa-swift), so the override never reaches a
+# pull request.
 #
 #   Scripts/check-pins.sh
 set -euo pipefail
