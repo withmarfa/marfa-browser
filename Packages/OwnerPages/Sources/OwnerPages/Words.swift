@@ -1726,3 +1726,25 @@ extension Words {
         }
     }
 }
+
+extension Words {
+    /// What a connector reported, such as a run's summary or why it failed, as a sentence.
+    ///
+    /// Its first word takes a capital when it is all small letters, so "iCloud" and a web address keep theirs, and it
+    /// ends with a period unless it ends already. The connector's advice to set settings from the command line is left
+    /// out when every setting it names is in `filled`, the settings the page fills itself.
+    static func reported(_ text: String, filled: Set<String> = []) -> String {
+        var sentence = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        sentence.replace(/\. Set (?:it|them)(?: again)? with (?<commands>`[^`]+`(?:, `[^`]+`)*)/) { advice in
+            let named = advice.commands.split(separator: ", ").map { command in
+                command.split(separator: " ").last?.prefix { $0 != "=" && $0 != "`" } ?? ""
+            }
+            return named.allSatisfy { filled.contains(String($0)) } ? "" : String(advice.output.0)
+        }
+        if sentence.prefixMatch(of: /\p{Ll}[\p{Ll}'’-]*[,:;]?(?:\s|$)/) != nil, let first = sentence.first {
+            sentence = first.uppercased() + sentence.dropFirst()
+        }
+        if let last = sentence.last, !".!?…".contains(last) { sentence += "." }
+        return sentence
+    }
+}

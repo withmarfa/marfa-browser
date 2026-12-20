@@ -113,6 +113,9 @@ public final class LocalPrograms {
     public internal(set) var isCheckingHost = false
     /// The daily check's setting while a change to it is under way.
     public internal(set) var dailyUpdatesChange: Bool?
+    /// Whether This Mac is reading a connector host it has just installed again until its service starts it, so the
+    /// host is not shown as stopped meanwhile.
+    var isStartingHost = false
 
     let installer: (any MarfaInstalling)?
     let host: (any ConnectorHostInstalling)?
@@ -122,12 +125,14 @@ public final class LocalPrograms {
     @ObservationIgnored var hostRecordsInMemory: [StillListed] = []
     let pollInterval: Duration
     let updateLimit: Duration
+    let hostStartLimit: Duration
     let forgetLimitAtQuit: Duration
     let now: @Sendable () -> Date
     var jobs: [JobSlot: Job] = [:]
     @ObservationIgnored var marfaReads = 0
     @ObservationIgnored var hostReads = 0
     @ObservationIgnored var hasCheckedHost = false
+    @ObservationIgnored var hostStart: (id: UUID, task: Task<Void, Never>)?
     private var run: (id: UUID, task: Task<Result<InstallReport, StoppedInstall>, Never>)?
 
     /// - Parameters:
@@ -138,14 +143,18 @@ public final class LocalPrograms {
     ///     forgets it; `nil` keeps them only while the app runs.
     ///   - personsHostIsLoaded: Whether the person's own connector host runs, which a build that may not touch it never
     ///     removes a host beside.
-    ///   - pollInterval: How long to wait between reads of an update under way.
+    ///   - pollInterval: How long to wait between reads of an update under way, and of a connector host whose service
+    ///     is starting.
     ///   - updateLimit: How long an update may take before This Mac stops waiting for its outcome.
+    ///   - hostStartLimit: How long This Mac reads a connector host it has just installed again while its service has
+    ///     not started it, before it shows the host as stopped.
     ///   - forgetLimitAtQuit: How long a quit that stops a host install waits for the Marfa to forget the host it made.
     init(
         installer: (any MarfaInstalling)?, host: (any ConnectorHostInstalling)? = nil, hostArguments: [String] = [],
         records: UserDefaults? = nil, personsHostIsLoaded: @escaping @Sendable () async -> Bool = { false },
         pollInterval: Duration = .seconds(2), updateLimit: Duration = .seconds(900),
-        forgetLimitAtQuit: Duration = .seconds(5), now: @escaping @Sendable () -> Date = { Date() }
+        hostStartLimit: Duration = .seconds(60), forgetLimitAtQuit: Duration = .seconds(5),
+        now: @escaping @Sendable () -> Date = { Date() }
     ) {
         self.installer = installer
         self.host = host
@@ -154,6 +163,7 @@ public final class LocalPrograms {
         self.personsHostIsLoaded = personsHostIsLoaded
         self.pollInterval = pollInterval
         self.updateLimit = updateLimit
+        self.hostStartLimit = hostStartLimit
         self.forgetLimitAtQuit = forgetLimitAtQuit
         self.now = now
     }
@@ -248,8 +258,10 @@ public final class LocalPrograms {
     public func stopWork() async {
         run?.task.cancel()
         for job in jobs.values { job.task.cancel() }
+        hostStart?.task.cancel()
         if let run { _ = await run.task.value }
         for job in jobs.values { await job.task.value }
+        await hostStart?.task.value
     }
 
     /// A new one-time link that claims the Marfa installed here, or `nil` once it has an owner.

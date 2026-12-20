@@ -170,6 +170,70 @@ private let installFailed = ThisMacHostState.failed(ThisMacHostFailure(hasLog: t
         #expect(mac.need(of: ThisMacPlugin(host: nil)) == nil)
     }
 
+    /// The host's install script returns once launchd has its service, a moment before the host first runs.
+    @Test func aHostInstalledWhileItsServiceStartsIsReadAgainUntilItRuns() async throws {
+        let host = FakeHost()
+        host.set {
+            $0.installs = try? hostStatus()
+            $0.startingReads = 3
+        }
+        let programs = thisMac(host: host)
+        let mac = helper(programs, FakeControl())
+        await mac.read()
+        let plugin = ThisMacPlugin(host: "host-1")
+
+        #expect(await mac.link() == "host-1")
+
+        #expect(mac.need(of: plugin) == nil)
+        try await reach { !programs.isStartingHost }
+        #expect(programs.connectorHost == .installed(try hostStatus()))
+        #expect(mac.need(of: plugin) == nil)
+        // The read before Run on This Mac, the install's own, then one each time the service had not started.
+        #expect(host.state.withLock { $0.statusReads } == 5)
+    }
+
+    @Test func aHostWhoseServiceNeverStartsIsANeedOnceThisMacStopsWaiting() async throws {
+        let host = FakeHost()
+        host.set {
+            $0.installs = try? hostStatus()
+            $0.startingReads = .max
+        }
+        let programs = thisMac(host: host, hostStartLimit: .milliseconds(100))
+        let mac = helper(programs, FakeControl())
+        await mac.read()
+        let plugin = ThisMacPlugin(host: "host-1")
+
+        #expect(await mac.link() == "host-1")
+        #expect(mac.need(of: plugin) == nil)
+
+        await until { mac.need(of: plugin) != nil }
+        #expect(mac.need(of: plugin) == ThisMacNeed(.onThisMac, words: "The connector host on this Mac isn’t running."))
+        #expect(!programs.isStartingHost)
+        // One read at most each poll interval, 1 ms here.
+        #expect(host.state.withLock { $0.statusReads } <= 102)
+    }
+
+    @Test func aHostWhoseStateCannotBeReadWhileItStartsStopsTheWait() async throws {
+        let host = FakeHost()
+        host.set {
+            $0.installs = try? hostStatus()
+            $0.startingReads = .max
+        }
+        let programs = thisMac(host: host)
+        let mac = helper(programs, FakeControl())
+        await mac.read()
+
+        #expect(await mac.link() == "host-1")
+        host.set { $0.statusFailure = InstallFailure(stage: .status, kind: .refused, reason: "bad status file") }
+
+        try await reach { !programs.isStartingHost }
+        guard case .unreadable = programs.connectorHost else {
+            Issue.record("A host that can't be read should say so, not \(programs.connectorHost).")
+            return
+        }
+        #expect(mac.state == .unknown)
+    }
+
     @Test func aHostLinkedToAnotherMarfaSaysWhereAndInstallsNothing() async throws {
         let host = FakeHost()
         host.set { $0.status = try? hostStatus(origin: "https://mira.marfa.so") }

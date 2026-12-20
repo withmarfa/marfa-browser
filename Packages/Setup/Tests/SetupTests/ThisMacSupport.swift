@@ -116,6 +116,9 @@ final class FakeHost: ConnectorHostInstalling {
         var installFailure: InstallFailure?
         var proof = Proof.holds
         var statusFailure: InstallFailure?
+        /// How many reads of an installed host find it not running yet, as a service that is starting.
+        var startingReads = 0
+        var statusReads = 0
         var update: ConnectorHostUpdate?
         var checkFailure: InstallFailure?
         var updateFailure: InstallFailure?
@@ -161,9 +164,15 @@ final class FakeHost: ConnectorHostInstalling {
     }
 
     func status() async throws(InstallFailure) -> ConnectorHostStatus? {
-        let (status, failure) = state.withLock { ($0.status, $0.statusFailure) }
+        let (status, failure, starting) = state.withLock { state in
+            state.statusReads += 1
+            let starting = state.status != nil && state.startingReads > 0
+            if starting { state.startingReads -= 1 }
+            return (state.status, state.statusFailure, starting)
+        }
         if let failure { throw failure }
-        return status
+        guard starting, let status else { return status }
+        return try fixture { try status.with(running: false) }
     }
 
     func checkForUpdate() async throws(InstallFailure) -> ConnectorHostUpdate {
@@ -334,10 +343,10 @@ extension ServerStatus {
 }
 
 extension ConnectorHostStatus {
-    func with(dailyUpdates: Bool) throws -> ConnectorHostStatus {
+    func with(dailyUpdates: Bool? = nil, running: Bool? = nil) throws -> ConnectorHostStatus {
         try hostStatus(
-            linked: linked, origin: origin, release: release ?? "", id: id ?? "", running: running,
-            dailyUpdates: dailyUpdates, service: service != nil)
+            linked: linked, origin: origin, release: release ?? "", id: id ?? "", running: running ?? self.running,
+            dailyUpdates: dailyUpdates ?? self.dailyUpdates, service: service != nil)
     }
 }
 
@@ -347,12 +356,13 @@ let checkTime = Date(timeIntervalSince1970: 1_796_720_520)
 @MainActor
 func thisMac(
     marfa: FakeLocalMarfa? = FakeLocalMarfa(), host: FakeHost? = FakeHost(), arguments: [String] = [],
-    records: UserDefaults? = nil, personsHostIsLoaded: Bool = false, forgetLimitAtQuit: Duration = .seconds(5)
+    records: UserDefaults? = nil, personsHostIsLoaded: Bool = false, forgetLimitAtQuit: Duration = .seconds(5),
+    hostStartLimit: Duration = .seconds(5)
 ) -> LocalPrograms {
     LocalPrograms(
         installer: marfa, host: host, hostArguments: arguments, records: records,
         personsHostIsLoaded: { personsHostIsLoaded }, pollInterval: .milliseconds(1), updateLimit: .seconds(5),
-        forgetLimitAtQuit: forgetLimitAtQuit, now: { checkTime })
+        hostStartLimit: hostStartLimit, forgetLimitAtQuit: forgetLimitAtQuit, now: { checkTime })
 }
 
 /// Settings that count how often each key is written.

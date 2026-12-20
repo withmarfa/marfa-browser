@@ -78,8 +78,8 @@ public final class ThisMacHost: ThisMacConnectorHost {
                 }
             return words.map { ThisMacNeed(.whereItRuns, words: $0) }
         }
-        guard case .installed(let status) = programs.connectorHost, state == .linked(host), !status.running,
-            status.service?.installed == true
+        guard case .installed(let status) = programs.connectorHost, state == .linked(host), status.isStopped,
+            !programs.isStartingHost
         else { return nil }
         return ThisMacNeed(.onThisMac, words: Words.pluginHostNotRunning.string)
     }

@@ -75,6 +75,48 @@ private func failInstallUnread(_ host: FakeHost) {
         #expect(host.calls == ["install"])
     }
 
+    @Test func aHostWhoseServiceIsStillStartingAfterItsInstallIsNotSaidToBeStopped() async throws {
+        let host = FakeHost()
+        host.set {
+            $0.installs = try? hostStatus()
+            $0.startingReads = .max
+        }
+        let control = FakeControl()
+        let programs = thisMac(host: host)
+        let page = context(control)
+        await programs.readThisMac(open: control)
+        await programs.installHost(on: control, named: "Mira’s Mac")
+        #expect(programs.isStartingHost)
+        #expect(rows(programs, page).host.line == RowLine(words: "Linked to your Marfa."))
+
+        host.set { $0.startingReads = 0 }
+        try await reach { !programs.isStartingHost }
+        #expect(rows(programs, page).host.line == RowLine(words: "Linked to your Marfa."))
+    }
+
+    @Test func removingAHostThatIsStillStartingEndsTheWait() async throws {
+        let host = FakeHost()
+        host.set {
+            $0.installs = try? hostStatus()
+            $0.startingReads = .max
+        }
+        let control = FakeControl()
+        let programs = thisMac(host: host)
+        await programs.readThisMac(open: control)
+        await programs.installHost(on: control, named: "Mira’s Mac")
+        let gate = Gate()
+        host.set { $0.gate = gate }
+        let removal = Task { await programs.removeHost(on: control) }
+        try await reach { gate.arrivals == 1 }
+
+        try await reach { !programs.isStartingHost }
+        #expect(programs.connectorHost == .removing(try hostStatus(running: false)))
+        gate.open()
+        await removal.value
+        #expect(programs.connectorHost == .notInstalled)
+        #expect(control.state.withLock { $0.forgotten } == ["host-1"])
+    }
+
     @Test func aLinkTheMarfaRefusesRunsNoInstallerAndSaysWhyInTheLog() async {
         let host = FakeHost()
         let control = FakeControl()

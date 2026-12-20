@@ -69,6 +69,11 @@ enum HostState: Sendable, Hashable {
     case mayBeListed(StillListed)
 }
 
+extension ConnectorHostStatus {
+    /// Whether the host has a service to run it, and it isn't running.
+    var isStopped: Bool { service?.installed == true && !running }
+}
+
 /// Why the connector host was not installed, as its log keeps it.
 struct HostFailure: Sendable, Hashable {
     /// Everything the step that failed said, for Show Log.
@@ -481,6 +486,7 @@ extension LocalPrograms {
                 // Still on record once settled: the host on this Mac is that host after all.
                 if hostRecords.contains(leftover) {
                     connectorHost = await state(of: host, open: control.address)
+                    followStart(of: host, open: control.address)
                     return
                 }
             }
@@ -513,7 +519,43 @@ extension LocalPrograms {
             }
             hasCheckedHost = false
             connectorHost = await state(of: host, open: control.address)
+            followStart(of: host, open: control.address)
         }.value
+    }
+
+    /// Reads a connector host just installed again while its service has not started it yet, once each
+    /// `pollInterval`, until it runs, it can't be read, other work changes it, or `hostStartLimit` passes.
+    ///
+    /// The install script returns once launchd has the host's service, a moment before the host first runs. No read
+    /// runs while other work on the host is under way.
+    private func followStart(of host: any ConnectorHostInstalling, open address: URL) {
+        hostStart?.task.cancel()
+        hostStart = nil
+        guard !Task.isCancelled, case .installed(let status) = connectorHost, status.isStopped else {
+            isStartingHost = false
+            return
+        }
+        isStartingHost = true
+        let id = UUID()
+        let clock = ContinuousClock()
+        let deadline = clock.now.advanced(by: hostStartLimit)
+        let task = Task { @MainActor [self] in
+            while case .installed(let status) = connectorHost, status.isStopped, clock.now < deadline {
+                try? await Task.sleep(for: pollInterval)
+                guard !Task.isCancelled else { break }
+                guard jobs[.host] == nil else { continue }
+                hostReads += 1
+                let read = hostReads
+                let state = await state(of: host, open: address)
+                guard !Task.isCancelled else { break }
+                if read == hostReads, jobs[.host] == nil { connectorHost = state }
+            }
+            if hostStart?.id == id {
+                hostStart = nil
+                isStartingHost = false
+            }
+        }
+        hostStart = (id, task)
     }
 
     /// Cancel, at ``HostState/proofUnavailable``: installs nothing, and shows the host as it is without the install.
@@ -534,6 +576,7 @@ extension LocalPrograms {
                 connectorHost = settled
             } else {
                 connectorHost = await state(of: host, open: control.address)
+                followStart(of: host, open: control.address)
             }
         }.value
     }
