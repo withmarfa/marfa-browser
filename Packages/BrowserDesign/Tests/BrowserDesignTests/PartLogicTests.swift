@@ -10,6 +10,15 @@ import Testing
         #expect(PartSize.textButtonMinimum == 80)
     }
 
+    @Test func theMarfasCodeSpansLoseTheirBackticksAndTakeTheCodeFont() {
+        let styled = MarfaWords.styled("Set `backup_path` with `PATCH /config`. A ` alone stays.")
+        #expect(String(styled.characters) == "Set backup_path with PATCH /config. A ` alone stays.")
+        let code = styled.runs.filter { $0.inlinePresentationIntent == .code }
+            .map { String(styled[$0.range].characters) }
+        #expect(code == ["backup_path", "PATCH /config"])
+        #expect(String(MarfaWords.styled("No code here.").characters) == "No code here.")
+    }
+
     @Test func aShortcutIsWrittenAsTheMenuWritesIt() {
         #expect(ShortcutKeys("c", [.option, .shift, .command]).glyphs == "⌥⇧⌘C")
         #expect(ShortcutKeys("\u{F701}", .command).glyphs == "⌘↓")

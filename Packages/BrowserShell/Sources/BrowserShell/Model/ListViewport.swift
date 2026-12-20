@@ -36,15 +36,20 @@ struct ListViewport: Equatable {
 
     /// Whether the row at `place` shows above the selection bar: its top in the scroll view, and its foot above the bar
     /// or, for a row taller than what the bar leaves, at least its top.
+    ///
+    /// The area a row reports ends where the bar starts, since the list's foot keeps the bar's room as a margin. A row
+    /// lies a fraction of a point off where a scroll puts it, since the list estimates the heights of rows it has not
+    /// drawn, so a point either way still counts.
     func isClear(_ place: RowPlace) -> Bool {
-        let floor = place.area.maxY - foot
-        guard place.frame.minY >= place.area.minY else { return false }
+        let floor = place.area.maxY + 1
+        guard place.frame.minY >= place.area.minY - 1 else { return false }
         return place.frame.maxY <= floor || (place.frame.height > floor - place.area.minY && place.frame.minY < floor)
     }
 
-    /// Whether any of the row at `place` shows in the scroll view, which is not the same as above the bar.
+    /// Whether any of the row at `place` shows in the scroll view, under the selection bar included, which is not the
+    /// same as above the bar.
     func isShown(_ place: RowPlace) -> Bool {
-        place.frame.maxY > place.area.minY && place.frame.minY < place.area.maxY
+        place.frame.maxY > place.area.minY && place.frame.minY < place.area.maxY + foot
     }
 
     /// Whether rows are reported on screen and none is within a few screens of the row at `index`.

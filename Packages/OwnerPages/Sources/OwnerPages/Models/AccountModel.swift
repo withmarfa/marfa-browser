@@ -10,6 +10,8 @@ final class AccountModel: OwnerDraftHolding {
     private(set) var profile: OwnerProfile?
     private(set) var passkeys: [OwnerPasskey] = []
     private(set) var signIns: [SignIn] = []
+    /// Whether `signIns` holds what the Marfa gave, so the page counts them only then.
+    private(set) var signInsRead = false
     /// Why the passkeys and sign-ins could not be read, where the rest of the page can still be shown.
     private(set) var signInsFailure: OwnerFailure?
     /// Why the last change was not made.
@@ -77,6 +79,7 @@ final class AccountModel: OwnerDraftHolding {
         guard canManageSignIns else {
             passkeys = []
             signIns = []
+            signInsRead = false
             signInsFailure = nil
             return
         }
@@ -91,7 +94,9 @@ final class AccountModel: OwnerDraftHolding {
 
     private func readSignIns() async {
         switch await context.call({ server throws(MarfaError) in try await server.signIns() }) {
-        case .success(let read): signIns = read
+        case .success(let read):
+            signIns = read
+            signInsRead = true
         case .failure(let failure): signInsFailure = failure
         }
     }

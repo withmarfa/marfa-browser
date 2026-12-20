@@ -40,7 +40,7 @@ struct TypesPage: View {
     private var list: some View {
         let types = surface.models.types
         return OwnerPageView(
-            surface: surface, page: .types, width: .yourMarfa, hasContent: !types.rows.isEmpty,
+            surface: surface, page: .types, hasContent: !types.rows.isEmpty,
             load: types.load, reload: types.reload
         ) {
             head

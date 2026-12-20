@@ -102,11 +102,12 @@ struct EditorHeadingPageTests {
     }
 
     static func heading(
-        line: String? = "Edited today at 09:14", link: ItemHeadingLines.Link? = nil, topInset: Double = 32
+        line: String? = "Edited today at 09:14", link: ItemHeadingLines.Link? = nil, topInset: Double = 32,
+        textSize: CGFloat = TextStyle.baseSize
     ) -> EditorHeading {
         EditorHeading(
             placeholder: "Title", lines: ItemHeadingLines(line: line, link: link), topInset: topInset,
-            checksSpelling: true)
+            checksSpelling: true, textSize: textSize)
     }
 
     // MARK: The title's bytes
@@ -491,6 +492,25 @@ struct EditorHeadingPageTests {
             """
         let words = try await page.run(wordsScript) as? String
         #expect(words == "Title|Saved yesterday at 18:52|carris.pt/en/tram-28|https://carris.pt/en/tram-28|true")
+    }
+
+    /// At a larger interface text size the line and the link grow as the formatting bar does, and the title, the
+    /// item's own words, keeps its size as the text does.
+    @Test func theLineAndTheLinkFollowTheInterfacesTextSize() async throws {
+        let link = ItemHeadingLines.Link(
+            url: try #require(URL(string: "https://carris.pt/en/tram-28")), shown: "carris.pt/en/tram-28")
+        let page = try Page(title: "Tram 28")
+        defer { page.controller.teardown() }
+        page.controller.apply(Self.heading(line: "Saved yesterday at 18:52", link: link, textSize: 24))
+        await page.settle()
+
+        func size(_ selector: String) async throws -> String? {
+            try await page.run(
+                "return getComputedStyle(document.querySelector(selector)).fontSize", ["selector": selector]) as? String
+        }
+        #expect(try await size("#heading textarea") == "\(Int(TextStyle.largeTitle.pointSize))px")
+        #expect(try await size("#heading .heading-line") == "\(Int(TextStyle.callout.pointSize(textSize: 24)))px")
+        #expect(try await size("#heading .heading-address") == "\(Int(TextStyle.body.pointSize(textSize: 24)))px")
     }
 
     // MARK: Scrolling

@@ -223,7 +223,14 @@ final class ShellModel {
     /// hold.
     ///
     /// Opening it in this window leaves a new item's page, which asks first when the page holds words.
-    func open(_ id: String, as opening: ItemOpening? = nil) {
+    ///
+    /// A collection opens as its page at once when the caller passes its `row`; otherwise it gives way to its page
+    /// once it is read (`showCollectionInstead`). A collection in the Bin opens as an item, with Restore.
+    func open(_ id: String, listed row: ItemRow? = nil, as opening: ItemOpening? = nil) {
+        if let row, row.id == id, opensAsCollection(row) {
+            openCollection(id)
+            return
+        }
         if let windowItem {
             openFromItemWindow(id, as: opening, in: windowItem)
             return
@@ -250,12 +257,56 @@ final class ShellModel {
 
     func openRow(at index: Int) {
         guard let id = page.id(at: index) else { return }
-        openListed(id)
+        if page.listsCollections { openCollection(id) } else { open(id, listed: page.listing?.row(at: index)) }
     }
 
-    /// Opens an item of the list shown: on the list of every collection, the collection's page, and otherwise the item.
+    /// Whether the listed `row` opens as its collection's page: a collection that is not in the Bin.
+    private func opensAsCollection(_ row: ItemRow) -> Bool {
+        place != .bin && row.state != .trashed && CardFaces.isCollection(row, names: marfa.catalog.typeNames)
+    }
+
+    /// Opens an item of the list shown, the one the selection ends at: on the list of every collection, the
+    /// collection's page, and otherwise the item.
     func openListed(_ id: String) {
-        if page.listsCollections { go(to: .collection(id)) } else { open(id) }
+        if page.listsCollections { return openCollection(id) }
+        let row = page.listing.flatMap { listing in
+            page.selection.cursorIndex(count: listing.count, idAt: listing.id(at:)).flatMap(listing.row(at:))
+        }
+        open(id, listed: row)
+    }
+
+    /// Shows the page of the collection `id`, which only a browser window has: an item's own window hands it to one.
+    func openCollection(_ id: String) {
+        if let windowItem {
+            navigation.open(id, as: .fullPane)
+            windowItem.bringBrowserForward()
+        } else {
+            go(to: .collection(id))
+        }
+    }
+
+    /// The open item once it is read and is a collection, which shows as its collection's page instead.
+    ///
+    /// On the Bin it stays an item, even once restored.
+    var openCollectionID: String? {
+        guard place != .bin, case .present(let row)? = (windowItem?.watcher ?? page.watcher)?.status,
+            CardFaces.isCollection(row, names: marfa.catalog.typeNames)
+        else { return nil }
+        return row.id
+    }
+
+    /// Shows the open item's collection page in place of the item once it is read and is a collection.
+    ///
+    /// It is no new step of history. An item's own window hands the item to a browser window and closes.
+    func showCollectionInstead() {
+        guard let id = openCollectionID else { return }
+        if let windowItem {
+            openCollection(id)
+            windowItem.close()
+        } else if navigation.openItemID == id {
+            navigation.showInstead(.collection(id))
+            sync()
+        }
     }
 
     /// Closes the open item, or a new item's page, which is all Close does while one shows.
@@ -431,7 +482,7 @@ final class ShellModel {
         QuickLook.Window(
             cursorItem: { reference.model?.cursorItem },
             fileCopy: { id in try await reference.model?.backend.fileCopy(of: id) },
-            grid: { reference.model?.page.display == .gallery ? .gallery : .list },
+            grid: { reference.model?.page.grid ?? .list },
             listKey: { action in
                 guard let model = reference.model else { return }
                 ListKeys.act(action, model: model, grid: model.quickLook.grid)

@@ -131,31 +131,41 @@ extension RealWindowTests {
             #expect(abs((window.scrollOffset ?? 0) - top) < 1, "The list stays at its top.")
         }
 
-        @Test(arguments: [ListDisplay.list, .gallery])
-        func aRowOpenedBesideTheListStaysWhereItWasOnScreen(display: ListDisplay) async throws {
+        /// The gallery's columns change as it folds beside the item and opens out again, and the selected row keeps its
+        /// place on screen through both, from the top of what shows to its foot.
+        @Test(arguments: [ListDisplay.list, .gallery], [13.0, 24])
+        func aRowOpenedBesideTheListStaysWhereItWasOnScreen(display: ListDisplay, textSize: CGFloat) async throws {
             let rig = try makeRig(opening: .besideList)
             rig.model.page.display = display
-            let window = ListWindow(rig)
+            let window = ListWindow(rig, size: NSSize(width: 1182, height: 760), textSize: textSize)
             defer { window.close() }
             try await window.settle()
             rig.model.sync()
             try await window.settle { rig.model.page.listing != nil }
-            try scroll(window, toward: 0.2)
-            try await window.settle()
-            let top = try #require(rig.model.page.viewport.top)
-            rig.model.page.select(only: top + 3)
-            try await window.settle { selectedRowOffset(rig) != nil }
-            let before = try #require(selectedRowOffset(rig))
+            // A row cut at the top or too tall for the room above the selection bar sits just clear of either.
+            func isAt(_ offset: CGFloat) -> Bool {
+                guard let selected = rig.model.page.selectedRowPlace, selected.isShown else { return false }
+                let room = selected.place.area.height - selected.place.frame.height
+                return abs(selected.place.frame.minY - selected.place.area.minY - min(max(offset, 0), room)) <= 1
+            }
 
-            window.press(ListWindow.Key.return)
-            try await window.settle { rig.model.isItemBesideList }
-            try await window.settle { selectedRowOffset(rig).map { abs($0 - before) <= 1 } == true }
-            #expect(selectedRowOffset(rig).map { abs($0 - before) <= 1 } == true, "\(before)")
+            for pick in [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.9] {
+                try scroll(window, toward: 0.2 + pick / 10)
+                try await window.settle()
+                let visible = rig.model.page.viewport.visible.sorted()
+                rig.model.page.select(only: visible[Int(Double(visible.count - 1) * pick)])
+                try await window.settle { selectedRowOffset(rig) != nil }
+                let selected = try #require(selectedRowOffset(rig))
 
-            rig.model.closeItem()
-            try await window.settle { !rig.model.isItemBesideList }
-            try await window.settle { selectedRowOffset(rig).map { abs($0 - before) <= 1 } == true }
-            #expect(selectedRowOffset(rig).map { abs($0 - before) <= 1 } == true, "\(before)")
+                window.press(ListWindow.Key.return)
+                try await window.settle { rig.model.isItemBesideList }
+                try await window.settle { isAt(selected) }
+                let beside = try #require(selectedRowOffset(rig))
+
+                rig.model.closeItem()
+                try await window.settle { !rig.model.isItemBesideList }
+                try await window.settle { isAt(beside) }
+            }
         }
 
         @Test func escapeAtTheEndOfTheListClearsTheSelectionAndLeavesTheListStill() async throws {
@@ -260,10 +270,10 @@ extension RealWindowTests {
             rig.model.page.display = display
             try await window.settle()
             try await window.settle {
-                rig.model.page.viewport.top.map { abs($0 - top) < PartSize.galleryColumns } == true
+                rig.model.page.viewport.top.map { abs($0 - top) < rig.model.page.galleryColumns } == true
             }
             #expect(
-                rig.model.page.viewport.top.map { abs($0 - top) < PartSize.galleryColumns } == true,
+                rig.model.page.viewport.top.map { abs($0 - top) < rig.model.page.galleryColumns } == true,
                 "\(String(describing: rig.model.page.viewport.top)) was \(top)")
         }
 
@@ -357,7 +367,7 @@ extension RealWindowTests {
 
             // Selects down the page until a row sits partly under the selection bar, as a row selected low does.
             var covered: Int?
-            for index in stride(from: top, to: top + 60, by: PartSize.galleryColumns) {
+            for index in stride(from: top, to: top + 60, by: rig.model.page.grid.columns) {
                 rig.model.page.click(index, command: false, shift: false)
                 try await window.settle {
                     rig.model.page.selectedRowPlace?.index == index && rig.model.page.viewport.foot > 0
@@ -396,14 +406,54 @@ extension RealWindowTests {
             let last = try #require(rig.model.page.viewport.visible.max())
             #expect(last > 100, "The list is far down.")
 
+            // The selection bar comes up over the row just selected, the last in view, which moves clear of it.
             rig.model.page.click(last, command: true, shift: false)
             try await window.settle { rig.model.page.selection.count == 1 }
+            try await window.settle { rig.model.page.selectedRowPlace?.isClear == true }
             rig.model.page.display = display
             try await window.settle { rig.model.page.selectedRowPlace?.isClear == true }
             #expect(isInView(last, rig), "The selected row is in view.")
             #expect(
                 rig.model.page.selectedRowPlace?.isClear == true,
                 "\(String(describing: rig.model.page.selectedRowPlace)) foot \(rig.model.page.viewport.foot)")
+        }
+
+        /// A selected row cut by the selection bar, or by the top of the list, moves just clear of it as the bar comes up,
+        /// not to the middle of the list.
+        @Test(arguments: [ListDisplay.list, .gallery], [false, true])
+        func aCutRowMovesJustClearAsTheSelectionBarComesUp(display: ListDisplay, atTop: Bool) async throws {
+            let rig = try makeRig(opening: .fullPane)
+            rig.model.page.display = display
+            let window = ListWindow(rig)
+            defer { window.close() }
+            try await window.settle()
+            rig.model.sync()
+            try await window.settle { rig.model.page.listing != nil }
+            try scroll(window, toward: 0.2)
+            try await window.settle()
+            let visible = rig.model.page.viewport.visible
+            let index = try #require(atTop ? visible.min().map { $0 + rig.model.page.grid.columns } : visible.max())
+
+            // Finds where the row sits, then moves the list so the bar or the top cuts 20 points off it.
+            rig.model.page.click(index, command: true, shift: false)
+            try await window.settle { rig.model.page.viewport.foot > 0 && rig.model.page.selectedRowPlace != nil }
+            let found = try #require(rig.model.page.selectedRowPlace?.place)
+            rig.model.page.selection.clear()
+            try await window.settle { rig.model.page.viewport.foot == 0 }
+            let shift = atTop ? found.frame.minY - found.area.minY + 20 : found.frame.maxY - found.area.maxY - 20
+            let scrollView = try #require(window.scrollViews.first)
+            let offset = scrollView.contentView.bounds.origin.y
+            scrollView.contentView.scroll(to: NSPoint(x: 0, y: offset + shift))
+            scrollView.reflectScrolledClipView(scrollView.contentView)
+            try await window.settle()
+
+            rig.model.page.click(index, command: true, shift: false)
+            try await window.settle { rig.model.page.selectedRowPlace?.isClear == false }
+            try await window.settle { rig.model.page.selectedRowPlace?.isClear == true }
+            let place = try #require(rig.model.page.selectedRowPlace?.place)
+            // A gallery's line keeps the gutter above its cards, so a card brought to the top sits that far down.
+            let gap = atTop ? place.frame.minY - place.area.minY : place.area.maxY - place.frame.maxY
+            #expect(gap >= -1 && gap <= 4 + (atTop ? Spacing.gutter : 0), "The row is \(gap) clear: \(place)")
         }
 
         @Test func theOpenItemLeavesTheSelectionOnceTheMarfaNoLongerHoldsIt() async throws {
@@ -470,7 +520,9 @@ extension RealWindowTests {
             let collections = (0..<5).map {
                 ItemRow.make("c\($0)", title: "Collection \($0)", type: BarPlace.collectionType)
             }
-            let rig = try Rig(world: collections, place: .type(BarPlace.collectionType))
+            // A collection opens as its own page, so the item that fills this one is a note.
+            let note = ItemRow.make("n1", title: "Note", type: "core.note")
+            let rig = try Rig(world: collections + [note], place: .type(BarPlace.collectionType))
             rig.preferences.itemOpening = .fullPane
             rig.marfa.recent.record("c1")
             let window = ListWindow(rig)
@@ -483,7 +535,7 @@ extension RealWindowTests {
             try await window.settle { recentReads() == 1 }
             #expect(recentReads() == 1, "The recent collections are read once the page shows.")
 
-            rig.model.open("c3")
+            rig.model.open("n1")
             try await window.settle { rig.model.placeIsHidden }
             try await window.settle()
             #expect(recentReads() == 1, "Nothing is read while the item fills the page.")

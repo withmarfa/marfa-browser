@@ -1,7 +1,6 @@
 # AGENTS.md for BrowserShell
 
-The browser window's lists, the gallery and the item panel. The repository's root `AGENTS.md` still governs; this file
-adds how lists and the panel's properties behave, so a change to them keeps these rules.
+The browser window, its lists, commands, item windows and the panel over another app. The root `AGENTS.md` governs.
 
 ## How a list behaves
 
@@ -15,24 +14,25 @@ adds how lists and the panel's properties behave, so a change to them keeps thes
 - **An edge alone re-reads type counts** where the place leaves parts out (`PlaceQuery.namesEdges`).
 - **The list is hand-built and keyed by item.** Rows are keyed by the item, with the index range the listing is asked
   for. A list holds IDs and reads only the rows on screen and a margin around them, through `ItemListing`.
-- **A list keeps its place.** `PageView` always draws the place's list sheet first. Beside an item it is folded, and
-  while an item fills the page it is hidden but kept, so the scroll position and the filter row survive an item
-  opening and closing. Folding changes the height above the rows, so the selected row is scrolled back to where it
-  was on screen (`keepsSelectedRowAsListFolds`); a list at its top stays at its top.
+- **A list keeps its place.** `PageView` always draws the place's list sheet first: folded beside an item, hidden but
+  kept while an item fills the page, so its scroll position and filter row survive. As it folds and the gallery's
+  columns change, the selected row stays where it was on screen (`keepsSelectedRowAsListFolds`) until a scroll or
+  selection; a list at its top stays there. Only a drawn row gives its place (`reportsPlace`).
 - **A place's top is the top of its page.** A place entered first, or left at its first row, goes to `ListTop`, above
   its header, not to its first row, which would hide the header.
-- **Each place has a spot (`ListSpot`).** It is the item at the list's top, or the row an item opened from, with that
-  item's index. `PageModel` restores it by looking for the item only near that index, never by reading the whole list.
-  Returning to the place puts the list back at its spot.
-- **`ListKeys` answers the keys.** It takes a `ListGrid`: one column for a list, `PartSize.galleryColumns` for the
-  gallery. Page Up and Page Down take their size from `ListViewport`. `ListKeys.act` is the one path for a key, from
-  the list or from Quick Look, and has the list bring the row moved to into view (`PageModel.reveal`).
+- **Each place has a spot (`ListSpot`):** the item at the list's top, or the row an item opened from, with its index.
+  Returning to the place puts the list back at it, looking for the item only near that index, never reading the list.
+- **`ListKeys` answers the keys.** It takes a `ListGrid`: one column for a list, `PageModel.galleryColumns` for the
+  gallery, set from its width and text size. Page Up and Down take their size from `ListViewport`. `ListKeys.act` is
+  the one path for a key, from the list or Quick Look, and brings the row moved to into view (`PageModel.reveal`).
 - **The gallery's lines are `ListLines`:** each day starts a line. A line finds a day starting part way along it from
   rows it has read, and `PageModel` keeps it until the query changes. Moves and scrolls count lines through
   `PageModel.lines(_:)`, never an index divided by the columns.
+- **A collection opens as its page, except one in the Bin.** A caller with the row passes it to `ShellModel.open`;
+  one read as a collection later gives way to its page with no history step (`showCollectionInstead`).
 - **Add Tag in the menus opens the Add Tag sheet,** for the open item too: the panel's Tags row can be out of view.
-- **Escape keeps the keys' place.** It clears the selection and nothing else (`clear(keepingPlace:)`), so the next
-  arrow moves on from the row the selection was at, not from an end of the list.
+- **Escape keeps the keys' place.** It clears only the selection (`clear(keepingPlace:)`), so the next arrow moves on
+  from the row the selection was at, not from an end of the list.
 
 ## VoiceOver
 
@@ -42,9 +42,9 @@ adds how lists and the panel's properties behave, so a change to them keeps thes
 
 ## Selection and the bar
 
-- **A selected row stays clear of the selection bar.** After the list is put back, `RowScroll.clearSelected` scrolls a
-  selected row drawn partly under the bar clear of it, from the places the selected rows report. Clearing the selection
-  from the bar goes through the same room.
+- **A selected row stays clear of the selection bar.** As the bar comes up or the list is put back,
+  `RowScroll.clearSelected` scrolls a selected row under the bar to `Spacing.step8` above it (after a click, once a
+  double-click is over). Clearing the selection from the bar goes through the same room.
 
 ## Deleting
 
@@ -82,9 +82,9 @@ adds how lists and the panel's properties behave, so a change to them keeps thes
 ## Quick Look
 
 - **Quick Look follows the selection.** Each window's `ShellModel` has its own `QuickLook`, which reads the file of
-  the item the selection ends at and reads it again each time that item changes, by a key or a click. The system's
-  shared panel finds the window's `QuickLookController` after the window in the responder chain; SwiftUI's
-  `quickLookPreview(_:)` shows one file and keeps the arrows for itself.
+  the item the selection ends at, again each time that item changes. The system's shared panel finds the window's
+  `QuickLookController` after the window in the responder chain; SwiftUI's `quickLookPreview(_:)` shows one file and
+  keeps the arrows for itself.
 - **The panel's keys are the list's.** An arrow or a page key in the panel goes through `ListKeys.act`. Space and Escape
   close Quick Look and leave the selection.
 
@@ -175,7 +175,8 @@ adds how lists and the panel's properties behave, so a change to them keeps thes
   audio, video), or its text read only (`TextFileViewer`: UTF-8 text of at most 1 MB, in a selectable monospaced view),
   or its name, type and size with Quick Look and Open With… (`FileInfoPage`). A text file over the cap, or one that is
   not UTF-8, shows the information page. A file that is not held or cannot be read shows the problem page.
-- **The editor is for every other item.** `ItemFileHost.content` decides it from the item's kind and the file's state.
+- **The editor is for every other item but a conversation and a table** (`ItemFileHost.content`). A table's page
+  (`TableItemPage`) only reads its rows, a page at a time (`TableModel`), in the system's `Table`.
 - **Open With, Save a Copy and Print act on the file the page shows** (`ItemFileCommands`, told by `ItemFileHost`), and
   are dimmed until it shows, so none waits for a file not on this Mac. Each takes its own `fileCopy`, so another app
   never edits the page's or the Marfa's copy. No Show in Finder: the copy keeps bytes under their hash, not a file.
@@ -201,12 +202,11 @@ adds how lists and the panel's properties behave, so a change to them keeps thes
   no window to read the environment from, so the app gives `ShellCommands` the choice (`menuIcons`), and an item shows
   its symbol only under With Icons. The commands are listed in `fileSections`, `editSections`, `viewSections` and
   `goSections`, and each has a symbol, so a menu's items all show one or none do.
-- **With no browser window, the menus still work.** While no browser window has the keyboard (every one closed, or Settings
-  or the setup window in front), New Item, Quick Add, Search Items, Search Commands and the Go places stay enabled
-  (`NoWindowCommands`). Choosing one hands the command to the shared `NavigationHub` and brings a browser window forward,
-  opened first when none is open (the app's `ShownWindow.bringForward`), and the window that opens takes the request as an
-  item's own window's request is taken. A command that acts on an item stays dimmed. The Window menu's item named for the
-  app (Command-0) shows the browser window the same way. With no Marfa open, the commands stay dimmed.
+- **With no browser window, the menus still work.** While none has the keyboard (all closed, or Settings or setup in
+  front), New Item, Quick Add, Search Items, Search Commands and the Go places stay enabled (`NoWindowCommands`). One
+  chosen goes to the shared `NavigationHub` and brings a browser window forward, opening one if none is open (the app's
+  `ShownWindow.bringForward`), which takes it as it takes an item window's request. Item commands stay dimmed, and every
+  command with no Marfa open. Command-0 shows the browser window the same way.
 - **Each command is under the menu that lists it.** A command's `menu` is the menu whose `fileSections`, `editSections`,
   `viewSections` or `goSections` hold it, because the Shortcuts pane groups by it. A command no menu item or palette row
   can run is not in the catalog.

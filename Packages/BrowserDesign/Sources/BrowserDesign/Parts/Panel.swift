@@ -80,6 +80,17 @@ private struct FloatingPanelPlacement<Panel: View>: ViewModifier {
     }
 }
 
+private struct FloatingPanelClearance: ViewModifier {
+    @Environment(\.floatingPanelRoom) private var panelRoom
+
+    func body(content: Content) -> some View {
+        // The room is taken here, so a bottom bar inside has no panel left to keep clear of.
+        content
+            .environment(\.floatingPanelRoom, 0)
+            .padding(.trailing, panelRoom)
+    }
+}
+
 extension View {
     /// Floats a panel over this page, at its trailing side: 8 in from the page's side and foot, and from its top just
     /// under an item's bar.
@@ -91,12 +102,18 @@ extension View {
         modifier(FloatingPanelPlacement(isShown: isShown, panel: panel()))
     }
 
+    /// Lays this part of the page out in the room a floating panel over the page leaves, such as an editor and its
+    /// formatting bar, so the panel covers none of it.
+    public func clearOfFloatingPanel() -> some View {
+        modifier(FloatingPanelClearance())
+    }
+
     /// Shows the panel fixed beside this page, in the system's own inspector, ``PartSize/panel`` wide.
     ///
     /// The system draws the inspector's animation, and the window's toolbar button and the Mac's Show Inspector
     /// command can drive `isPresented`. The panel draws its own ground, ``DesignColor/panel`` for every window tint,
-    /// with a hairline at its leading edge. Use `floatingPanel(isShown:_:)` with ``Panel`` for the panel
-    /// that floats.
+    /// with a hairline at its leading edge. The page takes the window's height, so it lays out its own overflow. Use
+    /// `floatingPanel(isShown:_:)` with ``Panel`` for the panel that floats.
     ///
     /// - Parameters:
     ///   - isPresented: Whether the panel shows.
@@ -106,7 +123,9 @@ extension View {
         isPresented: Binding<Bool>, onCustomise: (@MainActor () -> Void)? = nil,
         @ViewBuilder content: @escaping () -> some View
     ) -> some View {
-        inspector(isPresented: isPresented) {
+        // Beside the inspector's split view, a page at a large text size asks for more height than the window has and
+        // pushes its bar out of the top; it takes the height it is given instead.
+        frame(minHeight: 0, maxHeight: .infinity, alignment: .top).inspector(isPresented: isPresented) {
             PanelBody(onCustomise: onCustomise) { content() }
                 .background(DesignColor.panel, ignoresSafeAreaEdges: .all)
                 .overlay(alignment: .leading) {

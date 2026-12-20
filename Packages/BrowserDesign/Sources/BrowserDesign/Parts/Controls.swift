@@ -106,16 +106,20 @@ public struct IconMenu<Content: View>: View {
     private let name: Words
     private let size: IconButtonSize
     private let iconSize: CGFloat?
+    private let spokenName: Text?
     private let content: Content
 
+    /// An icon menu named by `name`; VoiceOver reads `spokenName` instead where one is given, such as the row the menu
+    /// acts on.
     public init(
         _ symbol: Symbol = .more, _ name: Words = .more, size: IconButtonSize = .regular, iconSize: CGFloat? = nil,
-        @ViewBuilder content: () -> Content
+        spokenName: Text? = nil, @ViewBuilder content: () -> Content
     ) {
         self.symbol = symbol
         self.name = name
         self.size = size
         self.iconSize = iconSize
+        self.spokenName = spokenName
         self.content = content()
     }
 
@@ -132,7 +136,7 @@ public struct IconMenu<Content: View>: View {
             .labelStyle(IconMenuLabel())
         }
         .menuStyle(.button)
-        .modifier(IconMenuStyle(name: name))
+        .modifier(IconMenuStyle(name: spokenName ?? Text(name)))
         .buttonBorderShape(.circle)
         .menuIndicator(.hidden)
         .tint(DesignColor.textSecondary)
@@ -148,17 +152,17 @@ public struct IconMenu<Content: View>: View {
 ///
 /// The plain menu button keeps the system's element, so an accessibility press or VoiceOver opens the menu at once.
 private struct IconMenuStyle: ViewModifier {
-    let name: Words
+    let name: Text
     @Environment(\.interfaceTextSize) private var textSize
 
     @ViewBuilder func body(content: Content) -> some View {
         if textSize == TextStyle.baseSize {
-            content.buttonStyle(.borderless).menuName(Text(name))
+            content.buttonStyle(.borderless).menuName(name)
         } else {
             content
                 .buttonStyle(.plain)
                 .modifier(HoverFill(shape: Circle()))
-                .menuName(Text(name))
+                .menuName(name)
         }
     }
 }

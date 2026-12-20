@@ -51,8 +51,9 @@ enum SettingsPane: String, CaseIterable, Hashable {
 /// It holds the app's own settings, and Account, the one pane about the Marfa the app is signed in to. Its sidebar is
 /// a ``SectionList`` ``Metrics/sidebar`` wide, with no button to hide it and its icons in one quiet color. The window
 /// is ``Metrics/windowWidth`` by ``Metrics/windowHeight`` in all, with no title bar of its own: each pane's head carries
-/// its name. It keeps one size for every pane, so a long pane scrolls. The window and its list grow with the interface's
-/// text size, up to the room the screen has. The window reopens on the pane last used.
+/// its name. It keeps one size for every pane and at every text size, up to the room the screen has, so a long pane
+/// scrolls and changing the text size in Appearance never moves the window under the pointer. The list grows with the
+/// text size, up to ``Metrics/sidebarMost``. The window reopens on the pane last used.
 public struct AppSettingsView: View {
     @Bindable private var preferences: AppPreferences
     private let shortcuts: ShortcutStore
@@ -81,15 +82,13 @@ public struct AppSettingsView: View {
         _pane = State(initialValue: SettingsPane(stored: preferences.settingsPane))
     }
 
-    /// The window's size at the interface's text size, which the room on its screen limits, since each pane scrolls.
+    /// The window's size, which the room on its screen limits, since each pane scrolls.
     private var windowSize: CGSize {
-        CGSize(
-            width: min(TextScale.points(Metrics.windowWidth, textSize: textSize), room.width),
-            height: min(TextScale.points(Metrics.windowHeight, textSize: textSize), room.height))
+        CGSize(width: min(Metrics.windowWidth, room.width), height: min(Metrics.windowHeight, room.height))
     }
 
     public var body: some View {
-        let sidebar = TextScale.points(Metrics.sidebar, textSize: textSize)
+        let sidebar = min(TextScale.points(Metrics.sidebar, textSize: textSize), Metrics.sidebarMost)
         NavigationSplitView(columnVisibility: .constant(.all)) {
             SectionList(
                 groups: [

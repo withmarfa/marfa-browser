@@ -9,8 +9,9 @@ public enum PaletteFinding: Sendable, Hashable {
 /// The palette: one window over the app that finds items or commands as a person types.
 ///
 /// Its field row leads with the mode button (``PaletteLens``) and ends with the count; under a hairline, the list
-/// holds the results in groups. The capsule at the foot (``PaletteBar``) says what Return does and opens Actions,
-/// and the Actions panel (``ActionsPanel``) rises from its trailing button.
+/// holds the results in groups. The capsule at the foot (``PaletteBar``) says what Return does and opens Actions; it
+/// sits in its own strip under the list, so it never covers a result. The Actions panel (``ActionsPanel``) rises
+/// from its trailing button.
 ///
 /// It draws its own ground, shadow and corners, so it needs no window of the app behind it: on a floating surface with
 /// the command shadow and ``Radius/command`` corners, solid in Classic and Liquid Glass in Glass. It is as wide as it is given, up
@@ -30,7 +31,7 @@ public struct Palette<Field: View, Content: View, Foot: View, Panel: View>: View
     /// - Parameters:
     ///   - listHeight: The room the list has, which the list is no taller than, and at most ``PartSize/paletteList``
     ///     at the interface's text size.
-    ///   - showsFoot: Whether the capsule shows, so the list keeps room for it at its end.
+    ///   - showsFoot: Whether the capsule shows, in a strip under the list.
     ///   - field: The field row, a ``PaletteFieldRow``.
     ///   - content: The list's rows, headings and messages. The palette scrolls them.
     ///   - foot: The capsule at the foot, a ``PaletteBar``, or nothing while no row is chosen.
@@ -54,16 +55,17 @@ public struct Palette<Field: View, Content: View, Foot: View, Panel: View>: View
         VStack(spacing: 0) {
             field
             Rectangle().fill(DesignColor.line).frame(height: Spacing.hairline)
-            PaletteScroll(
-                maxHeight: min(listHeight, TextScale.points(PartSize.paletteList, textSize: textSize)),
-                keepsFootRoom: showsFoot
-            ) { content }
+            PaletteScroll(maxHeight: min(listHeight, TextScale.points(PartSize.paletteList, textSize: textSize))) {
+                content
+            }
+            if showsFoot {
+                foot
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .padding([.horizontal, .bottom], inset)
+            }
         }
         .scaledFrame(maxWidth: PartSize.palette)
         .clipShape(shape)
-        .overlay(alignment: .bottomTrailing) {
-            foot.padding([.trailing, .bottom], inset)
-        }
         .overlay(alignment: .bottomTrailing) {
             panel
                 .padding(.trailing, inset)
@@ -74,22 +76,14 @@ public struct Palette<Field: View, Content: View, Foot: View, Panel: View>: View
 }
 
 /// The palette's list: as tall as what it holds, up to `maxHeight`, and scrolled past that.
-///
-/// While the capsule shows, it keeps ``PartSize/paletteBarRoom`` clear at its end, so the capsule never covers the
-/// last row.
 struct PaletteScroll<Content: View>: View {
     let maxHeight: CGFloat
-    let keepsFootRoom: Bool
     @ViewBuilder let content: Content
-    @Environment(\.interfaceTextSize) private var textSize
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) { content }
                 .padding(Spacing.step6)
-                .padding(
-                    .bottom,
-                    keepsFootRoom ? TextScale.points(PartSize.paletteBarRoom, textSize: textSize) - Spacing.step6 : 0)
         }
         .scrollBounceBehavior(.basedOnSize)
         .frame(maxHeight: maxHeight)
@@ -313,6 +307,7 @@ public struct PaletteItemRow: View {
     private let line: [MarkedRun]?
     private let feed: Text?
     private let when: Text
+    private let kind: Text?
     private let isChosen: Bool
     private let action: @MainActor () -> Void
 
@@ -325,11 +320,12 @@ public struct PaletteItemRow: View {
     ///   - line: The words around what was found, or the start of the item's text; `nil` for none.
     ///   - feed: Feed's name for an item in the feed, or `nil` for an item in the library.
     ///   - when: When the item last changed, as a list writes it.
+    ///   - kind: The item's type, such as Note, which VoiceOver says after the name.
     ///   - isChosen: Whether the row is the chosen one, which Return opens.
     ///   - action: Opens the item.
     public init(
         icon: String?, family: TypeFamily, title: [MarkedRun], line: [MarkedRun]?, feed: Text?, when: Text,
-        isChosen: Bool, action: @escaping @MainActor () -> Void
+        kind: Text? = nil, isChosen: Bool, action: @escaping @MainActor () -> Void
     ) {
         self.icon = icon
         self.family = family
@@ -337,6 +333,7 @@ public struct PaletteItemRow: View {
         self.line = line
         self.feed = feed
         self.when = when
+        self.kind = kind
         self.isChosen = isChosen
         self.action = action
     }
@@ -372,6 +369,7 @@ public struct PaletteItemRow: View {
             .rowFill(isChosen ? .current : .none, isHovered: false, radius: Radius.row)
         }
         .buttonStyle(.plain)
+        .accessibilityValue(kind ?? Text(verbatim: ""))
         .accessibilityAddTraits(isChosen ? .isSelected : [])
     }
 }
@@ -392,6 +390,7 @@ public struct PaletteCommandRow: View {
     private let shortcut: ShortcutKeys?
     private let isDestructive: Bool
     private let isEnabled: Bool
+    private let kind: Text?
     private let isChosen: Bool
     private let action: @MainActor () -> Void
 
@@ -403,17 +402,19 @@ public struct PaletteCommandRow: View {
     ///   - shortcut: The command's shortcut now, or `nil` for none.
     ///   - isDestructive: Whether the command takes the destructive role.
     ///   - isEnabled: Whether the command can run now.
+    ///   - kind: What the row is, such as Command, Tag or an item's type, which VoiceOver says after the name.
     ///   - isChosen: Whether the row is the chosen one, which Return runs.
     ///   - action: Runs the command, or opens the item.
     public init(
         icon: PaletteRowIcon, title: Text, shortcut: ShortcutKeys? = nil, isDestructive: Bool = false,
-        isEnabled: Bool = true, isChosen: Bool, action: @escaping @MainActor () -> Void
+        isEnabled: Bool = true, kind: Text? = nil, isChosen: Bool, action: @escaping @MainActor () -> Void
     ) {
         self.icon = icon
         self.title = title
         self.shortcut = shortcut
         self.isDestructive = isDestructive
         self.isEnabled = isEnabled
+        self.kind = kind
         self.isChosen = isChosen
         self.action = action
     }
@@ -436,6 +437,7 @@ public struct PaletteCommandRow: View {
         }
         .buttonStyle(.plain)
         .disabled(!isEnabled)
+        .accessibilityValue(kind ?? Text(verbatim: ""))
         .accessibilityAddTraits(isChosen ? .isSelected : [])
     }
 

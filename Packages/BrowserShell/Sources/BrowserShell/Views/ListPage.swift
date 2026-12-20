@@ -47,9 +47,9 @@ struct ListPage: View {
             isScrolledAway ? nil : Motion.animation(reduceMotion: reduceMotion),
             value: ListHeader.showsFilters(model: model, filtersShown: model.page.filtersShown)
         )
-        // The selection bar floats over the list, which keeps no scroll edge effect under it, and the list's foot is as
-        // far up as the bar reaches, so the last rows can scroll clear of it.
-        .contentMargins(.bottom, keepsBarRoom ? selectionBarHeight : 0, for: .scrollContent)
+        // The selection bar floats over the list, which keeps no scroll edge effect under it, and the list's foot is
+        // `barRoom` up, so the last rows can scroll clear of it.
+        .contentMargins(.bottom, keepsBarRoom ? barRoom : 0, for: .scrollContent)
         // Taking the bar's room from a list at its end would pull the rows down, so the room stays until the list is
         // scrolled up by at least that much.
         .onScrollGeometryChange(for: ListFoot.self) {
@@ -58,10 +58,10 @@ struct ListPage: View {
                 below: $0.contentSize.height + $0.contentInsets.bottom - $0.contentOffset.y - $0.containerSize.height)
         } action: {
             foot = $1
-            if let keptAt = barRoomKeptAt, foot.offset < keptAt - selectionBarHeight { barRoomKeptAt = nil }
+            if let keptAt = barRoomKeptAt, foot.offset < keptAt - barRoom { barRoomKeptAt = nil }
         }
         .onChange(of: showsSelectionBar) { _, shows in
-            barRoomKeptAt = !shows && foot.below < selectionBarHeight ? foot.offset : nil
+            barRoomKeptAt = !shows && foot.below < barRoom ? foot.offset : nil
         }
         .overlay(alignment: .bottom) {
             if showsSelectionBar {
@@ -76,12 +76,16 @@ struct ListPage: View {
                     .transition(.motion(from: .bottom))
             }
         }
-        .onChange(of: showsSelectionBar ? selectionBarHeight : 0, initial: true) { model.page.selectionBarCovers($1) }
+        .onChange(of: showsSelectionBar ? barRoom : 0, initial: true) { model.page.selectionBarCovers($1) }
         // The selection bar moves the list's foot, so the rows move with it.
         .motion(value: showsSelectionBar)
     }
 
     private var showsSelectionBar: Bool { !model.page.selection.isEmpty && model.page.listing != nil }
+
+    /// The room the list keeps clear at its foot for the selection bar: the bar, and a gap above it, so a row moved clear
+    /// of the bar does not touch it.
+    private var barRoom: CGFloat { selectionBarHeight > 0 ? selectionBarHeight + Spacing.step8 : 0 }
 
     /// Whether the list keeps room at its foot for the selection bar: while it shows, and at the list's end after it went.
     private var keepsBarRoom: Bool { showsSelectionBar || barRoomKeptAt != nil }
@@ -93,7 +97,7 @@ struct ListPage: View {
             ViewsTitle(model: model)
             ViewRow(model: model, listing: nil)
         } else {
-            PageTitle(Text(verbatim: WindowTitle.text(for: model)))
+            PageTitle(Text(verbatim: WindowTitle.place(for: model)))
         }
     }
 }
@@ -246,14 +250,7 @@ struct ListHeader: View {
     }
 
     /// The name of the place, which for a collection is the collection's own name.
-    private var foldedName: String {
-        if case .collection = model.place, let name = model.page.placeItem?.row(at: 0).map(RowText.name),
-            !name.isEmpty
-        {
-            return name
-        }
-        return WindowTitle.text(for: model)
-    }
+    private var foldedName: String { WindowTitle.place(for: model) }
 
     /// The item type whose icon leads a folded heading.
     private var foldedType: String {
@@ -263,10 +260,8 @@ struct ListHeader: View {
 
     @ViewBuilder private var tabbedTop: some View {
         switch model.place {
-        case .allItems:
-            TypeRow(model: model, listing: listing, filterIsOn: showsFilters, onFilter: toggleFilters)
-        case .library, .feed, .tag:
-            PageTitle(Text(verbatim: WindowTitle.text(for: model)), count: count)
+        case .allItems, .library, .feed, .tag:
+            PageTitle(Text(verbatim: WindowTitle.place(for: model)), count: count)
             TypeRow(model: model, listing: listing, filterIsOn: showsFilters, onFilter: toggleFilters)
         case .view:
             ViewsTitle(model: model)
@@ -304,7 +299,7 @@ struct ListHeader: View {
         default:
             // The list of every collection is laid out in sections, as Home is, so its first sits as far down.
             PageTitle(
-                Text(verbatim: WindowTitle.text(for: model)), count: count,
+                Text(verbatim: WindowTitle.place(for: model)), count: count,
                 bottomSpace: model.page.listsCollections ? Spacing.step24 : Spacing.step12
             ) {
                 if model.page.listsCollections {
@@ -375,7 +370,8 @@ private struct TypeRow: View {
     let onFilter: @MainActor () -> Void
 
     var body: some View {
-        let types = model.marfa.catalog.types.filter { $0.id != BarPlace.collectionType }
+        let names = model.marfa.catalog.typeNames
+        let types = names.byShownPlural(model.marfa.catalog.types.filter { $0.id != BarPlace.collectionType })
         let counts = model.page.tabCounts.byType(in: model.marfa.catalog.types)
         let chosen = model.page.narrowing.types.first
         let tabTypes = ListHeaderRules.typeTabs(
@@ -388,7 +384,7 @@ private struct TypeRow: View {
             [TypeTab(id: Self.all, name: DesignWords.allTab.string, count: allCount)]
             + tabTypes.map { type in
                 TypeTab(
-                    id: type.id, name: type.plural,
+                    id: type.id, name: names.shownPlural(type.id),
                     count: ListHeaderRules.typeCount(
                         of: type.id, counts: counts, chosen: chosen, total: listing.total))
             }
@@ -417,9 +413,7 @@ struct NoViewsPage: View {
         } message: {
             let catalog = model.marfa.catalog
             if catalog.viewsAreWhole {
-                EmptyState(
-                    Text(Words.noViews.string), detail: Text(Words.noViewsHint.string),
-                    actionTitle: Text(DesignWords.newViewCommand), onAction: { model.perform(.newView) })
+                EmptyState(Text(Words.noViews.string), detail: Text(Words.noViewsHint.string))
             } else if let error = catalog.viewsFailure {
                 EmptyState(
                     Text(Words.couldNotReadList.string), reason: Text(verbatim: Words.reason(error)),
@@ -583,13 +577,17 @@ struct ListSelectionBar: View {
                 SelectionAction(.delete) { model.perform(.moveToBin) },
             ]
         }
-        return [
-            SelectionAction(.moveToLibrary, showsWord: true) { model.perform(.keepInLibrary) },
-            SelectionAction(.addTag) { model.perform(.addTag) },
-            SelectionAction(.moveToFeed) { model.perform(.moveToFeed) },
-            SelectionAction(.archive) { model.perform(.archive) },
-            SelectionAction(.moveToBin) { model.perform(.moveToBin) },
-        ]
+        // The first move that applies shows its word; the other follows Add Tag where the selection is mixed.
+        let moves = model.page.selectionMoves
+        let toLibrary = SelectionAction(.moveToLibrary, showsWord: true) { model.perform(.keepInLibrary) }
+        let toFeed = SelectionAction(.moveToFeed, showsWord: !moves.toLibrary) { model.perform(.moveToFeed) }
+        return (moves.toLibrary ? [toLibrary] : [toFeed])
+            + [SelectionAction(.addTag) { model.perform(.addTag) }]
+            + (moves.toLibrary && moves.toFeed ? [toFeed] : [])
+            + [
+                SelectionAction(.archive) { model.perform(.archive) },
+                SelectionAction(.moveToBin) { model.perform(.moveToBin) },
+            ]
     }
 }
 

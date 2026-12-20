@@ -30,6 +30,22 @@ struct NameSheetTests {
         #expect(NameSheetKind.newCollection.startingText.isEmpty)
     }
 
+    /// New View's Create waits for each condition's value: a condition that still reads Choose selects nothing.
+    @Test func newViewCreatesOnlyOnceEveryConditionHasItsValue() {
+        let sheet = NameSheetModel(.newView, unsaved: UnsavedText(), save: { _, _ in nil }, close: {})
+        sheet.text = "Reading"
+        #expect(sheet.canSubmit)
+        sheet.conditions?.add(.tag)
+        #expect(!sheet.canSubmit)
+        let id = sheet.conditions?.conditions.first?.id
+        sheet.conditions?.conditions[0].value = "books"
+        #expect(sheet.canSubmit)
+        sheet.conditions?.add(.tier)
+        #expect(!sheet.canSubmit)
+        if let id { sheet.conditions?.remove(id) }
+        #expect(!sheet.canSubmit)
+    }
+
     @Test func aWebAddressMustBeOneBeforeItCanBeSaved() {
         let kind = NameSheetKind.addWebAddress
         #expect(kind.accepts(" https://www.timeout.com/lisbon "))

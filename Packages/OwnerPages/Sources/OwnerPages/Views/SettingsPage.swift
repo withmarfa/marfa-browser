@@ -16,7 +16,7 @@ struct SettingsPage: View {
     var body: some View {
         let settings = surface.models.settings
         OwnerPageView(
-            surface: surface, page: .settings, width: .yourMarfa, hasContent: settings.listing != nil,
+            surface: surface, page: .settings, hasContent: settings.listing != nil,
             load: settings.load, reload: settings.reload
         ) {
             MarfaHead(Text(Words.sectionSettings.string)) {
@@ -90,7 +90,7 @@ private struct SettingRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.step4) {
-            SurfaceRow(Text(verbatim: entry.description)) {
+            SurfaceRow(Text(marfaWords: entry.description)) {
                 control
             }
             .help(Text(verbatim: entry.key))
@@ -115,7 +115,7 @@ private struct SettingRow: View {
                 EmptyView()
             }
             .labelsHidden()
-            .accessibilityLabel(Text(verbatim: entry.description))
+            .accessibilityLabel(Text(marfaWords: entry.description))
             .ownerWriteControl(needs: .configManage)
         case .int:
             HStack(spacing: Spacing.step8) {
@@ -125,7 +125,7 @@ private struct SettingRow: View {
                     .focused($focused)
                     .onSubmit(send)
                     .onChange(of: focused) { _, now in if !now { send() } }
-                    .accessibilityLabel(Text(verbatim: entry.description))
+                    .accessibilityLabel(Text(marfaWords: entry.description))
                     .ownerWriteControl(needs: .configManage)
                 Text(verbatim: SettingKeys.unit(for: entry.key).map(Self.word(for:)) ?? "")
                     .foregroundStyle(DesignColor.textSecondary)
@@ -142,7 +142,7 @@ private struct SettingRow: View {
                     .focused($focused)
                     .onSubmit(send)
                     .onChange(of: focused) { _, now in if !now { send() } }
-                    .accessibilityLabel(Text(verbatim: entry.description))
+                    .accessibilityLabel(Text(marfaWords: entry.description))
                     .ownerWriteControl(needs: .configManage)
             }
         case .string:
@@ -152,7 +152,7 @@ private struct SettingRow: View {
                 .focused($focused)
                 .onSubmit(send)
                 .onChange(of: focused) { _, now in if !now { send() } }
-                .accessibilityLabel(Text(verbatim: entry.description))
+                .accessibilityLabel(Text(marfaWords: entry.description))
                 .ownerWriteControl(needs: .configManage)
         case .readOnly:
             Text(verbatim: Self.readOnlyText(entry.value))

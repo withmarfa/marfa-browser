@@ -214,6 +214,8 @@ public enum PartSize {
     public static let filterRow: CGFloat = 40
     /// The status popover.
     public static let statusPopover: CGFloat = 340
+    /// The most the status popover's list of refused changes is high before it scrolls.
+    public static let statusRefusedList: CGFloat = 320
     /// A dialog or a small sheet.
     public static let dialog: CGFloat = 440
     /// The filter editor.
@@ -266,8 +268,19 @@ public enum PartSize {
     public static let playRingLine: CGFloat = 2
     /// A video's picture, width to height, until the file says its own.
     public static let videoRatio: CGFloat = 16.0 / 9.0
-    /// The cards across a gallery.
+    /// The most cards across a gallery.
     public static let galleryColumns = 5
+    /// The narrowest a gallery's card is drawn at the base text size: a narrower gallery shows fewer cards across,
+    /// never narrower cards.
+    static let galleryCardLeast: CGFloat = 176
+
+    /// The cards across a gallery `width` wide, its text edges included, at the interface text size: as many as keep
+    /// each card at least ``galleryCardLeast`` wide, which grows with larger text, from one to ``galleryColumns``.
+    public static func galleryColumns(width: CGFloat, textSize: CGFloat) -> Int {
+        let least = galleryCardLeast * max(1, textSize / TextStyle.baseSize)
+        let fit = ((width - 2 * Spacing.textEdge + Spacing.gutter) / (least + Spacing.gutter)).rounded(.down)
+        return Int(min(max(fit, 1), CGFloat(galleryColumns)))
+    }
     /// The cards in a section of Home, on one line.
     public static let homeCards = 5
     /// The favourites Home shows as tiles.
@@ -305,8 +318,6 @@ public enum PartSize {
     public static let paletteBarButton: CGFloat = 28
     /// How far the capsule sits in from the palette's foot and its trailing side.
     public static let paletteBarInset: CGFloat = 10
-    /// The room the list keeps clear at its end for the capsule.
-    public static let paletteBarRoom: CGFloat = 52
     /// The Actions panel.
     public static let actionsPanel: CGFloat = 300
     /// The Actions panel's field.
@@ -401,10 +412,9 @@ public enum PageWidth: CGFloat, CaseIterable, Sendable {
     case reading = 640
     /// A recording's page: its title, its waveform and its transcript.
     case sound = 800
-    /// A page of Your Marfa: its settings, and its text.
-    case yourMarfa = 720
-    /// A page of Your Marfa with a table in it.
-    case yourMarfaWide = 960
+    /// Every page of Your Marfa and This Mac, so each page's column starts and ends where the others' do. It is wide
+    /// enough for a table to show every column.
+    case yourMarfa = 960
 }
 
 /// How faint a control is while it has nothing to do.

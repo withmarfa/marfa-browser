@@ -87,6 +87,15 @@ public final class NavigationHub {
         if future.last == current { future.removeLast() }
     }
 
+    /// Shows `place` with no item open in place of the current step, as no new step of history, as an item that turns
+    /// out to be a collection gives way to its collection's page.
+    public func showInstead(_ place: Place) {
+        self.place = place
+        openItemID = nil
+        if past.last == current { past.removeLast() }
+        if future.last == current { future.removeLast() }
+    }
+
     /// Shows an item in the page of the current place, or the list again with `nil`, as one step of the history.
     public func show(item itemID: String?) {
         guard itemID != openItemID else { return }

@@ -35,6 +35,12 @@ extension BrowserCommand {
     public static let goBin = BrowserCommand(
         id: "go.bin", title: Words.bin.string, defaultShortcut: CommandShortcut("5"),
         menu: .go)
+    /// Goes to the first saved view, or to Views while there is none, as the bar's Views does.
+    public static let goViews = BrowserCommand(
+        id: "go.views", title: DesignWords.views.string, defaultShortcut: CommandShortcut("6"), menu: .go)
+    public static let goCollections = BrowserCommand(
+        id: "go.collections", title: DesignWords.collections.string, defaultShortcut: CommandShortcut("7"),
+        menu: .go)
 
     public static let showAsList = BrowserCommand(
         id: "view.list", title: Words.commandAsList.string,
@@ -127,8 +133,8 @@ extension BrowserShell {
     ///
     /// The app lists them with every package's commands, and the menus and the palette read them from there.
     public static let commands: [BrowserCommand] = [
-        .searchCommands, .quickAdd, .addFiles, .goHome, .goAllItems, .goLibrary, .goFeed, .goBin, .showAsList,
-        .showAsGallery,
+        .searchCommands, .quickAdd, .addFiles, .goHome, .goAllItems, .goLibrary, .goFeed, .goBin, .goViews,
+        .goCollections, .showAsList, .showAsGallery,
         .toggleArchived, .openItem, .quickLook, .openWith, .saveCopy, .print, .copyLink, .keepInLibrary, .moveToFeed,
         .archive, .unarchive, .addTag,
         .moveToBin, .restore, .toggleInfo, .emptyBin, .closeItem, .newView, .saveAsView,

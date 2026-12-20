@@ -165,8 +165,9 @@ final class NameSheetModel: SheetText {
         text = kind.startingText
     }
 
-    /// Whether the main button is available.
-    var canSubmit: Bool { kind.accepts(text) && !isSaving }
+    /// Whether the main button is available: the text is one the sheet takes, and every condition New View holds has
+    /// its value.
+    var canSubmit: Bool { kind.accepts(text) && !isSaving && conditions?.isComplete != false }
 
     /// The bookmark that already holds the address in the field, once Add has found it.
     var duplicate: NamedItem? {

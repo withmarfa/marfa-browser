@@ -65,6 +65,8 @@ extension ShellModel {
         case .goLibrary: go(to: .library)
         case .goFeed: go(to: .feed)
         case .goBin: go(to: .bin)
+        case .goViews: choose(.views)
+        case .goCollections: choose(.collections)
         case .showAsList: page.display = .list
         case .showAsGallery: page.display = .gallery
         case .toggleArchived:

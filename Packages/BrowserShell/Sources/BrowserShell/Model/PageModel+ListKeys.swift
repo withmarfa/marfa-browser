@@ -159,15 +159,18 @@ extension PageModel {
         return watcher.itemID
     }
 
-    /// The selection bar covers `height` of the list's foot, or nothing when it does not show.
-    func selectionBarCovers(_ height: CGFloat) { viewport.cover(foot: height) }
-
     /// A selected row reports where it sits in the scroll view, or that it no longer does.
     func rowPlaced(_ index: Int, at place: ListViewport.RowPlace?) { viewport.place(index, at: place) }
 
-    /// Whether the row the selection ends at is on screen or a line from it, where it can be partly under the selection
-    /// bar, for a list laid out as `grid`.
+    /// A row no longer drawn takes back the place it reported, leaving one that another row at its index reported since.
+    func rowGone(_ index: Int, from place: ListViewport.RowPlace?) {
+        if viewport.places[index] == place { viewport.place(index, at: nil) }
+    }
+
+    /// Whether the row the selection ends at is on screen or a line from it, for a list laid out as `grid`, or shows in
+    /// the scroll view at all, as under the selection bar, which can cover more than a line.
     func selectedRowIsNearView(grid: ListGrid) -> Bool {
+        if selectedRowPlace?.isShown == true { return true }
         guard let listing,
             let index = selection.cursorIndex(count: listing.count, idAt: listing.id(at:)),
             let first = viewport.top, let last = viewport.visible.max()

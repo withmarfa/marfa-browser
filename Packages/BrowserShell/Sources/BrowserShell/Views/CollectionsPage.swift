@@ -31,23 +31,27 @@ struct RecentCollectionsHeader: View {
     }
 }
 
-/// The collections opened lately, as cards five across.
+/// The collections opened lately, on one line of as many cards as a gallery as wide shows across.
 private struct RecentCollectionsStrip: View {
     let model: ShellModel
     let rows: [ItemRow]
-
-    private var columns: [GridItem] {
-        let column = GridItem(.flexible(), spacing: Spacing.gutter, alignment: .top)
-        return Array(repeating: column, count: PartSize.galleryColumns)
-    }
+    @Environment(\.interfaceTextSize) private var textSize
+    @State private var width: CGFloat = 0
 
     var body: some View {
-        LazyVGrid(columns: columns, alignment: .leading, spacing: Spacing.gutter) {
-            ForEach(rows) { row in
+        let count = width > 0 ? PartSize.galleryColumns(width: width, textSize: textSize) : PartSize.galleryColumns
+        let column = GridItem(.flexible(), spacing: Spacing.gutter, alignment: .top)
+        LazyVGrid(columns: Array(repeating: column, count: count), alignment: .leading, spacing: Spacing.gutter) {
+            ForEach(rows.prefix(count)) { row in
                 CollectionCard(model: model, row: row)
             }
         }
         .padding(.horizontal, Spacing.textEdge)
+        .onGeometryChange(for: CGFloat.self) {
+            $0.size.width
+        } action: {
+            width = $0
+        }
     }
 }
 

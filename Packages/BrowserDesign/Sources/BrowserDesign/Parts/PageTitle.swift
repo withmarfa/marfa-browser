@@ -11,7 +11,6 @@ import SwiftUI
 public struct PageTitle<Icon: View, Controls: View>: View {
     private let title: Text
     private let count: Text?
-    private let note: Text?
     private let detail: Text?
     private let topSpace: CGFloat
     private let bottomSpace: CGFloat
@@ -23,20 +22,18 @@ public struct PageTitle<Icon: View, Controls: View>: View {
     /// - Parameters:
     ///   - title: The page's name.
     ///   - count: How many the page holds, such as "23 items" or "4,812".
-    ///   - note: A quiet word after the count, such as "items".
     ///   - detail: One sentence under the title.
     ///   - topSpace: The room above the title row: 48, unless a crumb above it already holds that room.
     ///   - bottomSpace: The room under the row, or under the detail when there is one.
     ///   - icon: What comes before the title, such as a collection's icon at 20 square.
     ///   - controls: The page's own controls, at the right: 28 round icon buttons.
     public init(
-        _ title: Text, count: Text? = nil, note: Text? = nil, detail: Text? = nil,
+        _ title: Text, count: Text? = nil, detail: Text? = nil,
         topSpace: CGFloat = Spacing.step48, bottomSpace: CGFloat = Spacing.step12,
         @ViewBuilder icon: () -> Icon, @ViewBuilder controls: () -> Controls
     ) {
         self.title = title
         self.count = count
-        self.note = note
         self.detail = detail
         self.topSpace = topSpace
         self.bottomSpace = bottomSpace
@@ -80,13 +77,6 @@ public struct PageTitle<Icon: View, Controls: View>: View {
                         .textStyle(.title3)
                         .fontWeight(.regular)
                         .monospacedDigit()
-                        .foregroundStyle(DesignColor.textSecondary)
-                        .fixedSize()
-                }
-                if let note {
-                    note
-                        .textStyle(.title3)
-                        .fontWeight(.regular)
                         .foregroundStyle(DesignColor.textSecondary)
                         .fixedSize()
                 }

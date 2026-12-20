@@ -1,4 +1,3 @@
-import BrowserDesign
 import Foundation
 import SwiftUI
 
@@ -8,7 +7,6 @@ struct ListGrid: Equatable {
     let columns: Int
 
     static let list = ListGrid(columns: 1)
-    static let gallery = ListGrid(columns: PartSize.galleryColumns)
 }
 
 /// Where a key moves the selection to.

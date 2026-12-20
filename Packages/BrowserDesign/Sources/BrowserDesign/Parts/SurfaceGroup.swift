@@ -55,7 +55,8 @@ public struct SurfaceSection<Content: View, Accessory: View>: View {
     ///   - caption: One quiet line under the group, which wraps.
     ///   - grouped: Whether the content sits in a ``SurfaceGroup``. With `false`, it is drawn bare.
     ///   - content: The group's rows, or the bare content.
-    ///   - accessory: A control at the heading's end, such as a plain button. Drawn only with a title.
+    ///   - accessory: A control at the heading's end, drawn only with a title. A button is quiet words in Callout; a
+    ///     ``CommandButton`` keeps its own look.
     public init(
         _ title: Text? = nil, count: Text? = nil, caption: Text? = nil, grouped: Bool = true,
         @ViewBuilder content: () -> Content, @ViewBuilder accessory: () -> Accessory
@@ -86,10 +87,7 @@ public struct SurfaceSection<Content: View, Accessory: View>: View {
                     .accessibilityElement(children: .combine)
                     .accessibilityAddTraits(.isHeader)
                     Spacer(minLength: Spacing.step8)
-                    accessory
-                        .buttonStyle(.plain)
-                        .textStyle(.callout)
-                        .foregroundStyle(DesignColor.textSecondary)
+                    accessory.buttonStyle(SectionActionStyle())
                 }
                 .padding(.horizontal, Spacing.textEdge)
             }
@@ -125,6 +123,18 @@ extension SurfaceSection where Accessory == SurfaceSectionAction {
         self.init(
             title, count: count, caption: caption, grouped: grouped, content: content,
             accessory: { SurfaceSectionAction(action: action, onAction: onAction) })
+    }
+}
+
+/// The quiet look of a button at a section heading's end: plain words in Callout, in the secondary gray.
+///
+/// It is a button style, not a colour over the heading's end, so a ``CommandButton`` there keeps its own words and fill.
+private struct SectionActionStyle: PrimitiveButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Button(configuration)
+            .buttonStyle(.plain)
+            .textStyle(.callout)
+            .foregroundStyle(DesignColor.textSecondary)
     }
 }
 

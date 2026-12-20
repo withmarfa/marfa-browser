@@ -56,7 +56,7 @@ import Testing
 
     @Test func jobsAtItsPagesWidthShowsEveryColumn() {
         // 960 less the 24 inset and the 654 of the columns leaves 282 for the name, more than its base of 200.
-        #expect(jobsShown(available: PageWidth.yourMarfaWide.rawValue) == [true, true, true, true, true])
+        #expect(jobsShown(available: PageWidth.yourMarfa.rawValue) == [true, true, true, true, true])
     }
 
     @Test func jobsDropsRunsOnceTheNameIsShortOfItsBase() {

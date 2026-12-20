@@ -8,6 +8,8 @@ extension EnvironmentValues {
 extension EnvironmentValues {
     /// Whether the sheets fill the window with no desk round them, as they do under the system's toolbar.
     @Entry var sheetsFillWindow = false
+    /// The space a ``PageSheet`` on a ``Desk`` keeps before it: from the desk's edge, or from the sheet before it.
+    @Entry var sheetSpacing: CGFloat = 0
 }
 
 /// The window's ground: a tinted desk that holds the window's bar and one or more sheets, 8 in from its sides and foot.
@@ -55,9 +57,13 @@ public struct Desk<Bar: View, Content: View>: View {
     }
 
     private func sheets(spacing: CGFloat) -> some View {
-        HStack(spacing: spacing) {
+        // Each shown sheet keeps the spacing before itself, so a hidden sheet, which has no width, leaves no gap. The
+        // first sheet's spacing is taken back here.
+        HStack(spacing: 0) {
             content
         }
+        .environment(\.sheetSpacing, spacing)
+        .padding(.leading, -spacing)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onGeometryChange(for: CGFloat.self, of: { $0.size.width }, action: { width = $0 })
         .environment(\.deskWidth, width)
@@ -78,6 +84,7 @@ public struct PageSheet<Content: View>: View {
     @Environment(\.sheetsFillWindow) private var fillsWindow
     @Environment(\.interfaceTextSize) private var textSize
     @Environment(\.deskWidth) private var deskWidth
+    @Environment(\.sheetSpacing) private var spacing
     private let width: CGFloat?
     private let isHidden: Bool
     private let content: Content
@@ -105,8 +112,7 @@ public struct PageSheet<Content: View>: View {
             .disabled(isHidden)
             .allowsHitTesting(!isHidden)
             .accessibilityHidden(isHidden)
-            // The desk puts its spacing between sheets, so a sheet with no width takes its spacing back.
-            .padding(.trailing, isHidden ? -(fillsWindow ? Spacing.hairline : Spacing.sheetInset) : 0)
+            .padding(.leading, isHidden ? 0 : spacing)
     }
 
     /// How much of the desk a column may take at a large text size, so the page beside it keeps room.

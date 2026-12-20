@@ -19,7 +19,9 @@ private let renderOverview =
 
 private let renderAttention =
     "{\"data\":[{\"kind\":\"backup\",\"reference\":\"backup-run\",\"title\":\"The last backup failed\","
-    + "\"description\":\"The backup folder did not answer on 11 Dec.\"}]}"
+    + "\"description\":\"The backup folder did not answer on 11 Dec.\"},"
+    + "{\"kind\":\"setting\",\"reference\":\"backup_path\",\"title\":\"Backups have nowhere to go\","
+    + "\"description\":\"Set `backup_path` with `PATCH /config` to keep backups.\"}]}"
 
 private let renderUpdate =
     "{\"release\":\"0.0.133\",\"check_enabled\":true,\"checked_at\":\"2026-12-12T09:16:00Z\",\"check_error\":null,"
@@ -125,9 +127,13 @@ private let renderJobs =
     + "{\"name\":\"version-thinning\",\"interval_seconds\":86400,\"next_run_at\":\"2026-12-13T04:00:00Z\",\"running_since\":null,\"last_started_at\":null,\"last_finished_at\":null,\"last_outcome\":null,\"last_error\":null,\"last_result\":null}"
     + "]}"
 
+/// The one item the render log names that the copy holds; the other is gone.
+private let renderTitles = ["01jf8m2q": "Lisbon in May"]
+
 private let renderAudit =
     "{\"data\":["
-    + "{\"id\":\"e1\",\"created_at\":\"2026-12-12T09:14:00Z\",\"actor\":{\"kind\":\"app\",\"id\":\"k1\",\"name\":\"Marfa Browser\"},\"key_id\":null,\"action\":\"item.update\",\"resource_type\":\"item\",\"resource_id\":\"Lisbon in May\",\"client_ip\":null,\"details\":{}},"
+    + "{\"id\":\"e1\",\"created_at\":\"2026-12-12T09:14:00Z\",\"actor\":{\"kind\":\"app\",\"id\":\"k1\",\"name\":\"Marfa Browser\"},\"key_id\":null,\"action\":\"item.update\",\"resource_type\":\"item\",\"resource_id\":\"01jf8m2q\",\"client_ip\":null,\"details\":{}},"
+    + "{\"id\":\"e4\",\"created_at\":\"2026-12-12T08:40:00Z\",\"actor\":{\"kind\":\"app\",\"id\":\"k1\",\"name\":\"Marfa Browser\"},\"key_id\":null,\"action\":\"item.create\",\"resource_type\":\"item\",\"resource_id\":\"01a28e3b\",\"client_ip\":null,\"details\":{}},"
     + "{\"id\":\"e2\",\"created_at\":\"2026-12-12T08:02:00Z\",\"actor\":{\"kind\":\"server\"},\"key_id\":null,\"action\":\"items.trash_purged\",\"resource_type\":\"items\",\"resource_id\":null,\"client_ip\":null,\"details\":{}},"
     + "{\"id\":\"e3\",\"created_at\":\"2026-12-11T21:30:00Z\",\"actor\":{\"kind\":\"app\",\"id\":\"k2\",\"name\":\"Safari\"},\"key_id\":null,\"action\":\"config.update\",\"resource_type\":\"setting\",\"resource_id\":\"trash_retention_days\",\"client_ip\":null,\"details\":{}}"
     + "]}"
@@ -443,9 +449,9 @@ private let renderRestoreReport =
         OwnerSurface(
             server: try scripted.server(), held: held, scopes: nil, instanceID: renderInstanceID, clientID: clientID,
             instanceHost: "mine.test.marfa.so", unsaved: nil, navigation: NavigationHub(),
-            sync: RenderSync(state: state), types: { types }, typeCounts: { counts },
-            tags: { TagReading(tags: tags, completeness: .complete) }, folders: folders,
-            thisMacHost: FakeThisMacHost(), bridge: FakeBridge(), signOut: {},
+            sync: RenderSync(state: state), types: { types }, typeCounts: { _ in counts },
+            tags: { TagReading(tags: tags, completeness: .complete) }, itemTitles: { _ in renderTitles },
+            folders: folders, thisMacHost: FakeThisMacHost(), bridge: FakeBridge(), signOut: {},
             signInAgain: { _ in })
     }
 

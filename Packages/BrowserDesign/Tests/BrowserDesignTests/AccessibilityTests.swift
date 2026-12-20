@@ -109,3 +109,29 @@ extension AccessibilityTests {
         #expect(!new.controls(named: "New").isEmpty, "New at \(textSize)")
     }
 }
+
+extension AccessibilityTests {
+    /// Each change Marfa did not take is read as its name and its whole reason, with its More menu's choices as actions,
+    /// so VoiceOver reads a long reason in full, and the menu is named for the change it acts on.
+    @Test func theStatusPopoversRefusedChangesAreReadWholeWithTheirActions() async throws {
+        let reason = String(
+            repeating: "This Mac did not send this change, because the file it needs was not saved. ", count: 3)
+        let popover = StatusPopover(
+            title: Text(verbatim: "Some changes were not accepted"),
+            refused: [
+                RefusedChange(
+                    id: "a", name: "Trip notes", reason: reason, icon: nil, family: .of(type: "core.note"),
+                    actions: [RefusedAction(id: "copy", title: "Copy Text")])
+            ])
+        let tree = AccessibilityTree(popover)
+        defer { tree.close() }
+        try await tree.settle()
+        let whole = reason.trimmingCharacters(in: .whitespaces)
+        let row = try #require(tree.nodes.first { $0.value.hasPrefix("Trip notes, ") && $0.value.contains(whole) })
+        let actions =
+            row.object.value(forKey: "accessibilityCustomActions") as? [NSAccessibilityCustomAction] ?? []
+        #expect(actions.map { $0.name } == ["Copy Text"])
+        #expect(!tree.controls(named: "More for Trip notes").isEmpty)
+        #expect(tree.unnamedControls.isEmpty)
+    }
+}

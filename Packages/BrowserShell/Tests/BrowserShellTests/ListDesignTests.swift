@@ -240,8 +240,8 @@ struct GalleryLineTests {
     /// Finds the days in each line as the gallery draws it, from the top.
     private func draw(_ model: ShellModel) {
         var line = 0
-        while line < model.page.lines(.gallery).lineCount {
-            let items = model.page.lines(.gallery).items(ofLine: line)
+        while line < model.page.lines(model.page.galleryGrid).lineCount {
+            let items = model.page.lines(model.page.galleryGrid).items(ofLine: line)
             if let start = model.page.unfoundDayStart(in: items) { model.page.foundDayStart(start) }
             line += 1
         }
@@ -251,11 +251,11 @@ struct GalleryLineTests {
         let now = Date()
         // Three today, then two yesterday, then three from a month ago, in lines of five.
         let (model, listing) = try rig([0, 0, 0, 1, 1, 30, 30, 30], now: now)
-        let columns = ListGrid.gallery.columns
+        let columns = model.page.galleryColumns
         #expect(columns == 5)
         #expect(model.page.unfoundDayStart(in: 0..<5) == 3)
         draw(model)
-        let lines = model.page.lines(.gallery)
+        let lines = model.page.lines(model.page.galleryGrid)
         #expect((0..<lines.lineCount).map(lines.items(ofLine:)) == [0..<3, 3..<5, 5..<8])
         #expect([0, 3, 5].map { model.page.dayGroup(startingAt: $0, in: listing) } == [.today, .yesterday, .earlier])
     }
@@ -264,12 +264,12 @@ struct GalleryLineTests {
         let now = Date()
         let (model, _) = try rig([0, 0, 0, 0, 0, 0, 0, 1], now: now)
         draw(model)
-        #expect(model.page.lines(.gallery).items(ofLine: 1) == 5..<7)
-        #expect(model.page.lines(.gallery).items(ofLine: 2) == 7..<8)
+        #expect(model.page.lines(model.page.galleryGrid).items(ofLine: 1) == 5..<7)
+        #expect(model.page.lines(model.page.galleryGrid).items(ofLine: 2) == 7..<8)
         var layout = model.page.layout
         layout.groupsByDay = false
         model.page.setLayout(layout)
-        #expect(model.page.lines(.gallery).lineCount == 2)
+        #expect(model.page.lines(model.page.galleryGrid).lineCount == 2)
         #expect(model.page.lines(.list).lineCount == 8)
     }
 
@@ -277,9 +277,10 @@ struct GalleryLineTests {
         let now = Date()
         let (model, _) = try rig([0, 0, 1, 1], now: now)
         model.page.foundDayStart(2)
-        #expect(model.page.lines(.gallery).items(ofLine: 0) == 0..<2)
+        #expect(model.page.lines(model.page.galleryGrid).items(ofLine: 0) == 0..<2)
         model.page.setNarrowing(ListNarrowing(sort: .edited, ascending: true))
-        #expect(model.page.lines(.gallery).items(ofLine: 0) == 0..<4, "A new order forgets the days found.")
+        #expect(
+            model.page.lines(model.page.galleryGrid).items(ofLine: 0) == 0..<4, "A new order forgets the days found.")
     }
 }
 

@@ -15,19 +15,19 @@ struct FoldersPage: View {
     var body: some View {
         let folders = surface.models.folders
         OwnerPageView(
-            surface: surface, page: .folders, width: .yourMarfa, hasContent: folders.load == .loaded,
+            surface: surface, page: .folders, hasContent: folders.load == .loaded,
             load: folders.load, reload: folders.reload
         ) {
             MarfaHead(
                 Text(Words.sectionFolders.string),
-                count: folders.folders.isEmpty ? nil : Text(verbatim: String(folders.folders.count)),
+                count: folders.load == .loaded ? Text(verbatim: String(folders.folders.count)) : nil,
                 lead: Text(Words.foldersCaption.string)
             ) {
                 EmptyView()
             }
         } content: {
             if folders.load == .loaded, folders.folders.isEmpty {
-                EmptyState(Text(Words.foldersEmpty.string), actionTitle: nil, actionSymbol: nil)
+                EmptyState(Text(Words.foldersEmpty.string), detail: Text(Words.foldersEmptyDetail.string))
             } else {
                 table
             }

@@ -11,7 +11,7 @@ struct StoragePage: View {
     var body: some View {
         let files = surface.models.fileStores
         OwnerPageView(
-            surface: surface, page: .fileStorage, width: .yourMarfa, hasContent: files.stores != nil,
+            surface: surface, page: .fileStorage, hasContent: files.stores != nil,
             load: files.load, reload: reload
         ) {
             head

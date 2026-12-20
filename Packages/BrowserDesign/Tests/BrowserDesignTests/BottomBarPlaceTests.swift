@@ -11,11 +11,15 @@ import Testing
 
     /// The box of the bar's own surface on the page, in points from the page's top left.
     private func drawn(folded: Bool, panelRoom: CGFloat = 0) throws -> CGRect {
-        let view = Color.clear
-            .frame(width: page.width, height: page.height)
-            // Inside a view of its own and under a modifier, as a page's bar is.
-            .bottomBar { Player(isFolded: folded).disabled(false) }
-            .environment(\.floatingPanelRoom, panelRoom)
+        try drawn(
+            Color.clear
+                .frame(width: page.width, height: page.height)
+                // Inside a view of its own and under a modifier, as a page's bar is.
+                .bottomBar { Player(isFolded: folded).disabled(false) }
+                .environment(\.floatingPanelRoom, panelRoom))
+    }
+
+    private func drawn(_ view: some View) throws -> CGRect {
         let bitmap = try OffscreenHost(view, in: .light, size: page).bitmap()
         let scale = CGFloat(bitmap.pixelsWide) / page.width
         var left = Int.max
@@ -69,6 +73,19 @@ import Testing
         let room = PartSize.panel + Spacing.step8
         let bar = try drawn(folded: true, panelRoom: room)
         #expect(abs(page.width - bar.maxX - Spacing.step16 - room) <= 1)
+    }
+
+    @Test func aPageClearOfAFloatingPanelLaysItsOpenBarOutInTheRoomThePanelLeaves() throws {
+        let bar = try drawn(
+            Color.clear
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .bottomBar { Player(isFolded: false).disabled(false) }
+                .clearOfFloatingPanel()
+                // The panel is drawn clear, so only the bar is measured.
+                .floatingPanel(isShown: true) { Color.clear.frame(width: PartSize.panel) }
+                .frame(width: page.width, height: page.height))
+        let room = page.width - PartSize.panel - Spacing.step8
+        #expect(abs(bar.midX - room / 2) <= 1, "The bar is centred at \(bar.midX), not in the \(room) left.")
     }
 
     @Test func anOpenBarKeepsItsPlaceUnderAFloatingPanel() throws {

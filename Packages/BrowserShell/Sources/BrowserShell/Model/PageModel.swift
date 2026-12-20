@@ -61,18 +61,30 @@ final class PageModel {
             if display != oldValue {
                 // The other display is a new scroll view, which starts at the top. Its lines hold other rows, so the
                 // first row on screen is a different place there: a selected row in view is the place instead.
-                keepSelectedRowInView(grid: oldValue == .list ? .list : .gallery)
+                keepSelectedRowInView(grid: oldValue == .list ? .list : galleryGrid)
                 isRestoringListSpot = true
             }
         }
     }
-    var selection = ListSelection()
+    /// How many cards the gallery shows across, which follows its width and the text size.
+    var galleryColumns = PartSize.galleryColumns
+    var galleryGrid: ListGrid { ListGrid(columns: galleryColumns) }
+    /// How the list shown lays out its items.
+    var grid: ListGrid { display == .gallery ? galleryGrid : .list }
+    var selection = ListSelection() {
+        didSet { selectedByMouse = isClicking }
+    }
+    /// Whether the selection last changed under the mouse, so the list waits out a double-click before it moves the row.
+    @ObservationIgnored private(set) var selectedByMouse = false
+    @ObservationIgnored private var isClicking = false
     /// Whether the filter row shows because the filter button was pressed, which a place left and entered again starts
     /// without.
     var filtersShown = false
     /// How the lists lay out their rows.
     private(set) var layout: ListLayout
     @ObservationIgnored var viewport = ListViewport()
+    /// How much of the list's foot the selection bar covers, which the list follows to keep the selected row clear of it.
+    private(set) var selectionBarCover: CGFloat = 0
     @ObservationIgnored private var lastPrefetch: Range<Int>?
     /// The row of a selection of several that the mouse went down on, which becomes the only one selected when the mouse
     /// comes up without a drag.
@@ -345,15 +357,24 @@ final class PageModel {
 
     // MARK: Narrowing
 
+    /// Narrows the list, and selects nothing once it lists other items: a selected item may no longer be among them.
     func setNarrowing(_ narrowing: ListNarrowing) {
         guard narrowing != self.narrowing else { return }
+        let listed = listing?.query.filters
         self.narrowing = narrowing
         narrowings[navigation.place] = narrowing
         lastPrefetch = nil
         updateListing()
+        if listing?.query.filters != listed { selection.clear() }
     }
 
     // MARK: Rows on screen
+
+    /// The selection bar covers `height` of the list's foot, or nothing when it does not show.
+    func selectionBarCovers(_ height: CGFloat) {
+        viewport.cover(foot: height)
+        selectionBarCover = height
+    }
 
     /// The list's scroll view shows these rows, and reads ahead of them.
     func rowsOnScreen(_ rows: Set<Int>) {
@@ -361,6 +382,43 @@ final class PageModel {
         viewport.show(rows)
         keepListSpot()
         guard let listing, let window = viewport.window(count: listing.count), window != lastPrefetch else { return }
+        lastPrefetch = window
+        listing.prefetch(window)
+    }
+
+    // periphery:ignore - Equality compares each field, which tells the loop when the listing has read again.
+    struct ListingReads: Equatable {
+        var listing: ObjectIdentifier
+        var count: Int
+        var completeness: Completeness
+        var isLoading: Bool
+    }
+
+    /// What says the listing has read again: a new listing, a new count or completeness, or the end of a read.
+    var listingReads: ListingReads? {
+        listing.map {
+            ListingReads(
+                listing: ObjectIdentifier($0), count: $0.count, completeness: $0.completeness, isLoading: $0.isLoading)
+        }
+    }
+
+    /// Asks again for the rows on screen each time the listing has read again, until the task ends.
+    ///
+    /// A read can let go of rows the screen still shows, and the screen asks only when its rows change, so a list
+    /// standing still would stay blank. Asking for rows the listing holds reads nothing, so nothing changes at rest.
+    func keepScreenRead() async {
+        var last: ListingReads?
+        for await reads in Observations({ @MainActor [self] in listingReads }) {
+            guard reads != last else { continue }
+            last = reads
+            guard let reads, !reads.isLoading else { continue }
+            askForScreen()
+        }
+    }
+
+    /// Asks the listing for the rows on screen and its margin, whether or not it was asked for them before.
+    func askForScreen() {
+        guard let listing, let window = viewport.window(count: listing.count) else { return }
         lastPrefetch = window
         listing.prefetch(window)
     }
@@ -376,6 +434,8 @@ final class PageModel {
     /// press selects only that row if the mouse comes up with no drag (``releaseClick(_:)``).
     func click(_ index: Int, command: Bool, shift: Bool, waitsForDrag: Bool = true) {
         guard let listing, let id = listing.id(at: index) else { return }
+        isClicking = waitsForDrag
+        defer { isClicking = false }
         collapsingTo = nil
         if waitsForDrag, !command, !shift, selection.contains(id), selection.count > 1 {
             collapsingTo = id
@@ -395,6 +455,8 @@ final class PageModel {
     func releaseClick(_ index: Int) {
         defer { collapsingTo = nil }
         guard let listing, let id = listing.id(at: index), collapsingTo == id else { return }
+        isClicking = true
+        defer { isClicking = false }
         selection.select(only: id, at: index)
     }
 
@@ -450,4 +512,7 @@ extension PageModel {
 struct RowToReveal: Equatable {
     var index: Int
     var count: Int
+
+    /// Where the list scrolls to: the very top, header and all, for the first row, and the row just into view else.
+    var target: ListScrollTarget { ListScrollTarget(index: index, atTop: index == 0) }
 }

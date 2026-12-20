@@ -125,14 +125,16 @@ struct SettingsWindowTests {
         }
     }
 
-    @Test func theWindowAndItsListGrowWithTheTextSize() throws {
-        let rig = try SettingsWindowRig(pane: .general, textSize: 24)
+    /// The window keeps its size at every text size, so changing the size never moves it; only the list grows, to a
+    /// most.
+    @Test(arguments: [CGFloat(11), 16, 24]) func theWindowKeepsItsSizeAndOnlyItsListGrows(_ textSize: CGFloat) throws {
+        let rig = try SettingsWindowRig(pane: .general, textSize: textSize)
         let room = NSScreen.main?.visibleFrame.size ?? CGSize(width: CGFloat.infinity, height: CGFloat.infinity)
         let sidebar = try #require(rig.split?.arrangedSubviews.first)
 
-        #expect(rig.window.frame.width == min(TextScale.points(Metrics.windowWidth, textSize: 24), room.width))
-        #expect(rig.window.frame.height == min(TextScale.points(Metrics.windowHeight, textSize: 24), room.height))
-        #expect(sidebar.frame.width == TextScale.points(Metrics.sidebar, textSize: 24))
+        #expect(rig.window.frame.width == min(Metrics.windowWidth, room.width))
+        #expect(rig.window.frame.height == min(Metrics.windowHeight, room.height))
+        #expect(sidebar.frame.width == min(TextScale.points(Metrics.sidebar, textSize: textSize), Metrics.sidebarMost))
     }
 
     @Test func theListOfPanesIsTheSystemsAtItsWidth() throws {
@@ -183,7 +185,8 @@ struct SettingsWindowTests {
     private func drawWholeAccountPane(colorScheme: ColorScheme, textSize: CGFloat, folder: URL) throws {
         let rig = try SettingsWindowRig(
             pane: .account, colorScheme: colorScheme, textSize: textSize, showsUpdatesAndExports: true)
-        let paneWidth = TextScale.points(Metrics.windowWidth - Metrics.sidebar, textSize: textSize)
+        let paneWidth =
+            Metrics.windowWidth - min(TextScale.points(Metrics.sidebar, textSize: textSize), Metrics.sidebarMost)
         let pane = AccountPane(model: rig.account, preferences: rig.preferences)
             .appearance(of: rig.preferences)
             .environment(\.colorScheme, colorScheme)

@@ -226,6 +226,10 @@ final class FakeBackend: ShellBackend {
     private(set) var messagesAsked: [String?] = []
     /// A gate a read of the messages after a cursor waits at before it answers.
     var messageGates: [String?: AsyncStream<Void>] = [:]
+    /// Each page of a table's rows, by the cursor it is read after.
+    var tablePages: [String?: TablePage] = [:]
+    var tableFails = false
+    private(set) var tableAsked: [(cursor: String?, limit: Int)] = []
 
     /// How many days the Bin keeps an item, or `nil` for a setting that cannot be read.
     var retention: Int?
@@ -625,6 +629,12 @@ final class FakeBackend: ShellBackend {
         if let gate = messageGates[cursor] { for await _ in gate { break } }
         if messagesFail { throw FakeFailure() }
         return messagePages[cursor] ?? MessagePage(messages: [])
+    }
+
+    func tableRows(of tableID: String, after cursor: String?, limit: Int) async throws -> TablePage {
+        tableAsked.append((cursor, limit))
+        if tableFails { throw FakeFailure() }
+        return tablePages[cursor] ?? TablePage(columns: [], rows: [])
     }
 }
 

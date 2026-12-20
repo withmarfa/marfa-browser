@@ -106,56 +106,106 @@ final class TranscriptModel {
     }
 }
 
+/// A page of what an item holds beyond its row, such as a conversation's messages or a table's rows.
+protocol ReadPage: Sendable {
+    associatedtype Element: Identifiable & Sendable
+    var elements: [Element] { get }
+    /// What to pass as `after` for the next page, or `nil` when there are no more.
+    var next: String? { get }
+}
+
+extension MessagePage: ReadPage {
+    var elements: [ConversationMessage] { messages }
+}
+
+extension TablePage: ReadPage {
+    var elements: [TablePage.Row] { rows }
+}
+
 /// The messages of the open conversation, a page at a time.
+typealias ConversationModel = PagedReads<MessagePage>
+/// The rows of the open table, a page at a time.
+typealias TableModel = PagedReads<TablePage>
+
+extension PagedReads where Page == MessagePage {
+    convenience init() {
+        self.init { reader, id, after, limit in try await reader.messages(of: id, after: after, limit: limit) }
+    }
+
+    var messages: [ConversationMessage] { elements }
+}
+
+extension PagedReads where Page == TablePage {
+    convenience init() {
+        self.init { reader, id, after, limit in try await reader.tableRows(of: id, after: after, limit: limit) }
+    }
+
+    /// The columns the table declares, as the last page read named them.
+    var columns: [CardTable.Column] { latest?.columns ?? [] }
+    var rows: [TablePage.Row] { elements }
+}
+
+/// What an item holds beyond its row, read a page at a time, never the whole of it.
 @MainActor
 @Observable
-final class ConversationModel {
+final class PagedReads<Page: ReadPage> {
+    typealias Read = @MainActor (any ItemReading, _ itemID: String, _ after: String?, _ limit: Int) async throws -> Page
+
     enum State: Equatable {
         case loading
         case ready
         case failed
     }
 
-    /// How many messages one read asks for.
-    static let pageSize = 100
+    /// How many one read asks for.
+    static var pageSize: Int { 100 }
 
-    private(set) var messages: [ConversationMessage] = []
+    private(set) var elements: [Page.Element] = []
+    /// The last page read.
+    private(set) var latest: Page?
     private(set) var state: State = .loading
     private(set) var hasMore = false
     private(set) var isLoadingMore = false
+    @ObservationIgnored private let read: Read
     @ObservationIgnored private var cursor: String?
     @ObservationIgnored private var itemID: String?
     /// Counts the reads from the first page, so a page read for more that a newer read has passed is not added.
     @ObservationIgnored private var generation = 0
 
-    /// Reads a conversation's messages from the first, as many as were shown, or one page for a conversation not yet
-    /// shown.
+    init(read: @escaping Read) {
+        self.read = read
+    }
+
+    /// Reads from the first page, as many as were shown, or one page for an item not yet shown.
     ///
-    /// The messages already shown stay until the new ones replace them, and a reload never cuts the list back to its
-    /// first page.
+    /// What is already shown stays until the new pages replace it, and a reload never cuts it back to its first page.
     func load(_ itemID: String, from reader: any ItemReading) async {
         generation += 1
         if self.itemID != itemID {
             self.itemID = itemID
-            messages = []
+            elements = []
+            latest = nil
             state = .loading
         }
-        let wanted = messages.count
+        let wanted = elements.count
         do {
-            var read: [ConversationMessage] = []
+            var read: [Page.Element] = []
+            var last: Page?
             var next: String?
             repeat {
-                let page = try await reader.messages(of: itemID, after: next, limit: Self.pageSize)
-                read += page.messages
-                next = page.messages.isEmpty ? nil : page.next
+                let page = try await self.read(reader, itemID, next, Self.pageSize)
+                read += page.elements
+                last = page
+                next = page.elements.isEmpty ? nil : page.next
             } while read.count < wanted && next != nil
             guard !Task.isCancelled, self.itemID == itemID else { return }
-            messages = read
+            elements = read
+            latest = last
             cursor = next
             hasMore = next != nil
             state = .ready
         } catch {
-            if !Task.isCancelled, self.itemID == itemID, messages.isEmpty { state = .failed }
+            if !Task.isCancelled, self.itemID == itemID, elements.isEmpty { state = .failed }
         }
     }
 
@@ -166,9 +216,10 @@ final class ConversationModel {
         isLoadingMore = true
         defer { isLoadingMore = false }
         do {
-            let page = try await reader.messages(of: itemID, after: after, limit: Self.pageSize)
+            let page = try await read(reader, itemID, after, Self.pageSize)
             guard !Task.isCancelled, self.itemID == itemID, generation == started else { return }
-            messages += page.messages
+            elements += page.elements
+            latest = page
             cursor = page.next
             hasMore = page.next != nil
         } catch {

@@ -188,15 +188,23 @@ struct SectionCountsTests {
             server: try scripted.server(), held: [], scopes: nil, instanceID: instance, clientID: nil,
             instanceHost: "marfa.test", unsaved: nil, navigation: NavigationHub(), sync: sync,
             types: { [ItemType(id: "user.note", label: "Note", revision: "r1", origin: .registered)] },
-            typeCounts: { [:] }, tags: { tags }, folders: NoFolders(), thisMacHost: FakeThisMacHost(),
-            bridge: FakeBridge(), signOut: {},
+            typeCounts: { _ in [:] }, tags: { tags }, itemTitles: { _ in [:] }, folders: NoFolders(),
+            thisMacHost: FakeThisMacHost(), bridge: FakeBridge(), signOut: {},
             signInAgain: { _ in })
     }
 
-    /// The section list counts the types and tags when the copy connects, and reads them once: a later sync does not read again.
+    /// The section list counts the types and tags when the copy connects, and reads them once: a connection that lands
+    /// while the first read waits on the Marfa, and a later sync, read them no more.
     @Test func theCountsAreReadOnceWhenTheCopyConnects() async throws {
-        let scripted = try await ScriptedMarfa.start { _ in .refusal(404, "not_found") }
-        defer { scripted.stop() }
+        let gate = BlockingGate()
+        let scripted = try await ScriptedMarfa.start { _ in
+            gate.hold()
+            return .refusal(404, "not_found")
+        }
+        defer {
+            gate.open()
+            scripted.stop()
+        }
         let sync = ObservedSync()
         let reads = Mutex(0)
         let surface = OwnerSurface(
@@ -206,21 +214,23 @@ struct SectionCountsTests {
                 reads.withLock { $0 += 1 }
                 return [ItemType(id: "user.note", label: "Note", revision: "r1", origin: .registered)]
             },
-            typeCounts: { [:] },
+            typeCounts: { _ in [:] },
             tags: { TagReading(tags: [TagUse(name: "plan", count: 1)], completeness: .complete) },
-            folders: NoFolders(), thisMacHost: FakeThisMacHost(), bridge: FakeBridge(), signOut: {},
-            signInAgain: { _ in })
-        // Lets the surface's first read, made while the copy is still opening, run before the copy connects.
-        await Task.yield()
+            itemTitles: { _ in [:] }, folders: NoFolders(), thisMacHost: FakeThisMacHost(), bridge: FakeBridge(),
+            signOut: {}, signInAgain: { _ in })
+        #expect(await eventually { gate.arrivals > 0 }, "The first read waits on the Marfa.")
         #expect(reads.withLock { $0 } == 0, "Nothing is read while the copy has not connected.")
 
         sync.state = .connected
+        gate.open()
         #expect(await eventually { reads.withLock { $0 } == 1 })
+        await surface.readSectionCounts()
+        #expect(reads.withLock { $0 } == 1, "The connection read the types and tags once.")
         #expect(surface.sectionCounts[.types] == 1)
         #expect(surface.sectionCounts[.tags] == 1)
 
         sync.lastCaughtUp = .now
-        for _ in 0..<3 { await Task.yield() }
+        await surface.readSectionCounts()
         #expect(reads.withLock { $0 } == 1, "A later catch-up does not read the counts again.")
     }
 
@@ -243,8 +253,9 @@ struct SectionCountsTests {
             server: try scripted.server(), held: nil, scopes: nil, instanceID: instance, clientID: nil,
             instanceHost: "marfa.test", unsaved: nil, navigation: NavigationHub(), sync: sync,
             types: { [ItemType(id: "user.note", label: "Note", revision: "r1", origin: .registered)] },
-            typeCounts: { [:] }, tags: { TagReading(tags: [], completeness: .complete) },
-            folders: NoFolders(), thisMacHost: FakeThisMacHost(), bridge: FakeBridge(), signOut: {},
+            typeCounts: { _ in [:] }, tags: { TagReading(tags: [], completeness: .complete) },
+            itemTitles: { _ in [:] }, folders: NoFolders(), thisMacHost: FakeThisMacHost(), bridge: FakeBridge(),
+            signOut: {},
             signInAgain: { _ in })
         #expect(await eventually { surface.models.connectors.load.failure != nil })
         #expect(surface.models.plugins.load.failure != nil)
@@ -308,7 +319,7 @@ private final class FlakyCounts: OwnerCountSource {
 
     func set(_ counts: [String: Int], fails: Bool = false) { answer.withLock { $0 = (counts, fails) } }
 
-    func typeCounts() async throws -> [String: Int] {
+    func typeCounts(everyState: Bool) async throws -> [String: Int] {
         try answer.withLock { held in
             if held.fails { throw MarfaError.invalid(message: "the counts did not answer") }
             return held.counts

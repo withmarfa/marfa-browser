@@ -116,7 +116,39 @@ struct AccountModelTests {
         await account.endAll(of: .browser)
 
         #expect(account.profile?.name == "Ada")
+        #expect(!account.signInsRead)
         #expect(scripted.requests.map(\.path) == ["/profile"])
+    }
+
+    /// The page counts the sign-ins only once the Marfa gave them: not while they are read, and not when the read failed.
+    @Test func theSignInsAreReadOnlyOnceTheMarfaGaveThem() async throws {
+        let refusing = Mutex(true)
+        let gate = BlockingGate()
+        let scripted = try await ScriptedMarfa.start { request in
+            switch request.path {
+            case "/profile": return .ok(profile)
+            case "/owner/sign-ins":
+                if refusing.withLock({ $0 }) { return .refusal(500, "internal_error") }
+                gate.hold()
+                return .ok("{\"data\":[]}")
+            default: return .ok("{\"data\":[]}")
+            }
+        }
+        defer { scripted.stop() }
+        let account = try model(scripted)
+        await account.reload()
+        #expect(account.load == .loaded)
+        #expect(account.signInsFailure != nil)
+        #expect(!account.signInsRead)
+
+        refusing.withLock { $0 = false }
+        let reading = Task { await account.reload() }
+        try await reach { gate.arrivals > 0 }
+        #expect(!account.signInsRead)
+        gate.open()
+        await reading.value
+        #expect(account.signInsRead)
+        #expect(account.signIns.isEmpty)
     }
 
     @Test func aPageLoadNeverOffersASignInSheetButTheOwnersActionDoes() async throws {
