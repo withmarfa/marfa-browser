@@ -480,11 +480,22 @@ private final class RemindersPath: Sendable {
         try frame("A5-Reminders-Changes-Wait")
         bridge.standings["apple-reminders"] = .reminders()
         try frame("A6-Reminders-Not-Approved")
+        path.step.withLock {
+            $0.runs = [
+                F.run(
+                    "reminders-early", connector: RemindersPath.registration, outcome: "failed", finished: ago(1),
+                    error: "the connector cannot run with its settings: a required setting is not set: Apple bridge "
+                        + "key (apple_bridge_key). Set it with `marfa plugins secret apple-reminders apple_bridge_key`")
+            ]
+        }
+        await readAll()
+        try frame("A6b-Reminders-Failed-Before-Approval")
 
         bridge.standings["apple-reminders"] = .reminders(approval: .approved(.now))
         path.step.withLock {
             $0.keySet = true
             $0.runAsked = ago(0)
+            $0.runs = []
         }
         await readAll()
         try frame("A7-Reminders-Waiting")

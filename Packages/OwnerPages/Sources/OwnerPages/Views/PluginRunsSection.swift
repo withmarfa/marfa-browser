@@ -8,6 +8,8 @@ import SwiftUI
 /// It shows once the connector has run, with the newest five, and Show More adds twenty older ones at a time.
 struct PluginRunsSection: View {
     let connector: ConnectorModel
+    /// The settings the page fills, which a run's error gives no command-line advice for.
+    let filled: Set<String>
 
     var body: some View {
         if let registration = connector.connector, !connector.runs.isEmpty {
@@ -19,7 +21,7 @@ struct PluginRunsSection: View {
             ) {
                 ForEach(connector.runs) { run in
                     SurfaceRow(Text(verbatim: Words.moment(run.finishedAt))) {
-                        if let line = Self.line(run) {
+                        if let line = Self.line(run, filled: filled) {
                             RowDetail(Text(verbatim: line), tone: run.outcome == .failed ? .needsYou : .quiet)
                         }
                     } trailing: {
@@ -32,9 +34,9 @@ struct PluginRunsSection: View {
         }
     }
 
-    /// What the run did: its summary, or for a failed run its error.
-    static func line(_ run: ConnectorRun) -> String? {
-        run.outcome == .failed ? run.error ?? run.summary : run.summary
+    /// What the run did: its summary, or for a failed run its error, as ``Words/reported(_:filled:)`` words it.
+    static func line(_ run: ConnectorRun, filled: Set<String>) -> String? {
+        (run.outcome == .failed ? run.error ?? run.summary : run.summary).map { Words.reported($0, filled: filled) }
     }
 
     /// "Succeeded", "Failed", or the Marfa's own word for another outcome.

@@ -262,6 +262,74 @@ struct PluginPathTests {
         #expect(PluginStatus.notRunYet.words == Words.pluginNotRunYet.string)
     }
 
+    @Test func whatAConnectorReportsIsASentence() {
+        #expect(
+            Words.reported("the connector cannot reach https://example.com: timed out")
+                == "The connector cannot reach https://example.com: timed out.")
+        #expect(Words.reported("created 2, updated 0, skipped 1") == "Created 2, updated 0, skipped 1.")
+        #expect(Words.reported("iCloud refused the sign-in") == "iCloud refused the sign-in.")
+        #expect(Words.reported("https://example.com answered 503") == "https://example.com answered 503.")
+        #expect(Words.reported("Rate limited, try again later.\n") == "Rate limited, try again later.")
+        #expect(Words.reported("Is the feed public?") == "Is the feed public?")
+    }
+
+    @Test func theAdviceToSetASettingThePageFillsIsLeftOutAndAnyOtherIsKept() {
+        let filled: Set = ["apple_bridge_key", "apple_bridge_port"]
+        let key = "`marfa plugins secret apple-reminders apple_bridge_key`"
+        let port = "`marfa plugins settings apple-reminders --set apple_bridge_port=<value>`"
+        let lists = "`marfa plugins settings apple-reminders --set lists=<value>`"
+        let cannotRun = "the connector cannot run with its settings: "
+
+        #expect(
+            Words.reported(
+                cannotRun + "a required setting is not set: Apple bridge key (apple_bridge_key). Set it with \(key)",
+                filled: filled)
+                == "The connector cannot run with its settings: a required setting is not set: Apple bridge key "
+                + "(apple_bridge_key).")
+        #expect(
+            Words.reported(
+                cannotRun + "required settings are not set: Apple bridge key (apple_bridge_key), Apple bridge port "
+                    + "(apple_bridge_port). Set them with \(key), \(port); a setting holds a value the connector "
+                    + "cannot use: Lists (lists) is not text",
+                filled: filled)
+                == "The connector cannot run with its settings: required settings are not set: Apple bridge key "
+                + "(apple_bridge_key), Apple bridge port (apple_bridge_port); a setting holds a value the connector "
+                + "cannot use: Lists (lists) is not text.")
+        #expect(
+            Words.reported(
+                "Marfa holds a value it cannot open for Apple bridge key (apple_bridge_key), as after a restore onto "
+                    + "another machine. Set it again with \(key)", filled: filled)
+                == "Marfa holds a value it cannot open for Apple bridge key (apple_bridge_key), as after a restore "
+                + "onto another machine.")
+
+        let mixed =
+            cannotRun + "required settings are not set: Apple bridge key (apple_bridge_key), Lists (lists). Set them "
+            + "with \(key), \(lists)"
+        #expect(Words.reported(mixed, filled: filled) == "T" + mixed.dropFirst() + ".")
+        let unfilled = cannotRun + "a required setting is not set: Apple bridge key (apple_bridge_key). Set it with \(key)"
+        #expect(Words.reported(unfilled) == "T" + unfilled.dropFirst() + ".")
+    }
+
+    @Test func aFailedRunSaysWhenThenWhyAsItsOwnSentence() async throws {
+        let error =
+            "the connector cannot run with its settings: a required setting is not set: Apple bridge key "
+            + "(apple_bridge_key). Set it with `marfa plugins secret apple-reminders apple_bridge_key`"
+        let failed = F.run("r", connector: registrationID, outcome: "failed", error: error)
+        let registration = try await F.decoded(
+            "{\"data\":[\(F.registration(registrationID, source: "apple-reminders", lastRun: failed))]}"
+        ) { try #require(try await $0.connectors().first) }
+        let run = try #require(registration.lastRun)
+        let reason =
+            "The connector cannot run with its settings: a required setting is not set: Apple bridge key "
+            + "(apple_bridge_key)."
+
+        #expect(
+            PluginPage.lastRun(run, filled: ["apple_bridge_key"])
+                == Words.lastRunFailed(Words.when(run.finishedAt)) + " " + reason)
+        #expect(PluginRunsSection.line(run, filled: ["apple_bridge_key"]) == reason)
+        #expect(PluginRunsSection.line(run, filled: []) == "T" + error.dropFirst() + ".")
+    }
+
     @Test func meetingTheLastNeedAsksANewConnectorToRunOnce() async throws {
         let control = try await F.decoded(F.control("rss", paused: false, host: F.studioID)) {
             try await $0.connectorControl(ofPlugin: "rss")

@@ -53,7 +53,7 @@ struct PluginPage: View {
                     signInSection(plugin, connector)
                     mappingSection(plugin, connector)
                     previewsSection(plugin, connector)
-                    PluginRunsSection(connector: connector)
+                    PluginRunsSection(connector: connector, filled: filledSettings)
                 }
                 typesSection(plugin)
             }
@@ -231,7 +231,7 @@ struct PluginPage: View {
             HStack(spacing: Spacing.step12) {
                 RowStatus(Text(verbatim: state.words), tone: state.tone, says: state == .needsYou)
                 if state != .waiting {
-                    Text(verbatim: Self.lastRun(connector.connector?.lastRun))
+                    Text(verbatim: Self.lastRun(connector.connector?.lastRun, filled: filledSettings))
                         .textStyle(.callout)
                         .foregroundStyle(DesignColor.textSecondary)
                 }
@@ -275,12 +275,16 @@ struct PluginPage: View {
         return reason
     }
 
-    /// "Last run today at 09:00. It succeeded.", or that it has not run.
-    static func lastRun(_ run: ConnectorRun?) -> String {
+    /// "Last run today at 09:00.", or that it failed and why, or that it has not run.
+    ///
+    /// `filled` holds the settings the page fills, which the reason gives no command-line advice for.
+    static func lastRun(_ run: ConnectorRun?, filled: Set<String>) -> String {
         guard let run else { return Words.notRunYet.string }
         let when = Words.when(run.finishedAt)
         switch run.outcome {
-        case .failed: return [Words.lastRunFailed(when), run.error].compactMap(\.self).joined(separator: " ")
+        case .failed:
+            let reason = run.error.map { Words.reported($0, filled: filled) }
+            return [Words.lastRunFailed(when), reason].compactMap(\.self).joined(separator: " ")
         case .succeeded, .other: return Words.lastRunSucceeded(when)
         }
     }
@@ -597,7 +601,7 @@ struct PluginPage: View {
                 ForEach(connector.previews.sorted { $0.createdAt > $1.createdAt }) { preview in
                     SurfaceRow(Text(verbatim: Self.kindTitle(preview.kind))) {
                         RowDetail(
-                            Text(verbatim: Self.previewLine(preview)),
+                            Text(verbatim: Self.previewLine(preview, filled: filledSettings)),
                             tone: preview.status == .failed ? .needsYou : .quiet)
                     } trailing: {
                         if preview.status == .pending { RowStatus(Text(Words.previewWaiting.string), tone: .working) }
@@ -608,12 +612,12 @@ struct PluginPage: View {
     }
 
     /// What a preview found: the type and title the item would land with, why it failed, or that it waits.
-    static func previewLine(_ preview: ConnectorPreview) -> String {
+    static func previewLine(_ preview: ConnectorPreview, filled: Set<String>) -> String {
         switch preview.status {
         case .ready:
             guard let result = preview.result else { return Words.previewNoRecord.string }
             return Words.previewLands(result.type, result.title ?? "")
-        case .failed: return preview.error ?? Words.previewFailed.string
+        case .failed: return preview.error.map { Words.reported($0, filled: filled) } ?? Words.previewFailed.string
         case .pending, .other: return Words.previewAsked(Words.when(preview.createdAt))
         }
     }
