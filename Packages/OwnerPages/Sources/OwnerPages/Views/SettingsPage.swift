@@ -187,8 +187,12 @@ struct SettingRow: View {
     }
 
     /// Sends what the owner typed for this setting as the field loses focus, with no sheet.
+    ///
+    /// While the row offers Confirm…, the text is unchanged since the Marfa refused it, so a send that does not ask
+    /// would only be refused again, and would hold the setting while Confirm… asks.
     private func leave() {
         let name = entry.key
+        guard !settings.offersConfirmation(name) else { return }
         Task { await settings.sendDraft(name, asking: false) }
     }
 
