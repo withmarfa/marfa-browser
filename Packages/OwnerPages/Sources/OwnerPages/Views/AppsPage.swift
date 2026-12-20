@@ -16,17 +16,17 @@ struct AppsPage: View {
     var body: some View {
         let apps = surface.models.apps
         OwnerPageView(
-            surface: surface, page: .apps, width: .yourMarfaWide, hasContent: !apps.grants.isEmpty,
+            surface: surface, page: .apps, hasContent: !apps.grants.isEmpty,
             load: apps.load, reload: reload
         ) {
             MarfaHead(
                 Text(Words.sectionApps.string),
-                count: apps.grants.isEmpty ? nil : Text(verbatim: String(apps.grants.count)),
+                count: apps.load == .loaded ? Text(verbatim: String(apps.grants.count)) : nil,
                 lead: Text(Words.appsLead.string)
             ) { EmptyView() }
         } content: {
             if apps.grants.isEmpty {
-                EmptyState(Text(Words.appsEmpty.string))
+                EmptyState(Text(Words.appsEmpty.string), detail: Text(Words.appsEmptyDetail.string))
             } else {
                 table
             }

@@ -229,10 +229,14 @@ final class AppRoot {
                 instanceHost: instance.address.host() ?? instance.address.absoluteString,
                 unsaved: unsavedText, navigation: navigation, sync: data.sync,
                 types: { try await copy.catalog.itemTypes() },
-                typeCounts: {
-                    try await backend.typeCounts(for: ItemQuery(filters: ListFilters(allStates: true)))
+                typeCounts: { everyState in
+                    try await backend.typeCounts(for: ItemQuery(filters: ListFilters(allStates: everyState)))
                 },
                 tags: { try await backend.tagReading() },
+                itemTitles: { ids in
+                    let items = try await copy.items.get(ids, includingBin: true).rows
+                    return Dictionary(items.map { ($0.id, $0.title ?? "") }, uniquingKeysWith: { first, _ in first })
+                },
                 folders: MarfaFolders(server: server),
                 thisMacHost: ThisMacHost(
                     programs: programs,

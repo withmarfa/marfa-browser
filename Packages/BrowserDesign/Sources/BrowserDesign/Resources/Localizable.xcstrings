@@ -2708,6 +2708,17 @@
         }
       }
     },
+    "tip.moreFor" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "More for %@"
+          }
+        }
+      }
+    },
     "tip.moreTypes" : {
       "extractionState" : "manual",
       "localizations" : {

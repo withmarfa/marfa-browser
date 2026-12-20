@@ -105,7 +105,6 @@ struct OwnerPageView<Head: View, Content: View>: View {
     ///
     /// A page that every sign-in may open uses `.account`.
     let page: OwnerPage
-    let width: PageWidth
     /// Whether the page holds something it has read, so it can draw it before a refresh ends.
     let hasContent: Bool
     let load: OwnerLoad
@@ -123,7 +122,7 @@ struct OwnerPageView<Head: View, Content: View>: View {
         Group {
             switch shows {
             case .content:
-                PageContainer(width, spacing: Spacing.section) {
+                PageContainer(.yourMarfa, spacing: Spacing.section) {
                     head()
                     notice(for: access)
                     readFailure()
@@ -133,7 +132,7 @@ struct OwnerPageView<Head: View, Content: View>: View {
                 }
                 .transition(.opacity)
             case .reading:
-                PageContainer(width) {
+                PageContainer(.yourMarfa) {
                     head()
                 } message: {
                     LoadingSpinner(Text(Words.stateReading.string))
@@ -142,7 +141,7 @@ struct OwnerPageView<Head: View, Content: View>: View {
                 }
                 .transition(.opacity)
             case .failure(let failure):
-                PageContainer(width) {
+                PageContainer(.yourMarfa) {
                     head()
                 } message: {
                     failureNotice(failure)
@@ -151,7 +150,7 @@ struct OwnerPageView<Head: View, Content: View>: View {
                 }
                 .transition(.opacity)
             case .message:
-                PageContainer(width) {
+                PageContainer(.yourMarfa) {
                     head()
                 } message: {
                     message(for: access)

@@ -106,6 +106,13 @@ enum Words: String, CaseIterable, Sendable {
     case saveNoAnswer = "save.noAnswer"
     case saveNoTitleField = "save.noTitleField"
     case saveNotHereYet = "save.notHereYet"
+    case saveNotSent = "save.notSent"
+    case saveNotSentUnread = "save.notSentUnread"
+    case saveRefusedLink = "save.refusedLink"
+    case saveRefusedMissing = "save.refusedMissing"
+    case saveRefusedPlain = "save.refusedPlain"
+    case saveRefusedTransition = "save.refusedTransition"
+    case saveRefusedType = "save.refusedType"
     case saveTooLarge = "save.tooLarge"
 
     // MARK: shell
@@ -124,6 +131,12 @@ enum Words: String, CaseIterable, Sendable {
 
     // MARK: store
     case storeInvalidInstanceID = "store.invalidInstanceID"
+
+    // MARK: waitedFor
+    case waitedForChange = "waitedFor.change"
+    case waitedForFile = "waitedFor.file"
+    case waitedForItem = "waitedFor.item"
+    case waitedForLink = "waitedFor.link"
 
     /// The words as a string.
     var string: String { String(localized: String.LocalizationValue(rawValue), bundle: .module) }
@@ -146,7 +159,7 @@ extension Words {
         "held.refused", "held.setAside", "held.keySpent", "held.behind", "organise.fieldNotText",
         "organise.needsField",
         "save.blockedGrant",
-        "save.refusedField", "save.refusedGrant", "save.refusedWhy", "save.refusedError",
+        "save.notSentWaitedFor", "save.refusedField", "save.refusedGrant", "save.refusedWhy", "save.refusedError",
         "save.tooLargeBy", "signOut.failureLine", "signOut.kept", "signOut.reached",
         "signOut.stillSignedIn", "signOut.textNotKept",
     ]
@@ -383,7 +396,16 @@ extension Words {
     static func saveRefusedWhy(_ why: String) -> String {
         String(
             localized: LocalizedStringResource(
-                "save.refusedWhy", defaultValue: "Your Marfa refused the change: \(why)", bundle: bundle))
+                "save.refusedWhy", defaultValue: "Your Marfa did not accept this change: \(why)", bundle: bundle))
+    }
+
+    /// - Parameter waitedFor: what the change needed first, such as “the new item”.
+    static func saveNotSentWaitedFor(_ waitedFor: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "save.notSentWaitedFor",
+                defaultValue: "This Mac did not send this change, because \(waitedFor) it needs was not saved.",
+                bundle: bundle))
     }
 
     static func saveRefusedError(_ sentence: String) -> String {

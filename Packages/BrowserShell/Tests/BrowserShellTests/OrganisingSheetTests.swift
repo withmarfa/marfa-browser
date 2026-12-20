@@ -192,11 +192,13 @@ struct OrganisingSheetTests {
         sheet.conditions?.conditions[1].isNegated = true
         sheet.conditions?.conditions[1].value = "core.file"
         sheet.conditions?.add(.tier)
+        #expect(!sheet.canSubmit, "A condition with no value keeps Create off.")
+        if let empty = sheet.conditions?.conditions[2].id { sheet.conditions?.remove(empty) }
         await sheet.submit()
         let query = try #require(rig.backend.savedViews.first).query
         #expect(query.filters.tags == ["lisbon"])
         #expect(query.filters.filter == #"type neq "core.file""#)
-        #expect(query.filters.tier == nil, "A condition with no value is left out.")
+        #expect(query.filters.tier == nil)
         #expect(rig.model.place == .view("view-1"))
     }
 

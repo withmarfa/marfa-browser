@@ -57,20 +57,20 @@ struct ItemListView<Header: View>: View {
                 guard let moved else { return }
                 keyScroll?.cancel()
                 keyScroll = Task {
-                    await RowScroll.scroll(to: moved.index, proxy: proxy) {
-                        model.page.viewport.visible.contains(moved.index)
-                    }
+                    await RowScroll.scroll(to: moved.target, model: model, proxy: proxy)
                 }
             }
             .onCommand(#selector(NSResponder.selectAll(_:))) { model.page.selectAll() }
+            .task { await model.page.keepScreenRead() }
             .takesFocusWhenFree($focused, cue: model.listFocusCue)
-            .restoresListSpot(model: model, proxy: proxy, grid: .list)
-            .keepsPlaceAsFilterRowChanges(model: model, proxy: proxy, grid: .list)
+            .restoresListSpot(model: model, proxy: proxy)
+            .keepsPlaceAsFilterRowChanges(model: model, proxy: proxy)
             .keepsSelectedRowAsListFolds(model: model, proxy: proxy)
+            .keepsSelectedRowClearOfBar(model: model, proxy: proxy)
             // The page, no taller than the window, carries the place's name. A container round the rows alone is as tall
             // as the whole list, and VoiceOver landing on it scrolls the list to the container's middle.
             .accessibilityElement(children: .contain)
-            .accessibilityLabel(WindowTitle.text(for: model))
+            .accessibilityLabel(WindowTitle.place(for: model))
             .environment(\.selectionIsActive, appearsActive && focused)
         }
     }
@@ -404,7 +404,7 @@ struct RowMenu: View {
             CommandItem(.delete) { act(.moveToBin) }
         } else {
             CommandItem(.open) { act(.openItem) }
-            CommandItem(.openBesideTheList) { model.open(row.id, as: .besideList) }
+            CommandItem(.openBesideTheList) { model.open(row.id, listed: row, as: .besideList) }
             CommandItem(.openInNewWindow) { act(.openInNewWindow) }
             if model.marfa.catalog.typeNames.isFile(row.type) {
                 Button {

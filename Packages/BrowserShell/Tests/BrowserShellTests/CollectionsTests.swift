@@ -1,5 +1,6 @@
 import BrowserCore
 import Foundation
+import TestSupport
 import Testing
 
 import enum Marfa.ItemState
@@ -99,6 +100,83 @@ struct CollectionsTests {
         rig.model.perform(.openItem)
         #expect(rig.model.place == .type(Self.type), "A note opened from the palette is not a collection's page.")
         #expect(rig.model.navigation.openItemID == "n1")
+    }
+
+    // MARK: Opening a collection from anywhere
+
+    /// What an item's own window did.
+    @MainActor
+    final class WindowCalls {
+        var closed = 0
+        var forwarded = 0
+    }
+
+    @Test func aCollectionOpenedFromAnyListGoesToItsPage() throws {
+        let rig = try Rig(world: [.make("n1"), collection("c1")], place: .allItems)
+        rig.model.sync()
+        let index = try #require((0..<2).first { rig.model.page.id(at: $0) == "c1" })
+        rig.model.openRow(at: index)
+        #expect(rig.model.place == .collection("c1"), "A double-click opens the page.")
+        #expect(rig.model.navigation.openItemID == nil)
+
+        rig.model.go(to: .allItems)
+        rig.model.page.click(index, command: false, shift: false)
+        rig.model.perform(.openItem)
+        #expect(rig.model.place == .collection("c1"), "Return opens the page.")
+        #expect(rig.model.navigation.openItemID == nil)
+    }
+
+    @Test func aTypeBeneathCollectionOpensAsItsCollectionsPage() async throws {
+        let rig = try Rig(world: [.make("f1", type: "apple.notes.folder")], place: .home)
+        rig.backend.typeList.append(
+            TypeEntry(id: "apple.notes.folder", label: "Folder", plural: "Folders", parent: Self.type))
+        await rig.marfa.catalog.read()
+        rig.model.open("f1", listed: .make("f1", type: "apple.notes.folder"))
+        #expect(rig.model.place == .collection("f1"), "Home's cards open the page, as an Apple Notes folder's.")
+        #expect(rig.model.navigation.openItemID == nil)
+    }
+
+    @Test func anItemFoundToBeACollectionOnceReadGivesWayToItsPage() async throws {
+        let rig = try Rig(world: [collection("c1")], place: .allItems)
+        rig.model.sync()
+        rig.model.open("c1")
+        #expect(rig.model.navigation.openItemID == "c1", "Search and links open an item whose type they do not hold.")
+        try await reach { rig.model.openCollectionID == "c1" }
+        rig.model.showCollectionInstead()
+        #expect(rig.model.place == .collection("c1"))
+        #expect(rig.model.navigation.openItemID == nil)
+
+        rig.model.back()
+        #expect(rig.model.place == .allItems, "Back skips the item it gave way from.")
+        #expect(rig.model.navigation.openItemID == nil)
+    }
+
+    @Test func anItemThatIsNoCollectionStaysOpen() async throws {
+        let rig = try Rig(world: [.make("n1")], place: .allItems)
+        rig.model.sync()
+        rig.model.open("n1")
+        try await reach { rig.model.page.watcher?.row != nil }
+        #expect(rig.model.openCollectionID == nil)
+        rig.model.showCollectionInstead()
+        #expect(rig.model.navigation.openItemID == "n1")
+    }
+
+    @Test func anItemsOwnWindowHandsACollectionToABrowserWindowAndCloses() async throws {
+        let rig = try Rig(world: [collection("c1")], place: .allItems)
+        let calls = WindowCalls()
+        rig.model.windowItem = WindowItem(
+            id: "c1", watcher: ItemWatcher(itemID: "c1", source: rig.source), close: { calls.closed += 1 },
+            bringBrowserForward: { calls.forwarded += 1 })
+        try await reach { rig.model.openCollectionID == "c1" }
+        rig.model.showCollectionInstead()
+        #expect(calls.closed == 1)
+        #expect(calls.forwarded == 1)
+
+        let browser = Rig(sharing: rig)
+        browser.model.sync()
+        try await reach { browser.model.openCollectionID == "c1" }
+        browser.model.showCollectionInstead()
+        #expect(browser.model.place == .collection("c1"), "The browser window shows the collection's page.")
     }
 
     // MARK: One collection's nested ones

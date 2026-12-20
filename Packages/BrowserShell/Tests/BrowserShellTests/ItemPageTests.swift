@@ -21,7 +21,7 @@ struct ItemPageTests {
     @Test(arguments: [
         ("core.note", ItemPageKind.standard), ("core.task", .standard), ("core.person", .standard),
         ("core.file.image", .picture), ("core.file.audio", .audio), ("core.file.video", .video),
-        ("core.file.webpage", .webPage), ("core.file", .standard),
+        ("core.file.webpage", .webPage), ("core.file", .standard), ("core.table", .table),
     ])
     func typeChoosesPage(type: String, expected: ItemPageKind) {
         #expect(ItemPageKind.of(type: type, in: types) == expected)
@@ -67,6 +67,11 @@ struct ItemPageTests {
         #expect(content(.standard, true, .ready(text)) == .viewer(text, .textFile))
         #expect(content(.standard, true, .ready(table)) == .viewer(table, .textFile))
         #expect(content(.standard, true, .ready(archive)) == .viewer(archive, .fileInfo))
+    }
+
+    @Test func aTableShowsItsRowsInPlaceOfTheEditor() {
+        #expect(ItemFileHost<EmptyView>.content(kind: .table, wantsFile: false, state: .none) == .table)
+        #expect(!ItemPageKind.table.isViewer)
     }
 
     @Test func aNoteAndAnyItemWithNoFileOpenInTheEditor() {

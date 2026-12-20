@@ -1591,6 +1591,17 @@
         }
       }
     },
+    "home.showAllIn" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show all in %@"
+          }
+        }
+      }
+    },
     "item.closeItem" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2042,6 +2053,28 @@
         }
       }
     },
+    "itemPage.cantReadRows" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can’t read the rows"
+          }
+        }
+      }
+    },
+    "itemPage.cantReadRowsHint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marfa Browser can’t read this table’s rows right now."
+          }
+        }
+      }
+    },
     "itemPage.dimensions" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2097,13 +2130,35 @@
         }
       }
     },
+    "itemPage.noColumns" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No columns"
+          }
+        }
+      }
+    },
+    "itemPage.noColumnsHint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This table names no columns, so it has nothing to show."
+          }
+        }
+      }
+    },
     "itemPage.noMessages" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No messages yet"
+            "value" : "No messages"
           }
         }
       }
@@ -2114,7 +2169,29 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This conversation has no messages on this Mac yet."
+            "value" : "Messages added to this conversation appear here."
+          }
+        }
+      }
+    },
+    "itemPage.noRows" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No rows"
+          }
+        }
+      }
+    },
+    "itemPage.noRowsHint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rows added to this table appear here."
           }
         }
       }
@@ -2152,6 +2229,28 @@
         }
       }
     },
+    "itemPage.readingRows" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reading the rows…"
+          }
+        }
+      }
+    },
+    "itemPage.rowsShowWhenRestored" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The rows show once the table is restored."
+          }
+        }
+      }
+    },
     "itemPage.showMoreMessages" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2159,6 +2258,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Show More Messages"
+          }
+        }
+      }
+    },
+    "itemPage.showMoreRows" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show More Rows"
           }
         }
       }
@@ -3392,6 +3502,72 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Search did not finish"
+          }
+        }
+      }
+    },
+    "search.kindCommand" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Command"
+          }
+        }
+      }
+    },
+    "search.kindPage" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Page"
+          }
+        }
+      }
+    },
+    "search.kindTag" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tag"
+          }
+        }
+      }
+    },
+    "search.kindType" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Type"
+          }
+        }
+      }
+    },
+    "search.kindView" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View"
+          }
+        }
+      }
+    },
+    "search.paletteTypes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Types"
           }
         }
       }

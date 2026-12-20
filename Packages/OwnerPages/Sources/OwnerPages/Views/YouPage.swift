@@ -21,7 +21,7 @@ struct YouPage: View {
     var body: some View {
         let account = surface.models.account
         OwnerPageView(
-            surface: surface, page: .account, width: .yourMarfa, hasContent: account.profile != nil,
+            surface: surface, page: .account, hasContent: account.profile != nil,
             load: account.load, reload: account.reload
         ) {
             MarfaHead(Text(Words.sectionYou.string)) { EmptyView() }
@@ -140,7 +140,7 @@ struct YouPage: View {
                 SurfaceRow(Text(Words.youPasskeyAddressRefused.string))
             }
         } accessory: {
-            Button(Words.youAddPasskey.string, action: addPasskey)
+            CommandButton(.standard, isSmall: true, action: addPasskey) { Text(Words.youAddPasskey.string) }
                 .ownerWriteControl(needs: .signInsManage)
         }
     }

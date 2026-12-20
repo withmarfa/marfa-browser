@@ -11,15 +11,17 @@ private let instance = "01a1011b-b5e5-7be6-8f3b-77492475b5a4"
 private final class TypeList: OwnerTypeSource, OwnerCountSource {
     private let held: Mutex<[ItemType]>
     private let counts: [String: Int]
+    private let listed: [String: Int]
 
-    init(_ types: [ItemType], counts: [String: Int] = [:]) {
+    init(_ types: [ItemType], counts: [String: Int] = [:], listed: [String: Int] = [:]) {
         held = Mutex(types)
         self.counts = counts
+        self.listed = listed
     }
 
     func itemTypes() async throws -> [ItemType] { held.withLock { $0 } }
 
-    func typeCounts() async throws -> [String: Int] { counts }
+    func typeCounts(everyState: Bool) async throws -> [String: Int] { everyState ? counts : listed }
 }
 
 @MainActor
@@ -141,6 +143,29 @@ struct TypePagesLogicTests {
         #expect(TypePage.deleteBlock(of: note, in: model) == Words.refusalTypeInUse.string)
         #expect(TypePage.deleteBlock(of: plant, in: model) == Words.refusalTypeHasSubtypes.string)
         #expect(TypePage.deleteBlock(of: try #require(model.row("user.plant.fern")), in: model) == nil)
+    }
+
+    @Test func aTypesPageCountsWhatItsListShowsWithItsSubtypes() async throws {
+        let server = try await ScriptedMarfa.start { _ in .refusal(404, "not_found") }
+        defer { server.stop() }
+        let list = TypeList(
+            [
+                ItemType(id: "core.task", label: "Task", origin: .platform),
+                ItemType(id: "common.ticket.task", parent: "core.task", origin: .plugin),
+                ItemType(id: "common.ticket.task.bug", parent: "common.ticket.task", origin: .plugin),
+                ItemType(id: "core.note", label: "Note", origin: .platform),
+            ],
+            counts: ["core.task": 60, "common.ticket.task": 900, "common.ticket.task.bug": 4],
+            listed: ["core.task": 50, "common.ticket.task": 845, "common.ticket.task.bug": 3])
+        let model = TypesModel(
+            context: OwnerContext(server: try server.server(), grants: FixedGrants.everything, instanceID: instance),
+            source: list, itemCounts: list)
+        await model.reload()
+
+        #expect(model.listedCount(of: "core.task") == 898)
+        #expect(model.listedCount(of: "common.ticket.task") == 848)
+        #expect(model.listedCount(of: "core.note") == 0)
+        #expect(model.count(of: "core.task") == 60)
     }
 
     @Test func tagsListMarfasOwnFirstThenTheOwnersByCount() {

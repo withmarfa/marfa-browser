@@ -82,6 +82,10 @@ public final class OwnerSurface {
     @ObservationIgnored private let signInAgainAction: @MainActor (WebAuthenticationSession) async -> Void
     /// Whether the copy was connected when its connection was last noted, so a connect is told from a change that keeps it.
     @ObservationIgnored private var wasConnected = false
+    /// How many times the copy has connected since the surface was made.
+    @ObservationIgnored private var connections = 0
+    /// The connection the types and tags were last read on, so they are read once for each.
+    @ObservationIgnored private var copyCountedOn: Int?
     /// Where the Plugins section is, kept while the owner visits other sections.
     var pluginsPlace: PluginsPlace = .list
     /// What the owner typed to search the published plugins, kept while they open one and come back.
@@ -100,8 +104,10 @@ public final class OwnerSurface {
     ///   - navigation: Where a page's button goes, such as Show Storage.
     ///   - sync: How the copy's sync stands.
     ///   - types: Reads the copy's item types.
-    ///   - typeCounts: Reads how many items of each type the copy holds.
+    ///   - typeCounts: Reads how many items of each type the copy holds, in every state or only those listed.
     ///   - tags: Reads the tags in use and how many items carry each.
+    ///   - itemTitles: Reads the titles of the items with these IDs, the Bin's included; an item the copy does not hold
+    ///     is left out.
     ///   - folders: The folders this Mac keeps in step with the Marfa.
     ///   - thisMacHost: This Mac's connector host.
     ///   - signOut: Signs out as the app's Sign Out does, asking first about changes waiting to send.
@@ -110,15 +116,16 @@ public final class OwnerSurface {
         server: Server, held: Set<InstancePermission>?, scopes: Set<String>?, instanceID: String?, clientID: String?,
         instanceHost: String, unsaved: UnsavedText?, navigation: NavigationHub, sync: any OwnerSync,
         types: @escaping @Sendable () async throws -> [ItemType],
-        typeCounts: @escaping @Sendable () async throws -> [String: Int],
-        tags: @escaping @Sendable () async throws -> TagReading, folders: any OwnerFolders,
+        typeCounts: @escaping @Sendable (_ everyState: Bool) async throws -> [String: Int],
+        tags: @escaping @Sendable () async throws -> TagReading,
+        itemTitles: @escaping @Sendable ([String]) async throws -> [String: String], folders: any OwnerFolders,
         thisMacHost: any ThisMacConnectorHost, signOut: @escaping @MainActor () async -> Void,
         signInAgain: @escaping @MainActor (WebAuthenticationSession) async -> Void
     ) {
         self.init(
             server: server, held: held, scopes: scopes, instanceID: instanceID, clientID: clientID,
             instanceHost: instanceHost, unsaved: unsaved, navigation: navigation, sync: sync, types: types,
-            typeCounts: typeCounts, tags: tags, plugins: PublishedPlugins(), folders: folders,
+            typeCounts: typeCounts, tags: tags, itemTitles: itemTitles, plugins: PublishedPlugins(), folders: folders,
             thisMacHost: thisMacHost, signOut: signOut, signInAgain: signInAgain)
     }
 
@@ -127,8 +134,9 @@ public final class OwnerSurface {
         server: Server, held: Set<InstancePermission>?, scopes: Set<String>?, instanceID: String?, clientID: String?,
         instanceHost: String, unsaved: UnsavedText?, navigation: NavigationHub, sync: any OwnerSync,
         types: @escaping @Sendable () async throws -> [ItemType],
-        typeCounts: @escaping @Sendable () async throws -> [String: Int],
-        tags: @escaping @Sendable () async throws -> TagReading, plugins: any PluginCatalog,
+        typeCounts: @escaping @Sendable (_ everyState: Bool) async throws -> [String: Int],
+        tags: @escaping @Sendable () async throws -> TagReading,
+        itemTitles: (@Sendable ([String]) async throws -> [String: String])? = nil, plugins: any PluginCatalog,
         folders: any OwnerFolders, thisMacHost: any ThisMacConnectorHost,
         signOut: @escaping @MainActor () async -> Void,
         signInAgain: @escaping @MainActor (WebAuthenticationSession) async -> Void
@@ -152,6 +160,7 @@ public final class OwnerSurface {
             sources: OwnerSources(
                 types: CopyTypes(read: types), counts: CopyCounts(read: typeCounts),
                 definitions: MarfaTypeDefinitions(), tags: CopyTags(read: tags),
+                titles: itemTitles.map(CopyTitles.init(read:)),
                 plugins: plugins, folders: folders))
         models.registerDrafts()
         wasConnected = sync.state == .connected
@@ -233,12 +242,15 @@ public final class OwnerSurface {
     /// webhooks, which the Marfa answers for itself.
     ///
     /// The plugins, hosts and webhooks are read again after a read that failed, so counts missed while offline show once the copy
-    /// connects.
+    /// connects. The types and tags are read once for each time the copy connects, even when it connects while a read
+    /// waits on the Marfa.
     func readSectionCounts() async {
         await models.account.reload()
         await models.apps.reload()
         await models.keys.reload()
-        if sync.state == .connected {
+        noteConnection()
+        if sync.state == .connected, copyCountedOn != connections {
+            copyCountedOn = connections
             await models.types.reload()
             await models.tags.reload()
         }
@@ -272,12 +284,19 @@ public final class OwnerSurface {
         }
     }
 
-    /// Notes the copy's connection and reads the counts when it has just connected.
+    /// Reads the counts when the copy has just connected.
     private func connectionChanged() async {
+        if noteConnection() { await readSectionCounts() }
+    }
+
+    /// Notes the copy's connection, and answers whether it has just connected.
+    @discardableResult
+    private func noteConnection() -> Bool {
         let connected = sync.state == .connected
-        let justConnected = connected && !wasConnected
-        wasConnected = connected
-        if justConnected { await readSectionCounts() }
+        defer { wasConnected = connected }
+        guard connected, !wasConnected else { return false }
+        connections += 1
+        return true
     }
 
     // MARK: This Mac
@@ -344,6 +363,7 @@ public final class OwnerSurface {
         lease.grants = grants
         lease.clientID = clientID
         self.grants = grants
+        copyCountedOn = nil
         Task { await readSectionCounts() }
     }
 

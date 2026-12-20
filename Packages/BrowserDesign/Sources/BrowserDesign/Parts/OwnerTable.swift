@@ -408,7 +408,7 @@ struct OwnerTableGallery: View {
             }
         )
         .padding(.vertical, Spacing.step24)
-        .frame(width: PageWidth.yourMarfaWide.rawValue)
+        .frame(width: PageWidth.yourMarfa.rawValue)
         .background(DesignColor.sheet)
     }
 }

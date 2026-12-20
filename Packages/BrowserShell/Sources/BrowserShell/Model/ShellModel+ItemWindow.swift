@@ -17,7 +17,7 @@ extension ShellModel {
     private static let handedToBrowser: Set<BrowserCommand> = [
         .newItem, .quickAdd, .addFiles, .newCollection, .newView, .addWebAddress, .searchItems, .searchCommands,
         .goHome,
-        .goAllItems, .goLibrary, .goFeed, .goBin,
+        .goAllItems, .goLibrary, .goFeed, .goBin, .goViews, .goCollections,
     ]
 
     /// Whether `command` can run in the item's own window, where the item commands act on the item it shows.

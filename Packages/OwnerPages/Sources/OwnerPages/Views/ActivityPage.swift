@@ -21,7 +21,7 @@ struct ActivityPage: View {
     var body: some View {
         let log = surface.models.auditLog
         OwnerPageView(
-            surface: surface, page: .activity, width: .yourMarfaWide, hasContent: !log.entries.isEmpty,
+            surface: surface, page: .activity, hasContent: !log.entries.isEmpty,
             load: log.load, reload: { await log.reload() }
         ) {
             head
@@ -69,19 +69,20 @@ struct ActivityPage: View {
         return VStack(alignment: .leading, spacing: 0) {
             OwnerTable(
                 nameTitle: Text(Words.activityColumnWhat.string),
+                // A narrow table keeps what happened longest, then when, then who did it.
                 columns: [
-                    OwnerColumn(Text(Words.activityColumnWhen.string), width: 150, priority: 3, kind: .numeric),
-                    OwnerColumn(Text(Words.activityColumnWho.string), width: 170, priority: 2),
-                    OwnerColumn(Text(Words.activityColumnAction.string), width: 170, priority: 1),
+                    OwnerColumn(Text(Words.activityColumnWhen.string), width: 150, priority: 2, kind: .numeric),
+                    OwnerColumn(Text(Words.activityColumnWho.string), width: 170, priority: 1),
+                    OwnerColumn(Text(Words.activityColumnAction.string), width: 170, priority: 3),
                 ],
                 rows: log.entries,
                 selection: $selection,
-                title: { Text(verbatim: Self.what($0)) },
+                title: { Text(verbatim: Self.what($0, in: log)) },
                 cell: { entry, index in
                     switch index {
                     case 0: Text(verbatim: OwnerTime.tableWhen(entry.createdAt))
                     case 1: Text(verbatim: Self.who(entry))
-                    default: Text(verbatim: entry.action)
+                    default: Text(verbatim: Self.verb(of: entry.action))
                     }
                 },
                 actions: { _ in EmptyView() })
@@ -129,11 +130,6 @@ struct ActivityPage: View {
         case .settings: Words.activityKindSettings.string
         case .housekeeping: Words.activityKindHousekeeping.string
         }
-    }
-
-    /// The thing the change was made to, by its kind and identifier.
-    static func what(_ entry: AuditEntry) -> String {
-        [entry.resourceType, entry.resourceID].compactMap { $0 }.joined(separator: " ")
     }
 
     /// The sign-in that made the change, or Marfa itself.

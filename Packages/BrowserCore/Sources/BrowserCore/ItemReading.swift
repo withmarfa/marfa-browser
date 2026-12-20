@@ -148,6 +148,31 @@ public struct MessagePage: Hashable, Sendable {
     }
 }
 
+/// A page of a table item's rows, in the table's own order, under the columns the item declares.
+public struct TablePage: Hashable, Sendable {
+    public struct Row: Hashable, Sendable, Identifiable {
+        public var id: String
+        /// The row's cells, in the order of the page's columns.
+        public var cells: [CardCell]
+
+        public init(id: String, cells: [CardCell]) {
+            self.id = id
+            self.cells = cells
+        }
+    }
+
+    public var columns: [CardTable.Column]
+    public var rows: [Row]
+    /// What to pass as `after` for the next page, or `nil` when there are no more.
+    public var next: String?
+
+    public init(columns: [CardTable.Column], rows: [Row], next: String? = nil) {
+        self.columns = columns
+        self.rows = rows
+        self.next = next
+    }
+}
+
 /// Reads what the item pages show beyond an item's row.
 ///
 /// It changes nothing.
@@ -163,6 +188,10 @@ public protocol ItemReading: AnyObject, Sendable {
     func transcriptItem(of recordingID: String) async throws -> String?
     /// A page of the messages of a conversation, at most `limit`, after the `next` of the page before.
     func messages(of conversationID: String, after cursor: String?, limit: Int) async throws -> MessagePage
+    /// A page of the rows of a table item, at most `limit`, after the `next` of the page before; a table that declares
+    /// no columns has none. Throws for a table the copy does not hold, and for one in the Bin, whose rows the Marfa
+    /// does not give.
+    func tableRows(of tableID: String, after cursor: String?, limit: Int) async throws -> TablePage
 }
 
 /// A heading of a Markdown text.

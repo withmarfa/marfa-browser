@@ -9,7 +9,10 @@ import Marfa
 @MainActor
 protocol CopyReads {
     func bodyLinks(of id: String) async throws -> BodyLinks
-    func messageRows(of id: String, after cursor: String?, limit: Int) async throws -> TableRowPage
+    /// A page of the rows of the item `id`'s table `table`.
+    func rows(of id: String, in table: String, _ query: RowsQuery) async throws -> TableRowPage
+    /// The name each item of `ids` the copy holds is shown by.
+    func names(of ids: [String]) async throws -> [String: String]
     func thumbnail(of id: String) async throws -> Thumbnail?
     func originalItem(id: String) async throws -> Item?
     /// The first item `filters` select, which names a limit of one.
@@ -54,9 +57,16 @@ struct CopyReadCalls: CopyReads {
         try await copy.counts(of: [id], counted).first?.total
     }
 
-    func messageRows(of id: String, after cursor: String?, limit: Int) async throws -> TableRowPage {
-        try await copy.tables.rows(of: id, in: MarfaShellBackend.messagesTable, RowsQuery(limit: limit, cursor: cursor))
-            .value
+    func rows(of id: String, in table: String, _ query: RowsQuery) async throws -> TableRowPage {
+        try await copy.tables.rows(of: id, in: table, query).value
+    }
+
+    func names(of ids: [String]) async throws -> [String: String] {
+        let found = try await copy.items.get(ids).rows
+        let displays = try await copy.items.displays(of: found)
+        var names: [String: String] = [:]
+        for (item, display) in zip(found, displays) { names[item.id] = display.name }
+        return names
     }
 }
 
@@ -74,6 +84,8 @@ extension MarfaShellBackend {
     static let mostEdgesRead = linkChunk * mostLinkChunks
     /// The table of a conversation's messages.
     static let messagesTable = "messages"
+    /// The most columns one read of a table's rows asks for, which the copy allows.
+    static let mostTableColumns = 64
 
     private static let conflictedCopyTag = "conflicted-copy"
     private static let transcriptType = "text/vtt"
@@ -147,7 +159,8 @@ extension MarfaShellBackend {
     }
 
     public func messages(of conversationID: String, after cursor: String?, limit: Int) async throws -> MessagePage {
-        let page = try await reads.messageRows(of: conversationID, after: cursor, limit: limit)
+        let page = try await reads.rows(
+            of: conversationID, in: Self.messagesTable, RowsQuery(limit: limit, cursor: cursor))
         let attachments = page.rows.compactMap { $0.values["attachment"]?.string }
         let known = try await linkedItems(Self.unique(attachments, without: nil))
         let messages = page.rows.map { row in
@@ -157,6 +170,26 @@ extension MarfaShellBackend {
                 attachment: row.values["attachment"]?.string.flatMap { known[$0] })
         }
         return MessagePage(messages: messages, next: page.nextCursor)
+    }
+
+    public func tableRows(of tableID: String, after cursor: String?, limit: Int) async throws -> TablePage {
+        guard let item = try await copy.items.get([tableID], includingBin: true).rows.first else {
+            throw DataError.notHereYet
+        }
+        guard let declared = item.properties["columns"]?.object?.members, !declared.isEmpty else {
+            return TablePage(columns: [], rows: [])
+        }
+        let columns = Array(declared.prefix(Self.mostTableColumns))
+        let page = try await reads.rows(
+            of: tableID, in: RowDetails.tableName, RowsQuery(limit: limit, cursor: cursor, columns: columns.map(\.key)))
+        let linked = columns.filter { $0.value.object?["type"]?.string == "item" }.map(\.key)
+        let ids = Self.unique(page.rows.flatMap { row in linked.compactMap { row.values[$0]?.string } }, without: nil)
+        let titles = ids.isEmpty ? [:] : try await reads.names(of: ids)
+        let table = RowDetails.table(columns: columns, rows: page.rows, titles: titles)
+        return TablePage(
+            columns: table.columns,
+            rows: zip(page.rows, table.rows).map { TablePage.Row(id: $0.id, cells: $1) },
+            next: page.nextCursor)
     }
 
     // MARK: Helpers

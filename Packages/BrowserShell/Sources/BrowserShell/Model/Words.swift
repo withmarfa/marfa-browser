@@ -114,6 +114,12 @@ enum Words: String, CaseIterable, Sendable {
     case typeGroup = "search.typeGroup"
     case viewOrderNotApplied = "search.viewOrderNotApplied"
     case viewMissing = "search.viewMissing"
+    case paletteTypes = "search.paletteTypes"
+    case kindCommand = "search.kindCommand"
+    case kindPage = "search.kindPage"
+    case kindTag = "search.kindTag"
+    case kindType = "search.kindType"
+    case kindView = "search.kindView"
 
     // MARK: Files and links
     case noFile = "files.noFile"
@@ -239,6 +245,15 @@ enum Words: String, CaseIterable, Sendable {
     case cantReadMessages = "itemPage.cantReadMessages"
     case cantReadMessagesHint = "itemPage.cantReadMessagesHint"
     case readingMessages = "itemPage.readingMessages"
+    case readingRows = "itemPage.readingRows"
+    case noRows = "itemPage.noRows"
+    case noRowsHint = "itemPage.noRowsHint"
+    case noColumns = "itemPage.noColumns"
+    case noColumnsHint = "itemPage.noColumnsHint"
+    case cantReadRows = "itemPage.cantReadRows"
+    case cantReadRowsHint = "itemPage.cantReadRowsHint"
+    case rowsShowWhenRestored = "itemPage.rowsShowWhenRestored"
+    case showMoreRows = "itemPage.showMoreRows"
 
     // MARK: Deleting
     case deleteProgressReading = "delete.progressReading"
@@ -413,6 +428,7 @@ extension Words {
         "done.unarchive",
         "files.added",
         "files.notAdded",
+        "home.showAllIn",
         "itemFile.cantOpenFile",
         "itemFile.dayAndTime",
         "itemFile.defaultApp",

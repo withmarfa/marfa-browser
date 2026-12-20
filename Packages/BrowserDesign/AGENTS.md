@@ -13,7 +13,8 @@ The root `AGENTS.md` governs; read this file before you change a screen or add a
 - **Words:** `Words`, whose cases are the keys of `Localizable.xcstrings`, holds the words of the shared parts and of
   more than one screen. Another package keeps its own words in its own `Words` and `Localizable.xcstrings`. Type no
   words into a view. Add a word to a catalog and to its `Words` together. Each package's `WordsTests` fails when
-  they differ.
+  they differ. Words the Marfa sends, such as a setting's or a type's description, are drawn with
+  `Text(marfaWords:)`, which shows a span in backticks in the code font, without the backticks.
 - **Icons:** `Symbol` names the SF Symbols that controls use. `TypeIcon` draws an item type's icon, in the color of the
   type's `TypeFamily`. An icon ID is `lucide:<name>` or `simple-icons:<name>`, and a bare name is Lucide; `MarfaIcon`
   resolves an ID to its set (`IconSet` holds one pinned release, drawn stroked for Lucide and filled for Simple Icons).
@@ -114,7 +115,7 @@ Render tests draw screens without a window, in light and dark. Set the folder va
 | `ITEM_EDITOR_RENDER_DIR` | `FormattingBarRenderTests`, `EditorHeadingRenderTests`, `NoticeRenderTests` (`ItemEditor`) | The formatting bar, the heading and the notices |
 | `APP_SETTINGS_RENDER_DIR` | `SettingsRenderTests` (`AppSettings`) | The settings panes; the sidebar list is not drawn |
 | `BROWSER_SHELL_RENDER_DIR` | `ShellRenderTests`, `SheetRenderTests`, `StatusRenderTests`, `NewItemRenderTests` (`BrowserShell`) | The window's pages and sheets, and every face of a gallery card (`drawsCardFaces`), with made-up items |
-| `BROWSER_SHELL_ITEM_RENDER_DIR` | `ItemRenderTests`, `ItemWindowRenderTests` (`BrowserShell`) | An item's page and its window |
+| `BROWSER_SHELL_ITEM_RENDER_DIR` | `ItemRenderTests`, `ItemWindowRenderTests`, `ItemPageFitTests` (`BrowserShell`) | An item's page and its window, and a table and an item in the Bin in a window-sized frame |
 | `SETUP_RENDER_DIR`, `THIS_MAC_RENDER_DIR` | `SetupRenderTests`, `ThisMacRenderTests` (`Setup`) | Every setup step, every state of This Mac |
 | `OWNER_PAGES_RENDER_DIR` | `OwnerPagesRenderTests`, `PluginPagesRenderTests`, `SidebarRenderTests` (`OwnerPages`) | The Overview, Storage, Jobs, Activity, Settings and Folders pages, You, Sign-ins, Apps and Keys with the New Key and Disconnect sheets, Types (with a parent under the pointer, its subtypes shown and hidden, and the keyboard on a type) with a type's page, the New Type sheet and Tags, the list of Your Marfa's sections with and without focus, and the less-access and offline states of Overview and Storage; Plugins, Browse Plugins (with a search), a plugin's page and Hosts, and a connector's path from Set Up to its runs (Run on This Mac, the host's install, its failure and a release whose proof fails, Waiting for its first run, Asked to run); Webhooks and Backups, each empty, the New Webhook and secret sheets, and a restore's alert and its report; all with a made-up Marfa |
 | `BROWSER_LIVE_RENDER_DIR` | `LiveScreens` | The same screens with a test Marfa's items (see Live tests in the root file) |

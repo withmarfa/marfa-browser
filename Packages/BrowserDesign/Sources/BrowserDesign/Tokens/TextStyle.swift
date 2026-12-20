@@ -7,7 +7,8 @@ import SwiftUI
 /// system's; ``field`` is title 2 at regular weight, for a field the design draws that way. At any other size each is
 /// the system font at its weight, in proportion to ``baseSize``.
 ///
-/// ``reading`` is an item's text, which has a size of its own in the Editor settings.
+/// ``reading`` is an item's own words outside the editor, such as a collection's description, at a fixed size: the
+/// editor takes its size from the Editor settings instead.
 public enum TextStyle: CaseIterable, Sendable {
     /// An item's title, on its page.
     case largeTitle

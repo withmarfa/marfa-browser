@@ -1350,6 +1350,39 @@
         }
       }
     },
+    "save.notSent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This Mac did not send this change."
+          }
+        }
+      }
+    },
+    "save.notSentUnread": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This Mac has not read this item from your Marfa yet, so it did not send the deletion."
+          }
+        }
+      }
+    },
+    "save.notSentWaitedFor": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This Mac did not send this change, because %@ it needs was not saved."
+          }
+        }
+      }
+    },
     "save.refusedError": {
       "extractionState": "manual",
       "localizations": {
@@ -1383,13 +1416,68 @@
         }
       }
     },
+    "save.refusedLink": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your Marfa does not allow this link, so the change was not saved."
+          }
+        }
+      }
+    },
+    "save.refusedMissing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your Marfa no longer has this item, so the change was not saved."
+          }
+        }
+      }
+    },
+    "save.refusedPlain": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your Marfa did not accept this change."
+          }
+        }
+      }
+    },
+    "save.refusedTransition": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your Marfa cannot change this item to that type, so the change was not saved."
+          }
+        }
+      }
+    },
+    "save.refusedType": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your Marfa does not have this item’s type, so the change was not saved."
+          }
+        }
+      }
+    },
     "save.refusedWhy": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your Marfa refused the change: %@"
+            "value": "Your Marfa did not accept this change: %@"
           }
         }
       }
@@ -1632,6 +1720,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "The Marfa gave an instance ID that is not a lowercase UUID."
+          }
+        }
+      }
+    },
+    "waitedFor.change": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "another change"
+          }
+        }
+      }
+    },
+    "waitedFor.file": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "the file"
+          }
+        }
+      }
+    },
+    "waitedFor.item": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "the new item"
+          }
+        }
+      }
+    },
+    "waitedFor.link": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "the link"
           }
         }
       }

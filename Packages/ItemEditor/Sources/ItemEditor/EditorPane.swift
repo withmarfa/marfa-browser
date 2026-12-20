@@ -44,6 +44,7 @@ private struct EditorContent: View {
     let preferences: AppPreferences
     let unsavedText: UnsavedText
     @Environment(\.findTarget) private var findTarget
+    @Environment(\.interfaceTextSize) private var textSize
 
     var body: some View {
         let session = model.session
@@ -111,7 +112,8 @@ private struct EditorContent: View {
     private var pageHeading: EditorHeading {
         EditorHeading(
             hasTitle: model.session.hasTitleField, placeholder: Words.titlePlaceholder.string,
-            lines: heading, topInset: Double(headingTop), checksSpelling: preferences.checksSpelling)
+            lines: heading, topInset: Double(headingTop), checksSpelling: preferences.checksSpelling,
+            textSize: textSize)
     }
 
     /// The page draws the heading and the text in one column and scrolls them as one.

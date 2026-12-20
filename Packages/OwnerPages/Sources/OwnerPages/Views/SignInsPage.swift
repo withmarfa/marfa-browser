@@ -15,12 +15,12 @@ struct SignInsPage: View {
     var body: some View {
         let account = surface.models.account
         OwnerPageView(
-            surface: surface, page: .browsers, width: .yourMarfaWide, hasContent: !account.signIns.isEmpty,
+            surface: surface, page: .browsers, hasContent: !account.signIns.isEmpty,
             load: account.load, reload: account.reload
         ) {
             MarfaHead(
                 Text(Words.sectionSignIns.string),
-                count: account.signIns.isEmpty ? nil : Text(verbatim: String(account.signIns.count)),
+                count: account.signInsRead ? Text(verbatim: String(account.signIns.count)) : nil,
                 lead: Text(Words.signInsLead.string)
             ) { EmptyView() }
         } content: {

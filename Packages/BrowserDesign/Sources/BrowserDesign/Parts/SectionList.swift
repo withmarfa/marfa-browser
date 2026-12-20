@@ -22,7 +22,8 @@ public enum SectionListLook: Sendable {
 /// at its end.
 ///
 /// The list shows the row it is on in its ``SectionListLook``. The list sets its own font and row height, so at a text
-/// size other than the base one the rows take the interface's text size and height. The list takes the width its
+/// size other than the base one the rows and the group headings take the interface's text size, and the rows its
+/// height. The list takes the width its
 /// container gives it.
 public struct SectionList<Selection: Hashable>: View {
     /// A row: the value it selects, its name, its icon and, where there is one, its count.
@@ -99,7 +100,9 @@ public struct SectionList<Selection: Hashable>: View {
                 Section {
                     rows(of: group)
                 } header: {
+                    // The system's list keeps its headings at its own size, so another text size sets theirs.
                     Text(verbatim: heading)
+                        .font(textSize == TextStyle.baseSize ? nil : TextStyle.subheadline.font(textSize: textSize))
                 }
             } else {
                 Section {

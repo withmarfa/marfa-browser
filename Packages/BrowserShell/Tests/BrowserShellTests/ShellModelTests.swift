@@ -88,6 +88,46 @@ struct LongListTests {
         rig.model.page.rowsOnScreen([5])
         #expect(listing?.prefetched.count == 1)
     }
+
+    @Test func theRowsOnScreenAreAskedForAgainEachTimeTheListingReads() async throws {
+        let rig = try Rig()
+        rig.source.longList = 1_000
+        rig.model.sync()
+        let listing = try #require(rig.source.made.last { $0.fixedCount == 1_000 })
+        rig.model.page.rowsOnScreen([5])
+        let keeping = Task { await rig.model.page.keepScreenRead() }
+        defer { keeping.cancel() }
+        let window = try #require(listing.prefetched.last)
+        #expect(await eventually { listing.prefetched.count == 2 }, "Starting asks for the screen once.")
+
+        listing.isLoading = true
+        await Task.yield()
+        listing.isLoading = false
+        #expect(await eventually { listing.prefetched.count == 3 }, "A read's end asks for the same rows again.")
+        #expect(listing.prefetched.last == window)
+
+        listing.fixedCount = 1_200
+        #expect(await eventually { listing.prefetched.count == 4 }, "A new count asks again.")
+
+        for _ in 0..<20 { await Task.yield() }
+        #expect(listing.prefetched.count == 4, "Asking for rows already held changes nothing, so nothing asks again.")
+    }
+
+    @Test func nothingIsAskedWhileTheListingReads() async throws {
+        let rig = try Rig()
+        rig.source.longList = 1_000
+        rig.model.sync()
+        let listing = try #require(rig.source.made.last { $0.fixedCount == 1_000 })
+        listing.isLoading = true
+        rig.model.page.rowsOnScreen([5])
+        let keeping = Task { await rig.model.page.keepScreenRead() }
+        defer { keeping.cancel() }
+        listing.fixedCount = 900
+        for _ in 0..<20 { await Task.yield() }
+        #expect(listing.prefetched.count == 1)
+        listing.isLoading = false
+        #expect(await eventually { listing.prefetched.count == 2 })
+    }
 }
 
 @MainActor
@@ -450,6 +490,50 @@ struct StatesTests {
         narrowing.choose(type: "core.task")
         rig.model.page.setNarrowing(narrowing)
         #expect(WindowTitle.text(for: rig.model) == "Tasks")
+    }
+
+    @Test func theWindowTitleIsTheCollectionsNameThenTheOpenItemsTitle() async throws {
+        let rig = try Rig(
+            world: [.make("c1", title: "Lisbon"), .make("a", title: "Book the flights")], place: .collection("c1"))
+        rig.model.sync()
+        try await reach { WindowTitle.text(for: rig.model) == "Lisbon" }
+        rig.hub.show(item: "a")
+        rig.model.sync()
+        try await reach { WindowTitle.text(for: rig.model) == "Book the flights" }
+        #expect(WindowTitle.place(for: rig.model) == "Lisbon", "The page's own title stays the collection's name.")
+        rig.hub.show(item: nil)
+        rig.model.sync()
+        #expect(WindowTitle.text(for: rig.model) == "Lisbon")
+    }
+
+    @Test func twoTypesOfOneNameAreToldApartWhereBothCanAppearAndSortedByThatName() {
+        let names = TypeNames([
+            TypeEntry(id: "core.task", label: "Task", plural: "Tasks"),
+            TypeEntry(id: "common.ticket", label: "Ticket", plural: "Tickets"),
+            TypeEntry(id: "common.ticket.task", label: "Task", plural: "Tasks", parent: "common.ticket"),
+            TypeEntry(id: "rss.entry", label: "Entry", plural: "Entries"),
+            TypeEntry(id: "core.note", label: "Note", plural: "Notes"),
+        ])
+        #expect(names.shownPlural("core.task") == "Tasks (Marfa)")
+        #expect(names.shownPlural("common.ticket.task") == "Tasks (Tickets)")
+        #expect(names.shownLabel("common.ticket.task") == "Task (Tickets)")
+        #expect(names.shownPlural("core.note") == "Notes")
+        #expect(names.label("common.ticket.task") == "Task", "A row still names the type by its own name.")
+
+        let mixed = [
+            TypeEntry(id: "core.task", label: "Task", plural: "Tasks"),
+            TypeEntry(id: "rss.entry", label: "Entry", plural: "Entries"),
+            TypeEntry(id: "common.ticket.task", label: "Task", plural: "Tasks"),
+            TypeEntry(id: "core.note", label: "Note", plural: "Notes"),
+        ]
+        #expect(
+            names.byShownPlural(mixed).map(\.id) == ["rss.entry", "core.note", "core.task", "common.ticket.task"])
+
+        let same = TypeNames([
+            TypeEntry(id: "acme.one.task", label: "Task", plural: "Tasks"),
+            TypeEntry(id: "acme.two.task", label: "Task", plural: "Tasks"),
+        ])
+        #expect(same.shownPlural("acme.one.task") == "Tasks (acme.one.task)")
     }
 
     @Test func quickLookNeedsOneItemWithAFile() async throws {

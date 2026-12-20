@@ -93,6 +93,7 @@ public struct ItemWindowView: View {
             }
         }
         .onAppear { shell.windowItem?.close = { dismiss() } }
+        .onChange(of: shell.openCollectionID, initial: true) { shell.showCollectionInstead() }
         .onChange(of: shell.pendingWindow) { _, value in
             guard let value else { return }
             shell.pendingWindow = nil

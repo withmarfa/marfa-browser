@@ -300,6 +300,37 @@ struct BinTests {
         #expect(rig.model.pendingWindow?.itemID == "a")
     }
 
+    @Test func aCollectionInTheBinOpensAsAnItemWithRestore() async throws {
+        let row = ItemRow.make("c1", type: BarPlace.collectionType, state: .trashed)
+        let (rig, _) = try onBin([row])
+        rig.model.openRow(at: 0)
+        #expect(rig.model.place == .bin, "A collection in the Bin has no page of its own.")
+        #expect(rig.model.navigation.openItemID == "c1")
+        #expect(rig.model.page.watcher?.status == .inBin(row))
+        #expect(rig.model.openCollectionID == nil)
+        rig.model.showCollectionInstead()
+        #expect(rig.model.navigation.openItemID == "c1")
+
+        rig.model.closeItem()
+        rig.model.page.select(only: 0)
+        rig.model.openListed("c1")
+        #expect(rig.model.place == .bin)
+        #expect(rig.model.navigation.openItemID == "c1")
+    }
+
+    @Test func aTrashedCollectionListedElsewhereOpensAsAnItemAndGivesWayToNoPage() async throws {
+        let row = ItemRow.make("c1", type: BarPlace.collectionType, state: .trashed)
+        let rig = try Rig(world: [row], place: .allItems)
+        rig.model.sync()
+        rig.model.open("c1", listed: row)
+        #expect(rig.model.place == .allItems)
+        #expect(rig.model.navigation.openItemID == "c1")
+        try await reach { rig.model.page.watcher?.status == .inBin(row) }
+        #expect(rig.model.openCollectionID == nil)
+        rig.model.showCollectionInstead()
+        #expect(rig.model.navigation.openItemID == "c1")
+    }
+
     @Test func anItemOpenedInTheBinHasNoEditorAndOneMovedThereWhileOpenKeepsIt() {
         #expect(!ItemPageView.showsEditor(for: "far", inBin: true, editorOpenFor: nil))
         #expect(!ItemPageView.showsEditor(for: "far", inBin: true, editorOpenFor: "other"))

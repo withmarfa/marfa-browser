@@ -72,6 +72,46 @@ struct PageModelTests {
         #expect(page.listing?.query.filters.types == ["core.note"])
     }
 
+    @Test func aNarrowingThatListsOtherItemsSelectsNothingAndAnOrderAloneKeepsTheSelection() {
+        page.click(1, command: false, shift: false)
+        var narrowing = page.narrowing
+        narrowing.ascending = true
+        page.setNarrowing(narrowing)
+        #expect(page.selection.ids == ["b"], "The same items in another order keep their selection.")
+
+        narrowing.choose(type: "core.task")
+        page.setNarrowing(narrowing)
+        #expect(page.selection.isEmpty)
+
+        page.click(0, command: false, shift: false)
+        narrowing.choose(type: nil)
+        page.setNarrowing(narrowing)
+        #expect(page.selection.isEmpty)
+    }
+
+    @Test func onlyTheMoveThatAppliesIsOfferedAndBothForAMixedOrUnreadSelection() throws {
+        let tests = try PageModelTests(world: [
+            .make("a", tier: .library), .make("b", tier: .feed), .make("c", tier: .library),
+        ])
+        let page = tests.page
+        page.click(0, command: false, shift: false)
+        #expect(page.selectionMoves == SelectionMoves(tiers: [nil]), "A row not read yet could be in either.")
+
+        page.rowsOnScreen([0, 1, 2])
+        #expect(page.selectionMoves == SelectionMoves(tiers: [.library]))
+        #expect(!page.selectionMoves.toLibrary && page.selectionMoves.toFeed)
+
+        page.click(1, command: false, shift: false)
+        #expect(page.selectionMoves.toLibrary && !page.selectionMoves.toFeed)
+
+        page.click(2, command: true, shift: false)
+        #expect(page.selectionMoves.toLibrary && page.selectionMoves.toFeed)
+
+        let library = try PageModelTests(place: .library)
+        library.page.selectAll()
+        #expect(!library.page.selectionMoves.toLibrary && library.page.selectionMoves.toFeed)
+    }
+
     // MARK: Attached items and comments
 
     @Test func theFeedListsCountsAndSelectsAllWithoutParts() throws {

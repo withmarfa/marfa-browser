@@ -29,7 +29,7 @@ struct HostsPage: View {
     var body: some View {
         let connectors = surface.models.connectors
         OwnerPageView(
-            surface: surface, page: .connectors, width: .yourMarfaWide,
+            surface: surface, page: .connectors,
             hasContent: connectors.load == .loaded || !connectors.hosts.isEmpty, load: connectors.load, reload: reload
         ) {
             head
@@ -122,10 +122,7 @@ struct HostsPage: View {
     @ViewBuilder private var machines: some View {
         let connectors = surface.models.connectors
         if connectors.hosts.isEmpty {
-            EmptyState(
-                Text(Words.hostsNoneTitle.string), detail: Text(Words.hostsNoneDetail.string),
-                actionTitle: connectors.canManage ? Text(Words.actionAddHost.string) : nil, isDefaultAction: true,
-                onAction: openAddHost)
+            EmptyState(Text(Words.hostsNoneTitle.string), detail: Text(Words.hostsNoneDetail.string))
         } else {
             SurfaceSection(BrowsePluginsPage.heading(Words.headingMachines.string, count: connectors.hosts.count)) {
                 ForEach(connectors.hosts) { host in

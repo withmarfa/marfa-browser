@@ -182,6 +182,7 @@ public struct CardTask {
     var group: Group
     var word: Text
     var date: Text?
+    var day: Text?
     var isLate: Bool
 
     /// Creates a task's status.
@@ -189,12 +190,15 @@ public struct CardTask {
     /// - Parameters:
     ///   - group: The status word's group.
     ///   - word: The type's own word for the status, such as `In Progress`.
-    ///   - date: When it is due while open, or the day it was completed.
-    ///   - isLate: Whether the day it is due has passed, so that the date is drawn in red.
-    public init(_ group: Group, word: Text, date: Text? = nil, isLate: Bool = false) {
+    ///   - date: When it is due while open, such as `Due 17 Jan`, or the day it was completed.
+    ///   - day: The date alone, such as `17 Jan`, which a narrow card shows where `date` does not fit.
+    ///   - isLate: Whether the day it is due has passed, so that the date is drawn in red, and a mark shows where
+    ///     no date fits.
+    public init(_ group: Group, word: Text, date: Text? = nil, day: Text? = nil, isLate: Bool = false) {
         self.group = group
         self.word = word
         self.date = date
+        self.day = day
         self.isLate = isLate
     }
 }
@@ -842,27 +846,17 @@ private struct CardStack: View {
 }
 
 /// A task's chip, the group's symbol and the type's word, then its date.
+///
+/// Where the date does not fit, the line shows the date alone, then the chip alone, with a mark after it for a task
+/// that is late.
 private struct TaskLine: View {
     let task: CardTask
 
     var body: some View {
-        HStack(spacing: CardMeasure.chipLineGap) {
-            HStack(spacing: CardMeasure.chipGap) {
-                Image(symbol: symbol)
-                    .font(.system(size: CardMeasure.chipSymbolPoints))
-                    .frame(width: CardMeasure.chipSymbol, height: CardMeasure.chipSymbol)
-                    .foregroundStyle(symbolStyle)
-                task.word.foregroundStyle(DesignColor.text)
-            }
-            .padding(.leading, CardMeasure.chipLeading)
-            .padding(.trailing, CardMeasure.chipTrailing)
-            .frame(height: CardMeasure.chipHeight)
-            .background(ColorAsset.cardChip.color, in: .capsule)
-            // A status word is short, so the chip keeps all of it and the date gives way.
-            .fixedSize()
-            if let date = task.date {
-                date.foregroundStyle(task.isLate ? ColorAsset.dateRed.color : DesignColor.textSecondary)
-            }
+        ViewThatFits(in: .horizontal) {
+            line(showing: task.date)
+            if let day = task.day { line(showing: day) }
+            line(showing: nil)
         }
         .lineLimit(1)
         // The sheet's line height would set the words high in the chip; their own centres them.
@@ -870,6 +864,36 @@ private struct TaskLine: View {
         .frame(height: CardMeasure.chipHeight)
         .padding(.top, CardMeasure.chipAbove)
         .padding(.bottom, CardMeasure.chipBelow)
+    }
+
+    private func line(showing date: Text?) -> some View {
+        HStack(spacing: CardMeasure.chipLineGap) {
+            chip
+            if let date {
+                date.foregroundStyle(task.isLate ? ColorAsset.dateRed.color : DesignColor.textSecondary)
+            } else if task.isLate {
+                Image(symbol: .overdue)
+                    .font(.system(size: CardMeasure.chipSymbolPoints))
+                    .frame(width: CardMeasure.chipSymbol, height: CardMeasure.chipSymbol)
+                    .foregroundStyle(ColorAsset.dateRed.color)
+            }
+        }
+    }
+
+    private var chip: some View {
+        HStack(spacing: CardMeasure.chipGap) {
+            Image(symbol: symbol)
+                .font(.system(size: CardMeasure.chipSymbolPoints))
+                .frame(width: CardMeasure.chipSymbol, height: CardMeasure.chipSymbol)
+                .foregroundStyle(symbolStyle)
+            task.word.foregroundStyle(DesignColor.text)
+        }
+        .padding(.leading, CardMeasure.chipLeading)
+        .padding(.trailing, CardMeasure.chipTrailing)
+        .frame(height: CardMeasure.chipHeight)
+        .background(ColorAsset.cardChip.color, in: .capsule)
+        // A status word is short, so the chip keeps all of it and the date gives way.
+        .fixedSize()
     }
 
     private var symbol: Symbol {
@@ -928,6 +952,13 @@ struct GalleryCardGallery: View {
                 task(.canceled, "Canceled", date: nil)
                     .environment(\.selectionIsActive, false)
             }
+            // A narrow card shows the date alone, then the chip with a mark for a late task.
+            HStack(alignment: .top, spacing: Spacing.gutter) {
+                ForEach([CGFloat(176), 150, 128], id: \.self) { width in
+                    task(.inProgress, "In Progress", date: "Due 17 Dec", day: "17 Dec", isLate: true)
+                        .frame(width: width)
+                }
+            }
             HStack(alignment: .top, spacing: Spacing.gutter) {
                 GalleryCard(
                     Text(verbatim: "Mercado de Campo de Ourique"), type: Text(verbatim: "Place"),
@@ -967,12 +998,16 @@ struct GalleryCardGallery: View {
         .background(DesignColor.sheet)
     }
 
-    private func task(_ group: CardTask.Group, _ word: String, date: String?) -> some View {
+    private func task(
+        _ group: CardTask.Group, _ word: String, date: String?, day: String? = nil, isLate: Bool = false
+    ) -> some View {
         GalleryCard(
             Text(verbatim: "Renew passport"), type: Text(verbatim: "Task"), time: Text(verbatim: "08:12"),
             isSelected: group == .canceled,
             face: .sheet(
-                task: CardTask(group, word: Text(verbatim: word), date: date.map { Text(verbatim: $0) }),
+                task: CardTask(
+                    group, word: Text(verbatim: word), date: date.map { Text(verbatim: $0) },
+                    day: day.map { Text(verbatim: $0) }, isLate: isLate),
                 blocks: [
                     CardFace.Block(
                         .paragraph,
