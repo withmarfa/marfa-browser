@@ -271,6 +271,9 @@ struct CarriedBridge: BridgeCarrying {
 }
 
 /// A Debug build's bridge: the carried helper, run as the app's own child in a test home, and stopped by its PID.
+///
+/// It serves on a free port it saves in the test home before it first starts, never the port the person's own
+/// bridge serves on.
 @MainActor final class ChildBridge {
     private var process: Process?
 
@@ -287,6 +290,7 @@ struct CarriedBridge: BridgeCarrying {
         do {
             try FileManager.default.createDirectory(
                 at: home.folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+            try Self.savePortIfNone(in: home)
             try child.run()
         } catch {
             throw BridgeFailure(error)
@@ -294,11 +298,51 @@ struct CarriedBridge: BridgeCarrying {
         process = child
     }
 
-    func stop() {
+    /// Asks the child to stop, and kills it when it hasn't stopped within `limit`, so a quit never waits on it.
+    func stop(waitingUpTo limit: Duration = .seconds(2)) {
         guard let child = process else { return }
         process = nil
         guard child.isRunning else { return }
         child.terminate()
-        child.waitUntilExit()
+        guard !Self.wait(for: child, upTo: limit) else { return }
+        kill(child.processIdentifier, SIGKILL)
+        _ = Self.wait(for: child, upTo: limit)
+    }
+
+    /// Runs the current run loop until `child` ends or `limit` passes; answers whether it ended.
+    private static func wait(for child: Process, upTo limit: Duration) -> Bool {
+        let deadline = ContinuousClock.now + limit
+        while child.isRunning, ContinuousClock.now < deadline {
+            if !RunLoop.current.run(mode: .default, before: .now.addingTimeInterval(0.01)) {
+                Thread.sleep(forTimeInterval: 0.01)
+            }
+        }
+        return !child.isRunning
+    }
+
+    /// Saves a free port in `home`'s settings when it has none.
+    nonisolated static func savePortIfNone(in home: BridgeHome) throws {
+        guard !FileManager.default.fileExists(atPath: home.settingsFile.path(percentEncoded: false)) else { return }
+        try BridgeSettings(port: freePort()).save(to: home)
+    }
+
+    /// A port no program on this Mac serves on now, which the system picks.
+    private nonisolated static func freePort() throws -> Int {
+        let socket = Darwin.socket(AF_INET, SOCK_STREAM, 0)
+        guard socket >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        defer { close(socket) }
+        var address = sockaddr_in()
+        address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+        address.sin_family = sa_family_t(AF_INET)
+        address.sin_addr.s_addr = inet_addr("127.0.0.1")
+        address.sin_port = 0
+        var length = socklen_t(MemoryLayout<sockaddr_in>.size)
+        let found = withUnsafeMutablePointer(to: &address) { pointer in
+            pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { address in
+                bind(socket, address, length) == 0 && getsockname(socket, address, &length) == 0
+            }
+        }
+        guard found else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        return Int(UInt16(bigEndian: address.sin_port))
     }
 }
