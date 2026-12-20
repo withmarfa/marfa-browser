@@ -91,7 +91,6 @@ private func failInstallUnread(_ host: FakeHost) {
 
         host.set { $0.startingReads = 0 }
         try await reach { !programs.isStartingHost }
-        #expect(programs.connectorHost == .installed(try hostStatus()))
         #expect(rows(programs, page).host.line == RowLine(words: "Linked to your Marfa."))
     }
 

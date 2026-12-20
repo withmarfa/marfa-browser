@@ -343,16 +343,10 @@ extension ServerStatus {
 }
 
 extension ConnectorHostStatus {
-    func with(dailyUpdates: Bool) throws -> ConnectorHostStatus {
+    func with(dailyUpdates: Bool? = nil, running: Bool? = nil) throws -> ConnectorHostStatus {
         try hostStatus(
-            linked: linked, origin: origin, release: release ?? "", id: id ?? "", running: running,
-            dailyUpdates: dailyUpdates, service: service != nil)
-    }
-
-    func with(running: Bool) throws -> ConnectorHostStatus {
-        try hostStatus(
-            linked: linked, origin: origin, release: release ?? "", id: id ?? "", running: running,
-            dailyUpdates: dailyUpdates, service: service != nil)
+            linked: linked, origin: origin, release: release ?? "", id: id ?? "", running: running ?? self.running,
+            dailyUpdates: dailyUpdates ?? self.dailyUpdates, service: service != nil)
     }
 }
 

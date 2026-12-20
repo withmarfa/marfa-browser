@@ -50,6 +50,9 @@ file before you change signing in, setting up or claiming a Marfa, or `LocalProg
 - **Marfa updates through the server's own update,** offered only when the Marfa open in the window is this Mac's.
 - **Removing the Marfa open in the window closes it first,** as "Use a Different Marfa…" does, and the setup window
   shows once it is removed.
+- **A connector host just installed is read again until its service starts it** (`followStart`), once each
+  `pollInterval`, for at most `hostStartLimit` (30 seconds). The install script returns before the host first runs, so
+  until then This Mac and a plugin's page do not say it isn't running.
 - **The connector host's Marfa lists the host until it is asked to forget it.** A host taken off this Mac, or made for
   an install that did not finish, that its Marfa still lists is kept in the app's settings, one for each Marfa, and
   shown with Try Again until its Marfa forgets it. One made for an install that did not finish shows, here and on a
