@@ -44,7 +44,7 @@ struct LivePluginsTests {
         let candidate = plugins.available.first { !$0.entry.hasConnector && $0.standing == .available }
         let entry = try #require(candidate?.entry, "every published plugin with no connector is already installed")
 
-        await plugins.install(entry)
+        await plugins.install(entry, confirmingWith: nil)
 
         #expect(plugins.progress[entry.name] == .installed)
         let installed = try #require(plugins.installed.first { $0.name == entry.name })

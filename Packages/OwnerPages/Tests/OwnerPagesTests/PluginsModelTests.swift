@@ -70,27 +70,72 @@ private final class PluginMarfa: Sendable {
     }
 }
 
+/// The Marfa's answer to a write that needs a sign-in from the last fifteen minutes, when the owner's is older.
+private let challenge = ScriptedMarfa.Reply(
+    status: 401,
+    body:
+        #"{"error":{"code":"insufficient_user_authentication","message":"sign in again","details":{"max_age":900}}}"#,
+    headers: ["www-authenticate": #"Bearer error="insufficient_user_authentication", max_age="900""#])
+
+/// Counts the installs a scripted Marfa was sent and the times the owner was asked to confirm it is them.
+private final class Tally: Sendable {
+    private let sent = Mutex(0)
+    private let askedTimes = Mutex(0)
+
+    var installs: Int { sent.withLock { $0 } }
+    var asked: Int { askedTimes.withLock { $0 } }
+
+    /// Counts one more install, and answers how many there have been.
+    func install() -> Int { Self.next(sent) }
+
+    /// Counts one more time the owner was asked, and answers how many there have been.
+    func ask() -> Int { Self.next(askedTimes) }
+
+    private static func next(_ count: borrowing Mutex<Int>) -> Int {
+        count.withLock { count in
+            count += 1
+            return count
+        }
+    }
+}
+
 @Suite(.timeLimit(.minutes(1)))
 @MainActor
 struct PluginsModelTests {
-    private func model(_ scripted: ScriptedMarfa) throws -> PluginsModel {
+    private func model(
+        _ scripted: ScriptedMarfa, confirm: (@MainActor (UInt64) async throws(MarfaError) -> Void)? = nil
+    ) throws -> PluginsModel {
         PluginsModel(
             context: OwnerContext(
-                server: try scripted.server(), grants: FixedGrants.everything, instanceID: F.instance),
+                server: try scripted.server(), grants: FixedGrants.everything, instanceID: F.instance,
+                confirm: confirm),
             catalog: try PluginRelease(address: scripted.url.absoluteString + "/release"))
+    }
+
+    /// A scripted Marfa that answers as `marfa` does, except that an install is answered with `challenge` while `challenged`
+    /// says so for that install's number, counted from 1.
+    private func start(
+        _ marfa: PluginMarfa, _ tally: Tally, challenged: @escaping @Sendable (Int) -> Bool
+    ) async throws -> ScriptedMarfa {
+        try await ScriptedMarfa.start { request in
+            guard request.method == "POST", request.path == "/plugins" else { return marfa.answer(request) }
+            return challenged(tally.install()) ? challenge : marfa.answer(request)
+        }
     }
 
     @Test func installSendsTheBundleAsPublishedAndTheRowSaysInstalledInItsPlace() async throws {
         let marfa = PluginMarfa()
         let scripted = try await ScriptedMarfa.start { marfa.answer($0) }
         defer { scripted.stop() }
-        let plugins = try model(scripted)
+        let tally = Tally()
+        let plugins = try model(scripted) { _ throws(MarfaError) in _ = tally.ask() }
         await plugins.reload()
         let order = plugins.available.map(\.id)
         let entry = try #require(plugins.index.first { $0.name == "tickets" })
 
-        await plugins.install(entry)
+        await plugins.install(entry, confirmingWith: nil)
 
+        #expect(tally.asked == 0, "The Marfa did not ask, so the owner is not asked to confirm")
         let sent = try #require(scripted.requests(to: "/plugins").first { $0.method == "POST" })
         #expect(sent.text == tickets.bundle)
         #expect(sent.headers["x-marfa-instance-id"] == F.instance)
@@ -112,7 +157,7 @@ struct PluginsModelTests {
             PluginStatus.of(installed, registration: nil, control: nil, needsOwner: false, hasUpdate: true)
                 == .updateAvailable)
 
-        await plugins.update(installed)
+        await plugins.update(installed, confirmingWith: nil)
 
         let sent = try #require(scripted.writes.first)
         #expect(sent.method == "POST" && sent.path == "/plugins")
@@ -130,7 +175,7 @@ struct PluginsModelTests {
         let order = plugins.available.map(\.id)
         let entry = try #require(plugins.index.first { $0.name == "tickets" })
 
-        await plugins.install(entry)
+        await plugins.install(entry, confirmingWith: nil)
 
         #expect(plugins.progress["tickets"] == .failed(Words.installTypeExists.string))
         #expect(plugins.available.map(\.id) == order)
@@ -139,6 +184,142 @@ struct PluginsModelTests {
 
         plugins.clearRefusals(ofPlugin: "tickets")
         #expect(plugins.progress["tickets"] == nil)
+    }
+
+    // MARK: Confirming it's you
+
+    @Test func anInstallTheMarfaChallengesHasTheOwnerConfirmOnceAndSendsTheSameBundleAgain() async throws {
+        let tally = Tally()
+        let scripted = try await start(PluginMarfa(), tally) { $0 == 1 }
+        defer { scripted.stop() }
+        let ages = Mutex<[UInt64]>([])
+        let plugins = try model(scripted) { age throws(MarfaError) in ages.withLock { $0.append(age) } }
+        await plugins.reload()
+
+        await plugins.install(try #require(plugins.index.first { $0.name == "tickets" }), confirmingWith: nil)
+
+        #expect(ages.withLock { $0 } == [OwnerContext.recentSignInGrace])
+        let sent = scripted.requests(to: "/plugins").filter { $0.method == "POST" }
+        #expect(sent.map(\.body) == [Data(tickets.bundle.utf8), Data(tickets.bundle.utf8)])
+        #expect(plugins.progress["tickets"] == .installed)
+        #expect(plugins.installed.map(\.name) == ["tickets"])
+    }
+
+    @Test func anOwnerWhoClosesOrDeclinesTheSheetInstallsNothingAndTryAgainAsksAgain() async throws {
+        let tally = Tally()
+        // The Marfa asks until the owner confirms, which they do the third time they are asked.
+        let scripted = try await start(PluginMarfa(), tally) { _ in tally.asked < 3 }
+        defer { scripted.stop() }
+        let plugins = try model(scripted) { _ throws(MarfaError) in
+            switch tally.ask() {
+            case 1: throw .canceled(message: "closed")
+            case 2: throw .forbidden(code: "access_denied", message: "the owner did not approve", server: nil)
+            default: break
+            }
+        }
+        await plugins.reload()
+        let entry = try #require(plugins.index.first { $0.name == "tickets" })
+
+        await plugins.install(entry, confirmingWith: nil)
+        #expect(plugins.progress["tickets"] == .failed(Words.installNotConfirmed.string))
+        #expect(tally.installs == 1)
+
+        await plugins.install(entry, confirmingWith: nil)
+        #expect(plugins.progress["tickets"] == .failed(Words.installNotConfirmed.string))
+        #expect(tally.installs == 2)
+
+        await plugins.install(entry, confirmingWith: nil)
+        #expect(tally.asked == 3)
+        #expect(tally.installs == 4)
+        #expect(plugins.progress["tickets"] == .installed)
+    }
+
+    @Test func aSecondChallengeAfterConfirmingFailsOnceAndTheNextTryConfirmsAgain() async throws {
+        let tally = Tally()
+        // Another client's sign-in is kept while the sheet shows, so the install sent again is challenged again.
+        let scripted = try await start(PluginMarfa(), tally) { $0 < 4 }
+        defer { scripted.stop() }
+        let plugins = try model(scripted) { _ throws(MarfaError) in _ = tally.ask() }
+        await plugins.reload()
+        let entry = try #require(plugins.index.first { $0.name == "tickets" })
+
+        await plugins.install(entry, confirmingWith: nil)
+
+        #expect(tally.asked == 1)
+        #expect(tally.installs == 2)
+        #expect(plugins.progress["tickets"] == .failed(Words.failureConfirmationNeeded.string))
+        #expect(plugins.installed.isEmpty)
+
+        await plugins.install(entry, confirmingWith: nil)
+
+        #expect(tally.asked == 2)
+        #expect(tally.installs == 4)
+        #expect(plugins.progress["tickets"] == .installed)
+    }
+
+    @Test func aKeyIsToldToUseTheAppItSignedInWithAndNoSheetShows() async throws {
+        let refusing = try await ScriptedMarfa.start {
+            PluginMarfa(refuseInstall: (403, "app_sign_in_required", nil)).answer($0)
+        }
+        defer { refusing.stop() }
+        let tally = Tally()
+        let plugins = try model(refusing) { _ throws(MarfaError) in _ = tally.ask() }
+        await plugins.reload()
+
+        await plugins.install(try #require(plugins.index.first { $0.name == "tickets" }), confirmingWith: nil)
+
+        #expect(tally.asked == 0)
+        #expect(refusing.writes.count == 1)
+        #expect(plugins.progress["tickets"] == .failed(Words.failureAppSignInRequired.string))
+
+        // A key the Marfa challenges has no sign-in to confirm, as the app lends it with no sheet of its own.
+        let challenging = try await start(PluginMarfa(), Tally()) { _ in true }
+        defer { challenging.stop() }
+        let keyed = try model(challenging)
+        await keyed.reload()
+
+        await keyed.install(try #require(keyed.index.first { $0.name == "tickets" }), confirmingWith: nil)
+
+        #expect(challenging.writes.count == 1)
+        #expect(keyed.progress["tickets"] == .failed(Words.failureAppSignInRequired.string))
+    }
+
+    @Test func aResendThatCannotReachTheMarfaSaysItNeedsAConnection() async throws {
+        let tally = Tally()
+        let scripted = try await start(PluginMarfa(), tally) { _ in true }
+        defer { scripted.stop() }
+        let gone = try Server(url: try ScriptedMarfa.gone(), key: "mk_test")
+        let lease = OwnerLease(server: try scripted.server(), grants: FixedGrants.everything)
+        // The connection goes while the sheet shows.
+        let plugins = PluginsModel(
+            context: OwnerContext(
+                lease: lease, instanceID: F.instance, confirm: { _ throws(MarfaError) in lease.server = gone }),
+            catalog: try PluginRelease(address: scripted.url.absoluteString + "/release"))
+        await plugins.reload()
+
+        await plugins.install(try #require(plugins.index.first { $0.name == "tickets" }), confirmingWith: nil)
+
+        #expect(tally.installs == 1)
+        #expect(plugins.progress["tickets"] == .failed(Words.failureOffline.string))
+        #expect(plugins.installed.isEmpty)
+    }
+
+    @Test func aFileTheMarfaChallengesIsSentAgainAsTheOwnerChoseIt() async throws {
+        let tally = Tally()
+        let scripted = try await start(PluginMarfa(), tally) { $0 == 1 }
+        defer { scripted.stop() }
+        let plugins = try model(scripted) { _ throws(MarfaError) in _ = tally.ask() }
+        await plugins.reload()
+        // Bytes a rewrite would change: a carriage return, a decomposed "é" and a trailing space.
+        let chosen = Data("{\"name\":\"notes\",\"title\":\"Notes e\u{301}\",\r\n\"version\":\"1.0.0\"} ".utf8)
+
+        #expect(await plugins.install(file: chosen, confirmingWith: nil))
+
+        #expect(tally.asked == 1)
+        let sent = scripted.requests(to: "/plugins").filter { $0.method == "POST" }
+        #expect(sent.map(\.body) == [chosen, chosen])
+        #expect(plugins.installedFromFile?.name == "notes")
+        #expect(plugins.problem == nil)
     }
 
     @Test func aRemovalOfAPluginAlreadyGoneTakesItOffTheListAndSaysNothingUnderIt() async throws {
@@ -172,7 +353,7 @@ struct PluginsModelTests {
         let plugins = try model(scripted)
         await plugins.reload()
 
-        await plugins.install(try #require(plugins.index.first))
+        await plugins.install(try #require(plugins.index.first), confirmingWith: nil)
 
         #expect(scripted.writes.isEmpty)
         #expect(plugins.progress["tickets"] == .failed(Words.installBundleAltered.string))
