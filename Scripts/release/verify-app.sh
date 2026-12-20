@@ -100,8 +100,8 @@ if [ -d "$helper" ]; then
   [ ! -e "$helper/Contents/embedded.provisionprofile" ] || fail "The helper carries a provisioning profile."
   signature "$helper" "The helper"
   codesign -d --entitlements - --xml "$helper" >"$work/helper.plist" 2>/dev/null || true
-  held=$(/usr/libexec/PlistBuddy -c Print "$work/helper.plist" 2>/dev/null | grep -c '^    [^ ]' || true)
-  [ "$held" = 2 ] \
+  helper_entitlements=$(/usr/libexec/PlistBuddy -c Print "$work/helper.plist" 2>/dev/null | grep -c '^    [^ ]' || true)
+  [ "$helper_entitlements" = 2 ] \
     && [ "$(read_key com.apple.security.automation.apple-events "$work/helper.plist")" = true ] \
     && [ "$(read_key com.apple.security.personal-information.calendars "$work/helper.plist")" = true ] \
     || fail "The helper's entitlements are not exactly Apple events and calendars."
