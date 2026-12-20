@@ -244,9 +244,9 @@ final class PluginsModel {
         await install(entry, confirmingWith: session)
     }
 
-    /// Installs a bundle the owner chose from a file, sending the same bytes again once the owner confirms it is them.
+    /// Installs a bundle the owner chose from a file, and answers whether it was installed.
     ///
-    /// It answers whether it was installed.
+    /// When the Marfa asks the owner to confirm it is them, the same bytes go once more.
     @discardableResult
     func install(file bytes: Data, confirmingWith session: WebAuthenticationSession?) async -> Bool {
         problem = nil
