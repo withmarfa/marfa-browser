@@ -486,6 +486,7 @@ extension LocalPrograms {
                 // Still on record once settled: the host on this Mac is that host after all.
                 if hostRecords.contains(leftover) {
                     connectorHost = await state(of: host, open: control.address)
+                    followStart(of: host, open: control.address)
                     return
                 }
             }
@@ -530,7 +531,7 @@ extension LocalPrograms {
     private func followStart(of host: any ConnectorHostInstalling, open address: URL) {
         hostStart?.task.cancel()
         hostStart = nil
-        guard case .installed(let status) = connectorHost, status.isStopped else {
+        guard !Task.isCancelled, case .installed(let status) = connectorHost, status.isStopped else {
             isStartingHost = false
             return
         }
@@ -575,6 +576,7 @@ extension LocalPrograms {
                 connectorHost = settled
             } else {
                 connectorHost = await state(of: host, open: control.address)
+                followStart(of: host, open: control.address)
             }
         }.value
     }

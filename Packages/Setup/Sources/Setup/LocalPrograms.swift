@@ -153,7 +153,7 @@ public final class LocalPrograms {
         installer: (any MarfaInstalling)?, host: (any ConnectorHostInstalling)? = nil, hostArguments: [String] = [],
         records: UserDefaults? = nil, personsHostIsLoaded: @escaping @Sendable () async -> Bool = { false },
         pollInterval: Duration = .seconds(2), updateLimit: Duration = .seconds(900),
-        hostStartLimit: Duration = .seconds(30), forgetLimitAtQuit: Duration = .seconds(5),
+        hostStartLimit: Duration = .seconds(60), forgetLimitAtQuit: Duration = .seconds(5),
         now: @escaping @Sendable () -> Date = { Date() }
     ) {
         self.installer = installer
