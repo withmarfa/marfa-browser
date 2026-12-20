@@ -148,7 +148,9 @@ enum OwnerFailure: Error, Hashable, Sendable {
         case .notConfirmed:
             Words.failureNotConfirmed.string
         case .confirmationNeeded:
-            Words.failureConfirmationNeeded.string
+            keepingDraft
+                ? Words.failureConfirmationNeededKeepingDraft.string
+                : Words.failureConfirmationNeeded.string
         case .appSignInRequired:
             Words.failureAppSignInRequired.string
         case .refused(let refusal): Self.line(for: refusal)

@@ -2,6 +2,7 @@ import Foundation
 import Marfa
 import MarfaAPI
 import Synchronization
+import TestSupport
 import Testing
 
 @testable import OwnerPages
@@ -212,9 +213,9 @@ struct SettingsModelTests {
         let settings = try model(scripted, grants: FixedGrants([.instanceRead]))
 
         #expect(!settings.canChange)
-        let changed = await settings.set(.allowPrivateAddresses, to: true, confirmingWith: nil)
+        let failure = await settings.set(.allowPrivateAddresses, to: true, confirmingWith: nil)
 
-        #expect(!changed)
+        #expect(failure == .notPermitted(InstancePermission.configManage.rawValue))
         #expect(scripted.writes.isEmpty)
     }
 
@@ -231,11 +232,60 @@ struct SettingsModelTests {
         let settings = try model(scripted)
         await settings.reload()
 
-        let changed = await settings.set(.heartbeatUrl, to: "http://x", confirmingWith: nil)
+        let failure = await settings.set(.heartbeatUrl, to: "http://x", confirmingWith: nil)
 
-        #expect(!changed)
-        #expect(settings.problem != nil)
+        #expect(failure == .rejected("heartbeat_url must be https"))
         #expect(settings.config?.enforcementRevision == "r1")
+    }
+
+    /// A Marfa that refuses a change to `refused` for want of `config.manage` and takes every other change.
+    ///
+    /// The model asks the owner for more access over `asking` until the test opens it. The grants are not known, so the
+    /// refusal is one signing in again could cure.
+    private func overlapping(refusing refused: String, asking: Gate) async throws -> (ScriptedMarfa, SettingsModel) {
+        let scripted = try await ScriptedMarfa.start { request in
+            switch (request.method, request.path) {
+            case ("GET", "/config/settings"): .ok(listing)
+            case ("GET", "/config"): .ok(configJSON(revision: "r1"))
+            case ("PATCH", "/config") where request.json?[refused] != nil:
+                .refusal(403, "forbidden", "needs more", details: #"{"required_scope":"config.manage"}"#)
+            case ("PATCH", "/config"): .ok(configJSON(revision: "r1"))
+            default: .refusal(404, "not_found")
+            }
+        }
+        let settings = SettingsModel(
+            context: OwnerContext(
+                server: try scripted.server(), grants: UnknownGrants(), instanceID: instance,
+                allowMore: { _ in await asking.wait() }))
+        await settings.reload()
+        return (scripted, settings)
+    }
+
+    @Test func aSwitchKeepsItsOwnReasonWhenAnotherChangeIsTakenWhileItWaits() async throws {
+        let asking = Gate()
+        let (scripted, settings) = try await overlapping(refusing: "allow_private_addresses", asking: asking)
+        defer { scripted.stop() }
+
+        let refused = Task { await settings.setSwitch(.allowPrivateAddresses, to: true, confirmingWith: nil) }
+        try await reach { asking.arrivals == 1 }
+        #expect(await settings.change(confirmingWith: nil) { $0.set(.backupIntervalSeconds, to: 3600) } == nil)
+        asking.open()
+
+        #expect(!(await refused.value))
+        #expect(settings.refusals["allow_private_addresses"] == .notPermitted(InstancePermission.configManage.rawValue))
+    }
+
+    @Test func aChangeAnswersItsOwnReasonWhenAnotherIsTakenWhileItWaits() async throws {
+        let asking = Gate()
+        let (scripted, settings) = try await overlapping(refusing: "backup_interval_seconds", asking: asking)
+        defer { scripted.stop() }
+
+        let refused = Task { await settings.change(confirmingWith: nil) { $0.set(.backupIntervalSeconds, to: 3600) } }
+        try await reach { asking.arrivals == 1 }
+        #expect(await settings.setSwitch(.allowPrivateAddresses, to: true, confirmingWith: nil))
+        asking.open()
+
+        #expect(await refused.value == .notPermitted(InstancePermission.configManage.rawValue))
     }
 
     @Test func offlineSaysTheTaskNeedsAConnection() async throws {

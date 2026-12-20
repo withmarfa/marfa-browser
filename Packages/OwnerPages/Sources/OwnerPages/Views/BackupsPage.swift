@@ -315,9 +315,9 @@ private struct BackUpEveryRow: View {
         sent = seconds
         refused = nil
         Task {
-            let saved = await settings.change(confirmingWith: session) { $0.set(.backupIntervalSeconds, to: seconds) }
+            let failure = await settings.change(confirmingWith: session) { $0.set(.backupIntervalSeconds, to: seconds) }
             sent = nil
-            if !saved { refused = settings.problem?.message }
+            refused = failure?.message
         }
     }
 }

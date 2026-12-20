@@ -200,9 +200,9 @@ private struct RemoveUnusedRow: View {
         sent = value
         refused = nil
         Task {
-            let saved = await settings.set(.blobCleanupEnabled, to: value, confirmingWith: session)
+            let failure = await settings.set(.blobCleanupEnabled, to: value, confirmingWith: session)
             sent = nil
-            if !saved { refused = settings.problem.map { $0.message(keepingDraft: false) } }
+            refused = failure?.message
         }
     }
 }
@@ -248,11 +248,11 @@ private struct KeepUnusedRow: View {
         sent = days
         refused = nil
         Task {
-            let saved = await settings.change(confirmingWith: session) {
+            let failure = await settings.change(confirmingWith: session) {
                 $0.set(.blobCleanupGraceSeconds, to: days * secondsPerDay)
             }
             sent = nil
-            if !saved { refused = settings.problem.map { $0.message(keepingDraft: false) } }
+            refused = failure?.message
         }
     }
 }

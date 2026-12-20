@@ -2,6 +2,7 @@ import Foundation
 import Marfa
 import MarfaAPI
 import Synchronization
+import TestSupport
 import Testing
 
 @testable import OwnerPages
@@ -158,6 +159,8 @@ struct SettingsConfirmTests {
         #expect(tally.asked == 1)
         #expect(tally.changes == 2)
         #expect(settings.refusals["allow_private_addresses"] == .confirmationNeeded)
+        // A switch holds no text to send again: turning it once more asks.
+        #expect(!settings.offersConfirmation("allow_private_addresses"))
 
         #expect(await settings.setSwitch(.allowPrivateAddresses, to: true, confirmingWith: nil))
 
@@ -244,6 +247,53 @@ struct SettingsConfirmTests {
 
         #expect(tally.asked == 0)
         #expect(tally.changes == 1)
+    }
+
+    @Test func aDeclinedSheetAfterAFieldLostFocusLeavesTheTextAndTheWayToConfirm() async throws {
+        let tally = Tally()
+        let scripted = try await start(tally) { _ in true }
+        defer { scripted.stop() }
+        let settings = try model(scripted) { _ throws(MarfaError) in
+            _ = tally.ask()
+            throw .canceled(message: "closed")
+        }
+        await settings.reload()
+        settings.typeDraft("/Volumes/Backups", for: "backup_path")
+        await settings.sendDraft("backup_path", asking: false)
+
+        #expect(!(await settings.sendDraft("backup_path", confirmingWith: nil)))
+
+        #expect(tally.asked == 1)
+        #expect(tally.changes == 2)
+        #expect(settings.drafts["backup_path"] == "/Volumes/Backups")
+        #expect(settings.refusals["backup_path"] == .notConfirmed)
+        #expect(settings.refusals["backup_path"]?.message(keepingDraft: true) == Words.failureNotConfirmed.string)
+        #expect(settings.offersConfirmation("backup_path"))
+
+        // Leaving the field again still shows no sheet.
+        await settings.sendDraft("backup_path", asking: false)
+        #expect(tally.asked == 1)
+        #expect(settings.offersConfirmation("backup_path"))
+    }
+
+    @Test func aQuitWhileTheOwnerIsConfirmingSaysToConfirmOrCancelFirst() async throws {
+        let tally = Tally()
+        let scripted = try await start(tally) { $0 == 1 }
+        defer { scripted.stop() }
+        let sheet = Gate()
+        let settings = try model(scripted) { _ throws(MarfaError) in await sheet.wait() }
+        await settings.reload()
+        settings.typeDraft("/Volumes/Backups", for: "backup_path")
+        let send = Task { await settings.sendDraft("backup_path", confirmingWith: nil) }
+        try await reach { sheet.arrivals == 1 }
+
+        let failure = await settings.saveDraft()
+
+        #expect(failure == .rejected(Words.settingsStillConfirming.string))
+        #expect(tally.changes == 1)
+        sheet.open()
+        #expect(await send.value)
+        #expect(settings.drafts["backup_path"] == nil)
     }
 
     @Test func aSaveForAQuitShowsNoSheetAndSaysTheOwnerMustConfirm() async throws {

@@ -83,8 +83,10 @@ struct SettingsPage: View {
 /// One setting: its label (the server's own words, with its key in a tip), its control, and any refusal under it.
 ///
 /// A field shows what the owner typed, held by the model, and otherwise what the Marfa holds, so a value that arrives
-/// after the page does is shown at once. What is typed is sent on Return or when the field loses focus.
-private struct SettingRow: View {
+/// after the page does is shown at once. What is typed is sent on Return or when the field loses focus. Only Return, or
+/// Confirm under a refusal that offers it, has the owner confirm it is them: a field loses focus as the owner goes to
+/// another page, where a sheet would show over a page it says nothing about.
+struct SettingRow: View {
     let settings: SettingsModel
     let entry: SettingEntry
     @FocusState private var focused: Bool
@@ -97,9 +99,15 @@ private struct SettingRow: View {
             }
             .help(Text(verbatim: entry.key))
             if let refusal = settings.refusals[entry.key] {
-                Text(verbatim: refusal.message(keepingDraft: settings.drafts[entry.key] != nil))
-                    .textStyle(.callout)
-                    .foregroundStyle(DesignColor.needsYou)
+                HStack(alignment: .firstTextBaseline, spacing: Spacing.step8) {
+                    Text(verbatim: refusal.message(keepingDraft: settings.drafts[entry.key] != nil))
+                        .textStyle(.callout)
+                        .foregroundStyle(DesignColor.needsYou)
+                    if settings.offersConfirmation(entry.key) {
+                        CommandButton(isSmall: true, action: send) { Text(Words.actionConfirm.string) }
+                            .ownerWriteControl(needs: .configManage)
+                    }
+                }
             }
         }
     }
@@ -126,7 +134,7 @@ private struct SettingRow: View {
                     .frame(width: ControlWidth.text)
                     .focused($focused)
                     .onSubmit(send)
-                    .onChange(of: focused) { _, now in if !now { send() } }
+                    .onChange(of: focused) { _, now in if !now { leave() } }
                     .accessibilityLabel(Text(marfaWords: entry.description))
                     .ownerWriteControl(needs: .configManage)
                 Text(verbatim: SettingKeys.unit(for: entry.key).map(Self.word(for:)) ?? "")
@@ -143,7 +151,7 @@ private struct SettingRow: View {
                     .frame(width: ControlWidth.text)
                     .focused($focused)
                     .onSubmit(send)
-                    .onChange(of: focused) { _, now in if !now { send() } }
+                    .onChange(of: focused) { _, now in if !now { leave() } }
                     .accessibilityLabel(Text(marfaWords: entry.description))
                     .ownerWriteControl(needs: .configManage)
             }
@@ -153,7 +161,7 @@ private struct SettingRow: View {
                 .frame(width: ControlWidth.text)
                 .focused($focused)
                 .onSubmit(send)
-                .onChange(of: focused) { _, now in if !now { send() } }
+                .onChange(of: focused) { _, now in if !now { leave() } }
                 .accessibilityLabel(Text(marfaWords: entry.description))
                 .ownerWriteControl(needs: .configManage)
         case .readOnly:
@@ -170,12 +178,18 @@ private struct SettingRow: View {
             set: { settings.typeDraft($0, for: name) })
     }
 
-    /// Sends what the owner typed for this setting.
+    /// Sends what the owner typed for this setting, and has them confirm it is them when the Marfa asks.
     ///
     /// The model keeps the text if the Marfa refuses.
     private func send() {
         let name = entry.key
         Task { await settings.sendDraft(name, confirmingWith: session) }
+    }
+
+    /// Sends what the owner typed for this setting as the field loses focus, with no sheet.
+    private func leave() {
+        let name = entry.key
+        Task { await settings.sendDraft(name, asking: false) }
     }
 
     static func word(for unit: SettingUnit) -> String {

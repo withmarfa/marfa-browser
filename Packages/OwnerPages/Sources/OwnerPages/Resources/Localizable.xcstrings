@@ -80,6 +80,7 @@
     "plugin.bridge.reason.signedOut" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ isn’t signed in to an Apple Account." } } } },
     "plugin.bridge.reason.shrank" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ holds far fewer songs than before, as when it’s signed out of iCloud Music Library. If you removed them on purpose, accept the new size." } } } },
     "plugin.bridge.reason.busy" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ was busy or starting. The next run may succeed." } } } },
+    "action.confirm" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Confirm…" } } } },
     "action.confirmClock" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Confirm Clock" } } } },
     "action.runNow" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Run Now" } } } },
     "action.runOnThisMac" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Run on This Mac" } } } },
@@ -269,6 +270,7 @@
     "settings.search" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Search Settings" } } } },
     "settings.secret.notSet" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Not set" } } } },
     "settings.secret.set" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Set" } } } },
+    "settings.stillConfirming" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "A setting is waiting for you to confirm it’s you. Confirm or cancel, then try again." } } } },
     "settings.stillSaving" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "A setting is still being saved. Try again in a moment." } } } },
     "settings.unit.bytes" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "bytes" } } } },
     "settings.unit.days" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "days" } } } },
@@ -512,6 +514,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Confirm it’s you to do this. Nothing was changed."
+          }
+        }
+      }
+    },
+    "failure.confirmationNeededKeepingDraft" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirm it’s you to save this. Your changes are kept here."
           }
         }
       }
