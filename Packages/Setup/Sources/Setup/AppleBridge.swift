@@ -257,7 +257,7 @@ import SwiftUI
     /// Tells the open Marfa the bridge's port again, for each approved plugin whose connector runs on `hostID`, this
     /// Mac's connector host; plugins on another Mac's host reach that Mac's bridge.
     ///
-    /// With no Marfa open, or no `hostID` because the host is linked to another Marfa, that Marfa isn't told.
+    /// `hostID` is `nil` while the host isn't linked to the open Marfa, so the Marfa it is linked to isn't told.
     func tellPort(_ port: Int, to control: (any MarfaControl)?, onHost hostID: String?) async {
         portNotTold = nil
         guard !approvedPlugins.isEmpty else { return }
@@ -364,7 +364,7 @@ import SwiftUI
                 if let reason = await store(key, port) { throw NotStored(reason: reason) }
             }
             approving[served] = nil
-            // Kept here, not left to the settle below: a read that starts during it ends it unwritten.
+            // Recorded now: a read that starts during the settle below makes the settle drop what it read.
             approvals[served] = .now
         } catch let refused as NotStored {
             approving[served] = .notStored(refused.reason)
