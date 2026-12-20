@@ -306,7 +306,8 @@ struct PluginPathTests {
             cannotRun + "required settings are not set: Apple bridge key (apple_bridge_key), Lists (lists). Set them "
             + "with \(key), \(lists)"
         #expect(Words.reported(mixed, filled: filled) == "T" + mixed.dropFirst() + ".")
-        let unfilled = cannotRun + "a required setting is not set: Apple bridge key (apple_bridge_key). Set it with \(key)"
+        let unfilled =
+            cannotRun + "a required setting is not set: Apple bridge key (apple_bridge_key). Set it with \(key)"
         #expect(Words.reported(unfilled) == "T" + unfilled.dropFirst() + ".")
     }
 
