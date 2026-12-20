@@ -3,6 +3,7 @@ import BrowserCore
 import Foundation
 import MarfaAPI
 import Synchronization
+import TestSupport
 import Testing
 
 @testable import Setup
@@ -19,6 +20,12 @@ final class FakeCarrier: BridgeCarrying {
         var afterRefresh: BridgeReading?
         var answers: [BridgePlugin: ThisMacBridgeAnswer] = [:]
         var calls: [String] = []
+        /// Calls that wait on a gate before they act, by name.
+        var gates: [String: Gate] = [:]
+        /// A gate the next read of the service waits on after it reads, so it answers what it read before.
+        var holdNextService: Gate?
+        /// Whether an approve holds the bridge's approve lock, as it does until its store returns.
+        var approveLocked = false
     }
 
     let state = Mutex(State())
@@ -38,11 +45,24 @@ final class FakeCarrier: BridgeCarrying {
         if let failure { throw failure }
     }
 
-    func service() async -> BridgeServiceState { state.withLock(\.service) }
+    /// Calls `name`, after its gate opens when it has one.
+    private func gatedCall(_ name: String) async throws(BridgeFailure) {
+        if let gate = state.withLock({ $0.gates[name] }) { await gate.wait() }
+        try call(name)
+    }
+
+    func service() async -> BridgeServiceState {
+        let (service, gate) = state.withLock { state in
+            defer { state.holdNextService = nil }
+            return (state.service, state.holdNextService)
+        }
+        if let gate { await gate.wait() }
+        return service
+    }
     func status() -> BridgeReading? { state.withLock(\.reading) }
 
     func turnOn(replacingAnother: Bool) async throws(BridgeFailure) {
-        try call(replacingAnother ? "turnOn replacing" : "turnOn")
+        try await gatedCall(replacingAnother ? "turnOn replacing" : "turnOn")
         set { $0.service = .on }
     }
 
@@ -75,12 +95,20 @@ final class FakeCarrier: BridgeCarrying {
         async throws
     {
         try call("approve \(plugin.rawValue)")
+        set { $0.approveLocked = true }
+        defer { set { $0.approveLocked = false } }
         try await store("key-of-\(plugin.rawValue)")
         set { $0.approvals[plugin] = Date(timeIntervalSince1970: 0) }
     }
 
+    /// Waits for an approve's lock as the bridge does, blocking its thread, and gives up after two seconds.
     func revoke(_ plugin: BridgePlugin) throws(BridgeFailure) {
         try call("revoke \(plugin.rawValue)")
+        let deadline = ContinuousClock.now + .seconds(2)
+        while state.withLock(\.approveLocked) {
+            guard ContinuousClock.now < deadline else { throw .timedOut }
+            Thread.sleep(forTimeInterval: 0.01)
+        }
         set { $0.approvals[plugin] = nil }
     }
 
@@ -100,28 +128,24 @@ func reading(
 }
 
 @MainActor struct AppleBridgeTests {
-    private func bridge(_ carrier: FakeCarrier, isInApplications: Bool = true) -> AppleBridge {
-        AppleBridge(carrier: carrier, isInApplications: isInApplications, appName: "Marfa Browser")
+    private func bridge(_ carrier: FakeCarrier) -> AppleBridge {
+        AppleBridge(carrier: carrier, appName: "Marfa Browser")
     }
 
     @Test func statesFollowWhatTheBridgeSaysOfItself() {
-        let cases: [(BridgeServiceState, BridgeReading?, Bool, ThisMacBridgeState)] = [
-            (.off, nil, true, .off),
-            (.off, nil, false, .notInApplications),
-            (.carriedByAnother, nil, true, .carriedByAnother),
-            (.turnedOffInLoginItems, nil, true, .turnedOffInLoginItems),
-            (.on, nil, true, .notRunning),
-            (.on, reading(running: false), true, .notRunning),
-            (.on, reading(.failed(reason: "no home")), true, .failed("no home")),
-            (.on, reading(.portInUse(port: 47219, byBridge: false)), true, .portInUse(port: 47219, byBridge: false)),
-            (.on, reading(.portInUse(port: 47219, byBridge: true)), true, .portInUse(port: 47219, byBridge: true)),
-            (.on, reading(), true, .running(port: 47219)),
+        let cases: [(BridgeServiceState, BridgeReading?, ThisMacBridgeState)] = [
+            (.off, nil, .off),
+            (.carriedByAnother, nil, .carriedByAnother),
+            (.turnedOffInLoginItems, nil, .turnedOffInLoginItems),
+            (.on, nil, .notRunning),
+            (.on, reading(running: false), .notRunning),
+            (.on, reading(.failed(reason: "no home")), .failed("no home")),
+            (.on, reading(.portInUse(port: 47219, byBridge: false)), .portInUse(port: 47219, byBridge: false)),
+            (.on, reading(.portInUse(port: 47219, byBridge: true)), .portInUse(port: 47219, byBridge: true)),
+            (.on, reading(), .running(port: 47219)),
         ]
-        for (service, reading, isInApplications, state) in cases {
-            #expect(
-                AppleBridge.state(
-                    service: service, reading: reading, working: false, isInApplications: isInApplications)
-                    == state)
+        for (service, reading, state) in cases {
+            #expect(AppleBridge.state(service: service, reading: reading, working: false) == state)
         }
     }
 
@@ -226,40 +250,139 @@ func reading(
         #expect(bridge.problem == Words.bridgeProblem("plugins.json isn’t valid"))
     }
 
-    @Test func aPortChangeTellsEachApprovedPlugin() async {
+    @Test func aPortChangeTellsOnlyTheApprovedPluginsThisMacsHostRuns() async {
         let carrier = FakeCarrier {
             $0.approvals = [
                 .appleReminders: Date(timeIntervalSince1970: 0), .appleNotes: Date(timeIntervalSince1970: 0),
+                .appleMusic: Date(timeIntervalSince1970: 0),
             ]
         }
         let bridge = bridge(carrier)
         await bridge.read()
         let control = FakeControl()
-        await bridge.changePort(47300, telling: control)
-        let told = control.state.withLock(\.settingsChanged)
-        #expect(told["apple-reminders"] == [[BridgePlugin.portSetting: .number(47300)]])
-        #expect(told["apple-notes"] == [[BridgePlugin.portSetting: .number(47300)]])
+        control.set { $0.hosts = ["apple-reminders": "host-1", "apple-notes": "host-2"] }
+        await bridge.changePort(47300, telling: control, onHost: "host-1")
+        #expect(control.state.withLock(\.settingsChanged) == ["apple-reminders": [[BridgePlugin.portSetting: .number(47300)]]])
         #expect(bridge.portNotTold == nil)
 
         control.set { $0.settingsFailure = ControlFailure(reason: "no such plugin", isNotFound: true) }
-        await bridge.tellPort(47300, to: control)
+        await bridge.tellPort(47300, to: control, onHost: "host-1")
         #expect(bridge.portNotTold == nil)
 
         control.set { $0.settingsFailure = ControlFailure(reason: "The Marfa isn’t answering.") }
-        await bridge.tellPort(47300, to: control)
+        await bridge.tellPort(47300, to: control, onHost: "host-1")
         #expect(bridge.portNotTold == 47300)
+
+        control.set {
+            $0.settingsFailure = nil
+            $0.hostFailure = ControlFailure(reason: "The Marfa isn’t answering.")
+        }
+        await bridge.tellPort(47300, to: control, onHost: "host-1")
+        #expect(bridge.portNotTold == 47300)
+
+        control.set { $0.hostFailure = nil }
+        await bridge.tellPort(47300, to: control, onHost: nil)
+        #expect(bridge.portNotTold == nil)
+    }
+
+    @Test(.timeLimit(.minutes(1))) func revokingDuringAnApproveWaitsForItOffTheMainActor() async throws {
+        let carrier = FakeCarrier {
+            $0.service = .on
+            $0.reading = reading()
+        }
+        let bridge = bridge(carrier)
+        await bridge.read()
+        let stored = Gate()
+        let approving = Task { await bridge.approve("apple-reminders") { _, _ in await stored.wait() ? nil : "" } }
+        try await reach { stored.arrivals == 1 }
+        #expect(!bridge.canRevoke(.appleReminders))
+        let revoking = Task { await bridge.revoke("apple-reminders") { true } }
+        try await reach { carrier.calls.contains("revoke apple-reminders") }
+        stored.open()
+        await approving.value
+        await revoking.value
+        #expect(bridge.problem == nil)
+        #expect(carrier.calls == ["approve apple-reminders", "revoke apple-reminders"])
+        #expect(carrier.state.withLock(\.approvals).isEmpty)
+        #expect(bridge.canRevoke(.appleReminders))
+    }
+
+    @Test(.timeLimit(.minutes(1))) func aPortChangeWhileTheBridgeIsBusyTellsTheMarfaNothing() async throws {
+        let carrier = FakeCarrier { $0.approvals = [.appleReminders: Date(timeIntervalSince1970: 0)] }
+        let turningOn = Gate()
+        carrier.set { $0.gates["turnOn"] = turningOn }
+        let bridge = bridge(carrier)
+        await bridge.read()
+        let starting = Task { await bridge.turnOn() }
+        try await reach { turningOn.arrivals == 1 }
+        let control = FakeControl()
+        await bridge.changePort(47300, telling: control, onHost: "host-1")
+        turningOn.open()
+        await starting.value
+        #expect(!carrier.calls.contains("setPort 47300"))
+        #expect(control.state.withLock(\.settingsChanged).isEmpty)
+    }
+
+    @Test(.timeLimit(.minutes(1))) func aReadDuringTheLaunchUpdateShowsTheBridgeStarting() async throws {
+        let carrier = FakeCarrier { $0.service = .on }
+        let turningOn = Gate()
+        carrier.set { $0.gates["turnOn"] = turningOn }
+        let bridge = bridge(carrier)
+        let launching = Task { await bridge.turnOnAtLaunch() }
+        try await reach { turningOn.arrivals == 1 }
+        await bridge.read()
+        #expect(bridge.state == .starting)
+        #expect(!bridge.canSwitch)
+        turningOn.open()
+        await launching.value
+        #expect(carrier.calls == ["turnOn"])
+    }
+
+    @Test(.timeLimit(.minutes(1))) func anOlderReadDoesNotUndoANewerTurnOff() async throws {
+        let carrier = FakeCarrier {
+            $0.service = .on
+            $0.reading = reading()
+        }
+        let bridge = bridge(carrier)
+        await bridge.read()
+        let held = Gate()
+        carrier.set { $0.holdNextService = held }
+        let reading = Task { await bridge.read() }
+        try await reach { held.arrivals == 1 }
+        await bridge.turnOff()
+        #expect(bridge.state == .off)
+        held.open()
+        await reading.value
+        #expect(bridge.state == .off)
     }
 
     @Test func removingAKeyCountsAPluginTheMarfaLacksAsDone() async {
         let control = FakeControl()
-        #expect(await ThisMacPage.removeKey(of: .appleReminders, on: control))
+        #expect(await ThisMacPage.removeKey(of: .appleReminders, on: control, thisMacHost: .canInstall))
         #expect(control.state.withLock(\.settingsChanged)["apple-reminders"] == [[BridgePlugin.keySetting: .remove]])
 
         control.set { $0.settingsFailure = ControlFailure(reason: "no such plugin", isNotFound: true) }
-        #expect(await ThisMacPage.removeKey(of: .appleReminders, on: control))
+        #expect(await ThisMacPage.removeKey(of: .appleReminders, on: control, thisMacHost: .canInstall))
+        control.set { $0.hostFailure = ControlFailure(reason: "no such plugin", isNotFound: true) }
+        #expect(await ThisMacPage.removeKey(of: .appleReminders, on: control, thisMacHost: .canInstall))
 
-        control.set { $0.settingsFailure = ControlFailure(reason: "The Marfa isn’t answering.") }
-        #expect(await !ThisMacPage.removeKey(of: .appleReminders, on: control))
+        control.set {
+            $0.hostFailure = nil
+            $0.settingsFailure = ControlFailure(reason: "The Marfa isn’t answering.")
+        }
+        #expect(await !ThisMacPage.removeKey(of: .appleReminders, on: control, thisMacHost: .canInstall))
+    }
+
+    @Test func revokingOnThisMacLeavesAKeyFromAnotherMacsBridge() async {
+        let control = FakeControl()
+        control.set { $0.hosts = ["apple-reminders": "studio"] }
+        #expect(await ThisMacPage.removeKey(of: .appleReminders, on: control, thisMacHost: .linked("mac")))
+        #expect(await ThisMacPage.removeKey(of: .appleReminders, on: control, thisMacHost: .canInstall))
+        #expect(await ThisMacPage.removeKey(of: .appleReminders, on: control, thisMacHost: .linkedToAnother("a.marfa")))
+        #expect(control.state.withLock(\.settingsChanged).isEmpty)
+
+        #expect(await ThisMacPage.removeKey(of: .appleReminders, on: control, thisMacHost: .linked("studio")))
+        #expect(control.state.withLock(\.settingsChanged)["apple-reminders"] == [[BridgePlugin.keySetting: .remove]])
     }
 }
 
@@ -297,9 +420,9 @@ struct BridgeWalkTests {
         let walk = BridgeWalk(plugin: .appleNotes, readOnly: true)
         let facts = WalkFacts(state: .running(port: 47219), permissions: [.fullDiskAccess: .denied])
         let step = WalkStep.permission(.fullDiskAccess)
-        #expect(walk.refusal(of: step, facts, asked: [], bridge: "Marfa Apple Bridge", appName: "Marfa Browser") == nil)
+        #expect(walk.refusal(of: step, facts, asked: [], bridge: "Marfa Apple Bridge") == nil)
         #expect(
-            walk.refusal(of: step, facts, asked: [step], bridge: "Marfa Apple Bridge", appName: "Marfa Browser")
+            walk.refusal(of: step, facts, asked: [step], bridge: "Marfa Apple Bridge")
                 == Words.walkFullDiskAccessStillOff("Marfa Apple Bridge"))
     }
 }

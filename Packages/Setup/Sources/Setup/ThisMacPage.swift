@@ -1,5 +1,6 @@
 import AppKit
 import AppleBridgeControl
+import BrowserCore
 import BrowserDesign
 import MarfaAPI
 import SwiftUI
@@ -111,7 +112,8 @@ public struct ThisMacPage: View {
             case .replaceBridge: await bridge?.turnOn(replacingAnother: true)
             case .revokeBridge(let plugin):
                 await bridge?.revoke(plugin.rawValue) {
-                    await Self.removeKey(of: plugin, on: context.control)
+                    let host = Self.hostState(programs, open: context.control) ?? .unknown
+                    return await Self.removeKey(of: plugin, on: context.control, thisMacHost: host)
                 }
             }
         }
@@ -119,17 +121,29 @@ public struct ThisMacPage: View {
 }
 
 extension ThisMacPage {
-    /// Removes the key of `plugin` from the open Marfa, and answers whether no key of it is left there.
+    /// Removes the key of `plugin` from the open Marfa, and answers whether no key of this Mac's bridge is left there.
     ///
-    /// A Marfa that doesn't hold the plugin holds no key of it.
-    static func removeKey(of plugin: BridgePlugin, on control: (any MarfaControl)?) async -> Bool {
+    /// A Marfa that doesn't hold the plugin holds no key of it. While this Mac's connector host is linked to another
+    /// Marfa, or another host runs the plugin, the open Marfa's key is from another Mac's bridge, so it stays.
+    static func removeKey(of plugin: BridgePlugin, on control: (any MarfaControl)?, thisMacHost: ThisMacHostState)
+        async -> Bool
+    {
         guard let control else { return true }
+        if case .linkedToAnother = thisMacHost { return true }
+        let linked: String? = if case .linked(let id) = thisMacHost { id } else { nil }
         do {
+            if let host = try await control.connectorHost(ofPlugin: plugin.rawValue), host != linked { return true }
             try await control.changeConnectorSettings([BridgePlugin.keySetting: .remove], ofPlugin: plugin.rawValue)
             return true
         } catch {
             return error.isNotFound
         }
+    }
+
+    /// How the connector host on this Mac stands for the open Marfa, or `nil` with none open.
+    static func hostState(_ programs: LocalPrograms, open control: (any MarfaControl)?) -> ThisMacHostState? {
+        guard let address = control?.address else { return nil }
+        return ThisMacHost.state(of: programs.shownHost(open: address), canInstall: programs.canInstallHost, open: address)
     }
 }
 
@@ -139,6 +153,12 @@ struct ThisMacContent: View {
     let context: ThisMacContext
     let bridge: AppleBridge?
     @Binding var question: ThisMacPage.Question?
+
+    /// This Mac's connector host, while it is linked to the open Marfa.
+    private var linkedHostID: String? {
+        guard case .linked(let id) = ThisMacPage.hostState(programs, open: context.control) else { return nil }
+        return id
+    }
 
     var body: some View {
         let rows = ThisMacRows(programs: programs, context: context)
@@ -190,7 +210,7 @@ struct ThisMacContent: View {
                 }
             }
             if let bridge, bridge.isShown {
-                BridgeSection(bridge: bridge, control: context.control, question: $question)
+                BridgeSection(bridge: bridge, control: context.control, hostID: linkedHostID, question: $question)
                     .transition(.opacity)
             }
         }

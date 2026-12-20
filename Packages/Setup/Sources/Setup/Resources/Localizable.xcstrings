@@ -122,6 +122,17 @@
         }
       }
     },
+    "action.showThisMac" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show This Mac"
+          }
+        }
+      }
+    },
     "action.skip" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -338,17 +349,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Port %@ is in use by another Apple bridge."
-          }
-        }
-      }
-    },
-    "bridge.notInApplications" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Move %@ to Applications to turn it on."
           }
         }
       }
@@ -2097,7 +2097,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Programs %@ runs on this Mac for your Marfa. It keeps them up to date, and stops or removes them when you ask."
+            "value" : "Programs on this Mac that serve your Marfa. %@ keeps them up to date, and stops or removes them when you ask."
           }
         }
       }
@@ -2131,17 +2131,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The connector host couldn’t be installed. The log says why."
-          }
-        }
-      }
-    },
-    "pluginHost.linkedElsewhere" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The connector host on this Mac is linked to %@. Remove it on This Mac to link it here."
           }
         }
       }

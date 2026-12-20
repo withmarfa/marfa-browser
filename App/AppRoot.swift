@@ -148,10 +148,7 @@ final class AppRoot {
         bridge = AppleBridge.inTestHome(environment: environment, appName: Self.displayName(of: bundle))
         #else
         programs = LocalPrograms.onThisMac(records: defaults)
-        bridge = AppleBridge.onThisMac(
-            appName: Self.displayName(of: bundle),
-            isInApplications: LocalPrograms.isInApplications(
-                bundle.bundleURL, home: FileManager.default.homeDirectoryForCurrentUser))
+        bridge = AppleBridge.onThisMac(appName: Self.displayName(of: bundle))
         #endif
 
         #if DEBUG

@@ -102,6 +102,9 @@ public protocol MarfaControl: Sendable {
     /// the plugin's connector.
     func changeConnectorSettings(_ changes: [String: ConnectorSettingChange], ofPlugin plugin: String)
         async throws(ControlFailure)
+    /// The ID of the connector host `plugin`'s connector runs on, or `nil`; ``ControlFailure/isNotFound`` when the
+    /// Marfa doesn't hold the plugin.
+    func connectorHost(ofPlugin plugin: String) async throws(ControlFailure) -> String?
 }
 
 /// The open Marfa, reached through its server with the owner's sign-in.
@@ -156,6 +159,14 @@ public struct ServerControl: MarfaControl {
     {
         do {
             _ = try await server.changeConnectorSettings(changes, ofPlugin: plugin)
+        } catch {
+            throw Self.failure(error)
+        }
+    }
+
+    public func connectorHost(ofPlugin plugin: String) async throws(ControlFailure) -> String? {
+        do {
+            return try await server.plugin(named: plugin).connectorHost
         } catch {
             throw Self.failure(error)
         }

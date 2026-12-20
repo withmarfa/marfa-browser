@@ -11,6 +11,8 @@ import SwiftUI
 struct BridgeSection: View {
     let bridge: AppleBridge
     let control: (any MarfaControl)?
+    /// This Mac's connector host in the open Marfa, or `nil` when it has none linked here.
+    let hostID: String?
     @Binding var question: ThisMacPage.Question?
     @State private var changingPort = false
 
@@ -36,7 +38,7 @@ struct BridgeSection: View {
         .sheet(isPresented: $changingPort) {
             PortSheet(port: bridge.port) { port in
                 changingPort = false
-                Task { await bridge.changePort(port, telling: control) }
+                Task { await bridge.changePort(port, telling: control, onHost: hostID) }
             } cancel: {
                 changingPort = false
             }
@@ -62,7 +64,7 @@ struct BridgeSection: View {
         } trailing: {
             HStack(spacing: Spacing.step8) {
                 switch bridge.state {
-                case .portInUse, .failed, .notRunning:
+                case .portInUse(_, byBridge: false), .failed, .notRunning:
                     CommandButton(.standard, isSmall: true) {
                         Task { await bridge.restart() }
                     } label: {
@@ -113,9 +115,6 @@ struct BridgeSection: View {
                 .help(Text(verbatim: reason))
         case .notRunning:
             RowStatus(Text(verbatim: Words.bridgeNotRunning.string), tone: .needsYou, says: true)
-        case .notInApplications:
-            RowStatus(
-                Text(verbatim: Words.bridgeNotInApplications(bridge.appName)), tone: .needsYou, says: true)
         case .turnedOffInLoginItems:
             RowStatus(Text(verbatim: Words.bridgeLoginItems.string), tone: .needsYou, says: true)
         case .carriedByAnother:
@@ -148,7 +147,7 @@ struct BridgeSection: View {
                 RowDetail(Text(verbatim: String(bridge.port)))
                 if let port = bridge.portNotTold {
                     CommandButton(.standard, isSmall: true) {
-                        Task { await bridge.tellPort(port, to: control) }
+                        Task { await bridge.tellPort(port, to: control, onHost: hostID) }
                     } label: {
                         Text(verbatim: Words.actionTryAgain.string)
                     }
@@ -158,6 +157,7 @@ struct BridgeSection: View {
                 } label: {
                     Text(verbatim: Words.actionChange.string)
                 }
+                .disabled(!bridge.canChangePort)
             }
         }
     }
@@ -184,6 +184,7 @@ struct BridgeSection: View {
             } label: {
                 Text(verbatim: Words.actionRevoke.string)
             }
+            .disabled(!bridge.canRevoke(plugin))
         }
     }
 }

@@ -52,7 +52,7 @@ public final class ThisMacHost: ThisMacConnectorHost {
                 return .unavailable(Words.pluginHostNeedsYou.string)
             }
             guard SameMarfa.matches(origin, address) else {
-                return .unavailable(Words.pluginHostLinkedElsewhere(ThisMacRows.shown(origin)))
+                return .linkedToAnother(ThisMacRows.shown(origin))
             }
             return status.id.map { .linked($0) } ?? .unavailable(Words.pluginHostNeedsYou.string)
         case .stillListed(let listed) where SameMarfa.matches(listed.origin, address): return .canInstall

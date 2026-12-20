@@ -25,30 +25,30 @@ import SwiftUI
     private var approving: [BridgePlugin: ThisMacBridgeApproval] = [:]
     private var service: BridgeServiceState?
     private var working = false
+    /// How many reads of the bridge have begun, so one that ends after a newer one began changes nothing.
+    private var reads = 0
     /// Whether the person was sent to System Settings or a macOS prompt since the bridge last checked its permissions.
     private var askedMacOS = false
     /// The read under way, which a second read waits for instead of reading again.
     private var reread: Task<Void, Never>?
     private let carrier: (any BridgeCarrying)?
-    private let isInApplications: Bool
     /// The app's name, as the words say it.
     let appName: String
 
-    init(carrier: (any BridgeCarrying)?, isInApplications: Bool, appName: String) {
+    init(carrier: (any BridgeCarrying)?, appName: String) {
         self.carrier = carrier
-        self.isInApplications = isInApplications
         self.appName = appName
         if carrier == nil { state = .notCarried }
     }
 
     /// The person's own bridge, run as a service that outlives the app.
     // periphery:ignore - the app calls it only in a Release build, which the index does not hold.
-    public static func onThisMac(appName: String, isInApplications: Bool) -> AppleBridge {
+    public static func onThisMac(appName: String) -> AppleBridge {
         let home = BridgeHome.resolve(environment: [:])
         let carrier = BridgeProgram.carried().map {
             CarriedBridge(home: home, program: $0, runner: .service(BridgeService(home: home)))
         }
-        return AppleBridge(carrier: carrier, isInApplications: isInApplications, appName: appName)
+        return AppleBridge(carrier: carrier, appName: appName)
     }
 
     /// A Debug build's bridge: the carried helper, run by the app in the test home while it runs.
@@ -58,7 +58,7 @@ import SwiftUI
         let carrier = testHome(environment: environment).flatMap { home in
             BridgeProgram.carried().map { CarriedBridge(home: home, program: $0, runner: .child(ChildBridge())) }
         }
-        return AppleBridge(carrier: carrier, isInApplications: true, appName: appName)
+        return AppleBridge(carrier: carrier, appName: appName)
     }
 
     static func testHome(environment: [String: String]) -> BridgeHome? {
@@ -88,10 +88,13 @@ import SwiftUI
     /// Whether the person can turn the bridge on or off from its switch.
     var canSwitch: Bool {
         switch state {
-        case .reading, .notCarried, .notInApplications, .turnedOffInLoginItems, .carriedByAnother, .starting: false
+        case .reading, .notCarried, .turnedOffInLoginItems, .carriedByAnother, .starting: false
         case .off, .running, .portInUse, .failed, .notRunning: !working
         }
     }
+
+    /// Whether the person can change the port: not while other work on the bridge is under way.
+    var canChangePort: Bool { isCarried && !working }
 
     /// The plugins approved on this Mac, in a fixed order.
     var approvedPlugins: [BridgePlugin] { approvals.keys.sorted { $0.rawValue < $1.rawValue } }
@@ -143,15 +146,9 @@ import SwiftUI
 
     /// Updates the bridge as the app starts while it is on, so an update of the app updates the bridge.
     public func turnOnAtLaunch() async {
-        guard let carrier else { return }
-        if await carrier.service() == .on {
-            do {
-                try await carrier.turnOn(replacingAnother: false)
-            } catch {
-                problem = words(error)
-            }
+        await work { carrier throws(BridgeFailure) in
+            if await carrier.service() == .on { try await carrier.turnOn(replacingAnother: false) }
         }
-        await settle(carrier)
     }
 
     /// Stops what the app started for this run alone, as it quits.
@@ -160,33 +157,39 @@ import SwiftUI
     }
 
     private func settle(_ carrier: any BridgeCarrying) async {
-        service = await carrier.service()
-        reading = carrier.status()
+        reads += 1
+        let read = reads
+        let service = await carrier.service()
+        let reading = carrier.status()
+        var approvals = self.approvals
+        var failure: BridgeFailure?
         do {
             approvals = try carrier.approvals()
         } catch {
-            problem = words(error)
+            failure = error
         }
-        state = Self.state(
-            service: service, reading: reading, working: working, isInApplications: isInApplications)
         var answers: [BridgePlugin: ThisMacBridgeAnswer] = [:]
-        if let port = state.port {
+        if let port = Self.state(service: service, reading: reading, working: false).port {
             for plugin in approvals.keys.sorted(by: { $0.rawValue < $1.rawValue }) {
                 answers[plugin] = await carrier.answer(plugin, port: port)
             }
         }
+        guard read == reads else { return }
+        self.service = service
+        self.reading = reading
+        self.approvals = approvals
+        if let failure { problem = words(failure) }
+        state = Self.state(service: service, reading: reading, working: working)
         self.answers = answers
     }
 
     /// How the bridge stands, from what was read of it.
-    static func state(
-        service: BridgeServiceState?, reading: BridgeReading?, working: Bool, isInApplications: Bool
-    ) -> ThisMacBridgeState {
+    static func state(service: BridgeServiceState?, reading: BridgeReading?, working: Bool) -> ThisMacBridgeState {
         switch service {
         case nil: return .reading
         case .carriedByAnother: return .carriedByAnother
         case .turnedOffInLoginItems: return .turnedOffInLoginItems
-        case .off: return working ? .starting : isInApplications ? .off : .notInApplications
+        case .off: return working ? .starting : .off
         case .on:
             if working { return .starting }
             guard let reading, reading.isRunning else { return .notRunning }
@@ -243,42 +246,48 @@ import SwiftUI
         }
     }
 
-    /// Moves the bridge to `port`, then tells the open Marfa's approved plugins, through `control`.
-    func changePort(_ port: Int, telling control: (any MarfaControl)?) async {
-        await work { carrier throws(BridgeFailure) in try await carrier.setPort(port) }
-        guard problem == nil else { return }
-        await tellPort(port, to: control)
+    /// Moves the bridge to `port`, then tells the open Marfa, through `control`, once the bridge has moved.
+    ///
+    /// - Parameter hostID: This Mac's connector host in the open Marfa, or `nil` when it has none here.
+    func changePort(_ port: Int, telling control: (any MarfaControl)?, onHost hostID: String?) async {
+        guard await work({ carrier throws(BridgeFailure) in try await carrier.setPort(port) }) else { return }
+        await tellPort(port, to: control, onHost: hostID)
     }
 
-    /// Tells the open Marfa's approved plugins the bridge's port again.
-    func tellPort(_ port: Int, to control: (any MarfaControl)?) async {
+    /// Tells the open Marfa the bridge's port again, for each approved plugin whose connector runs on `hostID`, this
+    /// Mac's connector host; plugins on another Mac's host reach that Mac's bridge.
+    func tellPort(_ port: Int, to control: (any MarfaControl)?, onHost hostID: String?) async {
         portNotTold = nil
-        for plugin in approvals.keys.sorted(by: { $0.rawValue < $1.rawValue }) {
-            guard let control else {
-                portNotTold = port
-                return
-            }
+        guard let control, let hostID else { return }
+        for plugin in approvedPlugins {
             do {
+                guard try await control.connectorHost(ofPlugin: plugin.rawValue) == hostID else { continue }
                 try await control.changeConnectorSettings(
                     [BridgePlugin.portSetting: .number(port)], ofPlugin: plugin.rawValue)
-            } catch  where !error.isNotFound {
+            } catch where !error.isNotFound {
                 portNotTold = port
             } catch {}
         }
     }
 
-    private func work(_ act: (any BridgeCarrying) async throws(BridgeFailure) -> Void) async {
-        guard let carrier, !working else { return }
+    /// Does `act` unless other work on the bridge is under way, then reads the bridge again; answers whether `act`
+    /// ran and succeeded.
+    @discardableResult private func work(_ act: (any BridgeCarrying) async throws(BridgeFailure) -> Void) async -> Bool
+    {
+        guard let carrier, !working else { return false }
         working = true
         problem = nil
-        state = Self.state(service: service, reading: reading, working: true, isInApplications: isInApplications)
+        state = Self.state(service: service, reading: reading, working: true)
+        var succeeded = true
         do {
             try await act(carrier)
         } catch {
             problem = words(error)
+            succeeded = false
         }
         working = false
         await settle(carrier)
+        return succeeded
     }
 
     // MARK: Permissions
@@ -358,19 +367,29 @@ import SwiftUI
         await settle(carrier)
     }
 
+    /// Revokes `plugin` in the bridge, then has `clear` remove its key from the Marfa.
+    ///
+    /// The bridge revokes off the main actor: it waits there for an approve of the same plugin to end, and that
+    /// approve's store runs on the main actor.
     public func revoke(_ plugin: String, clearingWith clear: @escaping @MainActor () async -> Bool) async {
         guard let carrier, let served = BridgePlugin(rawValue: plugin) else { return }
         problem = nil
-        do {
-            try carrier.revoke(served)
-        } catch {
-            problem = words(error)
+        let revoked = await withCheckedContinuation { done in
+            DispatchQueue.global().async {
+                done.resume(returning: Result { () throws(BridgeFailure) in try carrier.revoke(served) })
+            }
+        }
+        if case .failure(let failure) = revoked {
+            problem = words(failure)
             return
         }
         approvals[served] = nil
         approving[served] = await clear() ? nil : .revokedKeyKept
         await settle(carrier)
     }
+
+    /// Whether `plugin` can be revoked now: not while it is being approved.
+    func canRevoke(_ plugin: BridgePlugin) -> Bool { approving[plugin] != .approving }
 
     /// The Marfa's refusal of a new key, which keeps the old one in force.
     private struct NotStored: Error {
@@ -396,7 +415,7 @@ import SwiftUI
             defaultPort: BridgeProtocol.defaultPort, readOnlySetting: served.readOnlySetting, readNeeds: readNeeds,
             changeNeeds: app.changeNeeds.map(Self.grant), grants: grants,
             approval: approving[served] ?? approvals[served].map { .approved($0) } ?? .notApproved,
-            answer: answers[served])
+            holdsKey: approvals[served] != nil, answer: answers[served])
     }
 
     static func grant(_ permission: BridgePermission) -> ThisMacBridgeGrant {

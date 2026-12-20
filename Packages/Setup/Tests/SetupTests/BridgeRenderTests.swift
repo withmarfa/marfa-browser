@@ -54,7 +54,7 @@ import Testing
                 $0.approvals = [.appleReminders: Self.approvedAt, .appleNotes: Self.approvedAt]
                 arrange(&$0)
             }
-            let bridge = AppleBridge(carrier: carrier, isInApplications: true, appName: "Marfa Browser")
+            let bridge = AppleBridge(carrier: carrier, appName: "Marfa Browser")
             await bridge.read()
             let programs = thisMac(marfa: FakeLocalMarfa(), host: FakeHost())
             programs.connectorHost = .installed(linked)
@@ -108,12 +108,11 @@ import Testing
         ]
         for (frame, plugin, arrange) in frames {
             let carrier = FakeCarrier(arrange)
-            let bridge = AppleBridge(carrier: carrier, isInApplications: true, appName: "Marfa Browser")
+            let bridge = AppleBridge(carrier: carrier, appName: "Marfa Browser")
             await bridge.read()
             let request = ThisMacBridgeWalkThrough(
                 plugin: plugin.rawValue, title: "Apple \(plugin.app.displayName)", readOnly: false, hasHost: true,
-                needsApproval: frame != "W5-Ready", cannotApprove: nil, store: { _, _ in nil },
-                close: {})
+                needsApproval: frame != "W5-Ready", cannotApprove: nil, approve: {}, showThisMac: {}, close: {})
             try Self.drawSheet(bridge.walkThrough(request), frame, folder, colorScheme)
         }
     }

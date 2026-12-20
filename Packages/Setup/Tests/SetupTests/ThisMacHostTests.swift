@@ -178,8 +178,7 @@ private let installFailed = ThisMacHostState.failed(ThisMacHostFailure(hasLog: t
 
         #expect(await mac.link() == nil)
 
-        let words = "The connector host on this Mac is linked to mira.marfa.so. Remove it on This Mac to link it here."
-        #expect(mac.state == .unavailable(words))
+        #expect(mac.state == .linkedToAnother("mira.marfa.so"))
         #expect(control.state.withLock { $0.created }.isEmpty)
         #expect(!host.calls.contains("install"))
     }

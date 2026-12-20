@@ -162,6 +162,7 @@ enum Words: String, CaseIterable, Sendable {
     case actionRestart = "action.restart"
     case actionRevoke = "action.revoke"
     case actionShowBridgeInFinder = "action.showBridgeInFinder"
+    case actionShowThisMac = "action.showThisMac"
     case actionSkip = "action.skip"
     case actionTurnOff = "action.turnOff"
     case actionTurnOn = "action.turnOn"
@@ -255,7 +256,6 @@ extension Words {
         "allow.say",
         "allow.sayOwned",
         "allow.title",
-        "bridge.notInApplications",
         "bridge.portInUse",
         "bridge.portInUseByBridge",
         "bridge.portNotTold",
@@ -317,7 +317,6 @@ extension Words {
         "page.lead",
         "permission.fullDiskAccessDetail",
         "permission.openToCheck",
-        "pluginHost.linkedElsewhere",
         "pluginHost.notForgotten",
         "pluginHost.proofFailed",
         "problem.dailyNotChanged",
@@ -460,7 +459,7 @@ extension Words {
             localized: LocalizedStringResource(
                 "page.lead",
                 defaultValue:
-                    "Programs \(app) runs on this Mac for your Marfa. It keeps them up to date, and stops or removes them when you ask.",
+                    "Programs on this Mac that serve your Marfa. \(app) keeps them up to date, and stops or removes them when you ask.",
                 bundle: bundle))
     }
 
@@ -613,15 +612,6 @@ extension Words {
                     Not installed. The check of who made this release failed. If there’s an update to \(app), \
                     installing it and then trying again may help.
                     """,
-                bundle: bundle))
-    }
-
-    static func pluginHostLinkedElsewhere(_ address: String) -> String {
-        String(
-            localized: LocalizedStringResource(
-                "pluginHost.linkedElsewhere",
-                defaultValue:
-                    "The connector host on this Mac is linked to \(address). Remove it on This Mac to link it here.",
                 bundle: bundle))
     }
 
@@ -811,10 +801,6 @@ extension Words {
         byBridge
             ? text("bridge.portInUseByBridge", "Port \(String(port)) is in use by another Apple bridge.")
             : text("bridge.portInUse", "Port \(String(port)) is in use by another program.")
-    }
-
-    static func bridgeNotInApplications(_ app: String) -> String {
-        text("bridge.notInApplications", "Move \(app) to Applications to turn it on.")
     }
 
     static func bridgePortNotTold(_ port: Int) -> String {

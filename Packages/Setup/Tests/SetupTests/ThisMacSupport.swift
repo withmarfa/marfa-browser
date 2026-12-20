@@ -218,6 +218,9 @@ final class FakeControl: MarfaControl {
         /// Each plugin's settings changes, in order.
         var settingsChanged: [String: [[String: ConnectorSettingChange]]] = [:]
         var settingsFailure: ControlFailure?
+        /// The host that runs each plugin's connector; a plugin not here has none.
+        var hosts: [String: String] = [:]
+        var hostFailure: ControlFailure?
     }
 
     let state = Mutex(State())
@@ -236,6 +239,12 @@ final class FakeControl: MarfaControl {
             return state.settingsFailure
         }
         if let failure { throw failure }
+    }
+
+    func connectorHost(ofPlugin plugin: String) async throws(ControlFailure) -> String? {
+        let (host, failure) = state.withLock { ($0.hosts[plugin], $0.hostFailure) }
+        if let failure { throw failure }
+        return host
     }
 
     func createConnectorHost(named name: String) async throws(ControlFailure) -> NewConnectorHost {

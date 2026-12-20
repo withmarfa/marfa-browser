@@ -54,16 +54,13 @@ struct BridgeWalk: Equatable, Sendable {
     }
 
     /// Why `step` can't be taken as it stands, or `nil`. `asked` holds the steps the person acted on.
-    func refusal(of step: WalkStep, _ facts: WalkFacts, asked: Set<WalkStep>, bridge: String, appName: String)
-        -> String?
-    {
+    func refusal(of step: WalkStep, _ facts: WalkFacts, asked: Set<WalkStep>, bridge: String) -> String? {
         switch step {
         case .turnOn:
             switch facts.state {
             case .portInUse(let port, let byBridge): Words.bridgePortInUse(port, byBridge: byBridge)
             case .failed: Words.bridgeFailed.string
             case .notRunning: Words.bridgeNotRunning.string
-            case .notInApplications: Words.bridgeNotInApplications(appName)
             case .turnedOffInLoginItems: Words.bridgeLoginItems.string
             case .carriedByAnother: Words.bridgeAnother.string
             case .notCarried: Words.bridgeNotCarried.string
@@ -169,7 +166,7 @@ struct BridgeWalkThrough: View {
 
     private func refusal(of step: WalkStep, walk: BridgeWalk, facts: WalkFacts) -> String? {
         guard step == .approve else {
-            return walk.refusal(of: step, facts, asked: asked, bridge: bridge.displayName, appName: bridge.appName)
+            return walk.refusal(of: step, facts, asked: asked, bridge: bridge.displayName)
         }
         if case .notStored(let reason) = bridge.standing(of: request.plugin)?.approval {
             return Words.walkApproveNotStored(reason)
@@ -273,14 +270,16 @@ struct BridgeWalkThrough: View {
             switch facts.state {
             case .off, .reading:
                 button(Words.actionTurnOn.string, busy: busy) { await bridge.turnOn() }
-            case .portInUse, .failed, .notRunning:
+            case .portInUse(_, byBridge: true):
+                button(Words.actionShowThisMac.string, busy: false) { request.showThisMac() }
+            case .portInUse(_, byBridge: false), .failed, .notRunning:
                 button(Words.actionRestart.string, busy: busy) { await bridge.restart() }
             case .turnedOffInLoginItems:
                 button(Words.actionOpenSystemSettings.string, busy: busy) {
                     waitingOn = step
                     BridgeService.openLoginItemsSettings()
                 }
-            case .starting, .running, .notInApplications, .carriedByAnother, .notCarried:
+            case .starting, .running, .carriedByAnother, .notCarried:
                 EmptyView()
             }
         case .permission(let permission):
@@ -353,7 +352,7 @@ struct BridgeWalkThrough: View {
     }
 
     private func approve() async {
-        await bridge.approve(request.plugin, storingWith: request.store)
+        await request.approve()
         guard let approval = bridge.standing(of: request.plugin)?.approval, Self.isApproved(approval) else { return }
         approvedHere = true
     }
