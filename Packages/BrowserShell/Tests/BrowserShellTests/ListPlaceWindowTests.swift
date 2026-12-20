@@ -448,7 +448,7 @@ extension RealWindowTests {
             try await window.settle()
 
             rig.model.page.click(index, command: true, shift: false)
-            try await window.settle { rig.model.page.selectedRowPlace?.isClear == false }
+            try await window.settle { rig.model.page.viewport.foot > 0 && rig.model.page.selectedRowPlace != nil }
             try await window.settle { rig.model.page.selectedRowPlace?.isClear == true }
             let place = try #require(rig.model.page.selectedRowPlace?.place)
             // A gallery's line keeps the gutter above its cards, so a card brought to the top sits that far down.
