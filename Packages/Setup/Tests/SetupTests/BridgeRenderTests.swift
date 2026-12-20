@@ -47,8 +47,8 @@ import Testing
             ),
             ("Y11-Bridge-Off-Approved", { $0.service = .off }),
             ("Y11-Bridge-Login-Items", { $0.service = .turnedOffInLoginItems }),
+            ("Y11-Bridge-Port-Not-Told", { $0.service = .on }),
         ]
-        let linked = try hostStatus(release: "0.4.2")
         for (frame, arrange) in frames {
             let carrier = FakeCarrier {
                 $0.approvals = [.appleReminders: Self.approvedAt, .appleNotes: Self.approvedAt]
@@ -57,7 +57,12 @@ import Testing
             let bridge = AppleBridge(carrier: carrier, appName: "Marfa Browser")
             await bridge.read()
             let programs = thisMac(marfa: FakeLocalMarfa(), host: FakeHost())
-            programs.connectorHost = .installed(linked)
+            if frame == "Y11-Bridge-Port-Not-Told" {
+                programs.connectorHost = .installed(try hostStatus(origin: "https://mira.marfa.so"))
+                await bridge.tellPort(bridge.port, to: nil, onHost: nil)
+            } else {
+                programs.connectorHost = .installed(try hostStatus(release: "0.4.2"))
+            }
             let page = ThisMacContent(
                 programs: programs, context: context(FakeControl()), bridge: bridge, question: .constant(nil))
             try Self.draw(page, frame, folder, colorScheme, size: NSSize(width: 1_208, height: 1_400))

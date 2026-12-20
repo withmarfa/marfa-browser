@@ -259,6 +259,7 @@ extension Words {
         "bridge.portInUse",
         "bridge.portInUseByBridge",
         "bridge.portNotTold",
+        "bridge.portNotToldElsewhere",
         "bridge.removed",
         "bridge.running",
         "bridgePlugin.approved",
@@ -807,6 +808,13 @@ extension Words {
         text(
             "bridge.portNotTold",
             "The bridge uses port \(String(port)), but your Marfa wasn’t told. Its Apple plugins can’t reach the bridge until it is."
+        )
+    }
+
+    static func bridgePortNotToldElsewhere(_ port: Int) -> String {
+        text(
+            "bridge.portNotToldElsewhere",
+            "The bridge uses port \(String(port)), but the Marfa this Mac’s connector host is linked to wasn’t told. Its Apple plugins can’t reach the bridge until it is."
         )
     }
 

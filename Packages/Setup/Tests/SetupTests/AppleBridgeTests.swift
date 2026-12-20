@@ -284,7 +284,24 @@ func reading(
         #expect(bridge.portNotTold == 47300)
 
         control.set { $0.hostFailure = nil }
-        await bridge.tellPort(47300, to: control, onHost: nil)
+        await bridge.tellPort(47300, to: control, onHost: "host-1")
+        #expect(bridge.portNotTold == nil)
+    }
+
+    @Test func aPortChangeTheHostsMarfaCannotBeToldOfSaysSo() async {
+        let carrier = FakeCarrier { $0.approvals = [.appleReminders: Date(timeIntervalSince1970: 0)] }
+        let bridge = bridge(carrier)
+        await bridge.read()
+        await bridge.changePort(47300, telling: FakeControl(), onHost: nil)
+        #expect(bridge.portNotTold == 47300)
+        await bridge.tellPort(47300, to: FakeControl(), onHost: "host-1")
+        #expect(bridge.portNotTold == nil)
+        await bridge.tellPort(47300, to: nil, onHost: nil)
+        #expect(bridge.portNotTold == 47300)
+
+        carrier.set { $0.approvals = [:] }
+        await bridge.read()
+        await bridge.tellPort(47300, to: nil, onHost: nil)
         #expect(bridge.portNotTold == nil)
     }
 

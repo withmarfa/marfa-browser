@@ -19,7 +19,7 @@ import SwiftUI
     private(set) var approvals: [BridgePlugin: Date] = [:]
     /// Whether removing the bridge asked macOS to forget its permissions, so the person checks Full Disk Access.
     private(set) var removedPermissions = false
-    /// The port the open Marfa wasn't told of after it changed, or `nil`.
+    /// The port the Marfa this Mac's connector host is linked to wasn't told of after it changed, or `nil`.
     private(set) var portNotTold: Int?
     private var answers: [BridgePlugin: ThisMacBridgeAnswer] = [:]
     private var approving: [BridgePlugin: ThisMacBridgeApproval] = [:]
@@ -256,9 +256,15 @@ import SwiftUI
 
     /// Tells the open Marfa the bridge's port again, for each approved plugin whose connector runs on `hostID`, this
     /// Mac's connector host; plugins on another Mac's host reach that Mac's bridge.
+    ///
+    /// With no Marfa open, or no `hostID` because the host is linked to another Marfa, that Marfa isn't told.
     func tellPort(_ port: Int, to control: (any MarfaControl)?, onHost hostID: String?) async {
         portNotTold = nil
-        guard let control, let hostID else { return }
+        guard !approvedPlugins.isEmpty else { return }
+        guard let control, let hostID else {
+            portNotTold = port
+            return
+        }
         for plugin in approvedPlugins {
             do {
                 guard try await control.connectorHost(ofPlugin: plugin.rawValue) == hostID else { continue }

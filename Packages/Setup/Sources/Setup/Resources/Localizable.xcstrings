@@ -364,6 +364,17 @@
         }
       }
     },
+    "bridge.portNotToldElsewhere" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The bridge uses port %@, but the Marfa this Mac’s connector host is linked to wasn’t told. Its Apple plugins can’t reach the bridge until it is."
+          }
+        }
+      }
+    },
     "bridge.removed" : {
       "extractionState" : "manual",
       "localizations" : {

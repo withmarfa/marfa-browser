@@ -86,7 +86,7 @@ file before you change signing in, setting up or claiming a Marfa, or `LocalProg
   It waits off the main actor for an approve under way. This Mac's Revoke leaves the key in the open Marfa when the
   host is linked to another Marfa or another host runs the plugin.
 - **A port change tells the Marfa only once the bridge has moved,** and only for the approved plugins this Mac's host
-  runs.
+  runs. When that Marfa isn't open, or the telling fails, the port row says that Marfa wasn't told.
 - **On return to the app, the bridge checks its permissions again** while a permission an approved plugin needs is
   off, or after the person was sent to System Settings or a macOS prompt.
 
