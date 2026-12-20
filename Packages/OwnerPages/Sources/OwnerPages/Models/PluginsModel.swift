@@ -1,8 +1,10 @@
+import AuthenticationServices
 import Foundation
 import Marfa
 import MarfaAPI
 import MarfaTypes
 import Observation
+import SwiftUI
 
 /// The list of plugins the owner may install: the published index and each plugin's bundle.
 protocol PluginCatalog: Sendable {
@@ -211,8 +213,9 @@ final class PluginsModel {
     /// Installs a published plugin, or updates an installed one to the version listed.
     ///
     /// The row keeps its place: ``progress`` says it is installing, then installed, or why it was not. An update is an
-    /// install of a later version.
-    func install(_ entry: PluginIndexEntry) async {
+    /// install of a later version. When the Marfa asks the owner to confirm it is them, `session` shows the sign-in and the
+    /// same bundle goes once more.
+    func install(_ entry: PluginIndexEntry, confirmingWith session: WebAuthenticationSession?) async {
         guard allowance.isAllowed else {
             progress[entry.name] = .failed(OwnerFailure.permissionLine(InstancePermission.schemaWrite.rawValue))
             return
@@ -226,7 +229,7 @@ final class PluginsModel {
             progress[entry.name] = .failed(Self.reason(error))
             return
         }
-        switch await send(bytes) {
+        switch await send(bytes, confirmingWith: session) {
         case .installed:
             progress[entry.name] = .installed
             _ = await readInstalled()
@@ -236,19 +239,19 @@ final class PluginsModel {
     }
 
     /// Updates an installed plugin to the later version the published list offers.
-    func update(_ plugin: Plugin) async {
+    func update(_ plugin: Plugin, confirmingWith session: WebAuthenticationSession?) async {
         guard let entry = update(for: plugin) else { return }
-        await install(entry)
+        await install(entry, confirmingWith: session)
     }
 
-    /// Installs a bundle the owner chose from a file.
+    /// Installs a bundle the owner chose from a file, sending the same bytes again once the owner confirms it is them.
     ///
     /// It answers whether it was installed.
     @discardableResult
-    func install(file bytes: Data) async -> Bool {
+    func install(file bytes: Data, confirmingWith session: WebAuthenticationSession?) async -> Bool {
         problem = nil
         installedFromFile = nil
-        switch await send(bytes) {
+        switch await send(bytes, confirmingWith: session) {
         case .installed(let answer):
             installedFromFile = answer
             _ = await readInstalled()
@@ -272,21 +275,36 @@ final class PluginsModel {
     }
 
     /// Sends a bundle's bytes as they are, and answers what the Marfa did or why it refused, in the owner's words.
-    private func send(_ bytes: Data) async -> InstallAnswer {
-        let instance = context.instanceID
-        let answer = await context.call { server throws(MarfaError) -> InstallAnswer in
-            do throws(MarfaError) {
-                return .installed(try await server.install(pluginBundle: bytes, expecting: instance))
-            } catch {
-                if let refusal = Self.refusal(error) { return .refused(refusal) }
-                throw error
+    ///
+    /// A bundle that writes a type's guidance needs a recent sign-in. When the Marfa asks for one, the owner confirms it is
+    /// them through `session` and the same bytes go once more; a second challenge is a failure, so the owner is asked at
+    /// most once for each install they start.
+    private func send(_ bytes: Data, confirmingWith session: WebAuthenticationSession?) async -> InstallAnswer {
+        var answer = await post(bytes)
+        if case .failure(.confirmationNeeded) = answer {
+            if let failure = await context.confirmItsYou(using: session) {
+                answer = .failure(failure)
+            } else {
+                answer = await post(bytes)
             }
         }
         switch answer {
         case .success(let answer): return answer
         case .failure(let failure):
             await context.askForMore(failure)
-            return .refused(failure.message)
+            return .refused(failure == .notConfirmed ? Words.installNotConfirmed.string : failure.message)
+        }
+    }
+
+    private func post(_ bytes: Data) async -> Result<InstallAnswer, OwnerFailure> {
+        let instance = context.instanceID
+        return await context.call { server throws(MarfaError) -> InstallAnswer in
+            do throws(MarfaError) {
+                return .installed(try await server.install(pluginBundle: bytes, expecting: instance))
+            } catch {
+                if let refusal = Self.refusal(error) { return .refused(refusal) }
+                throw error
+            }
         }
     }
 

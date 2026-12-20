@@ -1,3 +1,4 @@
+import AuthenticationServices
 import BrowserDesign
 import Marfa
 import MarfaAPI
@@ -23,6 +24,7 @@ struct PluginsPage: View {
     let surface: OwnerSurface
     @State private var filter: PluginFilter = .all
     @State private var choosingFile = false
+    @Environment(\.webAuthenticationSession) private var session
 
     var body: some View {
         let plugins = surface.models.plugins
@@ -150,7 +152,7 @@ struct PluginsPage: View {
             surface.models.plugins.fileUnreadable()
             return
         }
-        await surface.models.plugins.install(file: bytes)
+        await surface.models.plugins.install(file: bytes, confirmingWith: session)
     }
 
     /// Reads the plugins, then what the list says of each connector.

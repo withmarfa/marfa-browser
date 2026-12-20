@@ -337,7 +337,9 @@ private final class RemindersPath: Sendable {
         try draw(surface, "Y2-Plugins", folder, name, colorScheme)
 
         surface.pluginsPlace = .browse
-        if let notices = plugins.index.first(where: { $0.name == "notices" }) { await plugins.install(notices) }
+        if let notices = plugins.index.first(where: { $0.name == "notices" }) {
+            await plugins.install(notices, confirmingWith: nil)
+        }
         try draw(surface, "Y2b-Browse-Plugins", folder, name, colorScheme)
         surface.pluginSearch = "re"
         try draw(surface, "Y2c-Browse-Plugins-Search", folder, name, colorScheme)

@@ -2610,6 +2610,7 @@
     "install.fileRefused" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The Plugin Wasn’t Installed" } } } },
     "install.fileUnreadable" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The file can’t be read as a plugin." } } } },
     "install.narrows" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "This version would narrow a type already in use, so your Marfa kept the one installed." } } } },
+    "install.notConfirmed" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Nothing was installed: the sign-in wasn’t confirmed." } } } },
     "install.sourceHeld" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Another connector already reads this source." } } } },
     "install.typeExists" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Your Marfa already has a type with a name this plugin uses." } } } },
     "install.versionOlder" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "This version is older than the one installed." } } } },

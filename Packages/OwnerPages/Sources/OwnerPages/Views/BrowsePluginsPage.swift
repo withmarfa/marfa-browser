@@ -1,3 +1,4 @@
+import AuthenticationServices
 import BrowserCore
 import BrowserDesign
 import Marfa
@@ -26,6 +27,7 @@ struct BrowsePluginsPage: View {
     @State private var filter: PluginFilter = .all
     @State private var find = PageFind()
     @Environment(\.findTarget) private var findTarget
+    @Environment(\.webAuthenticationSession) private var session
 
     var body: some View {
         let plugins = surface.models.plugins
@@ -158,7 +160,7 @@ struct BrowsePluginsPage: View {
         case .installed?:
             installedEnd(plugin, progress: progress)
         case .failed?:
-            CommandButton(isSmall: true, action: { Task { await plugins.install(plugin.entry) } }) {
+            CommandButton(isSmall: true, action: { install(plugin) }) {
                 Text(Words.actionTryAgain.string)
             }
             .ownerWriteControl(needing: installNeeds(plugin.entry))
@@ -169,19 +171,24 @@ struct BrowsePluginsPage: View {
             case .needsNewerServer(let marfa, _):
                 RowStatus(Text(verbatim: Words.needsMarfa(marfa.description)))
             case .update:
-                CommandButton(isSmall: true, action: { Task { await plugins.install(plugin.entry) } }) {
+                CommandButton(isSmall: true, action: { install(plugin) }) {
                     Text(Words.actionUpdate.string)
                 }
                 .disabled(!plugins.allowance.isAllowed)
                 .ownerWriteControl(needing: installNeeds(plugin.entry))
             case .available:
-                CommandButton(isSmall: true, action: { Task { await plugins.install(plugin.entry) } }) {
+                CommandButton(isSmall: true, action: { install(plugin) }) {
                     Text(Words.actionInstall.string)
                 }
                 .disabled(!plugins.allowance.isAllowed)
                 .ownerWriteControl(needing: installNeeds(plugin.entry))
             }
         }
+    }
+
+    /// Installs or updates `plugin`, and has the owner confirm it is them over this window when the Marfa asks.
+    private func install(_ plugin: AvailablePlugin) {
+        Task { await surface.models.plugins.install(plugin.entry, confirmingWith: session) }
     }
 
     /// The end of an installed plugin's row: Set Up while its connector needs the owner, otherwise Installed with the

@@ -1,3 +1,4 @@
+import AuthenticationServices
 import BrowserCore
 import BrowserDesign
 import Marfa
@@ -27,6 +28,7 @@ struct PluginPage: View {
     /// Whether the last sign-in address the server gave was refused, so the Sign In row says why it did not open.
     @State private var signInRefused = false
     @Environment(\.openURL) private var openURL
+    @Environment(\.webAuthenticationSession) private var session
 
     private var plugin: Plugin? { surface.models.plugins.installed.first { $0.name == name } }
 
@@ -182,7 +184,7 @@ struct PluginPage: View {
                     .ownerWriteControl(needs: .connectorsManage)
                 }
                 if plugins.update(for: plugin) != nil {
-                    CommandButton(action: { Task { await plugins.update(plugin) } }) {
+                    CommandButton(action: { Task { await plugins.update(plugin, confirmingWith: session) } }) {
                         Text(Words.actionUpdate.string)
                     }
                     .disabled(!plugins.allowance.isAllowed || plugins.progress[plugin.name] == .installing)
