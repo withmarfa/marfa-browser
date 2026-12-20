@@ -71,6 +71,7 @@ releases "an app source with no release-only code leaves the release check out" 
 releases "a package's Package.swift starts it" true Packages/BrowserCore/Package.swift
 releases "the configure script starts it" true Scripts/configure
 releases "an entitlements file starts it" true App/Entitlements/KeychainAccessGroup.entitlements
+releases "the Apple bridge helper starts it" true AppleBridgeHelper/Info.plist
 releases "the project file starts it" true MarfaBrowser.xcodeproj/project.pbxproj
 releases "the project's shared scheme starts it" true MarfaBrowser.xcodeproj/xcshareddata/xcschemes/MarfaBrowser.xcscheme
 releases "the updater package starts it" true Packages/Updates/Sources/Updates/AppUpdater.swift

@@ -78,7 +78,10 @@ public enum ThisMacHostState: Hashable, Sendable {
     case failed(ThisMacHostFailure)
     /// One is linked to the open Marfa, with this ID there.
     case linked(String)
-    /// None can be linked from a plugin's page, for the reason given, such as one linked to another Marfa.
+    /// One is linked to another Marfa, at the address given, so the plugins this Mac's Apple bridge approved are that
+    /// Marfa's.
+    case linkedToAnother(String)
+    /// None can be linked from a plugin's page, for the reason given, such as a build that can't install one.
     case unavailable(String)
 
     /// What a plugin's page may offer after the last install failed, or `nil` when it did not.

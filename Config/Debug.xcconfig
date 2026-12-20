@@ -20,4 +20,5 @@ UPDATE_PUBLIC_KEY =
 // sign-in URL scheme, so a build under test never reads or leaves data in the released app's. It still claims `marfa`
 // links, as App/Info.plist says.
 PRODUCT_BUNDLE_IDENTIFIER = com.withmarfa.browser.debug
+APPLE_BRIDGE_BUNDLE_IDENTIFIER = so.marfa.apple-bridge.debug
 APP_DISPLAY_NAME = Marfa Browser Debug

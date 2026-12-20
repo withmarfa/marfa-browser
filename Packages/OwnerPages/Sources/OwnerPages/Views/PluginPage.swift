@@ -9,11 +9,17 @@ import SwiftUI
 ///
 /// The sections run in the order the plugin's needs are met, and the line under the status names the first unmet one.
 struct PluginPage: View {
+    /// A move of the connector, with what the owner is asked before it is made.
+    private struct PendingMove: Hashable {
+        let move: ConnectorMove
+        let question: String
+    }
+
     let surface: OwnerSurface
     let name: String
     @State private var removing = false
-    /// A move of the connector to another host, or to none (`""`), that waits for the owner to agree it revokes a key.
-    @State private var pendingMove: String?
+    /// A move of the connector that waits for the owner to agree to what it asks.
+    @State private var pendingMove: PendingMove?
     /// What a rewrite of the records already here would move, while the owner decides.
     @State private var pendingRewrite: ConnectorRewrite?
     /// The secret settings the owner chose to type again.
@@ -40,6 +46,9 @@ struct PluginPage: View {
                     WhereItRunsSection(
                         surface: surface, plugin: plugin, connector: connector, choose: choose,
                         runOnThisMac: runOnThisMac)
+                    if let bridged = surface.pluginBridge(of: plugin, settings: connector.settings) {
+                        AppleBridgeSection(surface: surface, plugin: plugin, connector: connector, facts: bridged)
+                    }
                     settingsSection(connector)
                     signInSection(plugin, connector)
                     mappingSection(plugin, connector)
@@ -80,32 +89,34 @@ struct PluginPage: View {
             }
             .keyboardShortcut(.defaultAction)
             Button(role: .destructive) {
-                Task { await remove(plugin) }
+                Task { await remove(plugin, settings: connector?.settings) }
             } label: {
                 Text(BrowserDesign.Words.remove)
             }
         } message: { plugin in
-            Text(verbatim: PluginRemovalWords.alert(for: plugin))
+            let revokes = surface.removalRevokes(plugin, settings: connector?.settings)
+            Text(
+                verbatim: [PluginRemovalWords.alert(for: plugin), revokes ? Words.removeBridgeRevokes.string : nil]
+                    .compactMap(\.self).joined(separator: " "))
         }
+        .dialogPreventsAppTermination(false)
         .alert(
             Text(Words.moveConnectorTitle.string), isPresented: isMoving, presenting: pendingMove
-        ) { destination in
+        ) { pending in
             Button(role: .cancel) {
             } label: {
                 Text(BrowserDesign.Words.cancel)
             }
             .keyboardShortcut(.defaultAction)
             Button {
-                Task { await move(to: destination) }
+                Task { await move(pending.move) }
             } label: {
                 Text(Words.actionMove.string)
             }
-        } message: { destination in
-            let host = surface.models.connectors.host(ofPlugin: name)?.name ?? ""
-            Text(
-                verbatim: destination.isEmpty
-                    ? Words.moveRevokesToNoHost(host) : Words.moveRevokes(host))
+        } message: { pending in
+            Text(verbatim: pending.question)
         }
+        .dialogPreventsAppTermination(false)
         .alert(
             Text(verbatim: rewriteTitle), isPresented: isRewriting, presenting: pendingRewrite
         ) { rewrite in
@@ -128,6 +139,7 @@ struct PluginPage: View {
                 verbatim: ConnectorModel.movedCount(rewrite) == 0
                     ? Words.rewriteNothingDetail.string : Words.rewriteDetail.string)
         }
+        .dialogPreventsAppTermination(false)
     }
 
     // MARK: Head
@@ -193,7 +205,8 @@ struct PluginPage: View {
     private func nextNeed(_ connector: ConnectorModel?) -> String? {
         guard let plugin, let connector else { return nil }
         return PluginNeeds.next(
-            for: plugin, onThisMac: surface.thisMacNeeds(of: plugin), gaps: connector.gaps,
+            for: plugin, onThisMac: surface.thisMacNeeds(of: plugin, settings: connector.settings),
+            gaps: connector.gaps(leavingOut: filledSettings),
             problem: connector.connector?.problems.first?.message)
     }
 
@@ -274,11 +287,17 @@ struct PluginPage: View {
 
     // MARK: Settings
 
+    /// The settings the Apple bridge fills for this plugin, which the page leaves out of Settings.
+    private var filledSettings: Set<String> { surface.bridge.standing(of: name)?.filledSettings ?? [] }
+
     @ViewBuilder private func settingsSection(_ connector: ConnectorModel) -> some View {
-        if connector.canManage, let settings = connector.settings?.settings, !settings.isEmpty {
+        let filled = filledSettings
+        if connector.canManage, let settings = connector.settings?.settings.filter({ !filled.contains($0.name) }),
+            !settings.isEmpty
+        {
             SurfaceSection(
                 Text(Words.headingSettings.string),
-                caption: connector.missing.isEmpty ? nil : Text(Words.settingsMissingCaption.string)
+                caption: connector.missing.allSatisfy(filled.contains) ? nil : Text(Words.settingsMissingCaption.string)
             ) {
                 ForEach(settings) { setting in
                     settingRow(setting, connector)
@@ -498,7 +517,7 @@ struct PluginPage: View {
                         Text(verbatim: choice.title).tag(choice.id)
                     }
                 }
-                .scaledFrame(width: ControlWidth.text)
+                .scaledFrame(maxWidth: ControlWidth.text)
                 PopUp(
                     Text(Words.labelTier.string),
                     selection: Binding(
@@ -640,28 +659,34 @@ struct PluginPage: View {
         }
     }
 
-    /// Moves the connector to the host with this ID, or to none with `""`, asking first when the move revokes a key.
+    /// Moves the connector to the host with this ID, or to none with `""`.
     private func choose(_ destination: String) {
-        if surface.models.connectors.moveRevokesKey(ofPlugin: name, to: destination.isEmpty ? nil : destination) {
-            pendingMove = destination
-        } else {
-            Task { await move(to: destination) }
-        }
+        ask(destination.isEmpty ? .noHost : .host(destination))
     }
 
-    /// Runs the connector on this Mac's host, asking first when the move revokes a key; the host is installed and
-    /// linked first when this Mac has none.
+    /// Runs the connector on this Mac's host; the host is installed and linked first when this Mac has none.
     private func runOnThisMac() {
-        if let id = surface.thisMacHostID, surface.models.connectors.moveRevokesKey(ofPlugin: name, to: id) {
-            pendingMove = id
-            return
-        }
-        Task { await surface.runOnThisMac(plugin: name) }
+        ask(.thisMac)
     }
 
-    private func move(to destination: String) async {
-        await surface.models.connectors.assign(plugin: name, toHost: destination.isEmpty ? nil : destination)
-        await surface.models.connectors.openModel(forPlugin: name)?.reload()
+    /// Makes `move`, asking first when ``OwnerSurface/moveQuestion(of:to:settings:)`` has something to ask.
+    private func ask(_ move: ConnectorMove) {
+        let settings = surface.models.connectors.openModel(forPlugin: name)?.settings
+        if let plugin, let question = surface.moveQuestion(of: plugin, to: move, settings: settings) {
+            pendingMove = PendingMove(move: move, question: question)
+        } else {
+            Task { await self.move(move) }
+        }
+    }
+
+    private func move(_ move: ConnectorMove) async {
+        let connectors = surface.models.connectors
+        switch move {
+        case .thisMac: return await surface.runOnThisMac(plugin: name)
+        case .host(let id): await connectors.assign(plugin: name, toHost: id)
+        case .noHost: await connectors.assign(plugin: name, toHost: nil)
+        }
+        await connectors.openModel(forPlugin: name)?.reload()
         await surface.models.plugins.refreshInstalled()
     }
 
@@ -704,13 +729,8 @@ struct PluginPage: View {
         openURL(url)
     }
 
-    private func remove(_ plugin: Plugin) async {
-        if await surface.models.plugins.remove(plugin) != nil {
-            surface.models.connectors.closeModel(forPlugin: plugin.name)
-            surface.pluginsPlace = .list
-        } else {
-            leaveIfGone()
-        }
+    private func remove(_ plugin: Plugin, settings: ConnectorSettings?) async {
+        if await !surface.removePlugin(plugin, settings: settings) { leaveIfGone() }
     }
 
     /// Goes back to Plugins once a read shows the plugin is no longer installed, rather than show an empty page.
@@ -740,6 +760,7 @@ struct PluginPage: View {
         await surface.models.types.reload()
         guard plugin?.connector != nil else { return }
         await surface.thisMacHost.read()
+        await surface.bridge.read()
         let connectors = surface.models.connectors
         await connectors.reloadHosts()
         let connector = connectors.model(forPlugin: name)

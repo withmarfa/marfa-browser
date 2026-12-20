@@ -10,6 +10,7 @@ let package = Package(
     ],
     dependencies: [
         .package(url: "https://github.com/withmarfa/marfa-swift", exact: "0.0.158"),
+        .package(url: "https://github.com/withmarfa/apple-bridge", exact: "0.0.6"),
         .package(path: "../BrowserCore"),
         .package(path: "../BrowserDesign"),
         .package(path: "../TestSupport"),
@@ -21,6 +22,7 @@ let package = Package(
                 .product(name: "Marfa", package: "marfa-swift"),
                 .product(name: "MarfaAPI", package: "marfa-swift"),
                 .product(name: "MarfaInstall", package: "marfa-swift"),
+                .product(name: "AppleBridgeControl", package: "apple-bridge"),
                 .product(name: "BrowserCore", package: "BrowserCore"),
                 .product(name: "BrowserDesign", package: "BrowserDesign"),
             ],
@@ -37,7 +39,9 @@ let package = Package(
             dependencies: [
                 .product(name: "TestSupport", package: "TestSupport"),
                 "Setup", .product(name: "Marfa", package: "marfa-swift"),
+                .product(name: "MarfaAPI", package: "marfa-swift"),
                 .product(name: "MarfaInstall", package: "marfa-swift"),
+                .product(name: "AppleBridgeControl", package: "apple-bridge"),
                 .product(name: "BrowserCore", package: "BrowserCore"),
             ],
             swiftSettings: [

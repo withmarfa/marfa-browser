@@ -100,9 +100,12 @@ it).
   carries a comment that says why.
 - The system sizes a bordered button, a pop-up or a menu button by its control size and ignores the environment's font.
   `controlFont()` on its label makes the control follow the text, and `interfaceControlSize()` on the view around it does
-  the same for pop-ups, switches and fields. Both set nothing at 13, so the system's own controls stay as they are.
+  the same for pop-ups, switches and fields. Both set nothing at 13, so the system's own controls stay as they are;
+  with `isSmall`, a small control keeps the small size at 13.
 - `barCommandMenu()` draws a menu that has a primary action as the bar's capsule command, at any text size.
 - Icons beside words and the Standard bar grow with the text too.
+- A page's title and a `fillingTrailing()` row keep their name whole: when the controls beside it would leave it too
+  little room, they go under it (`NameAndControls`).
 
 ## Render tests
 
@@ -116,8 +119,8 @@ Render tests draw screens without a window, in light and dark. Set the folder va
 | `APP_SETTINGS_RENDER_DIR` | `SettingsRenderTests` (`AppSettings`) | The settings panes; the sidebar list is not drawn |
 | `BROWSER_SHELL_RENDER_DIR` | `ShellRenderTests`, `SheetRenderTests`, `StatusRenderTests`, `NewItemRenderTests` (`BrowserShell`) | The window's pages and sheets, and every face of a gallery card (`drawsCardFaces`), with made-up items |
 | `BROWSER_SHELL_ITEM_RENDER_DIR` | `ItemRenderTests`, `ItemWindowRenderTests`, `ItemPageFitTests` (`BrowserShell`) | An item's page and its window, and a table and an item in the Bin in a window-sized frame |
-| `SETUP_RENDER_DIR`, `THIS_MAC_RENDER_DIR` | `SetupRenderTests`, `ThisMacRenderTests` (`Setup`) | Every setup step, every state of This Mac |
-| `OWNER_PAGES_RENDER_DIR` | `OwnerPagesRenderTests`, `PluginPagesRenderTests`, `SidebarRenderTests` (`OwnerPages`) | The Overview, Storage, Jobs, Activity, Settings and Folders pages, You, Sign-ins, Apps and Keys with the New Key and Disconnect sheets, Types (with a parent under the pointer, its subtypes shown and hidden, and the keyboard on a type) with a type's page, the New Type sheet and Tags, the list of Your Marfa's sections with and without focus, and the less-access and offline states of Overview and Storage; Plugins, Browse Plugins (with a search), a plugin's page and Hosts, and a connector's path from Set Up to its runs (Run on This Mac, the host's install, its failure and a release whose proof fails, Waiting for its first run, Asked to run); Webhooks and Backups, each empty, the New Webhook and secret sheets, and a restore's alert and its report; all with a made-up Marfa |
+| `SETUP_RENDER_DIR`, `THIS_MAC_RENDER_DIR` | `SetupRenderTests`, `ThisMacRenderTests`, `BridgeRenderTests` (`Setup`) | Every setup step, every state of This Mac, This Mac's Apple Bridge section and each step of the bridge's walk-through |
+| `OWNER_PAGES_RENDER_DIR` | `OwnerPagesRenderTests`, `PluginPagesRenderTests`, `SidebarRenderTests` (`OwnerPages`) | The Overview, Storage, Jobs, Activity, Settings and Folders pages, You, Sign-ins, Apps and Keys with the New Key and Disconnect sheets, Types (with a parent under the pointer, its subtypes shown and hidden, and the keyboard on a type) with a type's page, the New Type sheet and Tags, the list of Your Marfa's sections with and without focus, and the less-access and offline states of Overview and Storage; Plugins, Browse Plugins (with a search), a plugin's page and Hosts, and a connector's path from Set Up to its runs (Run on This Mac, the host's install, its failure and a release whose proof fails, Waiting for its first run, Asked to run), and Apple Reminders' path with its Apple Bridge section (no host, this Mac's host linked to another Marfa, the bridge off, its port in use by another program and by another bridge, a permission off, not approved, waiting, active, no data, and a host on another Mac); Webhooks and Backups, each empty, the New Webhook and secret sheets, and a restore's alert and its report; all with a made-up Marfa |
 | `BROWSER_LIVE_RENDER_DIR` | `LiveScreens` | The same screens with a test Marfa's items (see Live tests in the root file) |
 
 The window's own buttons and the Native bar are the system's and not drawn; `WindowButtonsTests` and

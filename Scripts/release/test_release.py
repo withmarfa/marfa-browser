@@ -382,14 +382,40 @@ class VerifyAppTests(unittest.TestCase):
         names = subprocess.run(["bash", str(HERE / "app-info.sh")], capture_output=True, text=True, check=True).stdout
         values = dict(line.split("=", 1) for line in names.splitlines())
         self.bundle_id = values["APP_BUNDLE_ID"]
+        self.bridge_id = values["BRIDGE_BUNDLE_ID"]
+        self.bridge_version = values["BRIDGE_VERSION"]
         self.product = values["APP_PRODUCT"]
         self.display_name = values["APP_DISPLAY_NAME"]
 
+    HELPER_ENTITLEMENTS = {
+        "com.apple.security.automation.apple-events": True,
+        "com.apple.security.personal-information.calendars": True,
+    }
+
+    def make_helper(self, app, bundle_id=None, version=None, build=None, entitlements=None, profile=False):
+        helper = app / "Contents/Helpers/Marfa Apple Bridge.app"
+        (helper / "Contents/MacOS").mkdir(parents=True)
+        shutil.copy("/usr/bin/true", helper / "Contents/MacOS/apple-bridge")
+        info = {
+            "CFBundleIdentifier": bundle_id or self.bridge_id, "CFBundleExecutable": "apple-bridge",
+            "CFBundlePackageType": "APPL", "CFBundleShortVersionString": version or self.bridge_version,
+            "CFBundleVersion": build or self.bridge_version,
+        }
+        (helper / "Contents/Info.plist").write_bytes(plistlib.dumps(info))
+        if profile:
+            (helper / "Contents/embedded.provisionprofile").write_bytes(b"profile")
+        file = self.directory / "helper.entitlements"
+        file.write_bytes(plistlib.dumps(self.HELPER_ENTITLEMENTS if entitlements is None else entitlements))
+        subprocess.run(["codesign", "--force", "--sign", "-", "--options", "runtime", "--entitlements", str(file), str(helper)],
+                       capture_output=True, check=True)
+
     def make_app(self, group_in_plist="", entitlement_groups=None, public_key=None, profile=False, url_types=None,
-                 name=None, display_name=None, resource_folders=()):
+                 name=None, display_name=None, resource_folders=(), helper=None):
         app = self.directory / f"{name or self.product}.app"
         shutil.rmtree(app, ignore_errors=True)
         (app / "Contents/MacOS").mkdir(parents=True)
+        if helper is not False:
+            self.make_helper(app, **(helper or {}))
         shutil.copy("/usr/bin/true", app / "Contents/MacOS/Test")
         info = {
             "CFBundleIdentifier": self.bundle_id, "CFBundleExecutable": "Test",
@@ -518,6 +544,38 @@ class VerifyAppTests(unittest.TestCase):
     def test_an_ad_hoc_app_may_carry_any_key(self):
         result = self.verify(self.make_app(public_key="B" * 43 + "="))
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_an_app_without_the_apple_bridge_helper_is_refused(self):
+        result = self.verify(self.make_app(helper=False))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("carries no Contents/Helpers/Marfa Apple Bridge.app", result.stdout)
+
+    def test_a_helper_that_is_not_the_bridges_own_is_refused(self):
+        for helper, error in [
+            ({"bundle_id": f"{self.bundle_id}.apple-bridge"}, "The helper's CFBundleIdentifier"),
+            ({"version": "1.2.3"}, "The helper's CFBundleShortVersionString"),
+            ({"build": "10200399"}, "The helper's CFBundleVersion"),
+            ({"profile": True}, "The helper carries a provisioning profile"),
+        ]:
+            with self.subTest(error=error):
+                result = self.verify(self.make_app(helper=helper))
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(error, result.stdout)
+
+    def test_a_helper_with_other_entitlements_is_refused(self):
+        for entitlements in [
+            {"com.apple.security.automation.apple-events": True},
+            {**self.HELPER_ENTITLEMENTS, "com.apple.security.get-task-allow": True},
+            {**self.HELPER_ENTITLEMENTS, "com.apple.security.personal-information.calendars": False},
+        ]:
+            with self.subTest(entitlements=entitlements):
+                result = self.verify(self.make_app(helper={"entitlements": entitlements}))
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("The helper's entitlements are not exactly", result.stdout)
+
+    def test_a_signed_app_holds_its_helper_to_the_release_signature(self):
+        result = self.verify(self.make_app(), "signed")
+        self.assertIn("The helper is not signed by the release's team", result.stdout)
 
 
 class ReleaseNotesTests(unittest.TestCase):

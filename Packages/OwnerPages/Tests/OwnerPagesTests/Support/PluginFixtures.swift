@@ -134,4 +134,22 @@ enum PluginFixtures {
     static func decodedPlugin(_ json: String) async throws -> Plugin {
         try #require(try await decoded(list([json])) { try await $0.plugins() }.first)
     }
+
+    /// Apple Reminders' settings as the Marfa answers them, with its key set or not and its port set or left to its
+    /// default.
+    static func remindersSettings(keySet: Bool, port: Int? = nil) -> String {
+        """
+        {"plugin":"apple-reminders","missing":\(keySet ? "[]" : "[\"apple_bridge_key\"]"),"settings":[
+         {"name":"apple_bridge_key","label":"Bridge key","kind":"text","required":true,"secret":true,"set":\(keySet),"value":null,"default":null},
+         {"name":"apple_bridge_port","label":"Bridge port","kind":"number","required":false,"secret":false,"set":\(port != nil),"value":\(port.map(String.init) ?? "null"),"default":47219},
+         {"name":"apple_reminders_read_only","label":"Read only","kind":"boolean","required":false,"secret":false,"set":false,"value":null,"default":false}]}
+        """
+    }
+
+    /// Apple Reminders' settings as marfa-swift reads them.
+    static func decodedRemindersSettings(keySet: Bool) async throws -> ConnectorSettings {
+        try await decoded(remindersSettings(keySet: keySet)) {
+            try await $0.connectorSettings(ofPlugin: "apple-reminders")
+        }
+    }
 }

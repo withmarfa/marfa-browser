@@ -53,7 +53,7 @@ release_only_code() {
 releases() {
   case "$1" in
     .github/workflows/release.yml | .github/workflows/ci.yml | Scripts/ci-changes.sh | Scripts/configure | Scripts/release/* | Config/* | App/Info.plist) return 0 ;;
-    App/Entitlements/* | MarfaBrowser.xcodeproj/* | MarfaBrowser.xcworkspace/* | Packages/Updates/*) return 0 ;;
+    App/Entitlements/* | AppleBridgeHelper/* | MarfaBrowser.xcodeproj/* | MarfaBrowser.xcworkspace/* | Packages/Updates/*) return 0 ;;
     Package.swift | */Package.swift | Package.resolved | */Package.resolved) return 0 ;;
     Packages/Setup/Sources/Setup/LocalPrograms.swift) return 0 ;;
     Packages/MarfaConnection/Sources/MarfaConnection/SignInMethod.swift) return 0 ;;

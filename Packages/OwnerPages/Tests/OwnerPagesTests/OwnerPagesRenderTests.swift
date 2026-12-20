@@ -451,7 +451,8 @@ private let renderRestoreReport =
             instanceHost: "mine.test.marfa.so", unsaved: nil, navigation: NavigationHub(),
             sync: RenderSync(state: state), types: { types }, typeCounts: { _ in counts },
             tags: { TagReading(tags: tags, completeness: .complete) }, itemTitles: { _ in renderTitles },
-            folders: folders, thisMacHost: FakeThisMacHost(), signOut: {}, signInAgain: { _ in })
+            folders: folders, thisMacHost: FakeThisMacHost(), bridge: FakeBridge(), signOut: {},
+            signInAgain: { _ in })
     }
 
     private func draw(

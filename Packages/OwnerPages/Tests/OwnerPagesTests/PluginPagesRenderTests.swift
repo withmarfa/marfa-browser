@@ -237,8 +237,83 @@ private final class RSSPath: Sendable {
     }
 }
 
+/// A Marfa where Apple Reminders has just been installed: where it runs, whether it holds the bridge's key, whether a
+/// run was asked for, and the runs it reported.
+private final class RemindersPath: Sendable {
+    struct Step {
+        var host: String?
+        var keySet = false
+        var runAsked: String?
+        var runs: [String] = []
+    }
+
+    static let registration = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a62"
+    let step = Mutex(Step())
+
+    func answer(_ request: ScriptedMarfa.Request) -> ScriptedMarfa.Reply {
+        let now = step.withLock { $0 }
+        switch (request.method, request.path) {
+        case ("GET", "/overview"): return .ok(F.overview(release: "0.0.141"))
+        case ("GET", "/plugins"):
+            return .ok(
+                F.list([
+                    F.plugin(
+                        "apple-reminders", title: "Apple Reminders", version: "0.0.32", connector: true,
+                        host: now.host, kinds: ["reminder", "list"])
+                ]))
+        case ("GET", "/connectors"):
+            return .ok("{\"data\":[\(registration(now) ?? "")]}")
+        case ("GET", "/connectors/\(Self.registration)"):
+            guard let registration = registration(now) else { break }
+            return .ok(registration)
+        case ("GET", "/connector-hosts"):
+            let runs = [("apple-reminders", now.keySet)]
+            return .ok(
+                F.hosts([
+                    F.host(thisMacID, name: "MacBook Pro", connectors: now.host == thisMacID ? runs : []),
+                    F.host(F.studioID, name: "Mac mini", connectors: now.host == F.studioID ? runs : []),
+                ]))
+        case ("GET", "/plugins/apple-reminders/connector"):
+            return .ok(
+                F.control(
+                    "apple-reminders", paused: false, host: now.host, runAsked: now.runAsked,
+                    registration: now.runs.isEmpty ? nil : Self.registration))
+        case ("GET", "/plugins/apple-reminders/connector/settings"):
+            return .ok(
+                """
+                {"plugin":"apple-reminders","missing":\(now.keySet ? "[]" : "[\"apple_bridge_key\"]"),"settings":[
+                 {"name":"apple_bridge_key","label":"Apple bridge key","kind":"text","required":true,"secret":true,\
+                "set":\(now.keySet),"value":null,"default":null},
+                 {"name":"apple_bridge_port","label":"Apple bridge port","kind":"number","required":false,\
+                "secret":false,"set":false,"value":null,"default":47219},
+                 {"name":"apple_reminders_read_only","label":"Keep Reminders read only","kind":"boolean",\
+                "required":false,"secret":false,"set":false,"value":null,"default":false},
+                 {"name":"apple_reminders_new_list","label":"List for new reminders, by id or exact name",\
+                "kind":"text","required":false,"secret":false,"set":false,"value":null,"default":null}]}
+                """)
+        case ("GET", "/plugins/apple-reminders/connector/sign-in"):
+            return .refusal(409, "connector_sign_in_not_declared")
+        case ("GET", "/plugins/apple-reminders/connector/mapping"):
+            return .ok(
+                "{\"version\":1,\"rewrites\":[],\"kinds\":{"
+                    + "\"reminder\":{\"enabled\":true,\"target_type\":\"user.reminder\",\"tier\":\"feed\"},"
+                    + "\"list\":{\"enabled\":true,\"target_type\":\"user.list\",\"tier\":\"feed\"}}}")
+        case ("GET", "/connectors/\(Self.registration)/runs"):
+            return .ok("{\"data\":[\(now.runs.joined(separator: ","))],\"next_cursor\":null}")
+        default: break
+        }
+        return .refusal(404, "not_found")
+    }
+
+    /// Apple Reminders' registration once it has reported a run.
+    private func registration(_ now: Step) -> String? {
+        now.runs.first.map { F.registration(Self.registration, source: "apple-reminders", lastRun: $0) }
+    }
+}
+
 /// Draws the Plugins, Browse Plugins, a plugin's and the Hosts pages with a made-up Marfa to pictures, beside their
-/// frames Y-Plugins, Y2b-Browse-Plugins, Y2c-Browse-Plugins-Search, K19-Plugin and Y-Hosts.
+/// frames Y-Plugins, Y2b-Browse-Plugins, Y2c-Browse-Plugins-Search, K19-Plugin and Y-Hosts, and the paths of RSS and
+/// Apple Reminders from install to running.
 ///
 /// It runs only when `OWNER_PAGES_RENDER_DIR` names a folder to write to.
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["OWNER_PAGES_RENDER_DIR"] != nil))
@@ -355,15 +430,94 @@ private final class RSSPath: Sendable {
         try draw(surface, "P11-Plugins-Running", folder, name, colorScheme)
     }
 
-    private func surface(_ scripted: ScriptedMarfa, host: FakeThisMacHost = FakeThisMacHost()) throws -> OwnerSurface {
+    /// Apple Reminders from its page to its first runs, on a Mac with no connector host and the Apple bridge off.
+    ///
+    /// It follows design section 3, with the bridge's faults and a host on another Mac. Setup's `BridgeRenderTests`
+    /// draws the walk-through's own steps.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func drawsTheAppleRemindersPath(colorScheme: ColorScheme) async throws {
+        let folder = URL(fileURLWithPath: try #require(ProcessInfo.processInfo.environment["OWNER_PAGES_RENDER_DIR"]))
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let name = colorScheme == .dark ? "dark" : "light"
+        let path = RemindersPath()
+        let scripted = try await ScriptedMarfa.start(handler: path.answer)
+        defer { scripted.stop() }
+        let host = FakeThisMacHost()
+        let offGrants: [ThisMacBridgeGrant: ThisMacGrantState] = [.fullDiskAccess: .unknown, .appAccess: .unknown]
+        let bridge = FakeBridge(.off, standings: ["apple-reminders": .reminders(grants: offGrants, answer: nil)])
+        let surface = try surface(scripted, host: host, bridge: bridge)
+        let connectors = surface.models.connectors
+        let readAll = {
+            await surface.models.plugins.reload()
+            await surface.readPluginStandings()
+            await connectors.reloadHosts()
+            await connectors.model(forPlugin: "apple-reminders").reload()
+        }
+        let frame = { (page: String) in try self.draw(surface, page, folder, name, colorScheme) }
+
+        await readAll()
+        surface.pluginsPlace = .plugin("apple-reminders")
+        try frame("A1-Reminders-No-Host")
+        host.state = .linkedToAnother("mira.marfa.so")
+        try frame("A1b-Reminders-Host-Linked-Elsewhere")
+
+        host.state = .linked(thisMacID)
+        path.step.withLock { $0.host = thisMacID }
+        await readAll()
+        try frame("A2-Reminders-Bridge-Off")
+        bridge.state = .portInUse(port: 47219, byBridge: false)
+        try frame("A3-Reminders-Port-In-Use")
+        bridge.state = .portInUse(port: 47219, byBridge: true)
+        try frame("A3b-Reminders-Port-Held-By-Bridge")
+
+        bridge.state = .running(port: 47219)
+        bridge.standings["apple-reminders"] = .reminders(
+            grants: [.fullDiskAccess: .off, .appAccess: .notSetUp],
+            answer: .unavailable(.fullDiskAccess, message: "full_disk_access"))
+        try frame("A4-Reminders-No-Disk-Access")
+        bridge.standings["apple-reminders"] = .reminders(
+            grants: [.fullDiskAccess: .on, .appAccess: .notSetUp], answer: .available(changesWait: true))
+        try frame("A5-Reminders-Changes-Wait")
+        bridge.standings["apple-reminders"] = .reminders()
+        try frame("A6-Reminders-Not-Approved")
+
+        bridge.standings["apple-reminders"] = .reminders(approval: .approved(.now))
+        path.step.withLock {
+            $0.keySet = true
+            $0.runAsked = ago(0)
+        }
+        await readAll()
+        try frame("A7-Reminders-Waiting")
+
+        path.step.withLock {
+            $0.runAsked = nil
+            $0.runs = (0..<3).map { index in
+                F.run(
+                    "reminders-\(index)", connector: RemindersPath.registration, finished: ago(15 * index + 1),
+                    summary: "\(4 - index) reminders changed.")
+            }
+        }
+        await readAll()
+        try frame("A8-Reminders-Active")
+        bridge.standings["apple-reminders"] = .reminders(
+            approval: .approved(.now), answer: .unavailable(.noData, message: "store_missing"))
+        try frame("A9-Reminders-No-Data")
+
+        path.step.withLock { $0.host = F.studioID }
+        await readAll()
+        try frame("A10-Reminders-Runs-Elsewhere")
+    }
+
+    private func surface(
+        _ scripted: ScriptedMarfa, host: FakeThisMacHost = FakeThisMacHost(), bridge: FakeBridge = FakeBridge()
+    ) throws -> OwnerSurface {
         OwnerSurface(
             server: try scripted.server(), held: Set(InstancePermission.allCases), scopes: nil,
             instanceID: F.instance, clientID: nil, instanceHost: "mine.test.marfa.so", unsaved: nil,
             navigation: NavigationHub(), sync: RenderSync(state: .connected), types: { renderTypes },
             typeCounts: { _ in [:] }, tags: { TagReading(tags: [], completeness: .complete) },
             plugins: try PluginRelease(address: scripted.url.absoluteString + "/release"), folders: NoFolders(),
-            thisMacHost: host, signOut: {},
-            signInAgain: { _ in })
+            thisMacHost: host, bridge: bridge, signOut: {}, signInAgain: { _ in })
     }
 
     private func draw(_ surface: OwnerSurface, _ page: String, _ folder: URL, _ name: String, _ scheme: ColorScheme)

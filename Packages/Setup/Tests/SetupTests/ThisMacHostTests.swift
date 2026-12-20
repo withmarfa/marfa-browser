@@ -178,8 +178,7 @@ private let installFailed = ThisMacHostState.failed(ThisMacHostFailure(hasLog: t
 
         #expect(await mac.link() == nil)
 
-        let words = "The connector host on this Mac is linked to mira.marfa.so. Remove it on This Mac to link it here."
-        #expect(mac.state == .unavailable(words))
+        #expect(mac.state == .linkedToAnother("mira.marfa.so"))
         #expect(control.state.withLock { $0.created }.isEmpty)
         #expect(!host.calls.contains("install"))
     }
@@ -207,5 +206,25 @@ private let installFailed = ThisMacHostState.failed(ThisMacHostFailure(hasLog: t
         #expect(
             ThisMacHost.state(of: .stillListed(elsewhere), canInstall: true, open: address)
                 == .unavailable("The connector host on this Mac needs you. See This Mac."))
+    }
+
+    /// The Apple bridge serves the Marfa this Mac's host is linked to, so a host being removed still says which Marfa
+    /// that is, and one that can't be read is not known yet.
+    @Test func aHostBeingRemovedOrUnreadIsNeverTakenToBeFreeOfAnotherMarfa() throws {
+        let address = URL(string: "http://localhost:8613")!
+        let needsYou = ThisMacHostState.unavailable("The connector host on this Mac needs you. See This Mac.")
+        let elsewhere = try hostStatus(origin: "https://mira.marfa.so")
+        #expect(
+            ThisMacHost.state(of: .removing(elsewhere), canInstall: true, open: address)
+                == .linkedToAnother("mira.marfa.so"))
+        #expect(ThisMacHost.state(of: .removing(try hostStatus()), canInstall: true, open: address) == needsYou)
+
+        let unreadable = InstallFailure(stage: .status, kind: .refused, exitStatus: 1, reason: "no status")
+        #expect(ThisMacHost.state(of: .unreadable(unreadable), canInstall: true, open: address) == .unknown)
+        #expect(ThisMacHost.state(of: .removing(nil), canInstall: true, open: address) == .unknown)
+        let unfinishedElsewhere = StillListed(id: "host-0", origin: "https://mira.marfa.so")
+        #expect(ThisMacHost.state(of: .mayBeListed(unfinishedElsewhere), canInstall: true, open: address) == .unknown)
+        let unfinishedHere = StillListed(id: "host-0", origin: "http://localhost:8613")
+        #expect(ThisMacHost.state(of: .mayBeListed(unfinishedHere), canInstall: true, open: address) == needsYou)
     }
 }

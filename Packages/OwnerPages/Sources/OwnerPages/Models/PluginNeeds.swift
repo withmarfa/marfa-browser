@@ -10,10 +10,13 @@ struct ConnectorGaps: Hashable, Sendable {
 
     static let none = ConnectorGaps(missing: [], needsSignIn: false)
 
-    /// The gaps `settings` and `signIn` show; a connector whose service declares no sign-in has no status to read.
-    static func of(settings: ConnectorSettings?, signIn: ConnectorSignInStatus?) -> ConnectorGaps {
+    /// The gaps `settings` and `signIn` show, but for the settings in `filled`, which something other than the owner
+    /// fills; a connector whose service declares no sign-in has no status to read.
+    static func of(settings: ConnectorSettings?, signIn: ConnectorSignInStatus?, leavingOut filled: Set<String> = [])
+        -> ConnectorGaps
+    {
         let labels = Dictionary((settings?.settings ?? []).map { ($0.name, $0.label) }) { first, _ in first }
-        let missing = (settings?.missing ?? []).map { labels[$0] ?? $0 }
+        let missing = (settings?.missing ?? []).filter { !filled.contains($0) }.map { labels[$0] ?? $0 }
         guard let signIn else { return ConnectorGaps(missing: missing, needsSignIn: false) }
         return ConnectorGaps(missing: missing, needsSignIn: signIn.state != .signedIn || signIn.refusedReason != nil)
     }

@@ -14,6 +14,20 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
+               BlueprintIdentifier = "7EB9CD1E2AA7C4BEC2D576B1"
+               BuildableName = "Marfa Apple Bridge.app"
+               BlueprintName = "AppleBridgeHelper"
+               ReferencedContainer = "container:MarfaBrowser.xcodeproj">
+            </BuildableReference>
+         </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "YES"
+            buildForProfiling = "YES"
+            buildForArchiving = "YES"
+            buildForAnalyzing = "YES">
+            <BuildableReference
+               BuildableIdentifier = "primary"
                BlueprintIdentifier = "5DEC1C4A716852F64B7B71A1"
                BuildableName = "Marfa Browser.app"
                BlueprintName = "MarfaBrowser"

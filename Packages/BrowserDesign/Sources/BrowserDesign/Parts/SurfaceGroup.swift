@@ -180,36 +180,47 @@ public struct SurfaceRow<Lead: View, Detail: View, Trailing: View>: View {
     }
 
     public var body: some View {
-        HStack(spacing: 0) {
-            lead.padding(.trailing, Spacing.step12)
-            VStack(alignment: .leading, spacing: Spacing.tight) {
-                name.textStyle(.body).foregroundStyle(DesignColor.text)
-                detail
-            }
-            .multilineTextAlignment(.leading)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: fillsTrailing ? nil : .infinity, alignment: .leading)
-            // The name takes the room it needs first, and wraps only past the trailing controls' least widths.
-            .layoutPriority(fillsTrailing ? 1 : 0)
+        Group {
             if fillsTrailing {
-                HStack(spacing: Spacing.step8) { trailing }
-                    .frame(maxWidth: .infinity, alignment: .trailing)
-                    .padding(.leading, Spacing.step16)
+                NameAndControls(alignment: .center, spacing: Spacing.step16) {
+                    HStack(spacing: 0) {
+                        lead.padding(.trailing, Spacing.step12)
+                        nameAndDetail
+                    }
+                    HStack(spacing: Spacing.step8) { trailing }
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                }
             } else {
-                trailing
-                    .fixedSize()
-                    .padding(.leading, Spacing.step16)
+                HStack(spacing: 0) {
+                    lead.padding(.trailing, Spacing.step12)
+                    nameAndDetail.frame(maxWidth: .infinity, alignment: .leading)
+                    trailing
+                        .fixedSize()
+                        .padding(.leading, Spacing.step16)
+                }
             }
         }
         .padding(.vertical, Spacing.step8)
         .padding(.horizontal, Spacing.textEdge)
         .scaledFrame(minHeight: RowHeight.settings)
     }
+
+    private var nameAndDetail: some View {
+        VStack(alignment: .leading, spacing: Spacing.tight) {
+            name.textStyle(.body).foregroundStyle(DesignColor.text)
+            detail
+        }
+        .multilineTextAlignment(.leading)
+        .fixedSize(horizontal: false, vertical: true)
+    }
 }
 
 extension SurfaceRow {
     /// The row with its name at its own width and its trailing controls taking the room left, as a row of pop-ups whose
     /// first grows with the row.
+    ///
+    /// When the controls would leave the name too little room, as at a large text size, they go under it
+    /// (``NameAndControls``).
     public func fillingTrailing() -> Self {
         var row = self
         row.fillsTrailing = true
@@ -398,6 +409,19 @@ struct SurfaceGroupGallery: View {
                 } trailing: {
                     EmptyView()
                 }
+            }
+            SurfaceGroup {
+                SurfaceRow(Text(verbatim: "Bookmark")) {
+                    PopUp(Text(verbatim: "Type"), selection: .constant("bookmark"), width: .full) {
+                        Text(verbatim: "Bookmark").tag("bookmark")
+                    }
+                    .scaledFrame(maxWidth: ControlWidth.text)
+                    PopUp(Text(verbatim: "Tier"), selection: .constant("feed")) {
+                        Text(verbatim: "Feed").tag("feed")
+                    }
+                    Toggle(isOn: .constant(true)) { Text(verbatim: "Bookmark") }.toggleStyle(.switch).labelsHidden()
+                }
+                .fillingTrailing()
             }
             SurfaceGroup {
                 ChoiceRow(

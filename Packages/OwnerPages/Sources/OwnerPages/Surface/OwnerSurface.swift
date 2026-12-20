@@ -92,6 +92,8 @@ public final class OwnerSurface {
     var pluginSearch = ""
     /// This Mac's connector host, which a plugin's page asks what a plugin needs of it, and installs and links.
     let thisMacHost: any ThisMacConnectorHost
+    /// The Apple bridge on this Mac, which a plugin's page asks whether it serves the plugin, and turns on and approves.
+    let bridge: any ThisMacAppleBridge
 
     /// - Parameters:
     ///   - server: The Marfa the pages call.
@@ -110,6 +112,7 @@ public final class OwnerSurface {
     ///     is left out.
     ///   - folders: The folders this Mac keeps in step with the Marfa.
     ///   - thisMacHost: This Mac's connector host.
+    ///   - bridge: The Apple bridge on this Mac.
     ///   - signOut: Signs out as the app's Sign Out does, asking first about changes waiting to send.
     ///   - signInAgain: Signs in again through the session, so the owner can allow more.
     public convenience init(
@@ -119,14 +122,15 @@ public final class OwnerSurface {
         typeCounts: @escaping @Sendable (_ everyState: Bool) async throws -> [String: Int],
         tags: @escaping @Sendable () async throws -> TagReading,
         itemTitles: @escaping @Sendable ([String]) async throws -> [String: String], folders: any OwnerFolders,
-        thisMacHost: any ThisMacConnectorHost, signOut: @escaping @MainActor () async -> Void,
+        thisMacHost: any ThisMacConnectorHost, bridge: any ThisMacAppleBridge,
+        signOut: @escaping @MainActor () async -> Void,
         signInAgain: @escaping @MainActor (WebAuthenticationSession) async -> Void
     ) {
         self.init(
             server: server, held: held, scopes: scopes, instanceID: instanceID, clientID: clientID,
             instanceHost: instanceHost, unsaved: unsaved, navigation: navigation, sync: sync, types: types,
             typeCounts: typeCounts, tags: tags, itemTitles: itemTitles, plugins: PublishedPlugins(), folders: folders,
-            thisMacHost: thisMacHost, signOut: signOut, signInAgain: signInAgain)
+            thisMacHost: thisMacHost, bridge: bridge, signOut: signOut, signInAgain: signInAgain)
     }
 
     /// Makes the pages with the published plugins read from `plugins`, as a test gives them.
@@ -137,7 +141,7 @@ public final class OwnerSurface {
         typeCounts: @escaping @Sendable (_ everyState: Bool) async throws -> [String: Int],
         tags: @escaping @Sendable () async throws -> TagReading,
         itemTitles: (@Sendable ([String]) async throws -> [String: String])? = nil, plugins: any PluginCatalog,
-        folders: any OwnerFolders, thisMacHost: any ThisMacConnectorHost,
+        folders: any OwnerFolders, thisMacHost: any ThisMacConnectorHost, bridge: any ThisMacAppleBridge,
         signOut: @escaping @MainActor () async -> Void,
         signInAgain: @escaping @MainActor (WebAuthenticationSession) async -> Void
     ) {
@@ -151,6 +155,7 @@ public final class OwnerSurface {
         self.navigation = navigation
         self.instanceHost = instanceHost
         self.thisMacHost = thisMacHost
+        self.bridge = bridge
         signOutAction = signOut
         signInAgainAction = signInAgain
         models = OwnerModels(
@@ -304,10 +309,72 @@ public final class OwnerSurface {
     /// What answers what a plugin needs on this Mac, asked in this order.
     private var thisMacHelpers: [any ThisMacHelper] { [thisMacHost] }
 
-    /// What `plugin` needs on this Mac, from each helper that has something to say.
-    func thisMacNeeds(of plugin: Plugin) -> [ThisMacNeed] {
+    /// What `plugin` needs on this Mac, from each helper that has something to say, then the Apple bridge, which reads
+    /// its connector's `settings`.
+    func thisMacNeeds(of plugin: Plugin, settings: ConnectorSettings?) -> [ThisMacNeed] {
         let asked = ThisMacPlugin(host: plugin.connectorHost)
-        return thisMacHelpers.compactMap { $0.need(of: asked) }
+        let bridged = pluginBridge(of: plugin, settings: settings)?.need.map { ThisMacNeed($0.step, words: $0.words) }
+        return thisMacHelpers.compactMap { $0.need(of: asked) } + (bridged.map { [$0] } ?? [])
+    }
+
+    /// What the page knows of `plugin` and the Apple bridge, from its connector's `settings`, or `nil` when the bridge
+    /// doesn't serve it.
+    func pluginBridge(of plugin: Plugin, settings: ConnectorSettings?) -> PluginBridge? {
+        guard plugin.connector != nil, let standing = bridge.standing(of: plugin.name) else { return nil }
+        return PluginBridge(
+            standing: standing, state: bridge.state, place: bridgePlace(ofHost: plugin.connectorHost),
+            keySet: PluginBridge.keySet(in: settings, standing.keySetting),
+            readOnly: PluginBridge.isOn(in: settings, standing.readOnlySetting),
+            cannotAct: PluginBridge.cannotAct(thisMac: thisMacHost.state))
+    }
+
+    /// Where a plugin on the host with ID `host` runs, as far as this Mac's Apple bridge is concerned.
+    private func bridgePlace(ofHost host: String?) -> PluginBridge.Place {
+        PluginBridge.place(
+            host: host, thisMac: thisMacHost.state, hostName: models.connectors.hosts.first { $0.id == host }?.name)
+    }
+
+    /// Approves `plugin` in this Mac's Apple bridge, storing its key with `store`, then asks its `connector` to run
+    /// when a host runs it, so the new key is used at once rather than at the next run.
+    func approveOnBridge(
+        _ plugin: Plugin, connector: ConnectorModel,
+        storingWith store: @escaping @MainActor (String, Int) async -> String?
+    ) async {
+        await bridge.approve(plugin.name, storingWith: store)
+        guard plugin.connectorHost != nil, case .approved? = bridge.standing(of: plugin.name)?.approval,
+            let control = connector.control, !control.isPaused, control.runRequestedAt == nil
+        else { return }
+        await connector.runNow()
+    }
+
+    /// What moving the connector of `plugin` asks the owner to agree to first, or `nil` when it moves at once.
+    ///
+    /// It names the key its host made, which the move revokes, and approving it for the Apple bridge on the Mac it
+    /// moves to.
+    ///
+    /// A move onto this Mac's host names the bridge only beside a key it revokes, since the page then leads to
+    /// approving it here; it names nothing when this Mac's bridge holds a key the Marfa holds, read from `settings`.
+    func moveQuestion(of plugin: Plugin, to move: ConnectorMove, settings: ConnectorSettings?) -> String? {
+        let connectors = models.connectors
+        let (place, revokes): (PluginBridge.Place, Bool) =
+            switch move {
+            case .noHost: (.noHost, connectors.moveRevokesKey(ofPlugin: plugin.name, to: nil))
+            case .host(let id): (bridgePlace(ofHost: id), connectors.moveRevokesKey(ofPlugin: plugin.name, to: id))
+            case .thisMac:
+                (.thisMac, thisMacHostID.map { connectors.moveRevokesKey(ofPlugin: plugin.name, to: $0) } ?? false)
+            }
+        let bridged: String? =
+            switch (place, pluginBridge(of: plugin, settings: settings)) {
+            case (_, nil), (.noHost, _): nil
+            case (.otherHost(let host), _): Words.moveBridgeTo(host)
+            case (.thisMac, let facts?):
+                facts.standing.holdsKey && facts.keySet == true ? nil : Words.moveBridgeHere.string
+            }
+        let asksBridge = if case .otherHost = place { bridged != nil } else { false }
+        guard revokes || asksBridge else { return nil }
+        let host = connectors.host(ofPlugin: plugin.name)?.name ?? ""
+        let revoking = revokes ? (move == .noHost ? Words.moveRevokesToNoHost(host) : Words.moveRevokes(host)) : nil
+        return [revoking, bridged].compactMap(\.self).joined(separator: " ")
     }
 
     /// The ID of this Mac's host, while it is linked to the open Marfa.
@@ -319,15 +386,19 @@ public final class OwnerSurface {
     /// What `plugin` needs next, from what the Plugins list last read of its connector and what this Mac says.
     func nextNeed(of plugin: Plugin) -> String? {
         let connectors = models.connectors
+        let read = connectors.reads[plugin.name]
+        let filled = bridge.standing(of: plugin.name)?.filledSettings ?? []
         return PluginNeeds.next(
-            for: plugin, onThisMac: thisMacNeeds(of: plugin), gaps: connectors.gaps[plugin.name] ?? .none,
+            for: plugin, onThisMac: thisMacNeeds(of: plugin, settings: read?.settings),
+            gaps: read?.gaps(leavingOut: filled) ?? .none,
             problem: plugin.connector.flatMap { connectors.registration(ofSource: $0.source) }?.problems.first?.message)
     }
 
     /// Reads what the Plugins list and Browse Plugins say of each installed connector: its registration, host,
-    /// controls, settings and sign-in, and how this Mac's host stands.
+    /// controls, settings and sign-in, and how this Mac's host and Apple bridge stand.
     func readPluginStandings() async {
         await thisMacHost.read()
+        await bridge.read()
         let connectors = models.connectors
         guard connectors.canManage else { return }
         await connectors.reload()
@@ -342,6 +413,25 @@ public final class OwnerSurface {
         await connectors.runOnThisMac(plugin: name, host: thisMacHost)
         await connectors.openModel(forPlugin: name)?.reload()
         await models.plugins.refreshInstalled()
+    }
+
+    /// Whether removing `plugin` revokes it in this Mac's Apple bridge, from its connector's `settings`.
+    func removalRevokes(_ plugin: Plugin, settings: ConnectorSettings?) -> Bool {
+        pluginBridge(of: plugin, settings: settings)?.removalRevokes == true
+    }
+
+    /// Removes `plugin`, answering whether the Marfa removed it.
+    ///
+    /// Once it has, the page goes back to Plugins, and this Mac's Apple bridge revokes the plugin when
+    /// ``removalRevokes(_:settings:)`` says so, from its connector's `settings` as they were before.
+    func removePlugin(_ plugin: Plugin, settings: ConnectorSettings?) async -> Bool {
+        let revokes = removalRevokes(plugin, settings: settings)
+        guard await models.plugins.remove(plugin) != nil else { return false }
+        models.connectors.closeModel(forPlugin: plugin.name)
+        pluginsPlace = .list
+        // The plugin's key went with it, so only the bridge has anything to forget.
+        if revokes { await bridge.revoke(plugin.name, clearingWith: { true }) }
+        return true
     }
 
     /// Whether a page's access lets it show its content, and its write controls act now.
@@ -372,4 +462,12 @@ public final class OwnerSurface {
         await signInAgainAction(session)
         asks.clear()
     }
+}
+
+/// Where a plugin's page moves its connector: to the host with an ID, to none, or onto this Mac's host by Run on This
+/// Mac, which installs and links one first when this Mac has none.
+enum ConnectorMove: Hashable, Sendable {
+    case host(String)
+    case noHost
+    case thisMac
 }

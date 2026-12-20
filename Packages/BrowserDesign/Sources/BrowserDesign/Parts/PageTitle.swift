@@ -6,7 +6,8 @@ import SwiftUI
 /// it on the first line's baseline. `detail` is one quiet sentence under the title, such as the bin's rule.
 ///
 /// The controls are boxed (28 round icon buttons, capsule commands), so under the edge rule they reach the page's
-/// edge, centred on the title's first line, 4 apart. A command in them is always the large size, 28 high.
+/// edge, centred on the title's first line, 4 apart. A command in them is always the large size, 28 high. When they
+/// would leave the title too little room, as at a large text size, they go under it (``NameAndControls``).
 public struct PageTitle<Icon: View, Controls: View>: View {
     private let title: Text
     private let count: Text?
@@ -43,43 +44,49 @@ public struct PageTitle<Icon: View, Controls: View>: View {
     public var body: some View {
         // Top-aligned, with the icon and the controls each centred on the title's first line, so a title that wraps
         // keeps them level with its first line.
-        HStack(alignment: .top, spacing: Spacing.related) {
-            icon
-                .padding(.trailing, -Spacing.tight)
-                .frame(height: TextStyle.title1.linePoints)
-            VStack(alignment: .leading, spacing: Spacing.tight) {
-                HStack(alignment: .firstTextBaseline, spacing: Spacing.related) {
-                    title
-                        .textStyle(.title1)
-                        .foregroundStyle(DesignColor.text)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityAddTraits(.isHeader)
-                    if let count {
-                        count
-                            .textStyle(.title3)
-                            .fontWeight(.regular)
-                            .monospacedDigit()
-                            .foregroundStyle(DesignColor.textSecondary)
-                            .fixedSize()
-                    }
-                }
-                if let detail {
-                    detail
-                        .textStyle(.body)
-                        .foregroundStyle(DesignColor.textSecondary)
-                }
+        NameAndControls(alignment: .top, spacing: Spacing.step24) {
+            HStack(alignment: .top, spacing: Spacing.related) {
+                icon
+                    .padding(.trailing, -Spacing.tight)
+                    .scaledFrame(height: TextStyle.title1.linePoints)
+                titleAndDetail
             }
-            Spacer(minLength: Spacing.step8)
             // Only the title sets its colour: a bordered button builds its fill from the foreground style around it, so
             // a colour set over the controls draws them as if hovered.
             HStack(spacing: Spacing.step4) { controls }
+                .fixedSize()
                 .environment(\.commandsAreLarge, true)
-                .frame(height: TextStyle.title1.linePoints)
+                .scaledFrame(height: TextStyle.title1.linePoints)
         }
         .padding(.top, topSpace)
         .padding(.leading, Spacing.textEdge)
         .padding(.bottom, bottomSpace)
         .scaledFrame(minHeight: PartSize.titleRow, alignment: .center)
+    }
+
+    private var titleAndDetail: some View {
+        VStack(alignment: .leading, spacing: Spacing.tight) {
+            HStack(alignment: .firstTextBaseline, spacing: Spacing.related) {
+                title
+                    .textStyle(.title1)
+                    .foregroundStyle(DesignColor.text)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                if let count {
+                    count
+                        .textStyle(.title3)
+                        .fontWeight(.regular)
+                        .monospacedDigit()
+                        .foregroundStyle(DesignColor.textSecondary)
+                        .fixedSize()
+                }
+            }
+            if let detail {
+                detail
+                    .textStyle(.body)
+                    .foregroundStyle(DesignColor.textSecondary)
+            }
+        }
     }
 }
 

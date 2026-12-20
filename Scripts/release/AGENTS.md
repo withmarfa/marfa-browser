@@ -32,7 +32,7 @@ How a release is made, gated and withdrawn. The root `AGENTS.md` still governs. 
 - A pull request runs no release workflow. `Build and test` archives Release ad hoc and runs `verify-app.sh adhoc`, the
   release scripts' macOS tests and the warnings check on the archive only for a push to `main` or a pull request that
   changes what a Release build alone can break (`Scripts/ci-changes.sh`): the workflows, `Scripts/release/`,
-  `Scripts/configure`, `Config/`, `App/Info.plist`, `App/Entitlements/`, the Xcode project and workspace,
+  `Scripts/configure`, `Config/`, `App/Info.plist`, `App/Entitlements/`, `AppleBridgeHelper/`, the Xcode project and workspace,
   `Packages/Updates/`, any `Package.swift` or `Package.resolved`, and a Swift file with code only one configuration
   compiles (`#if !DEBUG`, or `#if DEBUG` with an `#else`). Any other change builds Debug only, about 24 minutes less.
 - **Every tag's release run holds the build to the same checks, before it exports, notarizes or uploads anything:** the
@@ -43,7 +43,11 @@ How a release is made, gated and withdrawn. The root `AGENTS.md` still governs. 
 - `Scripts/check-build.sh` holds the Debug build to what a build from a clone carries. The archive is held to
   `verify-app.sh` instead, because it carries a feed address and a key on purpose. Both check that the app claims its
   two URL schemes. `check-build.sh` also checks that a Debug build has a bundle identifier of its own, and
-  `verify-app.sh` that the archive is `Marfa Browser.app` with the release's bundle identifier and display name.
+  `verify-app.sh` that the archive is `Marfa Browser.app` with the release's bundle identifier and display name, and
+  carries the Apple bridge's helper (`Contents/Helpers/Marfa Apple Bridge.app`) with the bridge's identifier and the
+  apple-bridge version (`APPLE_BRIDGE_BUNDLE_IDENTIFIER` and `APPLE_BRIDGE_VERSION` in `Config/Base.xcconfig`), the
+  same signature, no profile and exactly its two entitlements. `check-build.sh` checks that a Debug build's helper has
+  the bridge's identifier with `.debug`.
 - After stapling, `verify-image.sh` runs `codesign` on the app inside the disk image, and `spctl` in a tag run.
 - A release script prints names, never values, and the upload puts the appcast last (`test_release.py` checks the
   order).

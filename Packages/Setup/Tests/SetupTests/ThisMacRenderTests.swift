@@ -153,7 +153,7 @@ import Testing
             let page = ThisMacContent(
                 programs: programs,
                 context: context(frame.hasPrefix("Y10b") || frame == "Y10-This-Mac" ? FakeControl() : control),
-                question: .constant(nil))
+                bridge: nil, question: .constant(nil))
             try write(page, to: folder.appending(path: "\(frame)-\(name).png"), in: colorScheme)
         }
     }

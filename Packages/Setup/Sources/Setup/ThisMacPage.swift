@@ -1,9 +1,12 @@
 import AppKit
+import AppleBridgeControl
+import BrowserCore
 import BrowserDesign
+import MarfaAPI
 import SwiftUI
 
-/// This Mac, a page of Your Marfa: the programs Marfa Browser installed on this Mac, Marfa and the connector host, with
-/// what is true of each and what can be done.
+/// This Mac, a page of Your Marfa: the programs Marfa Browser runs on this Mac for the Marfa (Marfa, the connector host
+/// and the Apple bridge), with what is true of each and what can be done.
 ///
 /// Every install, update, stop and removal runs in ``LocalPrograms``, so leaving the page or closing the window does
 /// not stop it, and the page shows the same state when it comes back. It reads the programs' state when it appears;
@@ -11,31 +14,39 @@ import SwiftUI
 public struct ThisMacPage: View {
     private let programs: LocalPrograms
     private let context: ThisMacContext
+    private let bridge: AppleBridge?
     @State private var question: Question?
 
     /// What the page asks before it acts.
-    enum Question: Identifiable {
+    enum Question: Identifiable, Hashable {
         case stopMarfa
         case removeMarfa
         case removeHost
+        /// Turning off the bridge while it serves this many approved plugins.
+        case turnOffBridge(Int)
+        case removeBridge
+        case replaceBridge
+        case revokeBridge(BridgePlugin)
 
         var id: Self { self }
     }
 
-    public init(programs: LocalPrograms, context: ThisMacContext) {
+    public init(programs: LocalPrograms, context: ThisMacContext, bridge: AppleBridge?) {
         self.programs = programs
         self.context = context
+        self.bridge = bridge
     }
 
     public var body: some View {
-        ThisMacContent(programs: programs, context: context, question: $question)
+        ThisMacContent(programs: programs, context: context, bridge: bridge, question: $question)
             .task { await programs.readThisMac(open: context.control) }
+            .task { await bridge?.read() }
             .alert(
                 title, isPresented: Binding(get: { question != nil }, set: { if !$0 { question = nil } }),
                 presenting: question
             ) { asked in
                 Button(Words.actionCancel.string, role: .cancel) {}
-                Button(asked == .stopMarfa ? Words.actionStop.string : Words.actionRemove.string, role: .destructive) {
+                Button(Self.action(for: asked), role: .destructive) {
                     act(on: asked)
                 }
             } message: { asked in
@@ -49,6 +60,20 @@ public struct ThisMacPage: View {
         case .stopMarfa: Words.stopMarfaTitle.string
         case .removeMarfa: Words.removeMarfaTitle.string
         case .removeHost, nil: Words.removeHostTitle.string
+        case .turnOffBridge: Words.turnOffBridgeTitle.string
+        case .removeBridge: Words.removeBridgeTitle.string
+        case .replaceBridge: Words.replaceBridgeTitle.string
+        case .revokeBridge(let plugin): Words.revokeBridgeTitle(Words.bridgePluginTitle(plugin.app.displayName))
+        }
+    }
+
+    private static func action(for question: Question) -> String {
+        switch question {
+        case .stopMarfa: Words.actionStop.string
+        case .removeMarfa, .removeHost, .removeBridge: Words.actionRemove.string
+        case .turnOffBridge: Words.actionTurnOff.string
+        case .replaceBridge: Words.actionReplace.string
+        case .revokeBridge: Words.actionRevoke.string
         }
     }
 
@@ -63,19 +88,63 @@ public struct ThisMacPage: View {
                 ? Words.removeMarfaMessageOpen(context.appName) : Words.removeMarfaMessage.string
         case .removeHost:
             return Words.hostCaption.string
+        case .turnOffBridge(let approved):
+            return Words.turnOffBridgeMessage(approved)
+        case .removeBridge:
+            return Words.removeBridgeMessage.string
+        case .replaceBridge:
+            return Words.replaceBridgeMessage.string
+        case .revokeBridge:
+            return Words.revokeBridgeMessage.string
         }
     }
 
     private func act(on question: Question) {
-        let (programs, context) = (programs, context)
+        let (programs, context, bridge) = (programs, context, bridge)
         let closesFirst = ThisMacRows(programs: programs, context: context).isOpenMarfaThisMacs
         Task {
             switch question {
             case .stopMarfa: await programs.stopMarfa()
             case .removeMarfa: await programs.removeMarfa(closingFirst: closesFirst ? context.closeOpenMarfa : nil)
             case .removeHost: await programs.removeHost(on: context.control)
+            case .turnOffBridge: await bridge?.turnOff()
+            case .removeBridge: await bridge?.remove()
+            case .replaceBridge: await bridge?.turnOn(replacingAnother: true)
+            case .revokeBridge(let plugin):
+                await bridge?.revoke(plugin.rawValue) {
+                    let host = Self.hostState(programs, open: context.control) ?? .unknown
+                    return await Self.removeKey(of: plugin, on: context.control, thisMacHost: host)
+                }
             }
         }
+    }
+}
+
+extension ThisMacPage {
+    /// Removes the key of `plugin` from the open Marfa, and answers whether no key of this Mac's bridge is left there.
+    ///
+    /// A Marfa that doesn't hold the plugin holds no key of it. While this Mac's connector host is linked to another
+    /// Marfa, or another host runs the plugin, the open Marfa's key is from another Mac's bridge, so it stays.
+    static func removeKey(of plugin: BridgePlugin, on control: (any MarfaControl)?, thisMacHost: ThisMacHostState)
+        async -> Bool
+    {
+        guard let control else { return true }
+        if case .linkedToAnother = thisMacHost { return true }
+        let linked: String? = if case .linked(let id) = thisMacHost { id } else { nil }
+        do {
+            if let host = try await control.connectorHost(ofPlugin: plugin.rawValue), host != linked { return true }
+            try await control.changeConnectorSettings([BridgePlugin.keySetting: .remove], ofPlugin: plugin.rawValue)
+            return true
+        } catch {
+            return error.isNotFound
+        }
+    }
+
+    /// How the connector host on this Mac stands for the open Marfa, or `nil` with none open.
+    static func hostState(_ programs: LocalPrograms, open control: (any MarfaControl)?) -> ThisMacHostState? {
+        guard let address = control?.address else { return nil }
+        return ThisMacHost.state(
+            of: programs.shownHost(open: address), canInstall: programs.canInstallHost, open: address)
     }
 }
 
@@ -83,7 +152,14 @@ public struct ThisMacPage: View {
 struct ThisMacContent: View {
     let programs: LocalPrograms
     let context: ThisMacContext
+    let bridge: AppleBridge?
     @Binding var question: ThisMacPage.Question?
+
+    /// This Mac's connector host, while it is linked to the open Marfa.
+    private var linkedHostID: String? {
+        guard case .linked(let id) = ThisMacPage.hostState(programs, open: context.control) else { return nil }
+        return id
+    }
 
     var body: some View {
         let rows = ThisMacRows(programs: programs, context: context)
@@ -134,9 +210,14 @@ struct ThisMacContent: View {
                     }
                 }
             }
+            if let bridge, bridge.isShown {
+                BridgeSection(bridge: bridge, control: context.control, hostID: linkedHostID, question: $question)
+                    .transition(.opacity)
+            }
         }
         .animation(.easeInOut(duration: Motion.duration), value: rows.marfa == nil)
         .animation(.easeInOut(duration: Motion.duration), value: rows.showsHostControls)
+        .animation(.easeInOut(duration: Motion.duration), value: bridge?.isShown == true)
     }
 
     private func perform(_ action: RowAction) {

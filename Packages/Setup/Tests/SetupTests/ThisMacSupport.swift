@@ -1,4 +1,5 @@
 import Foundation
+import MarfaAPI
 import MarfaInstall
 import Synchronization
 import TestSupport
@@ -214,6 +215,12 @@ final class FakeControl: MarfaControl {
         var held: Gate?
         /// While set, each delete waits on it, as a Marfa that does not answer.
         var deleteGate: Gate?
+        /// Each plugin's settings changes, in order.
+        var settingsChanged: [String: [[String: ConnectorSettingChange]]] = [:]
+        var settingsFailure: ControlFailure?
+        /// The host that runs each plugin's connector; a plugin not here has none.
+        var hosts: [String: String] = [:]
+        var hostFailure: ControlFailure?
     }
 
     let state = Mutex(State())
@@ -223,6 +230,22 @@ final class FakeControl: MarfaControl {
     }
 
     func set(_ change: (inout State) -> Void) { state.withLock { change(&$0) } }
+
+    func changeConnectorSettings(_ changes: [String: ConnectorSettingChange], ofPlugin plugin: String)
+        async throws(ControlFailure)
+    {
+        let failure = state.withLock { state in
+            state.settingsChanged[plugin, default: []].append(changes)
+            return state.settingsFailure
+        }
+        if let failure { throw failure }
+    }
+
+    func connectorHost(ofPlugin plugin: String) async throws(ControlFailure) -> String? {
+        let (host, failure) = state.withLock { ($0.hosts[plugin], $0.hostFailure) }
+        if let failure { throw failure }
+        return host
+    }
 
     func createConnectorHost(named name: String) async throws(ControlFailure) -> NewConnectorHost {
         let (failure, made) = state.withLock { state in

@@ -902,6 +902,48 @@ enum Words: String, CaseIterable, Sendable {
     case backupsReportPrevious = "backups.reportPrevious"
     case backupsReportTypesWithoutWriter = "backups.reportTypesWithoutWriter"
 
+    // MARK: apple bridge
+    case bridgeHeading = "plugin.bridge.heading"
+    case bridgeName = "plugin.bridge.name"
+    case bridgeCaption = "plugin.bridge.caption"
+    case bridgePermissions = "plugin.bridge.permissions"
+    case bridgeApproval = "plugin.bridge.approval"
+    case actionShowThisMac = "action.showThisMac"
+    case actionTurnOn = "action.turnOn"
+    case actionRestart = "action.restart"
+    case actionApprove = "action.approve"
+    case actionApproveAgain = "action.approveAgain"
+    case actionAcceptNewSize = "action.acceptNewSize"
+    case actionOpenSystemSettings = "action.openSystemSettings"
+    case bridgeOff = "plugin.bridge.off"
+    case bridgeStarting = "plugin.bridge.starting"
+    case bridgeFailed = "plugin.bridge.failed"
+    case bridgeNotRunning = "plugin.bridge.notRunning"
+    case bridgeLoginItems = "plugin.bridge.loginItems"
+    case bridgeAnother = "plugin.bridge.another"
+    case bridgeNotCarried = "plugin.bridge.notCarried"
+    case bridgeFullDiskAccess = "plugin.bridge.fullDiskAccess"
+    case bridgeReadOnlyEnough = "plugin.bridge.readOnlyEnough"
+    case bridgeNotApproved = "plugin.bridge.notApproved"
+    case bridgeApproving = "plugin.bridge.approving"
+    case bridgeNoKey = "plugin.bridge.noKey"
+    case bridgeKeyElsewhere = "plugin.bridge.keyElsewhere"
+    case bridgeNotStored = "plugin.bridge.notStored"
+    case bridgeKeyKept = "plugin.bridge.keyKept"
+    case bridgeRevokeMessage = "plugin.bridge.revokeMessage"
+    case bridgeAvailable = "plugin.bridge.available"
+    case bridgeAvailableAll = "plugin.bridge.availableAll"
+    case bridgeAvailableReading = "plugin.bridge.availableReading"
+    case bridgeReasonNotSupported = "plugin.bridge.reason.notSupported"
+    case removeBridgeRevokes = "remove.bridgeRevokes"
+    case nextBridgeRunHere = "plugin.next.bridgeRunHere"
+    case nextBridgeTurnOn = "plugin.next.bridgeTurnOn"
+    case nextBridgeNotRunning = "plugin.next.bridgeNotRunning"
+    case nextBridgeFullDiskAccess = "plugin.next.bridgeFullDiskAccess"
+    case nextBridgeApprove = "plugin.next.bridgeApprove"
+    case nextBridgeChoosePort = "plugin.next.bridgeChoosePort"
+    case moveBridgeHere = "plugin.bridge.moveHere"
+
     /// The words as a string.
     var string: String { String(localized: String.LocalizationValue(rawValue), bundle: .module) }
 }
@@ -913,7 +955,7 @@ extension Words {
     static let bundle = LocalizedStringResource.BundleDescription.atURL(Bundle.module.bundleURL)
 
     /// The catalog keys of the words below.
-    static let formattedKeys: Set<String> = accessFormattedKeys.union([
+    static let formattedKeys: Set<String> = accessFormattedKeys.union(bridgeFormattedKeys).union([
         "failure.notCuredBySignIn",
         "permission.notAllowedNeeds",
         "permission.notAllowedTo",
@@ -986,6 +1028,7 @@ extension Words {
         "hosts.removeLeaves",
         "hosts.moveRevokes",
         "hosts.moveRevokesNoHost",
+        "hosts.linkedElsewhere",
         "hosts.runsOnFor",
         "type.subtypeCount",
         "activity.kept",
@@ -1523,6 +1566,16 @@ extension Words {
                 "hosts.moveRevokesNoHost",
                 defaultValue:
                     "This revokes the key \(host) made for this connector. It doesn’t run until you choose a host.",
+                bundle: bundle))
+    }
+
+    /// Why Run on This Mac can't link this Mac's host: it is linked to the Marfa at `address`.
+    static func hostLinkedElsewhere(_ address: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "hosts.linkedElsewhere",
+                defaultValue:
+                    "The connector host on this Mac is linked to \(address). Remove it on This Mac to link it here.",
                 bundle: bundle))
     }
 

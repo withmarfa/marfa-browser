@@ -189,7 +189,7 @@ struct SectionCountsTests {
             instanceHost: "marfa.test", unsaved: nil, navigation: NavigationHub(), sync: sync,
             types: { [ItemType(id: "user.note", label: "Note", revision: "r1", origin: .registered)] },
             typeCounts: { _ in [:] }, tags: { tags }, itemTitles: { _ in [:] }, folders: NoFolders(),
-            thisMacHost: FakeThisMacHost(), signOut: {},
+            thisMacHost: FakeThisMacHost(), bridge: FakeBridge(), signOut: {},
             signInAgain: { _ in })
     }
 
@@ -216,8 +216,8 @@ struct SectionCountsTests {
             },
             typeCounts: { _ in [:] },
             tags: { TagReading(tags: [TagUse(name: "plan", count: 1)], completeness: .complete) },
-            itemTitles: { _ in [:] }, folders: NoFolders(), thisMacHost: FakeThisMacHost(), signOut: {},
-            signInAgain: { _ in })
+            itemTitles: { _ in [:] }, folders: NoFolders(), thisMacHost: FakeThisMacHost(), bridge: FakeBridge(),
+            signOut: {}, signInAgain: { _ in })
         #expect(await eventually { gate.arrivals > 0 }, "The first read waits on the Marfa.")
         #expect(reads.withLock { $0 } == 0, "Nothing is read while the copy has not connected.")
 
@@ -254,7 +254,8 @@ struct SectionCountsTests {
             instanceHost: "marfa.test", unsaved: nil, navigation: NavigationHub(), sync: sync,
             types: { [ItemType(id: "user.note", label: "Note", revision: "r1", origin: .registered)] },
             typeCounts: { _ in [:] }, tags: { TagReading(tags: [], completeness: .complete) },
-            itemTitles: { _ in [:] }, folders: NoFolders(), thisMacHost: FakeThisMacHost(), signOut: {},
+            itemTitles: { _ in [:] }, folders: NoFolders(), thisMacHost: FakeThisMacHost(), bridge: FakeBridge(),
+            signOut: {},
             signInAgain: { _ in })
         #expect(await eventually { surface.models.connectors.load.failure != nil })
         #expect(surface.models.plugins.load.failure != nil)

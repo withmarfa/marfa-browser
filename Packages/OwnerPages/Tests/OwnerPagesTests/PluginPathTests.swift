@@ -98,14 +98,15 @@ struct PluginPathTests {
         )
     }
 
-    private func surface(_ scripted: ScriptedMarfa, host: FakeThisMacHost) throws -> OwnerSurface {
+    private func surface(_ scripted: ScriptedMarfa, host: FakeThisMacHost, bridge: FakeBridge = FakeBridge()) throws
+        -> OwnerSurface
+    {
         OwnerSurface(
             server: try scripted.server(), held: Set(InstancePermission.allCases), scopes: nil, instanceID: F.instance,
             clientID: nil, instanceHost: "mine.test.marfa.so", unsaved: nil, navigation: NavigationHub(),
             sync: RenderSync(state: .connected), types: { [] }, typeCounts: { _ in [:] },
             tags: { TagReading(tags: [], completeness: .complete) }, itemTitles: { _ in [:] }, folders: NoFolders(),
-            thisMacHost: host,
-            signOut: {}, signInAgain: { _ in })
+            thisMacHost: host, bridge: bridge, signOut: {}, signInAgain: { _ in })
     }
 
     /// RSS's page.
@@ -197,22 +198,22 @@ struct PluginPathTests {
         let connectors = try connectors(scripted)
         let both = ConnectorGaps(missing: ["Feeds"], needsSignIn: true)
         await connectors.reloadControls(for: ["rss"])
-        #expect(connectors.gaps["rss"] == both)
+        #expect(connectors.reads["rss"]?.gaps() == both)
 
         let read = settings.withLock { $0 }
         settings.withLock { $0 = .refusal(500, "internal") }
         signIn.withLock { $0 = .refusal(500, "internal") }
         await connectors.reloadControls(for: ["rss"])
-        #expect(connectors.gaps["rss"] == both)
+        #expect(connectors.reads["rss"]?.gaps() == both)
 
         settings.withLock { $0 = read }
         signIn.withLock { $0 = .refusal(404, "not_found") }
         await connectors.reloadControls(for: ["rss"])
-        #expect(connectors.gaps["rss"] == both)
+        #expect(connectors.reads["rss"]?.gaps() == both)
 
         signIn.withLock { $0 = .refusal(409, "connector_sign_in_not_declared") }
         await connectors.reloadControls(for: ["rss"])
-        #expect(connectors.gaps["rss"] == ConnectorGaps(missing: ["Feeds"], needsSignIn: false))
+        #expect(connectors.reads["rss"]?.gaps() == ConnectorGaps(missing: ["Feeds"], needsSignIn: false))
     }
 
     // MARK: The status
@@ -301,6 +302,159 @@ struct PluginPathTests {
         #expect(!connectors.isRunningOnThisMac("rss"))
     }
 
+    @Test func removingAPluginThisMacsBridgeApprovedRevokesItThere() async throws {
+        let installed = Mutex(true)
+        let scripted = try await ScriptedMarfa.start { request in
+            switch (request.method, request.path) {
+            case ("GET", "/plugins"):
+                let reminders = F.plugin("apple-reminders", title: "Apple Reminders", connector: true)
+                return .ok(F.list(installed.withLock { $0 } ? [reminders] : []))
+            case ("DELETE", "/plugins/apple-reminders"):
+                installed.withLock { $0 = false }
+                return .ok(
+                    "{\"removed\":{\"name\":\"apple-reminders\",\"version\":\"1.0.0\",\"connector\":null},"
+                        + "\"kept\":{\"types\":[],\"edge_types\":[],\"connector\":null}}")
+            default:
+                return .refusal(404, "not_found")
+            }
+        }
+        defer { scripted.stop() }
+        let bridge = FakeBridge(
+            .running(port: 47219), standings: ["apple-reminders": .reminders(approval: .approved(.now))])
+        let held = try await F.decodedRemindersSettings(keySet: true)
+        let elsewhere = try surface(scripted, host: FakeThisMacHost(.linkedToAnother("a.marfa.so")), bridge: bridge)
+        let surface = try surface(scripted, host: FakeThisMacHost(), bridge: bridge)
+        await surface.models.plugins.reload()
+        let plugin = try #require(surface.models.plugins.installed.first)
+        #expect(surface.removalRevokes(plugin, settings: held))
+        #expect(!surface.removalRevokes(plugin, settings: try await F.decodedRemindersSettings(keySet: false)))
+        #expect(!elsewhere.removalRevokes(plugin, settings: held))
+
+        #expect(await surface.removePlugin(plugin, settings: held))
+
+        #expect(bridge.revoked == ["apple-reminders"])
+        #expect(scripted.writes.map(\.method) == ["DELETE"])
+    }
+
+    @Test func removingAPluginWhoseKeyIsAnotherMarfasLeavesThisMacsBridgeAlone() async throws {
+        let scripted = try await ScriptedMarfa.start { request in
+            switch (request.method, request.path) {
+            case ("GET", "/plugins"):
+                .ok(F.list([F.plugin("apple-reminders", title: "Apple Reminders", connector: true)]))
+            case ("DELETE", "/plugins/apple-reminders"):
+                .ok(
+                    "{\"removed\":{\"name\":\"apple-reminders\",\"version\":\"1.0.0\",\"connector\":null},"
+                        + "\"kept\":{\"types\":[],\"edge_types\":[],\"connector\":null}}")
+            default: .refusal(404, "not_found")
+            }
+        }
+        defer { scripted.stop() }
+        let bridge = FakeBridge(
+            .running(port: 47219), standings: ["apple-reminders": .reminders(approval: .approved(.now))])
+        let surface = try surface(scripted, host: FakeThisMacHost(.linkedToAnother("a.marfa.so")), bridge: bridge)
+        await surface.models.plugins.reload()
+        let plugin = try #require(surface.models.plugins.installed.first)
+
+        #expect(await surface.removePlugin(plugin, settings: try await F.decodedRemindersSettings(keySet: true)))
+
+        #expect(bridge.revoked.isEmpty)
+    }
+
+    // MARK: Moving a plugin the Apple bridge serves
+
+    @Test func movingAPluginTheBridgeServesSaysItMustBeApprovedOnTheMacItMovesTo() async throws {
+        let marfa = PathMarfa()
+        let scripted = try await ScriptedMarfa.start { marfa.answer($0) }
+        defer { scripted.stop() }
+        let bridge = FakeBridge(.running(port: 47219), standings: ["rss": .reminders()])
+        let surface = try surface(scripted, host: FakeThisMacHost(.linked(F.studioID)), bridge: bridge)
+        await surface.models.plugins.reload()
+        await surface.models.connectors.reloadHosts()
+        let plugin = try #require(surface.models.plugins.installed.first)
+
+        // Approving before choosing a host, then choosing another Mac's.
+        #expect(surface.moveQuestion(of: plugin, to: .host(F.serverID), settings: nil) == Words.moveBridgeTo("Server"))
+        #expect(surface.moveQuestion(of: plugin, to: .noHost, settings: nil) == nil)
+        // Onto this Mac with no key to revoke, the page itself leads to approving it here.
+        #expect(surface.moveQuestion(of: plugin, to: .thisMac, settings: nil) == nil)
+        #expect(surface.moveQuestion(of: plugin, to: .host(F.studioID), settings: nil) == nil)
+
+        bridge.standings = [:]
+        #expect(surface.moveQuestion(of: plugin, to: .host(F.serverID), settings: nil) == nil)
+    }
+
+    @Test func aMoveThatRevokesAKeySaysTheBridgeHereMustApproveItUnlessItHas() async throws {
+        let scripted = try await ScriptedMarfa.start { request in
+            switch (request.method, request.path) {
+            case ("GET", "/connector-hosts"):
+                .ok(
+                    F.hosts([
+                        F.host(F.studioID, name: "Studio Mac"),
+                        F.host(F.serverID, name: "Server", connectors: [("rss", true)]),
+                    ]))
+            case ("GET", "/plugins"): .ok(F.list([F.plugin("rss", title: "RSS", connector: true, host: F.serverID)]))
+            default: .refusal(404, "not_found")
+            }
+        }
+        defer { scripted.stop() }
+        let bridge = FakeBridge(.running(port: 47219), standings: ["rss": .reminders()])
+        let surface = try surface(scripted, host: FakeThisMacHost(.linked(F.studioID)), bridge: bridge)
+        await surface.models.plugins.reload()
+        await surface.models.connectors.reloadHosts()
+        let plugin = try #require(surface.models.plugins.installed.first)
+        let held = try await F.decodedRemindersSettings(keySet: true)
+
+        let here = Words.moveRevokes("Server") + " " + Words.moveBridgeHere.string
+        #expect(surface.moveQuestion(of: plugin, to: .thisMac, settings: held) == here)
+        #expect(surface.moveQuestion(of: plugin, to: .host(F.studioID), settings: held) == here)
+        #expect(surface.moveQuestion(of: plugin, to: .noHost, settings: held) == Words.moveRevokesToNoHost("Server"))
+
+        bridge.standings = ["rss": .reminders(approval: .approved(.now))]
+        #expect(surface.moveQuestion(of: plugin, to: .thisMac, settings: held) == Words.moveRevokes("Server"))
+    }
+
+    @Test func approvingOnTheBridgeRunsTheConnectorWhenAHostRunsIt() async throws {
+        let host = Mutex<String?>(F.studioID)
+        let scripted = try await ScriptedMarfa.start { request in
+            switch (request.method, request.path) {
+            case ("GET", "/plugins"):
+                .ok(
+                    F.list([
+                        F.plugin(
+                            "apple-reminders", title: "Apple Reminders", connector: true, host: host.withLock { $0 })
+                    ]))
+            case ("GET", "/plugins/apple-reminders/connector"): .ok(F.control("apple-reminders", paused: false))
+            case ("POST", "/plugins/apple-reminders/connector/run"):
+                .ok(F.control("apple-reminders", paused: false, runAsked: "2026-12-20T10:00:00Z"))
+            default: .refusal(404, "not_found")
+            }
+        }
+        defer { scripted.stop() }
+        let bridge = FakeBridge(.running(port: 47219), standings: ["apple-reminders": .reminders()])
+        let surface = try surface(scripted, host: FakeThisMacHost(.linked(F.studioID)), bridge: bridge)
+        let runs = { scripted.requests.filter { $0.method == "POST" }.count }
+        await surface.models.plugins.reload()
+        let connector = surface.models.connectors.model(forPlugin: "apple-reminders")
+        await connector.reload()
+
+        await surface.approveOnBridge(
+            try #require(surface.models.plugins.installed.first), connector: connector,
+            storingWith: { _, _ in "refused" })
+        #expect(runs() == 0)
+
+        await surface.approveOnBridge(
+            try #require(surface.models.plugins.installed.first), connector: connector, storingWith: { _, _ in nil })
+        #expect(runs() == 1)
+
+        host.withLock { $0 = nil }
+        await surface.models.plugins.reload()
+        bridge.standings = ["apple-reminders": .reminders()]
+        await connector.reload()
+        await surface.approveOnBridge(
+            try #require(surface.models.plugins.installed.first), connector: connector, storingWith: { _, _ in nil })
+        #expect(runs() == 1)
+    }
+
     @Test func runOnThisMacInstallsAndLinksAHostFirstWhenThisMacHasNone() async throws {
         let marfa = PathMarfa()
         let scripted = try await ScriptedMarfa.start { marfa.answer($0) }
@@ -328,7 +482,7 @@ struct PluginPathTests {
         let connectors = try connectors(scripted)
         let failing = FakeThisMacHost(.canInstall)
         failing.installing.open()
-        let elsewhere = FakeThisMacHost(.unavailable("The connector host on this Mac is linked to other.marfa.so."))
+        let elsewhere = FakeThisMacHost(.linkedToAnother("other.marfa.so"))
 
         #expect(!(await connectors.runOnThisMac(plugin: "rss", host: failing)))
         #expect(!(await connectors.runOnThisMac(plugin: "rss", host: elsewhere)))
