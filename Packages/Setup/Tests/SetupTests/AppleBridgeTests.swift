@@ -262,7 +262,10 @@ func reading(
         let control = FakeControl()
         control.set { $0.hosts = ["apple-reminders": "host-1", "apple-notes": "host-2"] }
         await bridge.changePort(47300, telling: control, onHost: "host-1")
-        #expect(control.state.withLock(\.settingsChanged) == ["apple-reminders": [[BridgePlugin.portSetting: .number(47300)]]])
+        #expect(
+            control.state.withLock(\.settingsChanged) == [
+                "apple-reminders": [[BridgePlugin.portSetting: .number(47300)]]
+            ])
         #expect(bridge.portNotTold == nil)
 
         control.set { $0.settingsFailure = ControlFailure(reason: "no such plugin", isNotFound: true) }

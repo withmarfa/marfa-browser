@@ -318,7 +318,8 @@ public final class OwnerSurface {
     /// Approves `plugin` in this Mac's Apple bridge, storing its key with `store`, then asks its `connector` to run
     /// when a host runs it, so the new key is used at once rather than at the next run.
     func approveOnBridge(
-        _ plugin: Plugin, connector: ConnectorModel, storingWith store: @escaping @MainActor (String, Int) async -> String?
+        _ plugin: Plugin, connector: ConnectorModel,
+        storingWith store: @escaping @MainActor (String, Int) async -> String?
     ) async {
         await bridge.approve(plugin.name, storingWith: store)
         guard plugin.connectorHost != nil, case .approved? = bridge.standing(of: plugin.name)?.approval,
@@ -327,8 +328,10 @@ public final class OwnerSurface {
         await connector.runNow()
     }
 
-    /// What moving `plugin`'s connector asks the owner to agree to first, or `nil` when it moves at once: the key its
-    /// host made, which the move revokes, and approving it for the Apple bridge on the Mac it moves to.
+    /// What moving the connector of `plugin` asks the owner to agree to first, or `nil` when it moves at once.
+    ///
+    /// It names the key its host made, which the move revokes, and approving it for the Apple bridge on the Mac it
+    /// moves to.
     ///
     /// A move onto this Mac's host names the bridge only beside a key it revokes, since the page then leads to
     /// approving it here; it names nothing when this Mac's bridge holds a key the Marfa holds, read from `settings`.
@@ -345,7 +348,8 @@ public final class OwnerSurface {
             switch (place, pluginBridge(of: plugin, settings: settings)) {
             case (_, nil), (.noHost, _): nil
             case (.otherHost(let host), _): Words.moveBridgeTo(host)
-            case (.thisMac, let facts?): facts.standing.holdsKey && facts.keySet == true ? nil : Words.moveBridgeHere.string
+            case (.thisMac, let facts?):
+                facts.standing.holdsKey && facts.keySet == true ? nil : Words.moveBridgeHere.string
             }
         let asksBridge = if case .otherHost = place { bridged != nil } else { false }
         guard revokes || asksBridge else { return nil }

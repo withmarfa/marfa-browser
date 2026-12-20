@@ -438,7 +438,8 @@ struct PluginPathTests {
         await connector.reload()
 
         await surface.approveOnBridge(
-            try #require(surface.models.plugins.installed.first), connector: connector, storingWith: { _, _ in "refused" })
+            try #require(surface.models.plugins.installed.first), connector: connector,
+            storingWith: { _, _ in "refused" })
         #expect(runs() == 0)
 
         await surface.approveOnBridge(

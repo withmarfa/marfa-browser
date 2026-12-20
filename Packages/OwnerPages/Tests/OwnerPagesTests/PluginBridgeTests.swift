@@ -111,7 +111,8 @@ struct PluginBridgeTests {
     @Test func removingThePluginRevokesOnlyAKeyTheBridgeAndTheMarfaBothHold() {
         let running = ThisMacBridgeState.running(port: 47219)
         #expect(facts(running, .reminders(approval: .approved(.now)), keySet: true).removalRevokes)
-        #expect(facts(running, .reminders(approval: .notStored("refused"), holdsKey: true), keySet: true).removalRevokes)
+        #expect(
+            facts(running, .reminders(approval: .notStored("refused"), holdsKey: true), keySet: true).removalRevokes)
         #expect(facts(running, .reminders(approval: .approving), keySet: false).removalRevokes)
 
         #expect(!facts(running, .reminders(approval: .approved(.now)), keySet: false).removalRevokes)

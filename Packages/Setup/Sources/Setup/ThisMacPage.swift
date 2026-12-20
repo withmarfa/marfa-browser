@@ -143,7 +143,8 @@ extension ThisMacPage {
     /// How the connector host on this Mac stands for the open Marfa, or `nil` with none open.
     static func hostState(_ programs: LocalPrograms, open control: (any MarfaControl)?) -> ThisMacHostState? {
         guard let address = control?.address else { return nil }
-        return ThisMacHost.state(of: programs.shownHost(open: address), canInstall: programs.canInstallHost, open: address)
+        return ThisMacHost.state(
+            of: programs.shownHost(open: address), canInstall: programs.canInstallHost, open: address)
     }
 }
 

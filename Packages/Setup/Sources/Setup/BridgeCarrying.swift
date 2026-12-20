@@ -320,7 +320,7 @@ struct CarriedBridge: BridgeCarrying {
         return !child.isRunning
     }
 
-    /// Saves a free port in `home`'s settings when it has none.
+    /// Saves a free port in the settings of `home` when it has none.
     nonisolated static func savePortIfNone(in home: BridgeHome) throws {
         guard !FileManager.default.fileExists(atPath: home.settingsFile.path(percentEncoded: false)) else { return }
         try BridgeSettings(port: freePort()).save(to: home)

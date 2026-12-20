@@ -148,6 +148,8 @@ enum PluginFixtures {
 
     /// Apple Reminders' settings as marfa-swift reads them.
     static func decodedRemindersSettings(keySet: Bool) async throws -> ConnectorSettings {
-        try await decoded(remindersSettings(keySet: keySet)) { try await $0.connectorSettings(ofPlugin: "apple-reminders") }
+        try await decoded(remindersSettings(keySet: keySet)) {
+            try await $0.connectorSettings(ofPlugin: "apple-reminders")
+        }
     }
 }

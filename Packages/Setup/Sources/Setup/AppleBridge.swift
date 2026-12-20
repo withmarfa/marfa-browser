@@ -264,7 +264,7 @@ import SwiftUI
                 guard try await control.connectorHost(ofPlugin: plugin.rawValue) == hostID else { continue }
                 try await control.changeConnectorSettings(
                     [BridgePlugin.portSetting: .number(port)], ofPlugin: plugin.rawValue)
-            } catch where !error.isNotFound {
+            } catch let error where !error.isNotFound {
                 portNotTold = port
             } catch {}
         }
