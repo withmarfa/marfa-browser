@@ -70,13 +70,6 @@ private final class PluginMarfa: Sendable {
     }
 }
 
-/// The Marfa's answer to a write that needs a sign-in from the last fifteen minutes, when the owner's is older.
-private let challenge = ScriptedMarfa.Reply(
-    status: 401,
-    body:
-        #"{"error":{"code":"insufficient_user_authentication","message":"sign in again","details":{"max_age":900}}}"#,
-    headers: ["www-authenticate": #"Bearer error="insufficient_user_authentication", max_age="900""#])
-
 /// Counts the installs a scripted Marfa was sent and the times the owner was asked to confirm it is them.
 private final class Tally: Sendable {
     private let sent = Mutex(0)
@@ -112,14 +105,14 @@ struct PluginsModelTests {
             catalog: try PluginRelease(address: scripted.url.absoluteString + "/release"))
     }
 
-    /// A scripted Marfa that answers as `marfa` does, except that an install is answered with `challenge` while `challenged`
-    /// says so for that install's number, counted from 1.
+    /// A scripted Marfa that answers as `marfa` does, except that an install is asked for a recent sign-in while
+    /// `challenged` says so for that install's number, counted from 1.
     private func start(
         _ marfa: PluginMarfa, _ tally: Tally, challenged: @escaping @Sendable (Int) -> Bool
     ) async throws -> ScriptedMarfa {
         try await ScriptedMarfa.start { request in
             guard request.method == "POST", request.path == "/plugins" else { return marfa.answer(request) }
-            return challenged(tally.install()) ? challenge : marfa.answer(request)
+            return challenged(tally.install()) ? .recentSignInNeeded : marfa.answer(request)
         }
     }
 
@@ -221,11 +214,11 @@ struct PluginsModelTests {
         let entry = try #require(plugins.index.first { $0.name == "tickets" })
 
         await plugins.install(entry, confirmingWith: nil)
-        #expect(plugins.progress["tickets"] == .failed(Words.installNotConfirmed.string))
+        #expect(plugins.progress["tickets"] == .failed(Words.failureNotConfirmed.string))
         #expect(tally.installs == 1)
 
         await plugins.install(entry, confirmingWith: nil)
-        #expect(plugins.progress["tickets"] == .failed(Words.installNotConfirmed.string))
+        #expect(plugins.progress["tickets"] == .failed(Words.failureNotConfirmed.string))
         #expect(tally.installs == 2)
 
         await plugins.install(entry, confirmingWith: nil)

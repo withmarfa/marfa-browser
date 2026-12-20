@@ -449,9 +449,10 @@ final class TypesModel: OwnerDraftHolding {
     /// The whole definition is read first, the edits are made on it, the Marfa checks it, and only then is it sent with
     /// `revision`, or the revision the page read when none is given. It answers why it was not saved, or `nil`.
     ///
-    /// Changing the guidance needs a recent sign-in. A server built with `Server.confirming(...)` asks the owner for it and
-    /// sends the change again with the same revision, so nothing changed meanwhile is overwritten; otherwise the failure
-    /// ``OwnerFailure/offersConfirmation``.
+    /// Changing the guidance needs a recent sign-in. When the Marfa asks for one, this answers
+    /// ``OwnerFailure/confirmationNeeded`` and sends nothing more: the caller has the owner confirm with
+    /// ``OwnerContext/confirmItsYou(using:maxAgeSeconds:)`` and then makes the change once more with the same `revision`,
+    /// so nothing changed meanwhile is overwritten.
     ///
     /// Only the words the edits name move in a draft the owner holds for the type, so an unrelated success never drops what
     /// they typed.

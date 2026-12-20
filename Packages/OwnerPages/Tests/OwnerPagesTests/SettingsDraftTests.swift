@@ -128,7 +128,7 @@ struct SettingsDraftTests {
         await settings.reload()
         settings.typeDraft("0", for: "audit_retention_days")
 
-        let sent = await settings.sendDraft("audit_retention_days")
+        let sent = await settings.sendDraft("audit_retention_days", confirmingWith: nil)
 
         #expect(!sent)
         #expect(settings.drafts["audit_retention_days"] == "0")
@@ -151,7 +151,7 @@ struct SettingsDraftTests {
         await settings.reload()
         settings.typeDraft("thirty", for: "audit_retention_days")
 
-        #expect(!(await settings.sendDraft("audit_retention_days")))
+        #expect(!(await settings.sendDraft("audit_retention_days", confirmingWith: nil)))
         #expect(settings.drafts["audit_retention_days"] == "thirty")
         #expect(scripted.requests(to: "/config").count == 1)
         #expect(scripted.requests.allSatisfy { $0.method != "PATCH" })
@@ -171,7 +171,7 @@ struct SettingsDraftTests {
         await settings.reload()
         settings.typeDraft("hunter2", for: "object_store_secret_access_key")
 
-        let sent = await settings.sendDraft("object_store_secret_access_key")
+        let sent = await settings.sendDraft("object_store_secret_access_key", confirmingWith: nil)
 
         #expect(!sent)
         #expect(settings.drafts["object_store_secret_access_key"] == nil)
@@ -215,7 +215,7 @@ struct SettingsDraftTests {
         await settings.reload()
         settings.typeDraft("7", for: "audit_retention_days")
 
-        let send = Task { await settings.sendDraft("audit_retention_days") }
+        let send = Task { await settings.sendDraft("audit_retention_days", confirmingWith: nil) }
         await gate.waitForArrival()
         settings.typeDraft("8", for: "audit_retention_days")
         gate.release()
@@ -241,9 +241,9 @@ struct SettingsDraftTests {
         await settings.reload()
         settings.typeDraft("7", for: "audit_retention_days")
 
-        let first = Task { await settings.sendDraft("audit_retention_days") }
+        let first = Task { await settings.sendDraft("audit_retention_days", confirmingWith: nil) }
         await gate.waitForArrival()
-        let second = await settings.sendDraft("audit_retention_days")
+        let second = await settings.sendDraft("audit_retention_days", confirmingWith: nil)
         gate.release()
 
         #expect(!second)
@@ -265,7 +265,7 @@ struct SettingsDraftTests {
         let settings = try draftModel(scripted, grants: FixedGrants.everything, unsaved: UnsavedText())
         await settings.reload()
         settings.typeDraft("0", for: "audit_retention_days")
-        #expect(!(await settings.sendDraft("audit_retention_days")))
+        #expect(!(await settings.sendDraft("audit_retention_days", confirmingWith: nil)))
         #expect(settings.refusals["audit_retention_days"] != nil)
 
         settings.typeDraft("2", for: "audit_retention_days")

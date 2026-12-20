@@ -138,10 +138,9 @@ struct OwnerRowsTests {
             context: OwnerContext(server: try scripted.server(), grants: FixedGrants.everything, instanceID: instance))
         await settings.reload()
 
-        let saved = await settings.change { $0.set(.trashRetentionDays, to: 100_000_000) }
+        let failure = await settings.change(confirmingWith: nil) { $0.set(.trashRetentionDays, to: 100_000_000) }
 
-        #expect(!saved)
-        #expect(settings.problem != nil)
+        #expect(failure != nil)
         #expect(settings.isSet(.objectStoreSecretAccessKey))
         #expect(settings.value(.objectStoreSecretAccessKey) == nil)
     }

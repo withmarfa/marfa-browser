@@ -45,6 +45,13 @@ final class ScriptedMarfa: Sendable {
                 status: status, body: "{\"error\":{\"code\":\"\(code)\",\"message\":\"\(message)\"\(detail)}}",
                 headers: [:])
         }
+
+        /// The Marfa asking for a sign-in from the last 15 minutes before it does the act.
+        static let recentSignInNeeded = Reply(
+            status: 401,
+            body:
+                #"{"error":{"code":"insufficient_user_authentication","message":"sign in again","details":{"max_age":900}}}"#,
+            headers: ["www-authenticate": #"Bearer error="insufficient_user_authentication", max_age="900""#])
     }
 
     typealias Handler = @Sendable (Request) -> Reply

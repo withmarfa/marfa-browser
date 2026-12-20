@@ -16,6 +16,7 @@ enum Words: String, CaseIterable, Sendable {
     case failureInstanceChanged = "failure.instanceChanged"
     case failureNotConfirmed = "failure.notConfirmed"
     case failureConfirmationNeeded = "failure.confirmationNeeded"
+    case failureConfirmationNeededKeepingDraft = "failure.confirmationNeededKeepingDraft"
     case failureAppSignInRequired = "failure.appSignInRequired"
 
     // MARK: permission
@@ -84,6 +85,7 @@ enum Words: String, CaseIterable, Sendable {
     case actionRunNow = "action.runNow"
     case actionRunOnThisMac = "action.runOnThisMac"
     case actionConfirmClock = "action.confirmClock"
+    case actionConfirm = "action.confirm"
     case actionStop = "action.stop"
     case actionStopOnThisMac = "action.stopOnThisMac"
     case confirmClockTitle = "confirmClock.title"
@@ -256,6 +258,7 @@ enum Words: String, CaseIterable, Sendable {
     case settingsClearSearch = "settings.clearSearch"
     case settingsNotNumber = "settings.notNumber"
     case settingsStillSaving = "settings.stillSaving"
+    case settingsStillConfirming = "settings.stillConfirming"
     case settingsReadOnly = "settings.readOnly"
 
     // MARK: folders
@@ -542,7 +545,6 @@ enum Words: String, CaseIterable, Sendable {
     case installFileRefused = "install.fileRefused"
     case installFileUnreadable = "install.fileUnreadable"
     case installNarrows = "install.narrows"
-    case installNotConfirmed = "install.notConfirmed"
     case installSourceHeld = "install.sourceHeld"
     case installTypeExists = "install.typeExists"
     case installVersionOlder = "install.versionOlder"
