@@ -11,7 +11,7 @@ PRODUCT_BUNDLE_IDENTIFIER = com.withmarfa.browser
 // for any app of the team that carries it. Its version is the apple-bridge version Packages/Setup pins, which
 // Scripts/check-pins.sh checks.
 APPLE_BRIDGE_BUNDLE_IDENTIFIER = so.marfa.apple-bridge
-APPLE_BRIDGE_VERSION = 0.0.6
+APPLE_BRIDGE_VERSION = 0.0.7
 
 // A version exists only as a git tag, and a release build gets its version and build number from the tag.
 MARKETING_VERSION = 0.0.0
