@@ -92,7 +92,8 @@ struct PluginBridge: Hashable, Sendable {
     /// Why the page may not act on this Mac's bridge with this Mac's host as it stands, or `nil` when it may.
     ///
     /// The bridge holds one key for each plugin, and only the Marfa this Mac's host is linked to can use it, so while
-    /// that is another Marfa, approving or revoking here would change that Marfa's key. A host not yet read is empty.
+    /// that is another Marfa, approving or revoking here would change that Marfa's key. A host not known yet, one not
+    /// read or that can't be read, is empty.
     static func cannotAct(thisMac: ThisMacHostState) -> String? {
         switch thisMac {
         case .linkedToAnother(let address): Words.bridgeLinkedElsewhere(address)

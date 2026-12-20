@@ -39,26 +39,30 @@ public final class ThisMacHost: ThisMacConnectorHost {
         return Self.state(of: programs.shownHost(open: address), canInstall: programs.canInstallHost, open: address)
     }
 
+    /// A host that can't be read, or may be linked to another Marfa after an install that did not finish, is not
+    /// known yet, so a plugin's page never takes it to be free of another Marfa.
     static func state(of host: HostState, canInstall: Bool, open address: URL) -> ThisMacHostState {
+        let needsYou = ThisMacHostState.unavailable(Words.pluginHostNeedsYou.string)
         switch host {
-        case .unknown: return .unknown
+        case .unknown, .unreadable, .removing(nil): return .unknown
         case .notInstalled: return canInstall ? .canInstall : .unavailable(Words.hostNotThisBuild.string)
         case .installing: return .installing
         case .failed: return .failed(ThisMacHostFailure(hasLog: true, canTryAgain: true))
         case .proofUnavailable: return .failed(ThisMacHostFailure(hasLog: false, canTryAgain: true))
         case .proofFailed: return .failed(ThisMacHostFailure(hasLog: true, canTryAgain: false))
         case .installed(let status), .updating(let status, _):
-            guard status.linked, let origin = status.origin else {
-                return .unavailable(Words.pluginHostNeedsYou.string)
-            }
-            guard SameMarfa.matches(origin, address) else {
-                return .linkedToAnother(ThisMacRows.shown(origin))
-            }
-            return status.id.map { .linked($0) } ?? .unavailable(Words.pluginHostNeedsYou.string)
+            return notLinkedHere(status, open: address) ?? status.id.map { .linked($0) } ?? needsYou
+        case .removing(let status?): return notLinkedHere(status, open: address) ?? needsYou
         case .stillListed(let listed) where SameMarfa.matches(listed.origin, address): return .canInstall
-        case .stillListed, .unreadable, .removing, .unlisting, .mayBeListed:
-            return .unavailable(Words.pluginHostNeedsYou.string)
+        case .mayBeListed(let listed) where !SameMarfa.matches(listed.origin, address): return .unknown
+        case .stillListed, .unlisting, .mayBeListed: return needsYou
         }
+    }
+
+    /// How a host read as `status` stands when it is not linked to the Marfa at `address`, or `nil` when it is.
+    private static func notLinkedHere(_ status: ConnectorHostStatus, open address: URL) -> ThisMacHostState? {
+        guard status.linked, let origin = status.origin else { return .unavailable(Words.pluginHostNeedsYou.string) }
+        return SameMarfa.matches(origin, address) ? nil : .linkedToAnother(ThisMacRows.shown(origin))
     }
 
     public func need(of plugin: ThisMacPlugin) -> ThisMacNeed? {

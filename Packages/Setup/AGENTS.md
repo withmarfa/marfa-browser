@@ -76,8 +76,9 @@ file before you change signing in, setting up or claiming a Marfa, or `LocalProg
   child takes a free port the first time and keeps it in the home's `bridge.json`, and a child that ignores the stop is
   killed by its process ID.
 - **The bridge serves the Marfa this Mac's connector host is linked to.** A plugin's page approves, approves again and
-  revokes only while the host is not linked to another Marfa, and says why otherwise. Removing a plugin revokes it in
-  the bridge only when the open Marfa holds its key.
+  revokes only while the host is known not to be linked to another Marfa (one being removed included), says why when
+  it is, and waits while it can't be read. Removing a plugin revokes it in the bridge only when the open Marfa holds
+  its key.
 - **A plugin's key passes from the bridge to the Marfa in memory only.** `approve` gives it to the page's store once,
   and puts it in force only when the Marfa takes it, so a refused store leaves the old key in force. Nothing here
   shows, logs or keeps it.
