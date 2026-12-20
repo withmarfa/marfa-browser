@@ -292,7 +292,7 @@ final class PluginsModel {
         case .success(let answer): return answer
         case .failure(let failure):
             await context.askForMore(failure)
-            return .refused(failure == .notConfirmed ? Words.installNotConfirmed.string : failure.message)
+            return .refused(failure.message)
         }
     }
 

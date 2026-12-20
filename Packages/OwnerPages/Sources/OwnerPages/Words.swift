@@ -545,7 +545,6 @@ enum Words: String, CaseIterable, Sendable {
     case installFileRefused = "install.fileRefused"
     case installFileUnreadable = "install.fileUnreadable"
     case installNarrows = "install.narrows"
-    case installNotConfirmed = "install.notConfirmed"
     case installSourceHeld = "install.sourceHeld"
     case installTypeExists = "install.typeExists"
     case installVersionOlder = "install.versionOlder"
