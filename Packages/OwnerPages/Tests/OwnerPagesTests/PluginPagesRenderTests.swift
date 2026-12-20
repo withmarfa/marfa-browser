@@ -458,6 +458,8 @@ private final class RemindersPath: Sendable {
         await readAll()
         surface.pluginsPlace = .plugin("apple-reminders")
         try frame("A1-Reminders-No-Host")
+        host.state = .linkedToAnother("mira.marfa.so")
+        try frame("A1b-Reminders-Host-Linked-Elsewhere")
 
         host.state = .linked(thisMacID)
         path.step.withLock { $0.host = thisMacID }
@@ -465,6 +467,8 @@ private final class RemindersPath: Sendable {
         try frame("A2-Reminders-Bridge-Off")
         bridge.state = .portInUse(port: 47219, byBridge: false)
         try frame("A3-Reminders-Port-In-Use")
+        bridge.state = .portInUse(port: 47219, byBridge: true)
+        try frame("A3b-Reminders-Port-Held-By-Bridge")
 
         bridge.state = .running(port: 47219)
         bridge.standings["apple-reminders"] = .reminders(
