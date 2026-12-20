@@ -4,12 +4,10 @@ import Foundation
 import Marfa
 import SwiftUI
 
-/// What a model of the owner's pages is lent: the Marfa to call, what the credential may do, and the way to ask the owner
-/// for more.
+/// The Marfa and the grants every model of one copy reads.
 ///
-/// A model reaches nothing else, so a test scripts all of it.
-/// The Marfa and the grants every model of one copy reads. The app renews them when the owner signs in again, so the models
-/// that were lent the context read the new credential without being made again.
+/// The app renews them when the owner signs in again, so the models that were lent the context read the new credential
+/// without being made again.
 @MainActor
 final class OwnerLease {
     var server: Server
@@ -24,6 +22,10 @@ final class OwnerLease {
     }
 }
 
+/// What a model of the owner's pages is lent: the Marfa to call, what the credential may do, and the way to ask the owner
+/// for more.
+///
+/// A model reaches nothing else, so a test scripts all of it.
 @MainActor
 struct OwnerContext {
     let lease: OwnerLease
@@ -43,12 +45,12 @@ struct OwnerContext {
     let allowMore: @MainActor (Set<InstancePermission>) async -> Void
     /// The app's list of text fields to save before it quits, closes a window or signs out.
     let unsaved: UnsavedText?
-    /// How the owner confirms it is them, where the app lent its own way; otherwise the server's.
+    /// How the owner confirms it is them, where the app lent its own way; otherwise the sheet the page passes.
     private let confirm: (@MainActor (UInt64) async throws(MarfaError) -> Void)?
 
-    /// - Parameter confirm: how the owner confirms it is them, for a test or an app with its own sheet. With none, it is the
-    ///   server's own `confirmSignIn(maxAgeSeconds:)`, which works once the app builds the server with
-    ///   `Server.confirming(...)`; a key has no sign-in to confirm and is refused.
+    /// - Parameter confirm: how the owner confirms it is them, for a test or an app with its own sheet. With none, the owner
+    ///   confirms through the `WebAuthenticationSession` a page passes to ``confirmItsYou(using:maxAgeSeconds:)``; a key
+    ///   has no sign-in to confirm and is refused.
     init(
         server: Server, grants: any OwnerGrants, instanceID: String? = nil, clientID: String? = nil,
         allowMore: @escaping @MainActor (Set<InstancePermission>) async -> Void = { _ in },
