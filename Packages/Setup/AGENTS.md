@@ -72,11 +72,20 @@ file before you change signing in, setting up or claiming a Marfa, or `LocalProg
   updates the bridge. A newer copy installed by another build is left alone.
 - **A Release build runs the person's own bridge** as a per-user launchd service (`BridgeService`), which installs a
   copy of the helper outside the app and outlives it. **A Debug build never does:** with `MARFA_INSTALL_TEST_HOME` it
-  runs the carried helper as its own child in that home until it quits, and without it the bridge is not carried.
+  runs the carried helper as its own child in that home until it quits, and without it the bridge is not carried. The
+  child takes a free port the first time and keeps it in the home's `bridge.json`, and a child that ignores the stop is
+  killed by its process ID.
+- **The bridge serves the Marfa this Mac's connector host is linked to.** A plugin's page approves, approves again and
+  revokes only while the host is not linked to another Marfa, and says why otherwise. Removing a plugin revokes it in
+  the bridge only when the open Marfa holds its key.
 - **A plugin's key passes from the bridge to the Marfa in memory only.** `approve` gives it to the page's store once,
   and puts it in force only when the Marfa takes it, so a refused store leaves the old key in force. Nothing here
   shows, logs or keeps it.
 - **Revoking revokes in the bridge first,** then asks the Marfa to remove the key, and says so when the Marfa keeps it.
+  It waits off the main actor for an approve under way. This Mac's Revoke leaves the key in the open Marfa when the
+  host is linked to another Marfa or another host runs the plugin.
+- **A port change tells the Marfa only once the bridge has moved,** and only for the approved plugins this Mac's host
+  runs.
 - **On return to the app, the bridge checks its permissions again** while a permission an approved plugin needs is
   off, or after the person was sent to System Settings or a macOS prompt.
 
