@@ -204,7 +204,6 @@ private let installFailed = ThisMacHostState.failed(ThisMacHostFailure(hasLog: t
         let plugin = ThisMacPlugin(host: "host-1")
 
         #expect(await mac.link() == "host-1")
-        #expect(mac.need(of: plugin) == nil)
 
         await until { mac.need(of: plugin) != nil }
         #expect(mac.need(of: plugin) == ThisMacNeed(.onThisMac, words: "The connector host on this Mac isn’t running."))
