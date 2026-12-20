@@ -47,7 +47,13 @@ import Testing
             ),
             ("Y11-Bridge-Off-Approved", { $0.service = .off }),
             ("Y11-Bridge-Login-Items", { $0.service = .turnedOffInLoginItems }),
-            ("Y11-Bridge-Port-Not-Told", { $0.service = .on }),
+            (
+                "Y11-Bridge-Port-Not-Told",
+                {
+                    $0.service = .on
+                    $0.reading = reading(permissions: granted)
+                }
+            ),
         ]
         for (frame, arrange) in frames {
             let carrier = FakeCarrier {
