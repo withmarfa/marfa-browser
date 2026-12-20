@@ -202,13 +202,28 @@ struct KeptAnswersTests {
 
     /// A keeper whose send only drains once, as a send that the driver has not finished yet, so a test chooses when the
     /// driver releases a spent key and sends again.
+    ///
+    /// The driver is held until `sendAgain()`, since it otherwise drains by itself a short while after each write and
+    /// may release the key before the test reads the queue.
     private final class DrainingOnceKeeper: CopyKeeping {
         let counting: StopCountingKeeper
         private let copy: WorkingCopy
 
-        init(_ counting: StopCountingKeeper, copy: WorkingCopy) {
+        private init(_ counting: StopCountingKeeper, copy: WorkingCopy) {
             self.counting = counting
             self.copy = copy
+        }
+
+        static func holding(_ fake: FakeCopy) async -> DrainingOnceKeeper {
+            let counting = StopCountingKeeper(driver(fake))
+            await counting.driver.hold()
+            return DrainingOnceKeeper(counting, copy: fake.copy)
+        }
+
+        /// Lets the driver drain again, so it releases the spent key once and sends the write again.
+        func sendAgain() async {
+            counting.driver.resume()
+            _ = await counting.driver.sendNow()
         }
 
         @concurrent func write<T: Sendable>(_ body: @concurrent @Sendable (WorkingCopy) async throws -> T)
@@ -243,8 +258,8 @@ struct KeptAnswersTests {
                 return sends == 1 ? .blocked(reason: .keySpent) : .accepted
             }
         }
-        let counting = StopCountingKeeper(driver(fake))
-        let keeper = DrainingOnceKeeper(counting, copy: fake.copy)
+        let keeper = await DrainingOnceKeeper.holding(fake)
+        let counting = keeper.counting
         let document = MarfaDocuments(copy: fake.copy, keeper: keeper).document(for: "a")
         let settlements = document.settlements()
 
@@ -255,7 +270,7 @@ struct KeptAnswersTests {
         #expect(counting.stopped.isEmpty, "the editor still waits for the answer")
 
         // The driver releases the spent key and sends the write again.
-        _ = await counting.driver.sendNow()
+        await keeper.sendAgain()
         let settled = await first(of: settlements) { _ in true }
         #expect(settled?.edit == edit)
         guard case .saved? = settled?.outcome else {
@@ -273,8 +288,8 @@ struct KeptAnswersTests {
     @Test func aSaveWhoseResendIsBlockedOnASpentKeyAgainEndsHeldAfterBeingQueued() async throws {
         let fake = Fixtures.fake([Fixtures.item("a", body: "Body")])
         fake.verdict = { _ in .blocked(reason: .keySpent) }
-        let counting = StopCountingKeeper(driver(fake))
-        let keeper = DrainingOnceKeeper(counting, copy: fake.copy)
+        let keeper = await DrainingOnceKeeper.holding(fake)
+        let counting = keeper.counting
         let document = MarfaDocuments(copy: fake.copy, keeper: keeper).document(for: "a")
         let settlements = document.settlements()
 
@@ -283,7 +298,7 @@ struct KeptAnswersTests {
         #expect(counting.stopped.isEmpty)
 
         // The driver releases the spent key once, and the Marfa blocks the write again.
-        _ = await counting.driver.sendNow()
+        await keeper.sendAgain()
         let settled = await first(of: settlements) { _ in true }
         #expect(settled?.edit == edit)
         guard case .held(let unsent)? = settled?.outcome else {
