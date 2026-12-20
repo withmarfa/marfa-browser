@@ -525,8 +525,8 @@ extension LocalPrograms {
     /// Reads a connector host just installed again while its service has not started it yet, once each
     /// `pollInterval`, until it runs, it can't be read, other work changes it, or `hostStartLimit` passes.
     ///
-    /// The install script returns once launchd has the host's service, a moment before the host first runs. A read
-    /// waits while other work on the host is under way.
+    /// The install script returns once launchd has the host's service, a moment before the host first runs. No read
+    /// runs while other work on the host is under way.
     private func followStart(of host: any ConnectorHostInstalling, open address: URL) {
         hostStart?.task.cancel()
         hostStart = nil
