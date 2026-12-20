@@ -364,6 +364,8 @@ import SwiftUI
                 if let reason = await store(key, port) { throw NotStored(reason: reason) }
             }
             approving[served] = nil
+            // Kept here, not left to the settle below: a read that starts during it ends it unwritten.
+            approvals[served] = .now
         } catch let refused as NotStored {
             approving[served] = .notStored(refused.reason)
         } catch {

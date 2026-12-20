@@ -212,6 +212,29 @@ func reading(
         #expect(bridge.standing(of: "apple-reminders")?.approval == .approved(Date(timeIntervalSince1970: 0)))
     }
 
+    @Test(.timeLimit(.minutes(1))) func aReadDuringAnApprovesLastReadKeepsTheApproval() async throws {
+        let carrier = FakeCarrier {
+            $0.service = .on
+            $0.reading = reading()
+        }
+        let bridge = bridge(carrier)
+        await bridge.read()
+        let settling = Gate()
+        carrier.set { $0.holdNextService = settling }
+        let approving = Task { await bridge.approve("apple-reminders") { _, _ in nil } }
+        try await reach { settling.arrivals == 1 }
+        let held = Gate()
+        carrier.set { $0.holdNextService = held }
+        let reading = Task { await bridge.read() }
+        try await reach { held.arrivals == 1 }
+        settling.open()
+        await approving.value
+        #expect(bridge.standing(of: "apple-reminders")?.holdsKey == true)
+        held.open()
+        await reading.value
+        #expect(bridge.standing(of: "apple-reminders")?.approval == .approved(Date(timeIntervalSince1970: 0)))
+    }
+
     @Test func aRefusedStoreKeepsTheOldApproval() async {
         let carrier = FakeCarrier()
         let bridge = bridge(carrier)
