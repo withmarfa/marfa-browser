@@ -1,3 +1,4 @@
+import AuthenticationServices
 import BrowserCore
 import BrowserDesign
 import Marfa
@@ -87,6 +88,7 @@ private struct SettingRow: View {
     let settings: SettingsModel
     let entry: SettingEntry
     @FocusState private var focused: Bool
+    @Environment(\.webAuthenticationSession) private var session
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.step4) {
@@ -109,7 +111,7 @@ private struct SettingRow: View {
                 isOn: Binding(
                     get: { settings.value(key) ?? false },
                     set: { value in
-                        Task { await settings.setSwitch(key, to: value) }
+                        Task { await settings.setSwitch(key, to: value, confirmingWith: session) }
                     })
             ) {
                 EmptyView()
@@ -173,7 +175,7 @@ private struct SettingRow: View {
     /// The model keeps the text if the Marfa refuses.
     private func send() {
         let name = entry.key
-        Task { await settings.sendDraft(name) }
+        Task { await settings.sendDraft(name, confirmingWith: session) }
     }
 
     static func word(for unit: SettingUnit) -> String {

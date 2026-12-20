@@ -533,7 +533,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nothing was changed: the sign-in wasn’t confirmed."
+            "value" : "You didn’t confirm it’s you, so nothing changed."
           }
         }
       }

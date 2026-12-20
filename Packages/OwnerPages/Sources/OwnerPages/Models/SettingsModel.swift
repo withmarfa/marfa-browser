@@ -1,7 +1,9 @@
+import AuthenticationServices
 import Foundation
 import Marfa
 import MarfaAPI
 import Observation
+import SwiftUI
 
 /// The write rules the owner is editing, with what the Marfa held when the draft started and the revision then.
 struct EnforcementDraft: Hashable, Sendable {
@@ -138,21 +140,30 @@ final class SettingsModel: OwnerDraftHolding {
 
     /// Makes a switch's change, and keeps why the Marfa refused it under the setting's name.
     @discardableResult
-    func setSwitch(_ key: ConfigKey<Bool>, to value: Bool) async -> Bool {
-        let sent = await set(key, to: value)
+    func setSwitch(
+        _ key: ConfigKey<Bool>, to value: Bool, confirmingWith session: WebAuthenticationSession?
+    ) async -> Bool {
+        let sent = await set(key, to: value, confirmingWith: session)
         refusals[key.name] = sent ? nil : problem
         return sent
     }
 
-    /// Makes one change.
+    /// Makes one change the owner asked for.
     ///
-    /// A refusal keeps whatever the owner typed and says why; it answers whether the Marfa took it.
+    /// When the Marfa asks for a recent sign-in, the owner confirms it is them through `session` and the same change is
+    /// sent once more, with the revision it was read at. A refusal keeps whatever the owner typed and says why; it
+    /// answers whether the Marfa took it.
     @discardableResult
-    func change(_ edit: (inout ConfigChange) -> Void) async -> Bool {
-        await change(asking: true, edit)
+    func change(
+        confirmingWith session: WebAuthenticationSession?, _ edit: (inout ConfigChange) -> Void
+    ) async -> Bool {
+        await change(asking: true, confirmingWith: session, edit)
     }
 
-    private func change(asking: Bool, _ edit: (inout ConfigChange) -> Void) async -> Bool {
+    /// As the public `change`; when `asking` is false, as for a quit, no sheet shows and the owner is not asked for more.
+    private func change(
+        asking: Bool, confirmingWith session: WebAuthenticationSession? = nil, _ edit: (inout ConfigChange) -> Void
+    ) async -> Bool {
         guard canChange else {
             problem = .notPermitted(InstancePermission.configManage.rawValue)
             return false
@@ -162,9 +173,20 @@ final class SettingsModel: OwnerDraftHolding {
         problem = nil
         let instance = context.instanceID
         let sent = change
-        switch await context.call({ server throws(MarfaError) in
-            try await server.updateConfig(sent, expecting: instance)
-        }) {
+        let send = { [context] in
+            await context.call({ server throws(MarfaError) in
+                try await server.updateConfig(sent, expecting: instance)
+            })
+        }
+        var answer = await send()
+        if asking, case .failure(.confirmationNeeded) = answer {
+            if let failure = await context.confirmItsYou(using: session) {
+                answer = .failure(failure)
+            } else {
+                answer = await send()
+            }
+        }
+        switch answer {
         case .success(let saved):
             let before = Set(config?.typesWithoutWriter ?? [])
             typesLeftWithoutWriter = saved.typesWithoutWriter.filter { !before.contains($0) }
@@ -182,11 +204,15 @@ final class SettingsModel: OwnerDraftHolding {
     }
 
     @discardableResult
-    func set(_ key: ConfigKey<Bool>, to value: Bool) async -> Bool { await change { $0.set(key, to: value) } }
+    func set(_ key: ConfigKey<Bool>, to value: Bool, confirmingWith session: WebAuthenticationSession?) async -> Bool {
+        await change(confirmingWith: session) { $0.set(key, to: value) }
+    }
 
     @discardableResult
-    func set(_ key: ConfigKey<String>, to value: String) async -> Bool {
-        await change { $0.set(key, to: value) }
+    func set(
+        _ key: ConfigKey<String>, to value: String, confirmingWith session: WebAuthenticationSession?
+    ) async -> Bool {
+        await change(confirmingWith: session) { $0.set(key, to: value) }
     }
 
     private func refreshListing() async {
@@ -223,7 +249,13 @@ final class SettingsModel: OwnerDraftHolding {
     /// A send for a setting already being sent returns `false` at once and sends nothing. A success clears the draft only
     /// where it still holds the text sent, so text typed while the send was in flight stays for the next send.
     @discardableResult
-    func sendDraft(_ name: String, asking: Bool = true) async -> Bool {
+    func sendDraft(_ name: String, confirmingWith session: WebAuthenticationSession?) async -> Bool {
+        await sendDraft(name, asking: true, confirmingWith: session)
+    }
+
+    private func sendDraft(
+        _ name: String, asking: Bool, confirmingWith session: WebAuthenticationSession? = nil
+    ) async -> Bool {
         guard let text = drafts[name] else { return true }
         guard inFlight.insert(name).inserted else { return false }
         defer { inFlight.remove(name) }
@@ -234,12 +266,12 @@ final class SettingsModel: OwnerDraftHolding {
                 refusals[name] = .failed(Words.settingsNotNumber.string)
                 return false
             }
-            sent = await change(asking: asking) { $0.set(key, to: number) }
+            sent = await change(asking: asking, confirmingWith: session) { $0.set(key, to: number) }
         case .string(let key) where key.isSecret:
             drafts[name] = nil
-            sent = await change(asking: asking) { $0.set(key, to: text) }
+            sent = await change(asking: asking, confirmingWith: session) { $0.set(key, to: text) }
         case .string(let key):
-            sent = await change(asking: asking) { $0.set(key, to: text) }
+            sent = await change(asking: asking, confirmingWith: session) { $0.set(key, to: text) }
         case .bool, .readOnly:
             return true
         }
@@ -282,9 +314,9 @@ final class SettingsModel: OwnerDraftHolding {
     }
 
     @discardableResult
-    func saveEnforcement() async -> Bool {
+    func saveEnforcement(confirmingWith session: WebAuthenticationSession?) async -> Bool {
         guard let draft = enforcementDraft else { return false }
-        return await change { $0.enforcement = (draft.levers, draft.revision) }
+        return await change(confirmingWith: session) { $0.enforcement = (draft.levers, draft.revision) }
     }
 
     /// Takes the Marfa's current write rules in place of the owner's draft.

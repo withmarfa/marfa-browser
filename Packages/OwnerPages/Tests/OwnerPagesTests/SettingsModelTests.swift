@@ -45,7 +45,7 @@ struct SettingsModelTests {
         settings.enforcementDraft = draft
         #expect(settings.hasUnsavedDraft)
 
-        let saved = await settings.saveEnforcement()
+        let saved = await settings.saveEnforcement(confirmingWith: nil)
 
         let sent = try #require(scripted.writes.first)
         #expect(saved)
@@ -72,7 +72,7 @@ struct SettingsModelTests {
         draft.levers.strictMode = ["user.mine"]
         settings.enforcementDraft = draft
 
-        let saved = await settings.saveEnforcement()
+        let saved = await settings.saveEnforcement(confirmingWith: nil)
 
         #expect(!saved)
         #expect(settings.problem?.isConflict == true)
@@ -108,7 +108,7 @@ struct SettingsModelTests {
         held.withLock { $0 = ("r2", ["user.theirs"]) }
         await settings.reload()
 
-        #expect(await settings.saveEnforcement() == false)
+        #expect(await settings.saveEnforcement(confirmingWith: nil) == false)
 
         #expect(scripted.writes.first?.json?["enforcement_revision"] as? String == "r1")
         #expect(settings.enforcementDraft?.levers.strictMode == ["user.mine"])
@@ -156,10 +156,10 @@ struct SettingsModelTests {
         var draft = try #require(settings.enforcementDraft)
         draft.levers.strictMode = ["user.mine"]
         settings.enforcementDraft = draft
-        #expect(await settings.saveEnforcement() == false)
+        #expect(await settings.saveEnforcement(confirmingWith: nil) == false)
 
         settings.keepMine()
-        let saved = await settings.saveEnforcement()
+        let saved = await settings.saveEnforcement(confirmingWith: nil)
 
         #expect(saved)
         #expect(scripted.writes.last?.json?["enforcement_revision"] as? String == "r9")
@@ -212,7 +212,7 @@ struct SettingsModelTests {
         let settings = try model(scripted, grants: FixedGrants([.instanceRead]))
 
         #expect(!settings.canChange)
-        let changed = await settings.set(.allowPrivateAddresses, to: true)
+        let changed = await settings.set(.allowPrivateAddresses, to: true, confirmingWith: nil)
 
         #expect(!changed)
         #expect(scripted.writes.isEmpty)
@@ -231,7 +231,7 @@ struct SettingsModelTests {
         let settings = try model(scripted)
         await settings.reload()
 
-        let changed = await settings.set(.heartbeatUrl, to: "http://x")
+        let changed = await settings.set(.heartbeatUrl, to: "http://x", confirmingWith: nil)
 
         #expect(!changed)
         #expect(settings.problem != nil)

@@ -1,3 +1,4 @@
+import AuthenticationServices
 import BrowserCore
 import BrowserDesign
 import Marfa
@@ -183,6 +184,7 @@ private struct RemoveUnusedRow: View {
     /// The value sent and not yet answered, or `nil` when the switch shows what the Marfa holds.
     @State private var sent: Bool?
     @State private var refused: String?
+    @Environment(\.webAuthenticationSession) private var session
 
     var body: some View {
         SurfaceRow(Text(Words.storageRemoveUnused.string), detail: refused.map { Text(verbatim: $0) }) {
@@ -198,7 +200,7 @@ private struct RemoveUnusedRow: View {
         sent = value
         refused = nil
         Task {
-            let saved = await settings.set(.blobCleanupEnabled, to: value)
+            let saved = await settings.set(.blobCleanupEnabled, to: value, confirmingWith: session)
             sent = nil
             if !saved { refused = settings.problem.map { $0.message(keepingDraft: false) } }
         }
@@ -216,6 +218,7 @@ private struct KeepUnusedRow: View {
     /// The days sent and not yet answered, or `nil` when the stepper shows what the Marfa holds.
     @State private var sent: Int?
     @State private var refused: String?
+    @Environment(\.webAuthenticationSession) private var session
 
     /// Whole days, rounded down, and at least one so the stepper stays in its range; `label` says when it is under one.
     private var heldDays: Int { max(1, graceSeconds / secondsPerDay) }
@@ -245,7 +248,9 @@ private struct KeepUnusedRow: View {
         sent = days
         refused = nil
         Task {
-            let saved = await settings.change { $0.set(.blobCleanupGraceSeconds, to: days * secondsPerDay) }
+            let saved = await settings.change(confirmingWith: session) {
+                $0.set(.blobCleanupGraceSeconds, to: days * secondsPerDay)
+            }
             sent = nil
             if !saved { refused = settings.problem.map { $0.message(keepingDraft: false) } }
         }

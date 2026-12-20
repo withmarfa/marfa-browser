@@ -277,6 +277,7 @@ private struct BackUpEveryRow: View {
     let interval: Int
     @State private var sent: Int?
     @State private var refused: String?
+    @Environment(\.webAuthenticationSession) private var session
 
     var body: some View {
         let shown = sent ?? interval
@@ -314,7 +315,7 @@ private struct BackUpEveryRow: View {
         sent = seconds
         refused = nil
         Task {
-            let saved = await settings.change { $0.set(.backupIntervalSeconds, to: seconds) }
+            let saved = await settings.change(confirmingWith: session) { $0.set(.backupIntervalSeconds, to: seconds) }
             sent = nil
             if !saved { refused = settings.problem?.message }
         }
