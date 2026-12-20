@@ -127,7 +127,7 @@ struct BridgeWalkThrough: View {
         let facts = facts
         let current = walk.current(facts, skipping: skipped)
         return SheetForm(
-            Text(verbatim: title(current, walk)), message: Text(verbatim: message(current, walk)),
+            Text(verbatim: title(current)), message: Text(verbatim: message(current, walk)),
             width: PartSize.wideDialog
         ) {
             Steps(
@@ -214,7 +214,7 @@ struct BridgeWalkThrough: View {
 
     // MARK: Title and message
 
-    private func title(_ step: WalkStep?, _ walk: BridgeWalk) -> String {
+    private func title(_ step: WalkStep?) -> String {
         switch step {
         case nil: Words.walkReadyTitle(request.title)
         case .turnOn: Words.walkTurnOnTitle.string
@@ -259,14 +259,14 @@ struct BridgeWalkThrough: View {
                 CommandButton(.standard, action: request.close) { Text(verbatim: Words.actionLater.string) }
                     .keyboardShortcut(.cancelAction)
             }
-            main(step, walk: walk, facts: facts)
+            main(step, facts: facts)
         } else {
             CommandButton(BrowserDesign.Words.done, .main, action: request.close)
                 .keyboardShortcut(.defaultAction)
         }
     }
 
-    @ViewBuilder private func main(_ step: WalkStep, walk: BridgeWalk, facts: WalkFacts) -> some View {
+    @ViewBuilder private func main(_ step: WalkStep, facts: WalkFacts) -> some View {
         let busy = waitingOn == step || isUnderWay(step, facts)
         switch step {
         case .turnOn:

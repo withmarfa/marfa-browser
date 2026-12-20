@@ -70,8 +70,8 @@ final class AppRoot {
         instanceID: { [weak self] in self?.connection?.opened?.instance.id }, defaults: defaults)
     /// The programs the app installs on this Mac, which an install keeps working on when its window closes.
     let programs: LocalPrograms
-    /// The Apple bridge the app carries, which This Mac and the plugins' pages show. Work started on a page carries on
-    /// when the page closes.
+    /// The Apple bridge the app carries, which This Mac and the plugins' pages show, and which keeps working when a
+    /// page closes.
     let bridge: AppleBridge
     /// Decides every quit: the Quit command's, a quit Apple Event's (an update's relaunch is one) and any other
     /// `terminate(_:)` AppKit asks about.

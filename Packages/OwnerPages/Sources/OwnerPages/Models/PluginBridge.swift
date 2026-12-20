@@ -1,5 +1,4 @@
 import BrowserCore
-import BrowserDesign
 import Foundation
 import Marfa
 import MarfaAPI
