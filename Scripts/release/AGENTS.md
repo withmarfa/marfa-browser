@@ -44,8 +44,10 @@ How a release is made, gated and withdrawn. The root `AGENTS.md` still governs. 
   `verify-app.sh` instead, because it carries a feed address and a key on purpose. Both check that the app claims its
   two URL schemes. `check-build.sh` also checks that a Debug build has a bundle identifier of its own, and
   `verify-app.sh` that the archive is `Marfa Browser.app` with the release's bundle identifier and display name, and
-  carries the Apple bridge's helper (`Contents/Helpers/Marfa Apple Bridge.app`) with the app's identifier plus
-  `.apple-bridge`, the app's build, the same signature, no profile and exactly its two entitlements.
+  carries the Apple bridge's helper (`Contents/Helpers/Marfa Apple Bridge.app`) with the bridge's identifier and the
+  apple-bridge version (`APPLE_BRIDGE_BUNDLE_IDENTIFIER` and `APPLE_BRIDGE_VERSION` in `Config/Base.xcconfig`), the
+  same signature, no profile and exactly its two entitlements. `check-build.sh` checks that a Debug build's helper has
+  the bridge's identifier with `.debug`.
 - After stapling, `verify-image.sh` runs `codesign` on the app inside the disk image, and `spctl` in a tag run.
 - A release script prints names, never values, and the upload puts the appcast last (`test_release.py` checks the
   order).

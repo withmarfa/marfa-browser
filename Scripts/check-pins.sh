@@ -2,8 +2,8 @@
 # Holds the dependency pins to one version each. Every local package that depends on marfa-swift, the Xcode project
 # (which the app target imports Marfa through) and both committed Package.resolved files (the project's, and the
 # workspace's, which the tests are built from) must name the same marfa-swift; the setup package, the project (whose
-# Apple bridge helper imports AppleBridge) and both files the same apple-bridge; and the update package and both files
-# the same Sparkle. It also fails while the workspace builds against a local marfa-swift
+# Apple bridge helper imports AppleBridge), both files and the helper's version (APPLE_BRIDGE_VERSION in
+# Config/Base.xcconfig) the same apple-bridge; and the update package and both files the same Sparkle. It also fails while the workspace builds against a local marfa-swift
 # (Scripts/local-marfa-swift), so the override never reaches a pull request.
 #
 #   Scripts/check-pins.sh
@@ -53,6 +53,7 @@ done
 
 check "${project} (marfa-swift)" "${marfa}" "$(project_version withmarfa/marfa-swift)"
 check "${project} (apple-bridge)" "${bridge}" "$(project_version withmarfa/apple-bridge)"
+check "Config/Base.xcconfig (APPLE_BRIDGE_VERSION)" "${bridge}" "$(sed -n 's/^APPLE_BRIDGE_VERSION *= *\([0-9.]*\).*/\1/p' Config/Base.xcconfig)"
 for resolved in "${resolved_files[@]}"; do
   check "${resolved} (marfa-swift)" "${marfa}" "$(resolved_version marfa-swift "${resolved}")"
   check "${resolved} (apple-bridge)" "${bridge}" "$(resolved_version apple-bridge "${resolved}")"

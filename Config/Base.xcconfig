@@ -5,9 +5,13 @@
 PRODUCT_NAME = Marfa Browser
 PRODUCT_MODULE_NAME = MarfaBrowser
 APP_DISPLAY_NAME = Marfa Browser
-// The app's identifier, which the Apple bridge's helper (AppleBridgeHelper.xcconfig) extends with .apple-bridge.
-BROWSER_BUNDLE_IDENTIFIER = com.withmarfa.browser
-PRODUCT_BUNDLE_IDENTIFIER = $(BROWSER_BUNDLE_IDENTIFIER)
+PRODUCT_BUNDLE_IDENTIFIER = com.withmarfa.browser
+
+// The Apple bridge's helper (AppleBridgeHelper.xcconfig) names the bridge, not the app, so macOS keeps its permissions
+// for any app of the team that carries it. Its version is the apple-bridge version Packages/Setup pins, which
+// Scripts/check-pins.sh checks.
+APPLE_BRIDGE_BUNDLE_IDENTIFIER = so.marfa.apple-bridge
+APPLE_BRIDGE_VERSION = 0.0.6
 
 // A version exists only as a git tag, and a release build gets its version and build number from the tag.
 MARKETING_VERSION = 0.0.0

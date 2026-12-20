@@ -6,7 +6,7 @@ PRODUCT_NAME = Marfa Apple Bridge
 PRODUCT_MODULE_NAME = AppleBridgeHelper
 // The package finds the helper's program by this name.
 EXECUTABLE_NAME = apple-bridge
-PRODUCT_BUNDLE_IDENTIFIER = $(BROWSER_BUNDLE_IDENTIFIER).apple-bridge
+PRODUCT_BUNDLE_IDENTIFIER = $(APPLE_BRIDGE_BUNDLE_IDENTIFIER)
 
 GENERATE_INFOPLIST_FILE = NO
 INFOPLIST_FILE = AppleBridgeHelper/Info.plist

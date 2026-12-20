@@ -382,6 +382,8 @@ class VerifyAppTests(unittest.TestCase):
         names = subprocess.run(["bash", str(HERE / "app-info.sh")], capture_output=True, text=True, check=True).stdout
         values = dict(line.split("=", 1) for line in names.splitlines())
         self.bundle_id = values["APP_BUNDLE_ID"]
+        self.bridge_id = values["BRIDGE_BUNDLE_ID"]
+        self.bridge_version = values["BRIDGE_VERSION"]
         self.product = values["APP_PRODUCT"]
         self.display_name = values["APP_DISPLAY_NAME"]
 
@@ -390,13 +392,14 @@ class VerifyAppTests(unittest.TestCase):
         "com.apple.security.personal-information.calendars": True,
     }
 
-    def make_helper(self, app, bundle_id=None, build="10200399", entitlements=None, profile=False):
+    def make_helper(self, app, bundle_id=None, version=None, build=None, entitlements=None, profile=False):
         helper = app / "Contents/Helpers/Marfa Apple Bridge.app"
         (helper / "Contents/MacOS").mkdir(parents=True)
         shutil.copy("/usr/bin/true", helper / "Contents/MacOS/apple-bridge")
         info = {
-            "CFBundleIdentifier": bundle_id or f"{self.bundle_id}.apple-bridge", "CFBundleExecutable": "apple-bridge",
-            "CFBundlePackageType": "APPL", "CFBundleShortVersionString": "1.2.3", "CFBundleVersion": build,
+            "CFBundleIdentifier": bundle_id or self.bridge_id, "CFBundleExecutable": "apple-bridge",
+            "CFBundlePackageType": "APPL", "CFBundleShortVersionString": version or self.bridge_version,
+            "CFBundleVersion": build or self.bridge_version,
         }
         (helper / "Contents/Info.plist").write_bytes(plistlib.dumps(info))
         if profile:
@@ -547,10 +550,11 @@ class VerifyAppTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("carries no Contents/Helpers/Marfa Apple Bridge.app", result.stdout)
 
-    def test_a_helper_that_is_not_the_apps_own_build_is_refused(self):
+    def test_a_helper_that_is_not_the_bridges_own_is_refused(self):
         for helper, error in [
-            ({"bundle_id": "com.example.apple-bridge"}, "The helper's CFBundleIdentifier"),
-            ({"build": "10200300"}, "The helper's CFBundleVersion"),
+            ({"bundle_id": f"{self.bundle_id}.apple-bridge"}, "The helper's CFBundleIdentifier"),
+            ({"version": "1.2.3"}, "The helper's CFBundleShortVersionString"),
+            ({"build": "10200399"}, "The helper's CFBundleVersion"),
             ({"profile": True}, "The helper carries a provisioning profile"),
         ]:
             with self.subTest(error=error):

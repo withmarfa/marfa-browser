@@ -40,11 +40,11 @@ bundle_id="$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "${plist}" 2
 [[ -n "${bundle_id}" && "${bundle_id}" != "${APP_BUNDLE_ID}" ]] \
   || problems+=("the app has the released app's bundle identifier ${APP_BUNDLE_ID}, or none")
 
-# The Apple bridge's helper extends the Debug app's identifier, so a Debug build's bridge never takes the released
+# The Apple bridge's helper has the bridge's Debug identifier, so a Debug build's bridge never takes the released
 # bridge's place or its permissions.
 helper_id="$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "${app}/Contents/Helpers/Marfa Apple Bridge.app/Contents/Info.plist" 2>/dev/null || true)"
-[[ "${helper_id}" == "${bundle_id}.apple-bridge" && "${helper_id}" == *.debug.apple-bridge ]] \
-  || problems+=("the Apple bridge's helper has the bundle identifier \"${helper_id}\", not ${bundle_id}.apple-bridge ending .debug.apple-bridge")
+[[ "${helper_id}" == "${BRIDGE_BUNDLE_ID}.debug" ]] \
+  || problems+=("the Apple bridge's helper has the bundle identifier \"${helper_id}\", not ${BRIDGE_BUNDLE_ID}.debug")
 
 # The sign-in returns to the bundle identifier as a scheme, and `marfa` links open the app, both with the Editor role.
 for entry in "0:${bundle_id}" "1:marfa"; do

@@ -89,13 +89,16 @@ elif grep -q "keychain-access-groups" <<<"$entitlements"; then
   fail "The app carries the keychain-access-groups entitlement, and the build set no group."
 fi
 
-# The Apple bridge's helper, which the setup package installs as a program of its own: the app's identifier and build,
-# signed as the app is, with no profile and exactly the two entitlements its permissions need.
+# The Apple bridge's helper, which the setup package installs as a program of its own: the bridge's identifier and the
+# apple-bridge version it holds, signed as the app is, with no profile and exactly the two entitlements its permissions
+# need.
 helper="$app/Contents/Helpers/Marfa Apple Bridge.app"
 if [ -d "$helper" ]; then
-  [ "$(read_key CFBundleIdentifier "$helper/Contents/Info.plist")" = "$APP_BUNDLE_ID.apple-bridge" ] \
-    || fail "The helper's CFBundleIdentifier is not $APP_BUNDLE_ID.apple-bridge."
-  [ "$(read_key CFBundleVersion "$helper/Contents/Info.plist")" = "$build" ] || fail "The helper's CFBundleVersion is not $build."
+  [ "$(read_key CFBundleIdentifier "$helper/Contents/Info.plist")" = "$BRIDGE_BUNDLE_ID" ] \
+    || fail "The helper's CFBundleIdentifier is not $BRIDGE_BUNDLE_ID."
+  for key in CFBundleShortVersionString CFBundleVersion; do
+    [ "$(read_key "$key" "$helper/Contents/Info.plist")" = "$BRIDGE_VERSION" ] || fail "The helper's $key is not $BRIDGE_VERSION."
+  done
   [ -x "$helper/Contents/MacOS/apple-bridge" ] || fail "The helper has no Contents/MacOS/apple-bridge."
   [ ! -e "$helper/Contents/embedded.provisionprofile" ] || fail "The helper carries a provisioning profile."
   signature "$helper" "The helper"
