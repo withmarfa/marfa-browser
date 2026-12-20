@@ -325,7 +325,7 @@ struct ThisMacRows {
         let found: Words.HostCheck =
             check.map { available ? .available($0.update.newest) : checked($0.checkedAt) } ?? .notChecked
         let words = Words.hostLine(
-            hostLink(status), notRunning: !status.running && status.service?.installed == true, check: found)
+            hostLink(status), notRunning: status.isStopped && !programs.isStartingHost, check: found)
         return ProgramRow(name: hostName(status), line: RowLine(words: words), end: .buttons(buttons))
     }
 
