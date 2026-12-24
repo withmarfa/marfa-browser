@@ -303,7 +303,8 @@ enum HeldReasons {
     /// The name of the item's property `pointer` leads into, or of its own field, such as `tags`.
     private static func field(at pointer: String) -> String? {
         let steps = JSONPointer.steps(pointer)
-        return steps.first == "properties" ? steps.dropFirst().first : steps.first
+        let name = steps.first == "properties" ? steps.dropFirst().first : steps.first
+        return name?.isEmpty == false ? name : nil
     }
 
     /// The thing a write waited for, as the words a reason names it by.

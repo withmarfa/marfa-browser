@@ -91,6 +91,8 @@ struct MarfaChangesTests {
         ("/properties/a~1b~0c", "Your Marfa did not accept a/b~c: No."),
         ("/tags/1", "Your Marfa did not accept tags: No."),
         ("/properties", "Your Marfa did not accept this change: Refused."),
+        ("/properties/", "Your Marfa did not accept this change: Refused."),
+        ("/", "Your Marfa did not accept this change: Refused."),
         ("", "Your Marfa did not accept this change: Refused."),
     ])
     func aRefusedFieldIsNamedByItsLabel(pointer: String, words: String) {
