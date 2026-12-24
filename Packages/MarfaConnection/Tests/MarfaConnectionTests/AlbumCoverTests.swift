@@ -267,8 +267,17 @@ final class SentUpdates: AsyncSequence, Sendable {
     /// Sends that the items `ids` and the links `edges` changed, as a change from the server does, and waits until the
     /// details have heard it.
     @MainActor
-    func changed(_ ids: [String], edges: [String] = []) async throws {
-        try await deliver(.parts(.init(rows: ChangedRows(items: ids, edges: edges))))
+    func changed(
+        _ ids: [String], edges: [String] = [], connection: CopyConnection = .following
+    ) async throws {
+        try await deliver(.parts(.init(rows: ChangedRows(items: ids, edges: edges))), connection)
+    }
+
+    /// Sends that the item `id` was deleted for good with its links, as the copy tells it: the links and the items at
+    /// their other ends are named, and the item only as one the copy no longer holds.
+    @MainActor
+    func deleted(_ id: String, links: [String], leadingTo ends: [String]) async throws {
+        try await deliver(.parts(.init(rows: ChangedRows(items: ends, removedItems: [id], removedEdges: links))))
     }
 
     /// Sends an update that asks to read everything again, and waits until the details have heard it.
@@ -276,9 +285,9 @@ final class SentUpdates: AsyncSequence, Sendable {
     func everything() async throws { try await deliver(.everything) }
 
     @MainActor
-    private func deliver(_ reread: Reread) async throws {
+    private func deliver(_ reread: Reread, _ connection: CopyConnection = .following) async throws {
         let before = asks.withLock { $0 }
-        send.yield(CopyUpdate(reread: reread, connection: .following))
+        send.yield(CopyUpdate(reread: reread, connection: connection))
         try await reach { self.asks.withLock { $0 } > before }
     }
 
