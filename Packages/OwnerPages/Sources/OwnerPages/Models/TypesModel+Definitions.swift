@@ -18,13 +18,8 @@ extension TypesModel {
             policy["feed_days"] = days.map { .integer(Int64($0)) } ?? .null
             definition["retention_policy"] = .object(policy)
         case .addField(let field):
-            var added: JSONObject = [
-                "type": .string(field.kind), "label": .string(field.label), "searchable": .bool(field.isSearchable),
-            ]
-            if field.isRequired { added["required"] = true }
-            if field.kind == "enum" { added["enum_values"] = .array(field.choices.map(JSONValue.string)) }
             var fields = definition["fields"]?.object ?? JSONObject()
-            fields[field.name] = .object(added)
+            fields[field.name] = .object(field.definition)
             definition["fields"] = .object(fields)
         }
     }
@@ -35,16 +30,67 @@ extension TypesModel {
     }
 
     static func definition(of new: NewType) throws -> Components.Schemas.TypeDefinitionInput {
-        let name = new.name
-        guard !name.isEmpty,
-            name.allSatisfy({ $0.isASCII && ($0.isLowercase || $0.isNumber || $0 == "." || $0 == "_") }),
-            !name.hasPrefix("."), !name.hasSuffix(".")
-        else { throw EditError() }
+        guard NewTypeDraft.isValidName(new.name) else { throw EditError() }
         var object: [String: Any] = ["id": new.id, "label": new.label, "fields": [String: Any]()]
         if !new.plural.isEmpty { object["plural"] = new.plural }
         if let parent = new.parent { object["parent"] = parent }
         if let icon = new.icon { object["display_hints"] = ["icon": icon] }
         return try JSONDecoder().decode(
             Components.Schemas.TypeDefinitionInput.self, from: JSONSerialization.data(withJSONObject: object))
+    }
+
+    /// The type the page held, with the edits made to it and the words and revision the Marfa answered.
+    static func type(
+        _ held: ItemType, with edits: [TypeEdit], answered answer: Components.Schemas.RegisteredType
+    ) -> ItemType {
+        var fields = held.fields
+        var feedDays = held.feedDays
+        for edit in edits {
+            switch edit {
+            case .feedDays(let days): feedDays = days
+            case .addField(let field):
+                fields.append(
+                    TypeField(
+                        name: field.name, label: field.label, type: field.kind, required: field.isRequired,
+                        declaredBy: held.id, definition: field.definition))
+            case .label, .plural, .description: break
+            }
+        }
+        return ItemType(
+            id: held.id, label: answer.value1.label, plural: answer.value2.plural,
+            description: answer.value1.description, parent: held.parent, version: Int64(answer.value1.version),
+            revision: answer.value2.revision, fields: fields.sorted { $0.name < $1.name }, tables: held.tables,
+            titleField: held.titleField, bodyField: held.bodyField, nameFromBody: held.nameFromBody, icon: held.icon,
+            linkField: held.linkField, roles: held.roles, feedDays: feedDays, origin: held.origin, plugin: held.plugin,
+            creatable: held.creatable)
+    }
+}
+
+extension TypeEdit {
+    /// Whether the type is as this edit leaves it.
+    func isMade(on type: ItemType) -> Bool {
+        switch self {
+        case .label(let text): (type.label ?? "") == text
+        // With no plural of its own, a type shows one made from its label.
+        case .plural(let text): type.plural == ItemType(id: type.id, label: type.label, plural: text).plural
+        case .description(let text): (type.description ?? "") == text
+        case .feedDays(let days): type.feedDays == days
+        case .addField(let field):
+            type.fields.contains { held in
+                held.name == field.name && field.definition.allSatisfy { held.definition[$0.key] == $0.value }
+            }
+        }
+    }
+}
+
+extension NewTypeField {
+    /// The field as a type's definition holds it.
+    var definition: JSONObject {
+        var definition: JSONObject = [
+            "type": .string(kind), "label": .string(label), "searchable": .bool(isSearchable),
+        ]
+        if isRequired { definition["required"] = true }
+        if kind == "enum" { definition["enum_values"] = .array(choices.map(JSONValue.string)) }
+        return definition
     }
 }

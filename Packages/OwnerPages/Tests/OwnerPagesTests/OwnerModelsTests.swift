@@ -11,6 +11,7 @@ private struct NoTypes: OwnerTypeSource {
     func itemTypes() async throws -> [ItemType] {
         throw MarfaError.forbidden(code: "forbidden", message: "no", server: nil)
     }
+    func heldItemTypes() async throws -> [ItemType] { [] }
 }
 
 private struct NoCatalog: PluginCatalog {

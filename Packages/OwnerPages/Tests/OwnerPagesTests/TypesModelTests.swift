@@ -65,27 +65,6 @@ struct TypesModelTests {
         #expect(model.fixedLine(of: try #require(model.row("github.issue"))) != nil)
     }
 
-    @Test func aChangeSendsTheRevisionThePageReadAndNotTheOneInTheDefinition() async throws {
-        let types = HeldTypes([note(revision: "rev-1")])
-        let scripted = try await ScriptedMarfa.start { request in
-            switch (request.method, request.path) {
-            case ("GET", "/types"): types.listing
-            case ("PUT", "/types/user.note"): registered(request)
-            default: .refusal(404, "not_found")
-            }
-        }
-        defer { scripted.stop() }
-        let model = try model(scripted, types: types)
-        await model.reload()
-
-        let failure = await model.change("user.note", [.label("Notes and lists")])
-
-        let sent = try #require(scripted.writes.first { $0.method == "PUT" })
-        #expect(failure == nil)
-        #expect(sent.json?["revision"] as? String == "rev-1")
-        #expect(sent.json?["label"] as? String == "Notes and lists")
-    }
-
     /// The Marfa answers a subtype at `GET /types/{id}` with its parent's parts merged beside its own, and at `GET /types`
     /// with what it declares.
     @Test func aChangeToASubtypeSendsBackOnlyWhatItDeclaresInItsOwnOrder() async throws {
@@ -141,15 +120,12 @@ struct TypesModelTests {
         #expect(scripted.requests.count == before, "A field it inherits is not sent as a new one.")
     }
 
+    /// Another sign-in changes the type between the app's read of its definition and the app's change.
     @Test func aTypeChangedMeanwhileKeepsTheDraftAndShowsWhatTheMarfaHolds() async throws {
         let types = HeldTypes([note(revision: "rev-1")])
         let scripted = try await ScriptedMarfa.start { request in
-            switch (request.method, request.path) {
-            case ("GET", "/types"): types.listing
-            case ("PUT", "/types/user.note"):
-                .refusal(409, "version_conflict", "changed", details: "{\"revision\":\"rev-9\"}")
-            default: .refusal(404, "not_found")
-            }
+            if request.method == "PUT" { types.replace([note(revision: "rev-9", label: "Theirs")]) }
+            return types.answer(request)
         }
         defer { scripted.stop() }
         let model = try model(scripted, types: types)
@@ -157,7 +133,6 @@ struct TypesModelTests {
         var draft = try #require(model.draft(for: "user.note"))
         draft.label = "Mine"
         model.drafts["user.note"] = draft
-        types.replace([note(revision: "rev-9", label: "Theirs")])
 
         let failure = await model.saveWords(of: "user.note")
 
@@ -175,16 +150,7 @@ struct TypesModelTests {
 
     @Test func aDraftKeepsTheRevisionItStartedWithAfterAReload() async throws {
         let types = HeldTypes([note(revision: "rev-1")])
-        let scripted = try await ScriptedMarfa.start { request in
-            switch (request.method, request.path) {
-            case ("GET", "/types"): types.listing
-            case ("PUT", "/types/user.note"):
-                request.json?["revision"] as? String == "rev-1"
-                    ? .refusal(409, "version_conflict", "changed", details: "{\"revision\":\"rev-2\"}")
-                    : registered(request)
-            default: .refusal(404, "not_found")
-            }
-        }
+        let scripted = try await ScriptedMarfa.start { types.answer($0) }
         defer { scripted.stop() }
         let model = try model(scripted, types: types)
         await model.reload()
@@ -196,9 +162,8 @@ struct TypesModelTests {
 
         let failure = await model.saveWords(of: "user.note")
 
-        let sent = try #require(scripted.writes.first { $0.method == "PUT" })
-        #expect(sent.json?["revision"] as? String == "rev-1")
         #expect(failure?.isConflict == true)
+        #expect(scripted.writes.isEmpty)
         #expect(model.drafts["user.note"]?.label == "Mine")
     }
 
@@ -389,4 +354,5 @@ struct TypesModelTests {
 
 private struct OfflineTypes: OwnerTypeSource {
     func itemTypes() async throws -> [ItemType] { throw MarfaError.network(message: "down") }
+    func heldItemTypes() async throws -> [ItemType] { [] }
 }

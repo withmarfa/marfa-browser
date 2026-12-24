@@ -236,7 +236,8 @@ final class AppRoot {
                 instanceID: instance.id, clientID: connection.clientID,
                 instanceHost: instance.address.host() ?? instance.address.absoluteString,
                 unsaved: unsavedText, navigation: navigation, sync: data.sync,
-                types: { try await copy.catalog.itemTypes() },
+                types: { try await copy.catalog.fromServer().itemTypes },
+                heldTypes: { try await copy.catalog.itemTypes() },
                 typeCounts: { everyState in
                     try await backend.typeCounts(for: ItemQuery(filters: ListFilters(allStates: everyState)))
                 },

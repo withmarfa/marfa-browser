@@ -157,7 +157,7 @@ struct SectionCountsTests {
             server: try scripted.server(), held: [], scopes: nil, instanceID: instance, clientID: nil,
             instanceHost: "marfa.test", unsaved: nil, navigation: NavigationHub(), sync: sync,
             types: { [ItemType(id: "user.note", label: "Note", revision: "r1", origin: .registered)] },
-            typeCounts: { _ in [:] }, tags: { tags }, itemTitles: { _ in [:] }, folders: NoFolders(),
+            heldTypes: { [] }, typeCounts: { _ in [:] }, tags: { tags }, itemTitles: { _ in [:] }, folders: NoFolders(),
             thisMacHost: FakeThisMacHost(), bridge: FakeBridge(), signOut: {},
             signInAgain: { _ in })
     }
@@ -183,7 +183,7 @@ struct SectionCountsTests {
                 reads.withLock { $0 += 1 }
                 return [ItemType(id: "user.note", label: "Note", revision: "r1", origin: .registered)]
             },
-            typeCounts: { _ in [:] },
+            heldTypes: { [] }, typeCounts: { _ in [:] },
             tags: { TagReading(tags: [TagUse(name: "plan", count: 1)], completeness: .complete) },
             itemTitles: { _ in [:] }, folders: NoFolders(), thisMacHost: FakeThisMacHost(), bridge: FakeBridge(),
             signOut: {}, signInAgain: { _ in })
@@ -222,7 +222,7 @@ struct SectionCountsTests {
             server: try scripted.server(), held: nil, scopes: nil, instanceID: instance, clientID: nil,
             instanceHost: "marfa.test", unsaved: nil, navigation: NavigationHub(), sync: sync,
             types: { [ItemType(id: "user.note", label: "Note", revision: "r1", origin: .registered)] },
-            typeCounts: { _ in [:] }, tags: { TagReading(tags: [], completeness: .complete) },
+            heldTypes: { [] }, typeCounts: { _ in [:] }, tags: { TagReading(tags: [], completeness: .complete) },
             itemTitles: { _ in [:] }, folders: NoFolders(), thisMacHost: FakeThisMacHost(), bridge: FakeBridge(),
             signOut: {},
             signInAgain: { _ in })
