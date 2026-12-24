@@ -52,11 +52,12 @@ struct NewTypeSheet: View {
             CommandButton(.plain, action: cancel) {
                 Text(Words.typeCancel.string)
             }
+            .disabled(types.isUnderWay(.create))
             .keyboardShortcut(.cancelAction)
             CommandButton(.main, action: create) {
                 Text(Words.typeNewCreate.string)
             }
-            .disabled(!types.newType.isValid)
+            .disabled(!types.newType.isValid || types.isUnderWay(.create))
             .ownerWriteControl(needs: .schemaWrite)
             .keyboardShortcut(.defaultAction)
         }

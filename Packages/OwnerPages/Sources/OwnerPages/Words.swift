@@ -317,6 +317,8 @@ enum Words: String, CaseIterable, Sendable {
     case typeFromMarfa = "type.fromMarfa"
     case typeChangeFailed = "type.changeFailed"
     case typeCreateFirst = "type.createFirst"
+    case typeWork = "type.work"
+    case typeWorkOutOfTime = "type.workOutOfTime"
     case typeChecking = "type.checking"
     case typeNameRule = "type.nameRule"
 
@@ -1038,6 +1040,7 @@ extension Words {
         "hosts.linkedElsewhere",
         "hosts.runsOnFor",
         "type.subtypeCount",
+        "type.addFieldFirst",
         "activity.kept",
         "activity.items",
         "activity.edges",
@@ -1280,6 +1283,13 @@ extension Words {
         String(
             localized: LocalizedStringResource(
                 "plugin.detailConnector", defaultValue: "Connector. Version \(version).", bundle: bundle))
+    }
+
+    /// "Add or cancel the new field for Note first.", why a quit stops while a field the owner has started is not added.
+    static func typeAddFieldFirst(_ type: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "type.addFieldFirst", defaultValue: "Add or cancel the new field for \(type) first.", bundle: bundle))
     }
 
     /// "Type family. Version 1.2.0.", what a plugin of types alone is.

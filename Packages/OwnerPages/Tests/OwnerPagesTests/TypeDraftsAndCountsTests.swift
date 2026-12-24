@@ -56,7 +56,7 @@ struct TypeDraftsTests {
         #expect(failure?.isConflict == false)
         #expect(model.drafts["user.note"]?.label == "Mine")
         #expect(model.problems["user.note"]?.change == .words, "The refusal shows under the words, and no other row.")
-        #expect(model.conflicts["user.note"] == nil)
+        #expect(!model.isDisputed("user.note"))
         #expect(model.hasUnsavedDraft)
     }
 
@@ -75,7 +75,7 @@ struct TypeDraftsTests {
 
         model.useCurrent("user.note")
 
-        #expect(model.conflicts["user.note"] == nil)
+        #expect(!model.isDisputed("user.note"))
         #expect(model.problems["user.note"] == nil)
         #expect(model.drafts["user.note"]?.label == "Theirs")
     }
@@ -95,7 +95,7 @@ struct TypeDraftsTests {
 
         model.keepMine("user.note")
 
-        #expect(model.conflicts["user.note"] == nil)
+        #expect(!model.isDisputed("user.note"))
         #expect(model.problems["user.note"] == nil)
         #expect(model.drafts["user.note"]?.label == "Mine")
     }

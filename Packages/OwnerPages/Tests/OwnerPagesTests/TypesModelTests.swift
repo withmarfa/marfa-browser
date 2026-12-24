@@ -140,12 +140,12 @@ struct TypesModelTests {
         #expect(failure?.currentRevision == "rev-9")
         #expect(model.drafts["user.note"]?.label == "Mine")
         #expect(model.hasUnsavedDraft)
-        #expect(model.conflicts["user.note"]?.revision == "rev-9")
-        #expect(model.conflicts["user.note"]?.current?.label == "Theirs")
+        #expect(model.isDisputed("user.note"))
+        #expect(model.row("user.note")?.title == "Theirs")
 
         model.useCurrent("user.note")
         #expect(model.drafts["user.note"]?.label == "Theirs")
-        #expect(model.conflicts["user.note"] == nil)
+        #expect(!model.isDisputed("user.note"))
     }
 
     @Test func aDraftKeepsTheRevisionItStartedWithAfterAReload() async throws {
@@ -240,7 +240,7 @@ struct TypesModelTests {
         #expect(sent.json?["revision"] as? String == "rev-2")
         #expect(sent.json?["label"] as? String == "Mine")
         #expect(sent.json?["plural"] as? String == "Jottings")
-        #expect(model.conflicts["user.note"] == nil)
+        #expect(!model.isDisputed("user.note"))
     }
 
     @Test func aRefusedChangeAsksForThePermissionOnceAndAFlushNeverAsks() async throws {

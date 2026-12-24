@@ -12,8 +12,6 @@ struct TypePage: View {
     let id: String
     /// Goes back to the list of types, from the crumb and after the type is deleted.
     let back: () -> Void
-    @State private var newField = NewFieldDraft()
-    @State private var isAddingField = false
     @State private var isConfirmingDelete = false
     @FocusState private var isFieldNameFocused: Bool
 
@@ -35,6 +33,7 @@ struct TypePage: View {
             }
         }
         .onDisappear {
+            if types.newFields[id]?.isStarted == false { types.cancelNewField(of: id) }
             Task { await types.saveWords(of: id) }
         }
         .alert(Words.typeDeleteTitle.string, isPresented: $isConfirmingDelete) {
@@ -106,7 +105,7 @@ struct TypePage: View {
     @ViewBuilder private func words(_ row: TypeRow, in types: TypesModel) -> some View {
         let editable = types.canChange && (row.group == .yours || row.group == .fromApps)
         SurfaceSection(grouped: true) {
-            if types.conflicts[id] != nil {
+            if types.isDisputed(id) {
                 conflictRow(types)
             }
             if editable {
@@ -197,7 +196,7 @@ struct TypePage: View {
     /// The words stay as the owner typed them.
     private func problemText(_ types: TypesModel, _ change: TypeChange) -> Text? {
         // A conflict has its own row with the choices, so its reason is not repeated under the words.
-        if change == .words, types.conflicts[id] != nil { return nil }
+        if change == .words, types.isDisputed(id) { return nil }
         guard let problem = types.problems[id], problem.change == change else { return nil }
         return Text(verbatim: problem.failure.message)
     }
@@ -208,7 +207,7 @@ struct TypePage: View {
         let fields = row.type.fields
         let editable = types.canChange && (row.group == .yours || row.group == .fromApps)
         SurfaceSection(Text(Words.typeFields.string), count: Text(verbatim: "\(fields.count)"), grouped: false) {
-            if fields.isEmpty, !isAddingField {
+            if fields.isEmpty, types.newFields[id] == nil {
                 SurfaceGroup {
                     SurfaceRow(Text(Words.typeNoFields.string), detail: Text(Words.typeNoFieldsDetail.string))
                 }
@@ -231,13 +230,15 @@ struct TypePage: View {
                     },
                     actions: { _ in EmptyView() })
             }
-            if isAddingField, editable {
-                addFieldRow(row, in: types)
+            if editable, let draft = types.newFields[id] {
+                addFieldRow(draft, in: types)
             }
         } accessory: {
             if editable {
-                Button(Words.typeAddField.string) { isAddingField = true }
-                    .ownerWriteControl(needs: .schemaWrite)
+                Button(Words.typeAddField.string) {
+                    if types.newFields[id] == nil { types.newFields[id] = NewFieldDraft() }
+                }
+                .ownerWriteControl(needs: .schemaWrite)
             }
         }
     }
@@ -245,39 +246,43 @@ struct TypePage: View {
     /// The row that adds a field: its name with the keyboard, its kind, whether it is required, then Cancel and Add.
     ///
     /// Return adds the field once it has a valid name, and Escape cancels.
-    private func addFieldRow(_ row: TypeRow, in types: TypesModel) -> some View {
-        VStack(alignment: .leading, spacing: Spacing.step8) {
+    private func addFieldRow(_ draft: NewFieldDraft, in types: TypesModel) -> some View {
+        let isAdding = types.isUnderWay(.field, of: id)
+        // The row can go, and its text with it, while a control still holds its binding.
+        let newField = Binding(
+            get: { types.newFields[id] ?? draft },
+            set: { if types.newFields[id] != nil { types.newFields[id] = $0 } })
+        return VStack(alignment: .leading, spacing: Spacing.step8) {
             HStack(spacing: Spacing.step8) {
-                BoxedTextField(Text(Words.typeFieldName.string), text: $newField.name)
+                BoxedTextField(Text(Words.typeFieldName.string), text: newField.name)
                     .focused($isFieldNameFocused)
                     .ownerWriteControl(needs: .schemaWrite)
-                    .onSubmit {
-                        if newField.isValid { Task { await addField(row, in: types) } }
-                    }
-                PopUp(Text(Words.typeKind.string), selection: $newField.kind) {
+                    .onSubmit { addField(in: types) }
+                PopUp(Text(Words.typeKind.string), selection: newField.kind) {
                     ForEach(NewFieldDraft.kinds, id: \.self) { kind in
                         Text(verbatim: Words.kind(kind)).tag(kind)
                     }
                 }
                 .ownerWriteControl(needs: .schemaWrite)
-                Toggle(isOn: $newField.isRequired) {
+                Toggle(isOn: newField.isRequired) {
                     EmptyView()
                 }
                 .toggleStyle(.checkbox)
                 .accessibilityLabel(Text(Words.typeRequired.string))
                 .ownerWriteControl(needs: .schemaWrite)
                 Spacer(minLength: Spacing.step8)
-                CommandButton(.plain, action: cancelAddingField) {
+                CommandButton(.plain, action: { types.cancelNewField(of: id) }) {
                     Text(Words.typeCancel.string)
                 }
-                CommandButton(.main, action: { Task { await addField(row, in: types) } }) {
+                .disabled(isAdding)
+                CommandButton(.main, action: { addField(in: types) }) {
                     Text(Words.typeAdd.string)
                 }
-                .disabled(!newField.isValid)
+                .disabled(!draft.isValid || isAdding)
                 .ownerWriteControl(needs: .schemaWrite)
             }
-            if newField.kind == "enum" {
-                BoxedTextField(Text(Words.typeChoicesPlaceholder.string), text: $newField.choices)
+            if draft.kind == "enum" {
+                BoxedTextField(Text(Words.typeChoicesPlaceholder.string), text: newField.choices)
                     .ownerWriteControl(needs: .schemaWrite)
             }
             if let problem = problemText(types, .field) {
@@ -286,26 +291,14 @@ struct TypePage: View {
         }
         .padding(.horizontal, Spacing.textEdge)
         .onKeyPress(.escape) {
-            cancelAddingField()
+            types.cancelNewField(of: id)
             return .handled
         }
         .onAppear { isFieldNameFocused = true }
     }
 
-    private func cancelAddingField() {
-        newField = NewFieldDraft()
-        isAddingField = false
-    }
-
-    private func addField(_ row: TypeRow, in types: TypesModel) async {
-        let draft = newField
-        guard draft.isValid else { return }
-        let field = NewTypeField(
-            name: draft.name, label: draft.name, kind: draft.kind, choices: draft.choiceList,
-            isRequired: draft.isRequired, isSearchable: false)
-        if await types.change(row.id, [.addField(field)]) == nil {
-            cancelAddingField()
-        }
+    private func addField(in types: TypesModel) {
+        Task { await types.addNewField(to: id) }
     }
 
     // MARK: Feed
@@ -370,31 +363,5 @@ enum TypeIconChoice {
     /// The icon's name, without its set.
     static func name(of icon: String) -> String {
         icon.split(separator: ":", maxSplits: 1).last.map(String.init) ?? icon
-    }
-}
-
-/// The field row's typed draft, kept until the field is added.
-struct NewFieldDraft: Hashable {
-    var name = ""
-    /// The Marfa's name for the kind, such as `string`.
-    var kind = "string"
-    /// The choices of a choice field, separated by commas.
-    var choices = ""
-    var isRequired = false
-
-    /// The kinds the owner can add.
-    ///
-    /// A status field needs its words, which this row does not take yet.
-    static let kinds = ["string", "number", "integer", "boolean", "date", "datetime", "url", "email", "enum"]
-
-    /// A field's name is a lower case letter, then letters, digits or underscores, up to 63 characters, and a choice
-    /// field has at least one choice.
-    var isValid: Bool {
-        guard name.wholeMatch(of: /[a-z][a-z0-9_]{0,62}/) != nil else { return false }
-        return kind != "enum" || !choiceList.isEmpty
-    }
-
-    var choiceList: [String] {
-        choices.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
     }
 }

@@ -39,10 +39,15 @@ extension TypesModel {
             Components.Schemas.TypeDefinitionInput.self, from: JSONSerialization.data(withJSONObject: object))
     }
 
-    /// The type the page held, with the edits made to it and the words and revision the Marfa answered.
+    /// The type the Marfa answered: `held` with the edits made to it.
+    ///
+    /// An answer to a change leaves out what the type takes from its parent, so the fields, feed days and icon come from the
+    /// caller.
     static func type(
-        _ held: ItemType, with edits: [TypeEdit], answered answer: Components.Schemas.RegisteredType
+        _ held: ItemType, with edits: [TypeEdit] = [], icon: String?,
+        answered answer: Components.Schemas.RegisteredType
     ) -> ItemType {
+        let (type, id) = (answer.value1, held.id)
         var fields = held.fields
         var feedDays = held.feedDays
         for edit in edits {
@@ -52,17 +57,16 @@ extension TypesModel {
                 fields.append(
                     TypeField(
                         name: field.name, label: field.label, type: field.kind, required: field.isRequired,
-                        declaredBy: held.id, definition: field.definition))
+                        declaredBy: id, definition: field.definition))
             case .label, .plural, .description: break
             }
         }
         return ItemType(
-            id: held.id, label: answer.value1.label, plural: answer.value2.plural,
-            description: answer.value1.description, parent: held.parent, version: Int64(answer.value1.version),
-            revision: answer.value2.revision, fields: fields.sorted { $0.name < $1.name }, tables: held.tables,
-            titleField: held.titleField, bodyField: held.bodyField, nameFromBody: held.nameFromBody, icon: held.icon,
-            linkField: held.linkField, roles: held.roles, feedDays: feedDays, origin: held.origin, plugin: held.plugin,
-            creatable: held.creatable)
+            id: id, label: type.label, plural: answer.value2.plural, description: type.description, parent: type.parent,
+            version: Int64(type.version), revision: answer.value2.revision, fields: fields.sorted { $0.name < $1.name },
+            tables: held.tables, titleField: held.titleField, bodyField: held.bodyField,
+            nameFromBody: held.nameFromBody, icon: icon, linkField: held.linkField, roles: held.roles,
+            feedDays: feedDays, origin: held.origin, plugin: held.plugin, creatable: answer.value2.creatable)
     }
 }
 

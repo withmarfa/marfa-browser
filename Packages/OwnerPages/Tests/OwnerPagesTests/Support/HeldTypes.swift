@@ -57,9 +57,11 @@ final class HeldTypes: OwnerTypeSource {
                     return .refusal(404, "type_not_found")
                 }
                 let revision = type.revision ?? ""
-                if request.method == "PUT", parts.count == 3 {
-                    let icon = sent["icon"] as? String
-                    return put(Self.type(from: Self.json(type), icon: icon, revision: revision + "+"))
+                if request.method == "GET" { return .ok(Self.text(Self.json(type))) }
+                if parts.count == 3 {
+                    var json = Self.json(type)
+                    json["display_hints"] = sent["icon"].map { ["icon": $0] }
+                    return put(Self.type(from: json, revision: revision + "+"))
                 }
                 if request.method == "DELETE" {
                     held.removeAll { $0.id == type.id }

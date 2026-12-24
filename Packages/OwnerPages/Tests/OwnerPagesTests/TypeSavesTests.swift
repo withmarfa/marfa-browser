@@ -1,5 +1,7 @@
+import BrowserCore
 import Foundation
 import Marfa
+import Synchronization
 import TestSupport
 import Testing
 
@@ -16,9 +18,10 @@ struct TypeSavesTests {
         ItemType(id: "user.note", label: "Note", plural: "Notes", revision: "r1", origin: .registered)
     ])
 
-    private func model(_ scripted: ScriptedMarfa) throws -> TypesModel {
+    private func model(_ scripted: ScriptedMarfa, unsaved: UnsavedText? = nil) throws -> TypesModel {
         TypesModel(
-            context: OwnerContext(server: try scripted.server(), grants: FixedGrants.everything), source: types)
+            context: OwnerContext(server: try scripted.server(), grants: FixedGrants.everything, unsaved: unsaved),
+            source: types)
     }
 
     private func start(
@@ -86,6 +89,100 @@ struct TypeSavesTests {
         #expect(model.row("user.note")?.title == "Jotting", "The copy may be behind what the page already read.")
     }
 
+    @Test func theCopysTypeNeverComesBackOverASavedChange() async throws {
+        let scripted = try await start()
+        defer { scripted.stop() }
+        let model = try model(scripted)
+        types.setAway(true)
+        await model.reload()
+
+        #expect(await model.change("user.note", [.label("Jotting")]) == nil)
+        #expect(model.row("user.note")?.title == "Jotting")
+    }
+
+    @Test func theCopysTypeNeverComesBackAfterItIsDeleted() async throws {
+        let scripted = try await start()
+        defer { scripted.stop() }
+        let model = try model(scripted)
+        types.setAway(true)
+        await model.reload()
+
+        #expect(await model.delete("user.note") == nil)
+        #expect(model.row("user.note") == nil)
+    }
+
+    @Test func aNewIconShowsAndTheNextChangeIsTakenWhenTheTypesCannotBeReadAfterIt() async throws {
+        let scripted = try await start()
+        defer { scripted.stop() }
+        let model = try model(scripted)
+        await model.reload()
+        types.setAway(true)
+
+        #expect(await model.setIcon("lucide:leaf", of: "user.note") == nil)
+        #expect(model.row("user.note")?.type.icon == "lucide:leaf")
+        #expect(await model.change("user.note", [.feedDays(7)]) == nil)
+    }
+
+    @Test func anIconTakenAwayGoesFromThePageAndTheNextChangeIsTaken() async throws {
+        let scripted = try await start()
+        defer { scripted.stop() }
+        types.replace([
+            ItemType(id: "user.note", label: "Note", revision: "r1", icon: "lucide:leaf", origin: .registered)
+        ])
+        let model = try model(scripted)
+        await model.reload()
+        types.setAway(true)
+
+        #expect(await model.setIcon(nil, of: "user.note") == nil)
+        #expect(try #require(model.row("user.note")).type.icon == nil)
+        #expect(scripted.writes.last?.method == "DELETE")
+        #expect(await model.change("user.note", [.feedDays(7)]) == nil)
+    }
+
+    /// The Marfa answers a change with what the type declares itself.
+    @Test func aTypeKeepsTheIconItTakesFromItsParentWhenItIsChanged() async throws {
+        let scripted = try await start { request, _ in
+            guard request.method == "PUT" else { return nil }
+            return .ok(
+                #"{"id":"user.note","parent":"user.paper","label":"Jotting","plural":"Jottings","fields":{},"#
+                    + #""own_roles":[],"version":2,"revision":"r2","creatable":true,"#
+                    + #""provenance":{"origin":"registered"}}"#)
+        }
+        defer { scripted.stop() }
+        types.replace([
+            ItemType(
+                id: "user.note", label: "Note", parent: "user.paper", revision: "r1", icon: "lucide:leaf",
+                origin: .registered)
+        ])
+        let model = try model(scripted)
+        await model.reload()
+        types.setAway(true)
+
+        #expect(await model.change("user.note", [.label("Jotting")]) == nil)
+
+        #expect(model.row("user.note")?.title == "Jotting")
+        #expect(model.row("user.note")?.type.icon == "lucide:leaf")
+    }
+
+    @Test func theCopyIsNotShownOverWhatTheMarfaAnsweredMeanwhile() async throws {
+        let scripted = try await start()
+        defer { scripted.stop() }
+        let copy = SlowCopy(of: types)
+        let model = TypesModel(
+            context: OwnerContext(server: try scripted.server(), grants: FixedGrants.everything), source: copy)
+        types.setAway(true)
+        let first = Task { await model.reload() }
+        #expect(await eventually { copy.isAsked })
+
+        types.setAway(false)
+        types.replace([ItemType(id: "user.note", label: "Jotting", revision: "r2", origin: .registered)])
+        await model.reload()
+        copy.answer()
+        await first.value
+
+        #expect(model.row("user.note")?.title == "Jotting")
+    }
+
     @Test func aDeletedTypeGoesFromThePageWithItsUnsavedWords() async throws {
         let scripted = try await start()
         defer { scripted.stop() }
@@ -141,6 +238,154 @@ struct TypeSavesTests {
         #expect(scripted.writes.count == 2)
         #expect(model.row("user.note")?.type.plural == "Scraps")
         #expect(!model.hasUnsavedDraft)
+    }
+
+    @Test func changesToTwoTypesAtOnceAreAllMade() async throws {
+        let scripted = try await start()
+        defer { scripted.stop() }
+        types.replace([
+            ItemType(id: "user.note", label: "Note", plural: "Notes", revision: "r1", origin: .registered),
+            ItemType(id: "user.food", label: "Food", plural: "Foods", revision: "f1", origin: .registered),
+        ])
+        let model = try model(scripted)
+        await model.reload()
+        try type("Jotting", in: model)
+
+        async let words = model.saveWords(of: "user.note")
+        async let label = model.change("user.food", [.label("Meal")])
+        async let feed = model.change("user.food", [.feedDays(30)])
+
+        #expect(await [words, label, feed] == [nil, nil, nil])
+        #expect(model.rows.map(\.title) == ["Jotting", "Meal"])
+        #expect(model.row("user.food")?.type.feedDays == 30)
+        #expect(!model.hasUnsavedDraft)
+    }
+
+    @Test func aFieldAddedTwiceIsAddedOnce() async throws {
+        let scripted = try await start()
+        defer { scripted.stop() }
+        let model = try model(scripted)
+        await model.reload()
+
+        async let first = model.change("user.note", [.addField(Self.ripe)])
+        async let second = model.change("user.note", [.addField(Self.ripe)])
+
+        #expect(await [first, second] == [nil, nil])
+        #expect(scripted.writes.count == 1)
+        #expect(model.row("user.note")?.type.fields.count == 1)
+        #expect(model.problems.isEmpty)
+    }
+
+    @Test func aQuitWaitsForAChangeThatWaitsForAnother() async throws {
+        let gate = BlockingGate()
+        let scripted = try await start { request, _ in
+            if request.path.hasSuffix("/icon") { gate.hold() }
+            return nil
+        }
+        defer {
+            gate.open()
+            scripted.stop()
+        }
+        let unsaved = UnsavedText()
+        let model = try model(scripted, unsaved: unsaved)
+        await model.reload()
+
+        let icon = Task { await model.setIcon("lucide:leaf", of: "user.note") }
+        #expect(await eventually { gate.arrivals == 1 })
+        let feed = Task { await model.change("user.note", [.feedDays(7)]) }
+        #expect(await eventually { model.isUnderWay(.feed, of: "user.note") })
+        let finishing = Task.immediate { await unsaved.finishWork() }
+        gate.open()
+
+        #expect(await finishing.value.isEmpty)
+        #expect(scripted.writes.count == 2, "The quit goes on before the feed days are sent.")
+        _ = await [icon.value, feed.value]
+        #expect(!unsaved.hasWork)
+    }
+
+    // MARK: Another sign-in's words
+
+    /// The feed days another sign-in set are the ones asked for, whether the change was lost on its way back or never
+    /// made, and the label it changed is the one the owner is typing.
+    @Test(arguments: [true, false])
+    func aWordAnotherSignInChangedIsAskedAboutThoughTheChangeIsThere(isLost: Bool) async throws {
+        let theirs = ItemType(id: "user.note", label: "Theirs", revision: "r3", feedDays: 7, origin: .registered)
+        let sent = Mutex(false)
+        let scripted = try await start { request, types in
+            guard isLost, request.method == "PUT", !sent.withLock({ $0 }) else { return nil }
+            sent.withLock { $0 = true }
+            types.replace([theirs])
+            return .lost
+        }
+        defer { scripted.stop() }
+        let model = try model(scripted)
+        await model.reload()
+        try type("Mine", in: model)
+        if !isLost { types.replace([theirs]) }
+
+        #expect(await model.change("user.note", [.feedDays(7)]) == nil)
+        #expect(await model.saveWords(of: "user.note")?.isConflict == true)
+
+        #expect(try await types.itemTypes().first?.label == "Theirs")
+        #expect(model.drafts["user.note"]?.label == "Mine")
+    }
+
+    /// The answer to a change of icon comes from a read of the type, which can hold more than the icon.
+    @Test func aWordAnotherSignInChangedWithTheIconIsAskedAbout() async throws {
+        let scripted = try await start { request, types in
+            guard request.path.hasSuffix("/icon") else { return nil }
+            types.replace([
+                ItemType(id: "user.note", label: "Theirs", revision: "r9", icon: "lucide:leaf", origin: .registered)
+            ])
+            return .ok("{}")
+        }
+        defer { scripted.stop() }
+        let model = try model(scripted)
+        await model.reload()
+        try type("Mine", in: model)
+
+        _ = await model.setIcon("lucide:leaf", of: "user.note")
+
+        #expect(model.isDisputed("user.note"))
+        #expect(await model.saveWords(of: "user.note")?.isConflict == true)
+        #expect(scripted.writes.count == 1, "Only the icon is sent.")
+    }
+
+    @Test func aWordTypedBackToWhatItWasTakesWhatTheMarfaHolds() async throws {
+        let scripted = try await start()
+        defer { scripted.stop() }
+        let model = try model(scripted)
+        await model.reload()
+        try type("Mine", in: model)
+        types.replace([ItemType(id: "user.note", label: "Theirs", revision: "r2", origin: .registered)])
+        await model.reload()
+        #expect(model.isDisputed("user.note"))
+
+        try type("Note", in: model)
+        #expect(!model.isDisputed("user.note"))
+        #expect(await model.saveWords(of: "user.note") == nil)
+
+        #expect(model.draft(for: "user.note")?.label == "Theirs")
+        #expect(scripted.writes.isEmpty)
+    }
+
+    @Test func aConflictGoesOnceNothingIsDisputed() async throws {
+        let scripted = try await start()
+        defer { scripted.stop() }
+        let model = try model(scripted)
+        await model.reload()
+        try type("Mine", in: model)
+        types.replace([ItemType(id: "user.note", label: "Theirs", revision: "r2", origin: .registered)])
+        #expect(await model.saveWords(of: "user.note")?.isConflict == true)
+
+        types.replace([ItemType(id: "user.note", label: "Mine", revision: "r3", origin: .registered)])
+        await model.reload()
+
+        #expect(!model.hasUnsavedDraft)
+        #expect(!model.isDisputed("user.note"))
+        #expect(model.problems.isEmpty)
+        model.useCurrent("user.note")
+        #expect(model.draft(for: "user.note")?.label == "Mine")
     }
 
     // MARK: Lost answers
@@ -217,6 +462,44 @@ struct TypeSavesTests {
         #expect(await model.make(NewType(name: "note", label: "Memo")) != nil, "The ID is another type's.")
     }
 
+    @Test func aDeleteTheMarfaMadeIsMadeThoughItsAnswerWasLost() async throws {
+        let scripted = try await start { request, types in
+            guard request.method == "DELETE" else { return nil }
+            _ = types.answer(request)
+            return .lost
+        }
+        defer { scripted.stop() }
+        let model = try model(scripted)
+        await model.reload()
+        try type("Jotting", in: model)
+
+        #expect(await model.delete("user.note") == nil)
+
+        #expect(model.row("user.note") == nil)
+        #expect(!model.hasUnsavedDraft)
+        #expect(model.problems.isEmpty)
+    }
+
+    /// Nothing the page reads says which icon is the author's, so the page cannot tell that one was taken away.
+    @Test func anIconTakenAwayIsReportedWhereItsAnswerWasLost() async throws {
+        let scripted = try await start { request, types in
+            guard request.method == "DELETE" else { return nil }
+            _ = types.answer(request)
+            return .lost
+        }
+        defer { scripted.stop() }
+        types.replace([
+            ItemType(id: "user.note", label: "Note", revision: "r1", icon: "lucide:leaf", origin: .registered)
+        ])
+        let model = try model(scripted)
+        await model.reload()
+
+        #expect(await model.setIcon(nil, of: "user.note") == .offline)
+
+        #expect(try #require(model.row("user.note")).type.icon == nil, "The page shows what the Marfa holds.")
+        #expect(model.problems["user.note"]?.change == .icon)
+    }
+
     // MARK: Refused before it is sent
 
     /// Equal types have equal revisions, so a type changed and then changed back would be replaced with what was read
@@ -229,9 +512,15 @@ struct TypeSavesTests {
         types.replace([ItemType(id: "user.note", label: "Memo", revision: "r2", origin: .registered)])
 
         #expect(await model.change("user.note", [.feedDays(7)])?.isConflict == true)
+        #expect(model.row("user.note")?.title == "Memo")
+        types.replace([
+            ItemType(id: "user.note", label: "Memo", revision: "r3", icon: "lucide:car", origin: .registered)
+        ])
+        #expect(await model.setIcon("lucide:leaf", of: "user.note")?.isConflict == true)
+        #expect(model.row("user.note")?.type.icon == "lucide:car")
 
         #expect(scripted.writes.isEmpty)
-        #expect(model.conflicts["user.note"]?.current?.label == "Memo")
+        #expect(model.problems["user.note"]?.change == .icon, "The reason shows under what was asked last.")
     }
 
     @Test func aNameWithAHyphenIsMade() async throws {
@@ -242,5 +531,26 @@ struct TypeSavesTests {
 
         #expect(await model.makeNewType() == nil)
         #expect(scripted.writes.last?.json?["id"] as? String == "user.field-note")
+    }
+}
+
+/// A copy that answers only when the test says so.
+private final class SlowCopy: OwnerTypeSource {
+    private let types: HeldTypes
+    private let asked = Mutex(false)
+    private let (answers, continuation) = AsyncStream<Void>.makeStream()
+
+    init(of types: HeldTypes) { self.types = types }
+
+    var isAsked: Bool { asked.withLock { $0 } }
+
+    func answer() { continuation.finish() }
+
+    func itemTypes() async throws -> [ItemType] { try await types.itemTypes() }
+
+    func heldItemTypes() async throws -> [ItemType] {
+        asked.withLock { $0 = true }
+        for await _ in answers {}
+        return try await types.heldItemTypes()
     }
 }

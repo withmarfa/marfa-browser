@@ -1718,6 +1718,17 @@
         }
       }
     },
+    "type.addFieldFirst" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add or cancel the new field for %@ first."
+          }
+        }
+      }
+    },
     "type.cancel" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1725,6 +1736,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cancel"
+          }
+        }
+      }
+    },
+    "type.work" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changing a type"
+          }
+        }
+      }
+    },
+    "type.workOutOfTime" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It’s still running. If you quit, the change may not be made."
           }
         }
       }
