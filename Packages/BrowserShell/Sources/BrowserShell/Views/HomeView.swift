@@ -148,7 +148,8 @@ private struct HomeList: View {
     }
 }
 
-/// The line at the foot of Home: the Marfa's address and how many items it holds, or that it is still filling.
+/// The line at the foot of Home: the Marfa's address and how many items it holds, once they are counted, or that it is
+/// still filling.
 ///
 /// Its size and when it was last backed up are owner reads the shell does not make, so they are not here.
 private struct HomeFooter: View {
@@ -159,7 +160,9 @@ private struct HomeFooter: View {
             if let host = model.services.instanceHost {
                 Text(verbatim: host)
             }
-            Text(verbatim: model.page.homeSummary)
+            if let summary = model.page.homeSummary {
+                Text(verbatim: summary)
+            }
         }
         // The line stays while the page scrolls, so it stands clear of what the page cuts off above it.
         .padding(.top, Spacing.step16)

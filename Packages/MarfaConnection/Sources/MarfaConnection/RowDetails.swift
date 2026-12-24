@@ -237,8 +237,9 @@ final class RowDetails {
         }
     }
 
-    /// Reads the details held now again once updates that name nothing have stopped for a ``rest``, because edges may
-    /// be among the changes they do not name. A copy sends them one after another while it fills.
+    /// Reads the details held now again once updates that name nothing have stopped for a while.
+    ///
+    /// Edges may be among the changes they do not name, and a copy sends one after another while it fills.
     private func countAgain() {
         recount?.cancel()
         let held = Set(details.keys).union(reading.keys)

@@ -72,8 +72,14 @@ final class PageModel {
     /// How the list shown lays out its items.
     var grid: ListGrid { display == .gallery ? galleryGrid : .list }
     var selection = ListSelection() {
-        didSet { selectedByMouse = isClicking }
+        didSet {
+            selectedByMouse = isClicking
+            waitingForList?.cancel()
+        }
     }
+    /// What a key asked of the whole list while only its first rows are listed, until it does it or the selection
+    /// changes.
+    @ObservationIgnored private var waitingForList: Task<Void, Never>?
     /// Whether the selection last changed under the mouse, so the list waits out a double-click before it moves the row.
     @ObservationIgnored private(set) var selectedByMouse = false
     @ObservationIgnored private var isClicking = false
@@ -249,19 +255,19 @@ final class PageModel {
     /// The counts the type tabs show: the shared ones where the tabs count every item, else the list's own.
     var tabCounts: TypeCountModel { typeCountQuery == MarfaModel.unnarrowedCountQuery ? marfa.typeCounts : typeCounts }
 
-    /// What the type tabs read their counts again for: the query, how many items the Marfa holds, and, where the place
-    /// leaves parts out, how often the copy's edges changed.
+    /// What the type tabs read their counts again for: the query, how many items the Marfa holds once that is known,
+    /// and, where the place leaves parts out, how often the copy's edges changed.
     // periphery:ignore - Equality compares each field, which tells the page when to read again.
     struct TypeCountKey: Equatable {
         let query: ItemQuery?
-        let items: Int
+        let items: Int?
         let edges: Int
     }
 
     var typeCountKey: TypeCountKey {
         let namesEdges = PlaceQuery.namesEdges(place, narrowing: narrowing)
         return TypeCountKey(
-            query: typeCountQuery, items: marfa.overview.count, edges: namesEdges ? marfa.edgeChanges : 0)
+            query: typeCountQuery, items: marfa.overview.total, edges: namesEdges ? marfa.edgeChanges : 0)
     }
 
     /// Reads the type counts each time ``typeCountKey`` changes, until the task ends, after a short wait so a run of
@@ -466,9 +472,25 @@ final class PageModel {
         rowToReveal = RowToReveal(index: index, count: (rowToReveal?.count ?? 0) + 1)
     }
 
+    /// Selects every item of the list, once they are all listed.
     func selectAll() {
-        guard let listing else { return }
+        guard let listing, !waitsForWholeList({ $0.selectAll() }) else { return }
         selection.selectAll(count: listing.count, idAt: listing.id(at:))
+    }
+
+    /// Has `act` run once the whole list is listed, when it lists only its first rows so far, and returns whether it
+    /// waits.
+    func waitsForWholeList(_ act: @escaping @MainActor (PageModel) -> Void) -> Bool {
+        waitingForList?.cancel()
+        guard let listing, listing.isListingMore else { return false }
+        waitingForList = Task { [weak self] in
+            for await isListingMore in Observations({ @MainActor in listing.isListingMore }) where !isListingMore {
+                break
+            }
+            guard !Task.isCancelled, let self, self.listing === listing else { return }
+            act(self)
+        }
+        return true
     }
 
     // MARK: The Bin

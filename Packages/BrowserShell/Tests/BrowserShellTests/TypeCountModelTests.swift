@@ -165,6 +165,20 @@ struct TypeCountEdgeTests {
         #expect(!(await eventually(timeout: .milliseconds(600)) { reads(rig) > before }))
     }
 
+    @Test func theFirstRowsOfTheMarfasListCountNothingAgainAndTheWholeListCountsOnce() async throws {
+        let rig = try rig(at: .tag("lisbon"))
+        defer { rig.marfa.stop() }
+        let overview = try #require(rig.marfa.overview as? FakeListing)
+        overview.listFirst(0)
+        let following = try await keeping(rig)
+        defer { following.cancel() }
+        let before = reads(rig)
+        overview.listFirst(45)
+        #expect(!(await eventually(timeout: .milliseconds(600)) { reads(rig) > before }))
+        overview.listAll(50_000)
+        try await reach { reads(rig) == before + 1 }
+    }
+
     @Test func aFeedThatShowsPartsReadsNothingForAnEdgeAlone() async throws {
         let rig = try rig(at: .feed)
         var narrowing = rig.model.page.narrowing

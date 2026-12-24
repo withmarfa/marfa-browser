@@ -281,6 +281,51 @@ struct ListKeyModelTests {
         let window = (40_000 - ListViewport.margin)..<(40_030 + ListViewport.margin)
         #expect(listing.rowReads.isSubset(of: Set(window)))
     }
+
+    /// A list of 50,000 items that lists only its first 45 so far, with its first row selected.
+    private func opening() throws -> (page: PageModel, listing: FakeListing) {
+        let rig = try Rig()
+        rig.model.sync()
+        let listing = try #require(rig.model.page.listing as? FakeListing)
+        listing.listFirst(45)
+        rig.model.page.click(0, command: false, shift: false)
+        return (rig.model.page, listing)
+    }
+
+    @Test(arguments: [ListMove.last, .page(1_000)])
+    func aKeyThatGoesPastTheRowsListedSoFarWaitsForTheWholeList(move: ListMove) async throws {
+        let (page, listing) = try opening()
+        page.rowsOnScreen(Set(0..<51))
+        #expect(page.moveSelection(move, extending: false) == nil)
+        #expect(!(await eventually(timeout: .milliseconds(100)) { page.selection.ids != ["id-0"] }))
+
+        listing.listAll(50_000)
+        #expect(await eventually { page.selection.ids == ["id-49999"] })
+        #expect(page.rowToReveal?.index == 49_999)
+    }
+
+    @Test func aMoveWithinTheRowsListedSoFarGoesAtOnce() throws {
+        let (page, _) = try opening()
+        #expect(page.moveSelection(.by(1), extending: false) == 1)
+        #expect(page.moveSelection(.first, extending: false) == 0)
+    }
+
+    @Test func selectAllWaitsForTheWholeList() async throws {
+        let (page, listing) = try opening()
+        page.selectAll()
+        #expect(!(await eventually(timeout: .milliseconds(100)) { page.selection.count > 1 }))
+        listing.listAll(50_000)
+        #expect(await eventually { page.selection.count == 50_000 })
+    }
+
+    @Test func aKeyThatWaitsForTheWholeListGivesWayToALaterChoice() async throws {
+        let (page, listing) = try opening()
+        page.selectAll()
+        page.moveSelection(.last, extending: false)
+        page.moveSelection(.by(1), extending: false)
+        listing.listAll(50_000)
+        #expect(!(await eventually(timeout: .milliseconds(100)) { page.selection.ids != ["id-1"] }))
+    }
 }
 
 extension RealWindowTests {

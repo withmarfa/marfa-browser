@@ -47,6 +47,39 @@ struct HomeCountsTests {
         #expect(rig.model.page.homeSummary == ShellWords.itemCount(2))
     }
 
+    @Test func aHomeWhoseListsShowOnlyTheirFirstRowsCountsNothingAndDoesNotSayTheMarfaIsCatchingUp() throws {
+        let (rig, overview) = try rig()
+        let library = try #require(rig.model.page.homeLibrary as? FakeListing)
+        let allItems = try #require(rig.model.page.homeAllItems as? FakeListing)
+        for listing in [overview, library, allItems] { listing.listFirst(45) }
+
+        #expect(rig.model.page.homeCount(of: library) == nil)
+        #expect(rig.model.page.homeSummary == nil)
+        #expect(SyncStatus(model: rig.model) == nil)
+
+        for listing in [overview, library, allItems] { listing.listAll(50_000) }
+        #expect(rig.model.page.homeCount(of: library) == 50_000)
+        #expect(rig.model.page.homeSummary == ShellWords.itemCount(50_000))
+    }
+
+    /// A list of a filling copy reads its items again as more come, so it is loading too.
+    @Test func theFooterSaysTheMarfaIsCatchingUpWhileTheFirstCatchUpRunsEvenAsAListReadsAgain() throws {
+        let changes = RenderChanges(catchUp: CatchUp(have: 2_000, expected: 50_000))
+        let rig = try Rig(world: [.make("a")], place: .home, changes: changes)
+        rig.model.sync()
+        try #require(rig.marfa.overview as? FakeListing).listFirst(45)
+
+        #expect(rig.model.page.homeSummary == ShellWords.stillFilling.string)
+        #expect(SyncStatus(model: rig.model) == .catchingUp)
+    }
+
+    @Test func aListReadAPageAtATimeShowsNoCountUntilItsLastPage() throws {
+        let (rig, _) = try rig()
+        let library = try #require(rig.model.page.homeLibrary as? FakeListing)
+        library.hasMore = true
+        #expect(rig.model.page.homeCount(of: library) == nil)
+    }
+
     @Test func theFooterCountsWhatAllItemsListsWithoutTheAttachedItems() throws {
         let rig = try Rig(world: [.make("a"), .make("b"), .make("c")], place: .home)
         rig.source.parts = ["c"]

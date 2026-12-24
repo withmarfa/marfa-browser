@@ -17,6 +17,9 @@ extension PageModel {
     /// Moves the selection as `move` says in a list laid out as `grid`, and returns the row it reached, or `nil` when
     /// the list holds none.
     ///
+    /// A move that ends at the last row while only the list's first rows are listed waits for the rest, and then
+    /// brings the row it reached into view itself.
+    ///
     /// After Escape it moves on from the row the selection was cleared at, not from an end of the list.
     @discardableResult
     func moveSelection(_ move: ListMove, extending: Bool, grid: ListGrid = .list) -> Int? {
@@ -29,6 +32,13 @@ extension PageModel {
             from: current, count: count, grid: grid, page: viewport.pageItems(columns: grid.columns))
         if case .rows(let rows) = move, let current {
             target = lines(grid).item(rows, linesFrom: current)
+        }
+        if target == count - 1,
+            waitsForWholeList({ page in
+                page.moveSelection(move, extending: extending, grid: grid).map(page.reveal)
+            })
+        {
+            return nil
         }
         return selection.move(to: target, extending: extending, count: count, idAt: listing.id(at:))
     }
@@ -104,27 +114,31 @@ extension PageModel {
     /// The item is looked for only near where it was. When it is not there, the row at its old place stands in.
     func listSpotToRestore() -> ListScrollTarget? {
         guard let listing, listing.count > 0, let spot = listSpots[place] else { return nil }
-        let found = ListSelection.locate(
+        return ListScrollTarget(
+            index: index(of: spot, in: listing) ?? min(spot.index, listing.count - 1), atTop: !spot.isOpened)
+    }
+
+    private func index(of spot: ListSpot, in listing: any ItemListing) -> Int? {
+        ListSelection.locate(
             spot.itemID, near: spot.index, count: listing.count, radius: ListSpot.radius, idAt: listing.id(at:))
-        return ListScrollTarget(index: found ?? min(spot.index, listing.count - 1), atTop: !spot.isOpened)
     }
 
     /// Where the list of the place just entered goes: where it was left, or its top for a place not left before.
     ///
-    /// It waits a turn for the rows to be laid out, then until the listing has rows or has stopped reading, so a listing
-    /// that has not read its IDs yet is put back when it has. It returns `nil` when the wait is cancelled, as when the
-    /// place moves again.
+    /// It waits a turn for the rows to be laid out, then until the listing lists the row it was left at or has stopped
+    /// reading. It returns `nil` when the wait is cancelled, as when the place moves again.
     func listSpotToPutBack() async -> ListScrollTarget? {
         await Task.yield()
-        for await ready in Observations({ @MainActor [self] in listing.map(Self.hasReadRows) ?? false }) where ready {
-            break
-        }
+        for await canPutBack in Observations({ @MainActor [self] in canPutListBack }) where canPutBack { break }
         guard !Task.isCancelled else { return nil }
         return listSpotToRestore() ?? ListScrollTarget(index: 0, atTop: true)
     }
 
-    private static func hasReadRows(_ listing: any ItemListing) -> Bool {
-        listing.count > 0 || (!listing.isLoading && listing.completeness != .partial)
+    private var canPutListBack: Bool {
+        guard let listing else { return false }
+        guard listing.count > 0 else { return !listing.isLoading && listing.completeness != .partial }
+        guard listing.isListingMore, let spot = listSpots[place] else { return true }
+        return index(of: spot, in: listing) != nil
     }
 
     /// The list's view has put the list back where it was, or found nothing to put back.
