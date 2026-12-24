@@ -88,9 +88,10 @@ public final class MarfaModel {
     }
 
     /// Whether `listing` lacks items because the copy is still filling, and not only because its first read is under
-    /// way.
+    /// way or a read of it failed.
     func isFilling(_ listing: any ItemListing) -> Bool {
-        listing.completeness == .partial && (!listing.isLoading || services.changes.catchUp != nil)
+        listing.completeness == .partial && listing.error == nil
+            && (!listing.isLoading || services.changes.catchUp != nil)
     }
 
     // MARK: Running

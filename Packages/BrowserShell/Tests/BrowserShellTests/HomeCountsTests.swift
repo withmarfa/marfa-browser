@@ -1,4 +1,5 @@
 import BrowserCore
+import Foundation
 import Testing
 
 import enum Marfa.Completeness
@@ -60,6 +61,17 @@ struct HomeCountsTests {
         for listing in [overview, library, allItems] { listing.listAll(50_000) }
         #expect(rig.model.page.homeCount(of: library) == 50_000)
         #expect(rig.model.page.homeSummary == ShellWords.itemCount(50_000))
+    }
+
+    @Test func aListWhoseReadFailedDoesNotSayTheMarfaIsCatchingUp() throws {
+        let (rig, overview) = try rig()
+        overview.listFirst(45)
+        overview.error = CocoaError(.fileReadUnknown)
+        overview.isLoading = false
+
+        #expect(rig.model.page.homeCount(of: overview) == nil)
+        #expect(rig.model.page.homeSummary == nil)
+        #expect(SyncStatus(model: rig.model) == nil)
     }
 
     /// A list of a filling copy reads its items again as more come, so it is loading too.

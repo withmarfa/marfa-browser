@@ -474,7 +474,7 @@ final class PageModel {
 
     /// Selects every item of the list, once they are all listed.
     func selectAll() {
-        guard let listing, !waitsForWholeList({ $0.selectAll() }) else { return }
+        guard let listing, !waitsForWholeList({ $0.selectAll() }), !saysWholeListIsUnread() else { return }
         selection.selectAll(count: listing.count, idAt: listing.id(at:))
     }
 
@@ -490,6 +490,14 @@ final class PageModel {
             guard !Task.isCancelled, let self, self.listing === listing else { return }
             act(self)
         }
+        return true
+    }
+
+    /// Whether the list still lists only its first rows because the read of the rest failed, which it tells the person,
+    /// so an action on the whole list never takes those rows for it.
+    func saysWholeListIsUnread() -> Bool {
+        guard let listing, listing.completeness == .partial, listing.error != nil else { return false }
+        window.tellProblem(Words.couldNotReadList.string)
         return true
     }
 

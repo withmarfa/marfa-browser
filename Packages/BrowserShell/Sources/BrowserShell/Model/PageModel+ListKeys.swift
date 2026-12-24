@@ -18,7 +18,8 @@ extension PageModel {
     /// the list holds none.
     ///
     /// A move that ends at the last row while only the list's first rows are listed waits for the rest, and then
-    /// brings the row it reached into view itself.
+    /// brings the row it reached into view itself. A move to the end of the list goes nowhere when the rest cannot be
+    /// read.
     ///
     /// After Escape it moves on from the row the selection was cleared at, not from an end of the list.
     @discardableResult
@@ -40,6 +41,8 @@ extension PageModel {
         {
             return nil
         }
+        // Back from no row at all goes to the last one, as End does.
+        if target == count - 1, move == .last || current == nil, saysWholeListIsUnread() { return nil }
         return selection.move(to: target, extending: extending, count: count, idAt: listing.id(at:))
     }
 
