@@ -72,6 +72,38 @@ enum InstallProgress: Hashable, Sendable {
     case failed(String)
 }
 
+/// Why the published list is not shown.
+enum CatalogProblem: Hashable, Sendable {
+    /// The list could not be read.
+    case unreachable
+    /// Nothing shows that the release comes from withmarfa/plugins.
+    case unproven
+    /// The proof of where the release comes from did not arrive, so it may hold when it does.
+    case proofUnavailable
+
+    init(_ error: PluginReleaseError) {
+        self =
+            switch error {
+            case .releaseUntagged, .proofMissing, .proofFailed: .unproven
+            case .proofUnavailable: .proofUnavailable
+            case .addressCarriesCredentials, .addressUnreadable, .unreachable, .digestMismatch, .canceled: .unreachable
+            }
+    }
+
+    var title: Words { self == .unreachable ? .catalogUnreachableTitle : .catalogUnprovenTitle }
+
+    var detail: Words {
+        switch self {
+        case .unreachable: .pluginsCatalogUnavailable
+        case .unproven: .catalogUnproven
+        case .proofUnavailable: .catalogProofUnavailable
+        }
+    }
+
+    /// Whether reading the list again may show it.
+    var canTryAgain: Bool { self != .unproven }
+}
+
 /// The plugins of the Marfa: installed and available, install, update, remove, and install from a file.
 @MainActor @Observable
 final class PluginsModel {
@@ -84,7 +116,7 @@ final class PluginsModel {
     /// When the published list was last read.
     private(set) var catalogCheckedAt: Date?
     /// Why the list of available plugins could not be read, so the installed ones still show.
-    private(set) var catalogProblem: String?
+    private(set) var catalogProblem: CatalogProblem?
     /// The Marfa release that answers, which decides the plugins it can take; `nil` while it is not known.
     private(set) var serverRelease: PluginVersion?
     /// Each install or update the owner started, by plugin name.
@@ -143,7 +175,7 @@ final class PluginsModel {
             // The page went away before the list came; what was read before still stands.
             return
         } catch {
-            catalogProblem = Words.pluginsCatalogUnavailable.string
+            catalogProblem = CatalogProblem(error)
         }
         catalogRead = true
     }
@@ -336,6 +368,8 @@ final class PluginsModel {
         switch error {
         case .digestMismatch: Words.installBundleAltered.string
         case .canceled: Words.installCanceled.string
+        case .releaseUntagged, .proofMissing, .proofFailed: Words.installUnproven.string
+        case .proofUnavailable: Words.installProofUnavailable.string
         case .addressCarriesCredentials, .addressUnreadable, .unreachable: Words.installBundleUnreachable.string
         }
     }

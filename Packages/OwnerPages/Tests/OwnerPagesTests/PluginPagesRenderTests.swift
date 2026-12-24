@@ -129,15 +129,10 @@ private func answer(_ request: ScriptedMarfa.Request) -> ScriptedMarfa.Reply {
     case ("GET", let path) where path.hasSuffix("/connector/sign-in"):
         return .refusal(409, "connector_sign_in_not_declared")
     case ("GET", "/plugins/raindrop/connector/mapping"): return .ok(raindropMapping)
-    case ("GET", "/release/plugins.json"): return .ok(F.index(published))
-    case ("GET", let path) where path.hasPrefix("/release/"):
-        let file = path.dropFirst("/release/".count)
-        guard let entry = published.first(where: { "\($0.name).plugin.json" == file }) else { break }
-        return .ok(entry.bundle)
     case ("POST", "/plugins"): return .refusal(409, "type_exists", "A type named common.notices is already here.")
     default: break
     }
-    return .refusal(404, "not_found")
+    return F.released(published, at: request.path) ?? .refusal(404, "not_found")
 }
 
 private let thisMacID = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5d"
@@ -222,10 +217,9 @@ private final class RSSPath: Sendable {
             let shown = min(now.runs.count, limit.flatMap { Int($0) } ?? 50)
             let next = shown < now.runs.count ? "\"\(shown)\"" : "null"
             return .ok("{\"data\":[\(now.runs.prefix(shown).joined(separator: ","))],\"next_cursor\":\(next)}")
-        case ("GET", "/release/plugins.json"): return .ok(F.index(published))
         default: break
         }
-        return .refusal(404, "not_found")
+        return F.released(published, at: request.path) ?? .refusal(404, "not_found")
     }
 
     private let github = F.registration(
@@ -343,6 +337,16 @@ private final class RemindersPath: Sendable {
         try draw(surface, "Y2b-Browse-Plugins", folder, name, colorScheme)
         surface.pluginSearch = "re"
         try draw(surface, "Y2c-Browse-Plugins-Search", folder, name, colorScheme)
+        for (status, page) in [(404, "Y2d-Browse-Plugins-Unproven"), (403, "Y2e-Browse-Plugins-Proof-Unavailable")] {
+            let scripted = try await ScriptedMarfa.start {
+                $0.path == F.releaseProof ? .status(status, "") : answer($0)
+            }
+            defer { scripted.stop() }
+            let surface = try self.surface(scripted)
+            await surface.models.plugins.reload()
+            surface.pluginsPlace = .browse
+            try draw(surface, page, folder, name, colorScheme)
+        }
 
         surface.pluginsPlace = .plugin("raindrop")
         await surface.models.types.reload()
@@ -529,7 +533,7 @@ private final class RemindersPath: Sendable {
             instanceID: F.instance, clientID: nil, instanceHost: "mine.test.marfa.so", unsaved: nil,
             navigation: NavigationHub(), sync: RenderSync(state: .connected), types: { renderTypes },
             typeCounts: { _ in [:] }, tags: { TagReading(tags: [], completeness: .complete) },
-            plugins: try PluginRelease(address: scripted.url.absoluteString + "/release"), folders: NoFolders(),
+            plugins: try F.catalog(of: scripted), folders: NoFolders(),
             thisMacHost: host, bridge: bridge, signOut: {}, signInAgain: { _ in })
     }
 

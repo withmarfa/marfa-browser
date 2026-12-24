@@ -516,6 +516,9 @@ enum Words: String, CaseIterable, Sendable {
     case pluginsRemoveCaption = "plugins.removeCaption"
     case connectorsAlphaCaption = "plugins.connectorsAlpha"
     case catalogUnreachableTitle = "plugins.catalogUnreachable"
+    case catalogUnprovenTitle = "plugins.catalogUnprovenTitle"
+    case catalogUnproven = "plugins.catalogUnproven"
+    case catalogProofUnavailable = "plugins.catalogProofUnavailable"
     case searchPlugins = "plugins.search"
     case activitySearch = "activity.search"
     case pluginActive = "plugin.active"
@@ -544,8 +547,10 @@ enum Words: String, CaseIterable, Sendable {
     case installFileRefused = "install.fileRefused"
     case installFileUnreadable = "install.fileUnreadable"
     case installNarrows = "install.narrows"
+    case installProofUnavailable = "install.proofUnavailable"
     case installSourceHeld = "install.sourceHeld"
     case installTypeExists = "install.typeExists"
+    case installUnproven = "install.unproven"
     case installVersionOlder = "install.versionOlder"
 
     // MARK: remove

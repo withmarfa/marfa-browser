@@ -2,6 +2,7 @@ import CryptoKit
 import Foundation
 import Marfa
 import MarfaAPI
+import MarfaTesting
 import Testing
 
 /// Plugins, a published release and connector hosts in the Marfa's own shapes, for the scripted Marfa to answer with.
@@ -67,8 +68,24 @@ enum PluginFixtures {
         }
     }
 
-    static func index(_ plugins: [Published]) -> String {
-        "{\"format\":1,\"plugins\":[\(plugins.map(\.entry).joined(separator: ","))]}"
+    /// Where the scripted Marfa serves a published release, whose address names its version.
+    static let release = "/release/v0.0.43"
+    static let releaseProof = "\(release)/attestation.sigstore.json"
+
+    /// What a release of `plugins` serves at `path`, or `nil` for a file it does not hold.
+    static func released(_ plugins: [Published], at path: String) -> ScriptedMarfa.Reply? {
+        guard path.hasPrefix("\(release)/") else { return nil }
+        switch path.dropFirst(release.count + 1) {
+        case "plugins.json":
+            return .ok("{\"format\":1,\"plugins\":[\(plugins.map(\.entry).joined(separator: ","))]}")
+        case "attestation.sigstore.json": return .ok("{}")
+        case let file: return plugins.first { "\($0.name).plugin.json" == file }.map { .ok($0.bundle) }
+        }
+    }
+
+    /// The release `scripted` serves, read without checking that its proof holds.
+    static func catalog(of scripted: ScriptedMarfa) throws -> PluginRelease {
+        try .acceptingAnyProof(at: scripted.url.absoluteString + release)
     }
 
     /// One connector host, with the connectors on it as (plugin, key minted).
