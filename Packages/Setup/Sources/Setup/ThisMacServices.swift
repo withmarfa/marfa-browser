@@ -5,8 +5,11 @@ import MarfaInstall
 
 /// What installs and looks after the connector host on this Mac: `LocalConnectorHost`, or a stand-in in a test.
 protocol ConnectorHostInstalling: Sendable {
+    func checkRelease(progress: @escaping @Sendable (LocalConnectorHost.Progress) -> Void) async throws(InstallFailure)
+        -> ConnectorHostRelease
     func install(
-        link: URL, arguments: [String], progress: @escaping @Sendable (LocalConnectorHost.Progress) -> Void
+        _ release: ConnectorHostRelease, link: URL, arguments: [String],
+        progress: @escaping @Sendable (LocalConnectorHost.Progress) -> Void
     ) async throws(InstallFailure)
     func status() async throws(InstallFailure) -> ConnectorHostStatus?
     func checkForUpdate() async throws(InstallFailure) -> ConnectorHostUpdate

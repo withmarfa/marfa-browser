@@ -1,6 +1,7 @@
 import Foundation
 import MarfaAPI
 import MarfaInstall
+import MarfaTesting
 import Synchronization
 import TestSupport
 import Testing
@@ -100,21 +101,13 @@ final class FakeLocalMarfa: MarfaInstalling {
 
 /// The connector host on this Mac, as the test sets it, recording each call; a call waits on `gate` while one is set.
 final class FakeHost: ConnectorHostInstalling {
-    /// How the release's proof of who made it turns out, which `LocalConnectorHost` learns before anything runs.
-    enum Proof {
-        case holds
-        /// It can't be downloaded, which fails every install.
-        case unavailable
-        /// It doesn't hold, which fails every install.
-        case fails
-    }
-
     struct State {
         var status: ConnectorHostStatus?
         /// What the host reports once installed.
         var installs: ConnectorHostStatus?
         var installFailure: InstallFailure?
-        var proof = Proof.holds
+        /// Why the newest release can't be installed, which its check finds before anything runs.
+        var releaseFailure: InstallFailure?
         var statusFailure: InstallFailure?
         /// How many reads of an installed host find it not running yet, as a service that is starting.
         var startingReads = 0
@@ -145,18 +138,20 @@ final class FakeHost: ConnectorHostInstalling {
         if let gate, !(await gate.wait()) { throw canceled }
     }
 
+    func checkRelease(progress: @escaping @Sendable (LocalConnectorHost.Progress) -> Void) async throws(InstallFailure)
+        -> ConnectorHostRelease
+    {
+        if let failure = state.withLock({ $0.releaseFailure }) { throw failure }
+        return .standIn()
+    }
+
     func install(
-        link: URL, arguments: [String], progress: @escaping @Sendable (LocalConnectorHost.Progress) -> Void
+        _ release: ConnectorHostRelease, link: URL, arguments: [String],
+        progress: @escaping @Sendable (LocalConnectorHost.Progress) -> Void
     ) async throws(InstallFailure) {
-        let proof = state.withLock {
+        state.withLock {
             $0.links.append(link)
             $0.arguments.append(arguments)
-            return $0.proof
-        }
-        switch proof {
-        case .holds: break
-        case .unavailable: throw hostProofUnavailable
-        case .fails: throw hostProofFailed
         }
         try await call("install")
         if let failure = state.withLock({ $0.installFailure }) { throw failure }

@@ -240,7 +240,7 @@ struct ThisMacContent: View {
             }
         case .checkForUpdates: Task { await programs.checkHostUpdate() }
         case .updateHost: Task { await programs.updateHost() }
-        case .retryUnlisting, .forgetHost:
+        case .retryUnlisting:
             guard let control = context.control else { return }
             Task { await programs.retryUnlisting(on: control) }
         case .settleHost:
@@ -307,7 +307,6 @@ private struct ProgramRowView: View {
         case .install: Words.actionInstall.string
         case .declineInstall: Words.actionCancel.string
         case .tryAgain, .retryUnlisting, .settleHost: Words.actionTryAgain.string
-        case .forgetHost: Words.actionForgetHost.string
         case .checkForUpdates: Words.actionCheckForUpdates.string
         }
     }

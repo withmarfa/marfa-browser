@@ -114,7 +114,7 @@ private let installFailed = ThisMacHostState.failed(ThisMacHostFailure(hasLog: t
 
     @Test func aHostWhoseProofCannotBeDownloadedIsAFailureToTryAgainWithNoLog() async throws {
         let host = FakeHost()
-        host.set { $0.proof = .unavailable }
+        host.set { $0.releaseFailure = hostProofUnavailable }
         let control = FakeControl()
         let mac = helper(thisMac(host: host), control)
         await mac.read()
@@ -129,16 +129,16 @@ private let installFailed = ThisMacHostState.failed(ThisMacHostFailure(hasLog: t
                     words: "The connector host wasn’t installed, because the proof of who made it couldn’t be "
                         + "downloaded. Trying again usually works."))
         host.set {
-            $0.proof = .holds
+            $0.releaseFailure = nil
             $0.installs = try? hostStatus()
         }
         #expect(await mac.link() == "host-1")
-        #expect(control.state.withLock { $0.created.count } == 2)
+        #expect(control.state.withLock { $0.created.count } == 1)
     }
 
     @Test func aHostWhoseProofFailsIsAFailureThatIsNeverTriedAgain() async throws {
         let host = FakeHost()
-        host.set { $0.proof = .fails }
+        host.set { $0.releaseFailure = hostProofFailed }
         let control = FakeControl()
         let mac = helper(thisMac(host: host), control)
         await mac.read()
@@ -152,9 +152,9 @@ private let installFailed = ThisMacHostState.failed(ThisMacHostFailure(hasLog: t
                     .whereItRuns,
                     words: "The connector host wasn’t installed, because the check of who made this release failed. "
                         + "If there’s an update to Marfa Browser, installing it and then trying again may help."))
-        host.set { $0.proof = .holds }
+        host.set { $0.releaseFailure = nil }
         #expect(await mac.link() == nil)
-        #expect(control.state.withLock { $0.created.count } == 1)
+        #expect(control.state.withLock { $0.created }.isEmpty)
     }
 
     @Test func aStoppedHostIsANeedOnlyOfThePluginsItRuns() async throws {

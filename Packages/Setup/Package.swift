@@ -41,6 +41,7 @@ let package = Package(
                 "Setup", .product(name: "Marfa", package: "marfa-swift"),
                 .product(name: "MarfaAPI", package: "marfa-swift"),
                 .product(name: "MarfaInstall", package: "marfa-swift"),
+                .product(name: "MarfaTesting", package: "marfa-swift"),
                 .product(name: "AppleBridgeControl", package: "apple-bridge"),
                 .product(name: "BrowserCore", package: "BrowserCore"),
             ],

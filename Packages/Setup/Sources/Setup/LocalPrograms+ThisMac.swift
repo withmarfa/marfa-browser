@@ -88,11 +88,10 @@ struct StillListed: Sendable, Hashable, Codable {
     let origin: String?
 }
 
-/// A host the Marfa made for an install that did not finish, which it would not forget, and how the install ended.
+/// A host the Marfa made for an install that did not finish, which it would not forget, and why the install failed.
 struct UnfinishedHost: Sendable, Hashable {
     let listed: StillListed
-    /// ``HostState/failed(_:)``, ``HostState/proofUnavailable`` or ``HostState/proofFailed(_:)``.
-    let ending: HostState
+    let failure: HostFailure
 }
 
 /// The newest connector host release, and when This Mac checked.
@@ -296,9 +295,9 @@ extension LocalPrograms {
     }
 
     /// The connector host as This Mac shows it for the Marfa at `address`: a host that Marfa still lists from an
-    /// install that did not finish shows as how that install ended.
+    /// install that did not finish shows as that install's failure.
     func shownHost(open address: URL?) -> HostState {
-        unfinished(open: address)?.ending ?? connectorHost
+        unfinished(open: address).map { .failed($0.failure) } ?? connectorHost
     }
 
     /// The log of the last install of the connector host, while This Mac shows that install for the Marfa at `address`.
@@ -456,17 +455,17 @@ extension LocalPrograms {
 
     // MARK: The connector host
 
-    /// Installs the connector host and links it to the open Marfa in one step: the Marfa makes a host named `name`,
-    /// and the host's installer runs with its one-time link.
+    /// Installs the connector host and links it to the open Marfa in one step: the newest release is checked, the Marfa
+    /// makes a host named `name`, and the release's installer runs with the host's one-time link.
+    ///
+    /// The Marfa makes nothing until the release's proof of who made it holds. A proof that could not be downloaded
+    /// shows as ``HostState/proofUnavailable``, and the host is never installed without it: its own install script
+    /// would run unchecked with the Marfa's one-time link. After a proof that failed, nothing installs again.
     ///
     /// When the installer fails or stops before the host is linked, the Marfa is asked to forget the host it made, and
-    /// a host it does not forget shows as how the install ended until it does: trying again asks it first, says why
-    /// when it does not, and installs only once it has. After a proof that failed, nothing installs again. The host is
-    /// kept on record until the Marfa forgets it, so a quit that stops waiting for the Marfa still shows it next time.
-    ///
-    /// The installer runs nothing until the release's proof of who made it holds. When the proof could not be
-    /// downloaded, the host shows ``HostState/proofUnavailable``, and is never installed without it: the host's own
-    /// install script would run unchecked with the Marfa's one-time link.
+    /// a host it does not forget shows as the install's failure until it does: trying again asks it first, says why
+    /// when it does not, and installs only once it has. The host is kept on record until the Marfa forgets it, so a
+    /// quit that stops waiting for the Marfa still shows it next time.
     func installHost(on control: any MarfaControl, named name: String) async {
         guard let host, jobs[.host] == nil else { return }
         switch shownHost(open: control.address) {
@@ -490,6 +489,18 @@ extension LocalPrograms {
                     return
                 }
             }
+            let release: ConnectorHostRelease
+            do throws(InstallFailure) {
+                release = try await host.checkRelease { _ in }
+            } catch {
+                connectorHost =
+                    switch error.kind {
+                    case .proofUnavailable: .proofUnavailable
+                    case .proofFailed: .proofFailed(HostFailure(log: error.reason))
+                    default: .failed(HostFailure(log: error.reason))
+                    }
+                return
+            }
             let made: NewConnectorHost
             do throws(ControlFailure) {
                 made = try await control.createConnectorHost(named: name)
@@ -498,23 +509,18 @@ extension LocalPrograms {
                 return
             }
             do throws(InstallFailure) {
-                try await host.install(link: made.link, arguments: arguments) { _ in }
+                try await host.install(release, link: made.link, arguments: arguments) { _ in }
             } catch {
                 let listed = StillListed(id: made.id, origin: control.address.absoluteString)
                 keep(listed)
                 // A task of its own, so a stop that ended the install does not end this too; a quit waits for it
                 // only `forgetLimitAtQuit`.
                 let settling = Task { @MainActor in await settleUnfinished(listed, on: control, by: host) }
-                let ending: HostState =
-                    switch error.kind {
-                    case .proofUnavailable: .proofUnavailable
-                    case .proofFailed: .proofFailed(HostFailure(log: error.reason))
-                    default: .failed(HostFailure(log: error.reason))
-                    }
+                let failure = HostFailure(log: error.reason)
                 let settled =
                     await TaskWait.value(of: settling, limitOnceCancelled: forgetLimitAtQuit) ?? .stillListed(listed)
-                if settled != nil { unfinishedHost = UnfinishedHost(listed: listed, ending: ending) }
-                connectorHost = settled ?? ending
+                if settled != nil { unfinishedHost = UnfinishedHost(listed: listed, failure: failure) }
+                connectorHost = settled ?? .failed(failure)
                 return
             }
             hasCheckedHost = false
@@ -560,8 +566,7 @@ extension LocalPrograms {
 
     /// Cancel, at ``HostState/proofUnavailable``: installs nothing, and shows the host as it is without the install.
     func declineHostInstall(open address: URL?) {
-        guard shownHost(open: address) == .proofUnavailable, jobs[.host] == nil else { return }
-        unfinishedHost = nil
+        guard connectorHost == .proofUnavailable, jobs[.host] == nil else { return }
         connectorHost = listedState(open: address)
     }
 
