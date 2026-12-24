@@ -472,7 +472,8 @@ public final class Connection {
     private func openCopy(with server: Server) async throws {
         defer { if case .open = state { self.server = server } }
         if let remembered = stores.knownInstance(at: address) {
-            let copy = try await services.openCopy(try stores.store(forInstance: remembered.id), server)
+            let store = try stores.store(forInstance: remembered.id)
+            let copy = try await LaunchSignposts.openingCopy { try await services.openCopy(store, server) }
             await applyFileCacheLimit(to: copy)
             let driver = CopyDriver(copy: copy, hydrating: .everything)
             state = .open(Instance(id: remembered.id, name: remembered.name, address: address), driver)

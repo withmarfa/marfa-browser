@@ -85,6 +85,7 @@ private struct HomeLibrary: View {
                         if let row = listing.row(at: index) {
                             ShellCard(model: model, row: row, index: nil, selectable: false, placement: .home)
                                 .id(row.id)
+                                .onAppear { LaunchSignposts.homeDrawn() }
                         } else {
                             Color.clear.frame(maxWidth: .infinity)
                         }
@@ -133,6 +134,7 @@ private struct HomeList: View {
                                 ].joined(separator: ", ")
                             ) { model.open(row.id, listed: row) }
                             .contextMenu { RowMenu(model: model, row: row, index: index).menuItemIcons() }
+                            .onAppear { LaunchSignposts.homeDrawn() }
                         } else {
                             Color.clear.scaledFrame(height: RowHeight.list)
                         }

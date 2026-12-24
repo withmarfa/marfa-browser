@@ -332,6 +332,7 @@ final class PageModel {
             homeAllItems = nil
             return
         }
+        LaunchSignposts.homeAsked()
         if homeLibrary == nil, let query = PlaceQuery.query(for: .library, narrowing: ListNarrowing()) {
             homeLibrary = services.listings.listing(for: query)
         }
