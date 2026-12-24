@@ -68,6 +68,22 @@ extension TypesModel {
             nameFromBody: held.nameFromBody, icon: icon, linkField: held.linkField, roles: held.roles,
             feedDays: feedDays, origin: held.origin, plugin: held.plugin, creatable: answer.value2.creatable)
     }
+
+    /// Whether two answers for a type, each with what it takes from the types above it, are the same apart from the icon and the
+    /// revision.
+    static func differOnlyInIcon(
+        _ one: Components.Schemas.RegisteredType, _ other: Components.Schemas.RegisteredType
+    ) -> Bool {
+        func rest(_ type: Components.Schemas.RegisteredType) -> Components.Schemas.RegisteredType {
+            var type = type
+            var hints = type.value1.displayHints ?? .init()
+            hints.icon = nil
+            type.value1.displayHints = hints
+            type.value2.revision = ""
+            return type
+        }
+        return rest(one) == rest(other)
+    }
 }
 
 extension TypeEdit {
@@ -81,7 +97,8 @@ extension TypeEdit {
         case .feedDays(let days): type.feedDays == days
         case .addField(let field):
             type.fields.contains { held in
-                held.name == field.name && field.definition.allSatisfy { held.definition[$0.key] == $0.value }
+                held.name == field.name && held.required == field.isRequired
+                    && field.definition.allSatisfy { held.definition[$0.key] == $0.value }
             }
         }
     }

@@ -216,6 +216,168 @@ struct TypeSavesTests {
         #expect(!model.hasUnsavedDraft)
     }
 
+    @Test func aReadThatAnswersAfterANewerOneIsNotShown() async throws {
+        let scripted = try await start()
+        defer { scripted.stop() }
+        let slow = SlowTypes(of: types)
+        let model = try model(scripted, source: slow)
+        await model.reload()
+        slow.holdNextRead()
+        let first = Task { await model.reload() }
+        #expect(await eventually { slow.isHolding })
+
+        types.replace([ItemType(id: "user.note", label: "Theirs", revision: "r2", origin: .registered)])
+        await model.reload()
+        slow.answer()
+        await first.value
+
+        #expect(model.row("user.note")?.title == "Theirs")
+    }
+
+    @Test func aWordTypedBackWhileItsSaveIsUnderWayIsKept() async throws {
+        let gate = BlockingGate()
+        let scripted = try await start { request, _ in
+            if request.method == "PUT" { gate.hold() }
+            return nil
+        }
+        defer {
+            gate.open()
+            scripted.stop()
+        }
+        let model = try model(scripted)
+        await model.reload()
+        try type("Jotting", in: model)
+        let save = Task { await model.saveWords(of: "user.note") }
+        #expect(await eventually { gate.arrivals == 1 })
+
+        try type("Note", in: model)
+        gate.open()
+        #expect(await save.value == nil)
+
+        #expect(model.draft(for: "user.note")?.label == "Note")
+        #expect(await model.saveDraft() == nil)
+        #expect(model.row("user.note")?.type.label == "Note")
+    }
+
+    @Test func aDeleteThatWaitedIsNotMadeOverAnotherSignInsChange() async throws {
+        let gate = BlockingGate()
+        let scripted = try await start { request, _ in
+            if request.method == "PUT" { gate.hold() }
+            return nil
+        }
+        defer {
+            gate.open()
+            scripted.stop()
+        }
+        let model = try model(scripted)
+        await model.reload()
+        let feed = Task { await model.change("user.note", [.feedDays(7)]) }
+        #expect(await eventually { gate.arrivals == 1 })
+        let delete = Task { await model.delete("user.note") }
+        #expect(await eventually { model.isUnderWay(.delete, of: "user.note") })
+
+        types.replace([
+            ItemType(id: "user.note", label: "Note", description: "Theirs", revision: "r9", origin: .registered)
+        ])
+        gate.open()
+
+        #expect(await feed.value != nil)
+        #expect(await delete.value != nil)
+        #expect(!scripted.writes.contains { $0.method == "DELETE" })
+    }
+
+    @Test func aChangeIsNotReportedSavedWhenTheTypesCannotBeReadAfterItFails() async throws {
+        let isAway = Mutex(false)
+        let scripted = try await start { request, types in
+            if isAway.withLock({ $0 }) { return .lost }
+            guard request.method == "PUT" else { return nil }
+            isAway.withLock { $0 = true }
+            _ = types.answer(request)
+            return .lost
+        }
+        defer { scripted.stop() }
+        types.replace([ItemType(id: "user.note", label: "Note", revision: "r1", feedDays: 30, origin: .registered)])
+        let model = try model(scripted)
+        await model.reload()
+        types.setAway(true)
+
+        #expect(await model.change("user.note", [.feedDays(7)]) != nil)
+        #expect(await model.change("user.note", [.feedDays(30)]) != nil, "The Marfa holds 7.")
+    }
+
+    @Test func anIconDoesNotLetTheNextChangeReplaceAnotherSignIns() async throws {
+        let scripted = try await start { request, types in
+            guard request.path.hasSuffix("/icon") else { return nil }
+            let answer = types.answer(request)
+            types.replace([
+                ItemType(id: "user.note", label: "Note", revision: "r9", feedDays: 90, origin: .registered)
+            ])
+            return answer
+        }
+        defer { scripted.stop() }
+        let model = try model(scripted)
+        await model.reload()
+        types.setAway(true)
+        _ = await model.setIcon("lucide:leaf", of: "user.note")
+
+        #expect(model.row("user.note")?.type.revision != "r9" || model.row("user.note")?.type.feedDays == 90)
+        #expect(await model.change("user.note", [.feedDays(7)]) != nil)
+    }
+
+    /// The definition of a type does not say what it takes from its parent, which another sign-in changes with the icon.
+    @Test func anIconDoesNotLetTheNextChangeReplaceWhatAParentNowGives() async throws {
+        let isChanged = Mutex(false)
+        let scripted = try await start { request, types in
+            if request.path.hasSuffix("/icon") {
+                isChanged.withLock { $0 = true }
+                types.replace([
+                    ItemType(id: "user.note", label: "Note", revision: "r9", icon: "lucide:leaf", origin: .registered)
+                ])
+                return .ok(#"{"id":"user.note","icon":"lucide:leaf"}"#)
+            }
+            guard request.method == "GET", request.path == "/types/user.note", isChanged.withLock({ $0 }) else {
+                return nil
+            }
+            return HeldTypes([
+                ItemType(
+                    id: "user.note", label: "Note", revision: "r9", icon: "lucide:leaf", feedDays: 90,
+                    origin: .registered)
+            ]).answer(request)
+        }
+        defer { scripted.stop() }
+        let model = try model(scripted)
+        await model.reload()
+        types.setAway(true)
+
+        #expect(await model.setIcon("lucide:leaf", of: "user.note") == nil)
+        #expect(await model.change("user.note", [.feedDays(7)])?.isConflict == true)
+    }
+
+    @Test func anIconTheMarfaTookIsSavedThoughTheTypeCannotBeReadAfterIt() async throws {
+        let isTaken = Mutex(false)
+        let scripted = try await start { request, _ in
+            if request.path.hasSuffix("/icon") { isTaken.withLock { $0 = true } }
+            return request.method == "GET" && isTaken.withLock { $0 } ? .lost : nil
+        }
+        defer { scripted.stop() }
+        let model = try model(scripted)
+        await model.reload()
+        types.setAway(true)
+
+        #expect(await model.setIcon("lucide:leaf", of: "user.note") == nil)
+
+        #expect(model.row("user.note")?.type.icon == "lucide:leaf")
+        #expect(model.problems.isEmpty)
+    }
+
+    @Test func aRequiredFieldIsNotTheOptionalOne() {
+        let theirs = TypeField(
+            name: "ripe_on", label: "Ripe on", type: "date", required: true, declaredBy: "user.note",
+            definition: Self.ripe.definition)
+        let type = ItemType(id: "user.note", label: "Note", revision: "r1", fields: [theirs], origin: .registered)
+        #expect(!TypeEdit.addField(Self.ripe).isMade(on: type))
+    }
+
     // MARK: One save after another
 
     @Test func anIconChosenWhileWordsAreTypedLeavesThemToSave() async throws {
@@ -465,6 +627,51 @@ struct TypeSavesTests {
         #expect(model.problems.isEmpty)
     }
 
+    @Test func aWordTypedBackAfterItsSaveWasLostIsKept() async throws {
+        let isLost = Mutex(true)
+        let scripted = try await start { request, types in
+            guard request.method == "PUT", isLost.withLock({ $0 }) else { return nil }
+            isLost.withLock { $0 = false }
+            _ = types.answer(request)
+            types.setAway(true)
+            return .lost
+        }
+        defer { scripted.stop() }
+        let model = try model(scripted)
+        await model.reload()
+        try type("Jotting", in: model)
+        #expect(await model.saveWords(of: "user.note") == .offline)
+        try type("Note", in: model)
+        #expect(model.hasUnsavedDraft)
+        #expect(await model.saveDraft() == .offline)
+
+        types.setAway(false)
+        #expect(await model.saveDraft() == nil)
+
+        #expect(try await types.itemTypes().first?.label == "Note")
+        #expect(!model.hasUnsavedDraft)
+    }
+
+    @Test func wordsWhoseSaveWasLostAreNotTakenAsSavedByAnotherChange() async throws {
+        let isLost = Mutex(true)
+        let scripted = try await start { request, _ in
+            guard request.method == "PUT", isLost.withLock({ $0 }) else { return nil }
+            isLost.withLock { $0 = false }
+            return .lost
+        }
+        defer { scripted.stop() }
+        let model = try model(scripted)
+        await model.reload()
+        try type("Jotting", in: model)
+        types.setAway(true)
+        #expect(await model.saveWords(of: "user.note") == .offline)
+
+        #expect(await model.change("user.note", [.feedDays(7)]) == nil)
+
+        #expect(model.drafts["user.note"]?.label == "Jotting")
+        #expect(model.hasUnsavedDraft)
+    }
+
     @Test func aNewTypeTheMarfaMadeIsMadeThoughItsAnswerWasLost() async throws {
         let scripted = try await start { request, types in
             guard request.path == "/types", request.method == "POST" else { return nil }
@@ -517,6 +724,60 @@ struct TypeSavesTests {
 
         #expect(try #require(model.row("user.note")).type.icon == nil, "The page shows what the Marfa holds.")
         #expect(model.problems["user.note"]?.change == .icon)
+    }
+
+    // MARK: Text for a type that is gone
+
+    /// No page shows the type, so the app's report shows the text, and a quit lists it until it is read.
+    @Test func whatIsTypedForATypeAnotherSignInRemovedIsReported() async throws {
+        let scripted = try await start()
+        defer { scripted.stop() }
+        let unsaved = UnsavedText()
+        var reports: [UnkeptTextReport] = []
+        unsaved.tellNotKept = { reports.append($0) }
+        let model = try model(scripted, unsaved: unsaved)
+        model.registerDrafts()
+        await model.reload()
+        try type("Jotting", in: model)
+        model.newFields["user.note"] = NewFieldDraft(name: "ripe_on")
+        types.replace([])
+
+        await model.reload()
+
+        #expect(await eventually { !reports.isEmpty })
+        let report = try #require(reports.first)
+        #expect(report.item == "Note")
+        #expect(report.text == "Jotting\nripe_on")
+        #expect(report.failures.map(\.reason) == [OwnerFailure.notFound.message])
+        #expect(!model.hasUnsavedDraft)
+        #expect(!(await unsaved.flushAll(reportShown: true)).canProceed)
+
+        for field in report.fields { unsaved.unregister(field) }
+        #expect(await unsaved.flushAll(reportShown: true).canProceed)
+        #expect(reports.count == 1)
+    }
+
+    @Test func wordsTypedAfterADeleteWhoseAnswerWasLostAreReported() async throws {
+        let scripted = try await start { request, types in
+            guard request.method == "DELETE" else { return nil }
+            _ = types.answer(request)
+            types.setAway(true)
+            return .lost
+        }
+        defer { scripted.stop() }
+        let unsaved = UnsavedText()
+        var reports: [UnkeptTextReport] = []
+        unsaved.tellNotKept = { reports.append($0) }
+        let model = try model(scripted, unsaved: unsaved)
+        await model.reload()
+        #expect(await model.delete("user.note") == .offline)
+        try type("Jotting", in: model)
+
+        types.setAway(false)
+        await model.reload()
+
+        #expect(await eventually { reports.map(\.text) == ["Jotting"] })
+        #expect(model.problems.isEmpty)
     }
 
     // MARK: Refused before it is sent
