@@ -63,6 +63,9 @@ public final class SourceNames {
 /// A card that shows more than its item, a table's first rows, a conversation's last messages, a collection's first
 /// member or the cover an album lends, reads it after the item's details, in a queue of its own that reads the cards
 /// asked for last first.
+///
+/// A change is read again only for the items an update names, at once and then about once a second while updates keep
+/// naming them, because an item's count may have to be asked of the Marfa.
 @MainActor
 @Observable
 final class RowDetails {
@@ -88,7 +91,8 @@ final class RowDetails {
 
     struct Detail {
         var stamp: Stamp
-        var epoch: Int
+        /// Whether an edge at the item or the catalog changed since the details were read.
+        var isStale: Bool
         var name: String?
         var hasThumbnail: Bool
         var childCount: Int?
@@ -147,10 +151,10 @@ final class RowDetails {
     let held: Int
 
     private var details: [String: Detail] = [:]
-    private var epoch = 0
     @ObservationIgnored private var pending: [String: (item: Item, text: Bool)] = [:]
-    /// The reads under way: each item's stamp, the epoch it was read under and whether its text is cleaned with it.
-    @ObservationIgnored private var reading: [String: (stamp: Stamp, epoch: Int, text: Bool)] = [:]
+    /// The reads under way: each item's stamp, whether what is read is already stale and whether its text is cleaned
+    /// with it.
+    @ObservationIgnored private var reading: [String: (stamp: Stamp, isStale: Bool, text: Bool)] = [:]
     @ObservationIgnored private var working = false
     /// Items whose card text is being cleaned, so a row drawn meanwhile does not ask for it again.
     @ObservationIgnored private var cleaning: Set<String> = []
@@ -161,10 +165,16 @@ final class RowDetails {
     @ObservationIgnored private var lineages: [String: [String]] = [:]
     /// Moves on when every card's rows, member and cover must be read again, as when the copy reads everything again.
     private var moreGeneration = 0
+    /// The items an update named less than a ``rest`` ago, and what updates have named each for since.
+    @ObservationIgnored private var resting: [String: Since] = [:]
+    /// Waits as long as an item an update names again waits to be read again.
+    @ObservationIgnored private let rest: @MainActor @Sendable () async -> Void
+    /// Counts what each item's edges lead to, which the copy may ask of the Marfa.
+    @ObservationIgnored private let counts: @Sendable ([String], Counted) async throws -> [ItemCount]
     @ObservationIgnored private var moreWanted: [String: (more: MoreToRead, asked: Int)] = [:]
     @ObservationIgnored private var readingMore: Set<String> = []
-    /// The items and tables that changed, and the cards whose details were read again, while the batch in
-    /// `readingMore` was read; a card whose read used one of them is read once more.
+    /// The items that changed, and the cards whose items were read as changed, while the batch in `readingMore` was
+    /// read; a card whose read used one of them is read once more.
     @ObservationIgnored private var changedWhileReadingMore: Set<String> = []
     @ObservationIgnored private var workingMore = false
     @ObservationIgnored private var catalogRead: Set<ItemType>?
@@ -178,15 +188,22 @@ final class RowDetails {
     // A failing read of the names is made again only when the copy becomes reachable, not on every update.
     @ObservationIgnored private var wasReachable = false
 
-    /// - Parameter updates: What the details follow in place of the copy's own updates, for a test that changes the
-    ///   copy with no update of its own.
+    /// - Parameters:
+    ///   - updates: What the details follow in place of the copy's own updates, for a test that changes the copy with
+    ///     no update of its own.
+    ///   - rest: Waits between two reads of an item that updates keep naming.
+    ///   - counts: What counts the items' edges in place of the copy, for a test of what is asked.
     init(
         copy: WorkingCopy, sources: SourceNames, held: Int = 2_000,
-        updates: (any AsyncSequence<CopyUpdate, Never> & Sendable)? = nil
+        updates: (any AsyncSequence<CopyUpdate, Never> & Sendable)? = nil,
+        rest: @escaping @MainActor @Sendable () async -> Void = { try? await Task.sleep(for: .seconds(1)) },
+        counts: (@Sendable ([String], Counted) async throws -> [ItemCount])? = nil
     ) {
         self.copy = copy
         self.sources = sources
         self.held = held
+        self.rest = rest
+        self.counts = counts ?? { try await copy.counts(of: $0, $1) }
         let updates = updates ?? copy.updates()
         follow = Task { [weak self] in
             for await update in updates {
@@ -208,26 +225,78 @@ final class RowDetails {
         case .everything:
             moreGeneration += 1
             Task { await self.checkCatalog() }
+            // Edges may be among the changes it does not name.
+            heard(changesAt: Set(details.keys).union(reading.keys), edges: true)
         case .parts(let parts):
             if parts.catalog { catalogChanged() }
-            if !parts.rows.edges.isEmpty || !parts.rows.removedEdges.isEmpty { edgesChanged() }
-            rowsChanged(parts.rows)
+            let rows = parts.rows
+            heard(
+                changesAt: Set(rows.items + rows.removedItems + rows.tables.map(\.itemId)),
+                edges: !rows.edges.isEmpty || !rows.removedEdges.isEmpty)
         }
     }
 
-    /// A table's rows, a collection's first member or an album a card may borrow from changed, so that card reads
-    /// them again.
-    private func rowsChanged(_ rows: ChangedRows) {
-        let tables = Set(rows.tables.map(\.itemId))
-        let items = Set(rows.items + rows.removedItems)
-        guard !tables.isEmpty || !items.isEmpty else { return }
-        if !readingMore.isEmpty { changedWhileReadingMore.formUnion(tables.union(items)) }
-        let changed = details.filter { id, detail in
-            detail.moreRead != nil
-                && (tables.contains(id) || detail.member.map { items.contains($0.id) } == true
-                    || !detail.coverFrom.isDisjoint(with: items))
+    /// What updates have named a resting item for since its rest began.
+    private enum Since {
+        case nothing
+        case change
+        case edge
+    }
+
+    /// Reads again what changed at `ids`: now for an item that is not resting, which starts its rest, and as its rest
+    /// ends for one that is.
+    ///
+    /// - Parameter edges: Whether any edge changed. An update names the items at both ends of one that did.
+    private func heard(changesAt ids: Set<String>, edges: Bool) {
+        var rested: Set<String> = []
+        for id in ids {
+            switch resting[id] {
+            case nil:
+                rested.insert(id)
+                resting[id] = .nothing
+            case .nothing, .change: resting[id] = edges ? .edge : .change
+            case .edge: break
+            }
         }
-        for id in changed.keys { details[id]?.moreRead = nil }
+        guard !rested.isEmpty else { return }
+        readAgain(rested, edges: edges)
+        Task { [weak self, rest, rested] in
+            await rest()
+            self?.endRest(of: rested)
+        }
+    }
+
+    private func endRest(of ids: Set<String>) {
+        var again: [Since: Set<String>] = [:]
+        for id in ids {
+            if let since = resting.removeValue(forKey: id) { again[since, default: []].insert(id) }
+        }
+        if let changed = again[.change] { heard(changesAt: changed, edges: false) }
+        if let linked = again[.edge] { heard(changesAt: linked, edges: true) }
+    }
+
+    /// Reads again each card that shows more of one of `ids`: its rows, its first member or the cover it is lent; and
+    /// where edges changed, the details of `ids`.
+    private func readAgain(_ ids: Set<String>, edges: Bool) {
+        if edges { markStale(ids) }
+        if !readingMore.isEmpty { changedWhileReadingMore.formUnion(ids) }
+        let showing = details.filter { id, detail in
+            detail.moreRead != nil
+                && (ids.contains(id) || detail.member.map { ids.contains($0.id) } == true
+                    || !detail.coverFrom.isDisjoint(with: ids))
+        }
+        for id in showing.keys { details[id]?.moreRead = nil }
+    }
+
+    /// Has the details of each of `ids` read again when its row is next asked for, and those a read under way brings.
+    ///
+    /// Each row keeps what it shows until its new details land, so a card does not go blank in between.
+    private func markStale(_ ids: some Sequence<String>) {
+        for id in ids {
+            reading[id]?.isStale = true
+            // A change to `details` draws every row again, so an item with none is left out.
+            if details[id] != nil { details[id]?.isStale = true }
+        }
     }
 
     /// The row to draw for `item`, and a read of what the copy adds when it has not been read for this item as it is.
@@ -241,11 +310,12 @@ final class RowDetails {
         let detail = details[item.id]
         asks += 1
         asked[item.id] = asks
-        let stale = detail?.stamp != stamp || detail?.epoch != epoch
+        let stale = detail?.stamp != stamp || detail?.isStale == true
         let needsText = wantsCard && detail?.textIsCurrent != true && !cleaning.contains(item.id)
         // A read already under way for this item as it is answers this ask too; asking again would throw it away.
         let inFlight = reading[item.id]
-        let underWay = inFlight?.stamp == stamp && inFlight?.epoch == epoch && (inFlight?.text == true || !wantsCard)
+        let underWay =
+            inFlight?.stamp == stamp && inFlight?.isStale == false && (inFlight?.text == true || !wantsCard)
         if (stale || needsText) && !underWay { want(item, text: wantsCard) }
         let current = detail?.stamp == stamp ? detail : nil
         if wantsCard, let current, let more = current.more, current.moreRead != moreGeneration,
@@ -279,19 +349,13 @@ final class RowDetails {
         catalogRead = now
     }
 
-    /// Some edge changed, so each child count is read again the next time its row is asked for.
-    func edgesChanged() {
-        epoch += 1
-    }
-
-    /// A type changed, so names and thumbnails are read again.
-    ///
-    /// Each row keeps what it shows until its new details land, so a card does not go blank in between.
+    /// A type changed, so names, thumbnails and what each card reads beyond its item are read again.
     func catalogChanged() {
         catalogRead = nil
         types = [:]
         lineages = [:]
-        epoch += 1
+        moreGeneration += 1
+        markStale(Set(details.keys).union(reading.keys))
     }
 
     private func want(_ item: Item, text: Bool) {
@@ -307,7 +371,7 @@ final class RowDetails {
             let wanted = Array(pending.values.prefix(Self.batch))
             for entry in wanted {
                 pending[entry.item.id] = nil
-                reading[entry.item.id] = (Stamp(entry.item), epoch, entry.text)
+                reading[entry.item.id] = (Stamp(entry.item), false, entry.text)
             }
             await read(wanted)
             for entry in wanted where reading[entry.item.id]?.stamp == Stamp(entry.item) {
@@ -320,7 +384,6 @@ final class RowDetails {
     /// row's name, counts and picture do not wait for its card's text.
     private func read(_ wanted: [(item: Item, text: Bool)]) async {
         let items = wanted.map(\.item)
-        let readEpoch = epoch
         var itemTypes: [ItemType?] = []
         var mores: [MoreToRead?] = []
         for item in items {
@@ -328,12 +391,17 @@ final class RowDetails {
             mores.append(Self.more(of: await lineage(of: item.type)))
         }
         let names = try? await copy.items.displays(of: items)
-        let counted = Self.counted(items.map(\.id), mores)
-        let counts = try? await copy.counts(of: counted.children, .backref(edgeType: "parent-of"))
-        let members = try? await copy.counts(
-            of: counted.members, .edge(edgeType: MarfaShellBackend.inCollection))
-        let totals = Dictionary(
-            ((counts ?? []) + (members ?? [])).map { ($0.id, $0.total) }, uniquingKeysWith: { first, _ in first })
+        // An item counts what its edges lead to, so a change to the item alone keeps its count.
+        var totals: [String: Int] = [:]
+        for item in items {
+            guard let before = details[item.id], !before.isStale, before.stamp.type == item.type else { continue }
+            totals[item.id] = before.childCount
+        }
+        let uncounted = zip(items.map(\.id), mores).filter { totals[$0.0] == nil }
+        let counted = Self.counted(uncounted.map(\.0), uncounted.map(\.1))
+        let children = try? await counts(counted.children, .backref(edgeType: "parent-of"))
+        let members = try? await counts(counted.members, .edge(edgeType: MarfaShellBackend.inCollection))
+        for count in (children ?? []) + (members ?? []) { totals[count.id] = count.total }
         itemsRead += items.count
 
         var kept = details
@@ -349,12 +417,8 @@ final class RowDetails {
             // The rows, member and cover read before stay on the card until they are read again.
             if more == .table || more == .messages { card.rows = before?.card.rows ?? .unread }
             if more == .cover { card.cover = before?.card.cover ?? .unread }
-            // A collection's member and a lent cover are read again on every read, since a change to links moves the
-            // epoch; what was read last stays on the card until then.
-            let moreRead = before?.stamp == stamp && more != .member && more != .cover ? before?.moreRead : nil
-            if readingMore.contains(item.id), more == .member || more == .cover || before?.stamp != stamp {
-                changedWhileReadingMore.insert(item.id)
-            }
+            let moreRead = before?.stamp == stamp && before?.more == more ? before?.moreRead : nil
+            if readingMore.contains(item.id), before?.stamp != stamp { changedWhileReadingMore.insert(item.id) }
             var textIsCurrent = true
             if let body = item.body, !body.isEmpty {
                 if let before, before.textIsCurrent, before.stamp == stamp {
@@ -370,7 +434,8 @@ final class RowDetails {
                 }
             }
             kept[item.id] = Detail(
-                stamp: stamp, epoch: readEpoch, name: names?[index].name ?? item.title, hasThumbnail: hasThumbnail,
+                stamp: stamp, isStale: reading[item.id]?.isStale == true, name: names?[index].name ?? item.title,
+                hasThumbnail: hasThumbnail,
                 childCount: totals[item.id], preview: names?[index].preview, card: card, textIsCurrent: textIsCurrent,
                 more: more, moreRead: moreRead, member: more == .member ? before?.member : nil,
                 memberRead: more == .member && before?.memberRead == true,

@@ -239,11 +239,12 @@ struct CollectionCardTests {
     }
 
     @Test func anEmptyCollectionKeepsShowingItHasNoneWhileItIsReadAgain() async throws {
-        let marfa = try await CardCopy()
+        let updates = SentUpdates()
+        let marfa = try await CardCopy(updates: updates)
         let trip = try await marfa.item(marfa.make(RowDetails.collectionType, "Trip"))
         #expect(await eventually { marfa.card(of: trip) == CardMember.none })
         let readBefore = marfa.details.itemsRead
-        marfa.details.edgesChanged()
+        try await updates.changed([trip.id], edges: ["e"])
         var shown: [CardMember?] = []
         var looksAfterReading = 0
         #expect(
