@@ -338,8 +338,10 @@ final class RowDetails {
         markStale(failed)
     }
 
-    /// Counts `ids` again after a wait that doubles, from a second to about four minutes, with each count of them in a
-    /// row that failed. While the Marfa cannot be reached they wait for ``countFailedAgain()`` instead.
+    /// Counts `ids` again after a wait that doubles with each count of them in a row that failed, from a second to about
+    /// four minutes.
+    ///
+    /// While the Marfa cannot be reached they wait for ``countFailedAgain()`` instead.
     private func countAgain(_ ids: [String], afterFailing times: Int) {
         guard wasReachable else { return }
         Task { [weak self, rest] in

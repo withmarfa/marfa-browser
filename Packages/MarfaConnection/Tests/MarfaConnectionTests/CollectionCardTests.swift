@@ -8,8 +8,9 @@ import Testing
 @testable import MarfaConnection
 
 /// A collection's card and its page, read from a real copy on disk with no Marfa: the fake copy refuses every filter,
-/// and a collection's page lists its members by one. Counts are what a Marfa would answer from the same links, and
-/// nothing rests between two reads.
+/// and a collection's page lists its members by one.
+///
+/// Counts are what a Marfa would answer from the same links, and nothing rests between two reads.
 @MainActor
 final class CardCopy {
     nonisolated static let trip = "app.cardtests.trip"
