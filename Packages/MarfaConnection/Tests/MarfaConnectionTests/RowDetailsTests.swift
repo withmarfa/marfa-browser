@@ -110,6 +110,27 @@ struct RowDetailsTests {
         #expect(asked.withLock { $0 } == [["a"], ["a"]])
     }
 
+    @Test func anItemWhoseEdgesChangeWhileItIsCountedIsCountedAgain() async throws {
+        let gate = Gate()
+        let calls = Mutex(0)
+        let updates = SentUpdates()
+        let details = RowDetails(
+            copy: Fixtures.fake(items).copy, sources: SourceNames(load: nil), updates: updates,
+            counts: { ids, _ in
+                guard !ids.isEmpty else { return [] }
+                let total = calls.withLock {
+                    $0 += 1
+                    return $0
+                }
+                await gate.wait()
+                return ids.map { ItemCount(id: $0, total: total, held: false) }
+            })
+        #expect(await eventually { details.row(for: items[0]).childCount == nil && gate.arrivals == 1 })
+        try await updates.changed(["a"], edges: ["e"])
+        gate.open()
+        #expect(await eventually { details.row(for: items[0]).childCount == 2 })
+    }
+
     @Test func aRowNamedAgainAndAgainIsReadAtOnceThenOnceEachTimeItsRestEnds() async throws {
         let (details, updates, rests) = followed()
         #expect(await drawn(items, details, reads: 4))
