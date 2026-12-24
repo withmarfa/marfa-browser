@@ -8,7 +8,7 @@ import Testing
 /// The Types page's model against a test Marfa, with a real copy that is behind it.
 ///
 /// It runs only when `MARFA_API_URL` and `MARFA_API_KEY` name a test instance and `MARFA_LIVE_DELETES` equals
-/// `MARFA_API_URL`. It makes one type and deletes it.
+/// `MARFA_API_URL`. It makes a type and a subtype, and deletes them.
 @MainActor
 @Suite(.enabled(if: LiveMarfa.allowsWrites), .timeLimit(.minutes(2)))
 struct LiveTypesTests {
@@ -17,12 +17,15 @@ struct LiveTypesTests {
         let server = try Server(url: live.url, key: live.key)
         let client = Client(server)
         let new = NewType(name: "live-types-\(UUID().uuidString.prefix(8).lowercased())", label: "Before")
+        let part = NewType(name: "\(new.name).part", label: "Part", parent: new.id)
         let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         _ = try await client.register(itemType: TypesModel.definition(of: new))
         defer {
             try? FileManager.default.removeItem(at: folder)
-            let revision = try? await server.definition(ofItemType: new.id)["revision"]?.string
-            try? await client.delete(itemType: new.id, revision: revision)
+            for id in [part.id, new.id] {
+                let revision = try? await server.definition(ofItemType: id)["revision"]?.string
+                try? await client.delete(itemType: id, revision: revision)
+            }
         }
         let copy = try await WorkingCopy.open(store: folder, server: server)
         _ = try await copy.hydrate(types: [new.id], tier: .all)
@@ -42,6 +45,15 @@ struct LiveTypesTests {
         #expect(await model.setIcon("lucide:leaf", of: new.id) == nil)
         #expect(await model.change(new.id, [.description("A note")]) == nil)
         #expect(model.row(new.id)?.type.feedDays == 7)
+
+        #expect(await model.make(part) == nil)
+        #expect(await model.change(part.id, [.label("Piece")]) == nil)
+        #expect(model.row(part.id)?.type.icon == "lucide:leaf", "The icon is the parent's.")
+        #expect(try await server.definition(ofItemType: part.id)["display_hints"] == nil, "It stays the parent's.")
+        #expect(await model.delete(part.id) == nil)
+
+        #expect(await model.setIcon(nil, of: new.id) == nil)
+        #expect(try #require(model.row(new.id)).type.icon == nil)
         #expect(await model.delete(new.id) == nil)
         #expect(model.row(new.id) == nil)
     }

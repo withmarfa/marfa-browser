@@ -18,10 +18,12 @@ struct TypeSavesTests {
         ItemType(id: "user.note", label: "Note", plural: "Notes", revision: "r1", origin: .registered)
     ])
 
-    private func model(_ scripted: ScriptedMarfa, unsaved: UnsavedText? = nil) throws -> TypesModel {
+    private func model(
+        _ scripted: ScriptedMarfa, source: (any OwnerTypeSource)? = nil, unsaved: UnsavedText? = nil
+    ) throws -> TypesModel {
         TypesModel(
             context: OwnerContext(server: try scripted.server(), grants: FixedGrants.everything, unsaved: unsaved),
-            source: types)
+            source: source ?? types)
     }
 
     private func start(
@@ -167,18 +169,35 @@ struct TypeSavesTests {
     @Test func theCopyIsNotShownOverWhatTheMarfaAnsweredMeanwhile() async throws {
         let scripted = try await start()
         defer { scripted.stop() }
-        let copy = SlowCopy(of: types)
-        let model = TypesModel(
-            context: OwnerContext(server: try scripted.server(), grants: FixedGrants.everything), source: copy)
+        let slow = SlowTypes(of: types)
+        let model = try model(scripted, source: slow)
         types.setAway(true)
+        slow.holdNextRead()
         let first = Task { await model.reload() }
-        #expect(await eventually { copy.isAsked })
+        #expect(await eventually { slow.isHolding })
 
         types.setAway(false)
         types.replace([ItemType(id: "user.note", label: "Jotting", revision: "r2", origin: .registered)])
         await model.reload()
-        copy.answer()
+        slow.answer()
         await first.value
+
+        #expect(model.row("user.note")?.title == "Jotting")
+    }
+
+    @Test func aReadFromBeforeAChangeIsNotShownOverIt() async throws {
+        let scripted = try await start()
+        defer { scripted.stop() }
+        let slow = SlowTypes(of: types)
+        let model = try model(scripted, source: slow)
+        await model.reload()
+        slow.holdNextRead()
+        let read = Task { await model.reload() }
+        #expect(await eventually { slow.isHolding })
+
+        #expect(await model.change("user.note", [.label("Jotting")]) == nil)
+        slow.answer()
+        await read.value
 
         #expect(model.row("user.note")?.title == "Jotting")
     }
@@ -534,23 +553,31 @@ struct TypeSavesTests {
     }
 }
 
-/// A copy that answers only when the test says so.
-private final class SlowCopy: OwnerTypeSource {
+/// The types, with one read that answers with what it read only when the test says so.
+private final class SlowTypes: OwnerTypeSource {
+    private enum Hold { case none, next, now }
+
     private let types: HeldTypes
-    private let asked = Mutex(false)
+    private let hold = Mutex(Hold.none)
     private let (answers, continuation) = AsyncStream<Void>.makeStream()
 
     init(of types: HeldTypes) { self.types = types }
 
-    var isAsked: Bool { asked.withLock { $0 } }
+    var isHolding: Bool { hold.withLock { $0 == .now } }
 
+    func holdNextRead() { hold.withLock { $0 = .next } }
     func answer() { continuation.finish() }
 
-    func itemTypes() async throws -> [ItemType] { try await types.itemTypes() }
+    func itemTypes() async throws -> [ItemType] { await late(try await types.itemTypes()) }
+    func heldItemTypes() async throws -> [ItemType] { await late(try await types.heldItemTypes()) }
 
-    func heldItemTypes() async throws -> [ItemType] {
-        asked.withLock { $0 = true }
-        for await _ in answers {}
-        return try await types.heldItemTypes()
+    private func late(_ read: [ItemType]) async -> [ItemType] {
+        let waits = hold.withLock {
+            guard $0 == .next else { return false }
+            $0 = .now
+            return true
+        }
+        if waits { for await _ in answers {} }
+        return read
     }
 }
