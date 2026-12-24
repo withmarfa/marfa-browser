@@ -219,6 +219,42 @@ struct MarfaDataTests {
         #expect(!(await eventually(timeout: .milliseconds(200)) { named.all.contains("item-290") }))
     }
 
+    /// Home left alone while its Marfa syncs: three lists, two of which share their items, with their rows drawn.
+    @Test func whileNothingShownChangesNoRowIsReadAgain() async throws {
+        let items = (0..<40).flatMap { index -> [Item] in
+            let title = String(format: "%02d", index)
+            return [
+                Fixtures.item("library-\(index)", title: title, tier: .library),
+                Fixtures.item("feed-\(index)", title: title, tier: .feed),
+            ]
+        }
+        let (data, fake, _) = data(items)
+        let byTitle = ItemQuery(sort: Sort(field: .property(name: "title"), direction: .ascending))
+        let lists = [Place.library, .feed, .allItems].map { data.listing(for: $0, narrowedBy: byTitle) }
+        for list in lists { list.prefetch(0..<5) }
+        let shown = Set((0..<5).flatMap { ["library-\($0)", "feed-\($0)"] })
+        func reads() -> Int {
+            for list in lists { for index in 0..<5 { _ = list.row(at: index) } }
+            return data.details.itemsRead
+        }
+        func change(_ ids: [String], edges: [String] = []) {
+            fake.sendUpdate(
+                CopyUpdate(
+                    reread: .parts(.init(rows: ChangedRows(items: ids, edges: edges))), connection: .following))
+        }
+        #expect(await eventually { reads() == shown.count })
+
+        change(["library-30"])
+        change(["feed-31", "library-32"], edges: ["e-1"])
+        // The updates are heard in order, so the two before it have been heard once this one has its row read.
+        change(["feed-1", "library-33"], edges: ["e-2"])
+        #expect(await eventually { reads() > shown.count })
+        #expect(!(await eventually(timeout: .milliseconds(200)) { reads() > shown.count + 1 }))
+
+        _ = try await fake.copy.items.update("library-2", Edit(properties: ["body": .string("New")], baseVersion: 1))
+        #expect(await eventually { reads() > shown.count + 1 })
+    }
+
     @Test func aSourceShowsItsNameOnceTheConnectionComesBackAfterAFailedRead() async throws {
         let fake = Fixtures.fake([])
         let reads = Mutex(0)
