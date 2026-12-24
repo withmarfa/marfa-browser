@@ -2,7 +2,7 @@ import Foundation
 import Synchronization
 import os
 
-/// The steps of a launch, as signposts that Instruments and `Scripts/measure-app.sh` read by name.
+/// The steps of a launch, as signposts that Instruments and `Scripts/measure-app.py` read by name.
 ///
 /// Each step is marked once in the life of the app, so what a window opened later draws is not taken for the launch.
 public enum LaunchSignposts {
@@ -37,5 +37,10 @@ public enum LaunchSignposts {
     /// Marks that a list of Home drew its first row.
     public static func homeDrawn() {
         if isFirst("drawn") { signposter.emitEvent("Home drawn") }
+    }
+
+    /// Marks that the copy holds all its Marfa had, so what the app does from now on is what it costs at rest.
+    public static func caughtUp() {
+        if isFirst("caught up") { signposter.emitEvent("Caught up") }
     }
 }
