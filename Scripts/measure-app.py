@@ -12,8 +12,9 @@ The two variables name a throwaway Marfa, never a person's: the app fills a loca
 it with as many items as you want to measure against, and leave it alone meanwhile. The app opens once first, which is
 not measured, so that its copy is full.
 
-The app opens in the background and stops as soon as it is measured. The script stops only the copy it opened, and opens
-none while another copy of the same build runs, because the two share their settings and local copies.
+The app opens in the background and stops as soon as it is measured, or when Control-C or a SIGTERM stops the script.
+The script stops only the copy it opened, and opens none while another copy of the same build runs, because the two
+share their settings and local copies.
 
 It exits 1 when a figure is over budget, and 2 when it cannot measure.
 """
@@ -35,13 +36,20 @@ LAUNCHES = 3
 LAUNCH_BUDGET = 1.0
 REST_SECONDS = 5 * 60
 REST_BUDGET = 2.0
-FILL_LIMIT = 30 * 60
+FILL_LIMIT = 5 * 60
 OPEN_LIMIT = 30
+FIND_LIMIT = 5
 
 # The names are those of `LaunchSignposts` in BrowserCore, in the order of a launch.
 STEPS = ["Open copy", "Open copy end", "Home asked", "Home read", "Home drawn"]
 DRAWN = STEPS[-1]
 CAUGHT_UP = "Caught up"
+
+NOT_CAUGHT_UP = f"""the app did not catch up with its Marfa within {FILL_LIMIT // 60} minutes. Check that:
+  - the Marfa at MARFA_API_URL answers
+  - MARFA_API_KEY is a key of that Marfa with the owner's access
+  - that Marfa is not too old for the marfa-swift release the app is built with
+If all three hold, the Marfa may be too large to copy in that time. Run this again: the copy goes on where it stopped."""
 
 
 class CannotMeasure(Exception):
@@ -76,8 +84,8 @@ class Signposts:
                 self.seen.setdefault(entry["processID"], {})[name] = when
                 self.changed.notify_all()
 
-    def wait(self, pid, name, limit):
-        """The time each step of `pid` was marked, once `name` is among them."""
+    def wait(self, pid, name, limit, late):
+        """The time each step of `pid` was marked, once `name` is among them, or `late` as the error past the limit."""
         end = time.monotonic() + limit
         with self.changed:
             while name not in self.seen.get(pid, {}):
@@ -85,7 +93,7 @@ class Signposts:
                     if not is_running(pid):
                         raise CannotMeasure(f"the app quit before '{name}'")
                     if time.monotonic() >= end:
-                        raise CannotMeasure(f"the app did not reach '{name}' within {limit} seconds")
+                        raise CannotMeasure(late)
             return dict(self.seen[pid])
 
     def close(self):
@@ -106,6 +114,8 @@ class App:
         # A Release build takes no key from its environment, so it would open the person's own Marfa.
         if not self.bundle_id.endswith(".debug"):
             raise CannotMeasure(f"{path} is not a Debug build")
+        self.is_open = False
+        self.pid = None
 
     def running(self):
         """The process ID and path of each running copy of this build, wherever it is."""
@@ -129,15 +139,32 @@ class App:
         """Opens the app behind the other windows, and returns its process ID."""
         for pid, path in self.running().items():
             raise CannotMeasure(f"quit the copy that is already open first: process {pid}, {path}")
+        self.is_open = True
         # `open` hands its own environment on, so the key is in no command line.
         subprocess.run(["open", "-g", "-n", self.path], check=True)
-        end = time.monotonic() + OPEN_LIMIT
+        self.pid = self.find(OPEN_LIMIT)
+        if self.pid is None:
+            raise CannotMeasure("the app did not open")
+        return self.pid
+
+    def find(self, limit):
+        """The process ID of the copy at this path, which appears a moment after `open` returns."""
+        end = time.monotonic() + limit
         while time.monotonic() < end:
             for pid, path in self.running().items():
                 if os.path.realpath(path) == self.path:
                     return pid
             time.sleep(0.05)
-        raise CannotMeasure("the app did not open")
+        return None
+
+    def stop(self):
+        """Stops the copy that `open` opened, even when a signal ended `open` before it knew the process ID."""
+        if self.is_open:
+            pid = self.pid or self.find(FIND_LIMIT)
+            if pid is not None:
+                stop(pid)
+        self.is_open = False
+        self.pid = None
 
 
 def is_running(pid):
@@ -185,22 +212,17 @@ def usage(pid):
 
 def fill(app, signposts):
     print("opening the app once, so that its copy is full")
-    pid = app.open()
-    try:
-        signposts.wait(pid, CAUGHT_UP, FILL_LIMIT)
-    finally:
-        stop(pid)
+    signposts.wait(app.open(), CAUGHT_UP, FILL_LIMIT, NOT_CAUGHT_UP)
+    app.stop()
 
 
 def measure_launch(app, signposts):
     runs = []
     for number in range(1, LAUNCHES + 1):
         pid = app.open()
-        try:
-            start = started(pid)
-            marked = signposts.wait(pid, DRAWN, OPEN_LIMIT)
-        finally:
-            stop(pid)
+        start = started(pid)
+        marked = signposts.wait(pid, DRAWN, OPEN_LIMIT, f"Home drew no row within {OPEN_LIMIT} seconds")
+        app.stop()
         runs.append({step: marked[step] - start for step in STEPS if step in marked})
         print(f"launch {number}: " + steps(runs[-1]))
     middle = {
@@ -215,15 +237,13 @@ def steps(run):
 
 def measure_rest(app, signposts):
     pid = app.open()
-    try:
-        signposts.wait(pid, CAUGHT_UP, FILL_LIMIT)
-        before, memory_before = usage(pid)
-        began = time.monotonic()
-        time.sleep(REST_SECONDS)
-        after, memory_after = usage(pid)
-        share = (after - before) / (time.monotonic() - began) * 100
-    finally:
-        stop(pid)
+    signposts.wait(pid, CAUGHT_UP, FILL_LIMIT, NOT_CAUGHT_UP)
+    before, memory_before = usage(pid)
+    began = time.monotonic()
+    time.sleep(REST_SECONDS)
+    after, memory_after = usage(pid)
+    share = (after - before) / (time.monotonic() - began) * 100
+    app.stop()
     print(f"rest: memory {memory_after:.0f} MB, {memory_after - memory_before:+.0f} MB over {REST_SECONDS // 60} minutes")
     return verdict("rest", share < REST_BUDGET, f"{share:.1f}% of a core", f"{REST_BUDGET:g}%")
 
@@ -231,6 +251,13 @@ def measure_rest(app, signposts):
 def verdict(name, within, figure, budget):
     print(f"{name}: {figure}, {'within' if within else 'OVER'} the budget of {budget}")
     return within
+
+
+def end_on_signal(number, _):
+    """Ends the script through its `finally`, which stops the app. A second signal does not cut that short."""
+    for each in (signal.SIGINT, signal.SIGTERM):
+        signal.signal(each, signal.SIG_IGN)
+    sys.exit(128 + number)
 
 
 def main(arguments):
@@ -243,11 +270,14 @@ def main(arguments):
             if not os.environ.get(name):
                 raise CannotMeasure(f"{name} is not set; name a throwaway Marfa")
         app = App(arguments[0])
+        for number in (signal.SIGINT, signal.SIGTERM):
+            signal.signal(number, end_on_signal)
         signposts = Signposts(app.bundle_id)
         try:
             fill(app, signposts)
             within = [measures[name](app, signposts) for name in arguments[1:] or measures]
         finally:
+            app.stop()
             signposts.close()
     except CannotMeasure as problem:
         print(f"{sys.argv[0]}: {problem}", file=sys.stderr)
