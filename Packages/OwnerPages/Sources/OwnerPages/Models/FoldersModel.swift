@@ -6,7 +6,8 @@ import Observation
 /// What the owner's pages need of the folders this Mac keeps in step with the Marfa.
 public protocol OwnerFolders: Sendable {
     func list() async throws -> [ListedFolder]
-    /// Takes the folder off this Mac only, leaving its files as plain files.
+    /// Takes the folder off this Mac, leaving its files as plain files, and asks the Marfa to drop this copy's status
+    /// report.
     func remove(_ directory: URL) async throws -> FolderRemoval
 }
 
