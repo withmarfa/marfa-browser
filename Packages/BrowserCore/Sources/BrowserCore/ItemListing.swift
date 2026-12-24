@@ -70,8 +70,9 @@ extension ItemListing {
     /// copy that is filling, whose count can fall as well as rise.
     public var total: Int? { hasMore || completeness == .partial ? nil : count }
 
-    /// Whether a read under way can list more items than ``count``, as when a long list has listed only its first
-    /// rows. What acts on the whole list, or on its last row, waits for `false`.
+    /// Whether a read under way can list more items, as when a long list has listed only its first rows.
+    ///
+    /// What acts on the whole list, or on its last row, waits for `false`.
     public var isListingMore: Bool { isLoading && completeness == .partial }
 }
 
