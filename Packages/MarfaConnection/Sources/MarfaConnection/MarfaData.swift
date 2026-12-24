@@ -53,7 +53,8 @@ public final class MarfaData: ItemListingSource {
     /// A listing of what `place` is about, narrowed by what the person chose.
     ///
     /// A place fixes what it is about: the Library and the Feed keep their tier, a type keeps its type and a tag or a
-    /// collection adds to the narrowing. A view lists in its own order and the bin is read from the Marfa.
+    /// collection adds to the narrowing. The bin is read from the Marfa. A saved view is not a place to list: whoever
+    /// shows one asks for the query it selects.
     public func listing(for place: Place, narrowedBy query: ItemQuery = ItemQuery()) -> any ItemListing {
         do {
             switch try PlaceReading.reading(of: place, narrowedBy: query.filters) {
@@ -61,7 +62,7 @@ public final class MarfaData: ItemListingSource {
                 return CopyOrServerListing(
                     first: LiveListing(copy: copy, place: place, query: query, details: details),
                     fallback: { [copy, details, server] query in
-                        PagedListing(copy: copy, query: query, details: details, following: .marfaItems) {
+                        PagedListing(copy: copy, query: query, details: details, following: .items) {
                             query, cursor in
                             // The query read now, which a change of narrowing may have made since.
                             guard
@@ -72,13 +73,11 @@ public final class MarfaData: ItemListingSource {
                     })
             case .items, .none:
                 return LiveListing(copy: copy, place: place, query: query, details: details)
-            case .view(let id):
-                return paged(query, following: .items) { [copy] _, cursor in
-                    try await Self.page(ofView: id, from: cursor, in: copy)
-                }
             case .bin:
-                return paged(query, following: .bin, counting: Self.binCounter(on: server), showing: Self.binError) {
-                    [copy] query, cursor in
+                return PagedListing(
+                    copy: copy, query: query, details: details, following: .bin,
+                    counting: Self.binCounter(on: server), showing: Self.binError
+                ) { [copy] query, cursor in
                     let page = try await copy.items.bin(type: query.filters.types?.first, after: cursor)
                     return ItemPage(items: page.items, next: page.nextCursor)
                 }
@@ -90,18 +89,8 @@ public final class MarfaData: ItemListingSource {
         }
     }
 
-    /// How many items one page of a view reads.
+    /// How many items one page read from the Marfa holds.
     nonisolated static let pageSize = 100
-
-    private func paged(
-        _ query: ItemQuery, following: PagedListing.Following, counting: PagedListing.Counter? = nil,
-        showing: @escaping @Sendable (any Error) -> any Error = { DataError.shown($0) },
-        reader: @escaping PagedListing.Reader
-    ) -> PagedListing {
-        PagedListing(
-            copy: copy, query: query, details: details, following: following, counting: counting, showing: showing,
-            reader: reader)
-    }
 
     /// What the Marfa counts to give the Bin's total in one request, or `nil` where there is no Marfa to ask.
     private nonisolated static func binCounter(on server: Server?) -> PagedListing.Counter? {
@@ -119,15 +108,6 @@ public final class MarfaData: ItemListingSource {
     /// told to include them.
     nonisolated static var binStats: ItemStatsFilters {
         ItemStatsFilters(states: [.trashed], includeHidden: true)
-    }
-
-    private nonisolated static func page(
-        ofView id: String, from cursor: String?, in copy: WorkingCopy
-    ) async throws -> ItemPage {
-        let offset = cursor.flatMap(UInt32.init) ?? 0
-        let rows = try await copy.items.list(inView: id, limit: UInt32(pageSize), offset: offset)
-        let next = rows.rows.count >= pageSize ? String(offset + UInt32(pageSize)) : nil
-        return ItemPage(items: rows.rows, next: next, completeness: rows.completeness)
     }
 
     /// Whether `filter` holds an edge into the item listed, a `backref` condition, which the copy answers only where it

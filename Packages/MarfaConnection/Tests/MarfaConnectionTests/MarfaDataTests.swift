@@ -139,7 +139,7 @@ struct MarfaDataTests {
         #expect(
             try PlaceReading.reading(of: .type("core.note"), narrowedBy: ListFilters())
                 == .items(ListFilters(types: ["core.note"])))
-        #expect(try PlaceReading.reading(of: .view("v1"), narrowedBy: ListFilters()) == .view("v1"))
+        #expect(try PlaceReading.reading(of: .view("v1"), narrowedBy: ListFilters()) == .none)
         #expect(try PlaceReading.reading(of: .bin, narrowedBy: ListFilters()) == .bin)
         #expect(try PlaceReading.reading(of: .yourMarfa(.overview), narrowedBy: ListFilters()) == .none)
     }
@@ -213,10 +213,10 @@ struct MarfaDataTests {
 
         // The listing hears the edits in the order they were made, so it has heard the first when it shows the second.
         #expect(await eventually { listing.row(at: 3)?.title == "Name: Changed here" })
+        #expect(named.all.count { $0 == "item-003" } == readsOfThree + 1, "Only the row that changed was read again.")
         for index in 0..<20 { _ = listing.row(at: index) }
         // A row read again for the edit outside the window would start at once, so it would show in this window.
         #expect(!(await eventually(timeout: .milliseconds(200)) { named.all.contains("item-290") }))
-        #expect(named.all.count { $0 == "item-003" } == readsOfThree + 1, "Only the row that changed was read again.")
     }
 
     @Test func aSourceShowsItsNameOnceTheConnectionComesBackAfterAFailedRead() async throws {
@@ -319,7 +319,7 @@ struct MarfaDataTests {
         let (_, fake, _) = data([])
         let listing = PagedListing(
             copy: fake.copy, query: ItemQuery(), details: RowDetails(copy: fake.copy, sources: SourceNames(load: nil)),
-            following: .items, showing: MarfaData.binError
+            following: .bin, showing: MarfaData.binError
         ) { _, _ in throw MarfaError.network(message: "offline") }
         #expect(await eventually { listing.error != nil })
         #expect(listing.error as? DataError == .binNeedsMarfa)

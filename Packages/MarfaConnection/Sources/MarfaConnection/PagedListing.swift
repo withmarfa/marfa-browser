@@ -8,18 +8,15 @@ struct ItemPage: Sendable {
     var items: [Item]
     /// Where the next page begins, or `nil` when this was the last.
     var next: String?
-    var completeness: Completeness = .complete
 }
 
-/// An ``ItemListing`` over a source that answers a page at a time: the items of a saved view, the server's bin and a
-/// list the copy cannot answer, which the Marfa does.
+/// An ``ItemListing`` over a source that answers a page at a time: the server's bin, and a list the copy cannot answer,
+/// which the Marfa does.
 ///
 /// It knows only the pages it has read, and reads the next one when a view gets near the end of them, so what it
 /// costs follows how far the person has scrolled. ``count`` is the items read so far, and grows as pages arrive. The
 /// Marfa's page answer carries no total, so ``total`` is the count once the last page is read and `nil` before, unless
 /// the listing is given a way to count (the Bin), which it asks again each time it reads from the first page.
-///
-/// While the pages are read from a copy that is still filling, there is no total, as the copy's own list gives none.
 @MainActor
 @Observable
 final class PagedListing: ItemListing {
@@ -27,30 +24,29 @@ final class PagedListing: ItemListing {
     /// How many items `query` selects in all, asked of the Marfa in one request.
     typealias Counter = @Sendable (_ query: ItemQuery) async throws -> Int
 
-    /// Which changes in the copy read the pages again.
+    /// Which changes in the copy read the pages again, once no more have come for ``PagedListing/settle``, because each
+    /// read asks the Marfa itself.
     enum Following: Sendable {
-        /// The items, their links and the saved views, which a saved view lists from.
+        /// The items and their links, which a filter selects by.
         case items
         /// What can change the Bin: a row it shows, an item that went to the Bin or left the copy, and a trash, delete
         /// or restore waiting in the queue or just sent. An edit to an item out of the Bin reads nothing.
         case bin
-        /// What ``items`` follows, read again only once no change has come for ``PagedListing/settle``, because each
-        /// read asks the Marfa itself.
-        case marfaItems
     }
 
     private(set) var query: ItemQuery
-    private(set) var completeness = Completeness.partial
     private(set) var isLoading = true
     private(set) var error: (any Error)?
     private(set) var connection = CopyConnection.connecting
 
     var count: Int { items.count }
     var hasMore: Bool { next != nil }
+    /// The Marfa answers whole, however far the copy has filled.
+    var completeness: Completeness { hasRead ? .complete : .partial }
     /// The items the listing holds once it has read its last page, else what the Marfa counted when the pages were
     /// last read from the first, else `nil`: a failed count gives no number, never the rows read so far.
     var total: Int? {
-        guard hasRead, completeness != .partial else { return nil }
+        guard hasRead else { return nil }
         return next == nil ? items.count : counted
     }
 
@@ -87,7 +83,7 @@ final class PagedListing: ItemListing {
     private let settleFor: Duration
 
     static let margin = 25
-    /// How long a list that settles waits for more changes before it reads again, so a run of them costs one read.
+    /// How long a list waits for more changes before it reads again, so a run of them costs one read.
     static let settle = Duration.milliseconds(300)
     private static let binWrites: Set<WriteKind> = [.deleteItem, .trashNamedItem, .restoreItem]
 
@@ -164,12 +160,11 @@ final class PagedListing: ItemListing {
         case .parts(let parts):
             let rows = parts.rows
             switch following {
-            case .items, .marfaItems:
+            case .items:
                 let changed =
                     !rows.items.isEmpty || !rows.removedItems.isEmpty || !rows.edges.isEmpty
-                    || !rows.removedEdges.isEmpty || parts.views
-                guard changed else { return }
-                if following == .marfaItems { settle() } else { reread(keeping: items.count) }
+                    || !rows.removedEdges.isEmpty
+                if changed { settle() }
             case .bin:
                 let shown = !rows.removedItems.isEmpty || rows.items.contains(where: shows)
                 if shown { settle() }
@@ -234,7 +229,6 @@ final class PagedListing: ItemListing {
                 added = !page.items.isEmpty
                 from = page.next
                 next = page.next
-                completeness = page.completeness
             }
         } catch {
             guard number == generation else { return }
@@ -263,14 +257,12 @@ final class PagedListing: ItemListing {
         loading = Task { [reader, showing] in
             var read: [Item] = []
             var cursor: String?
-            var completeness = Completeness.complete
             var failure: (any Error)?
             do {
                 repeat {
                     let page = try await reader(query, cursor)
                     read += page.items
                     cursor = page.next
-                    completeness = page.completeness
                 } while cursor != nil && (read.count < kept || read.isEmpty)
             } catch is CancellationError {
                 count.cancel()
@@ -278,7 +270,7 @@ final class PagedListing: ItemListing {
             } catch {
                 failure = showing(error)
             }
-            self.finish(number, items: read, next: cursor, completeness: completeness, failure: failure)
+            self.finish(number, items: read, next: cursor, failure: failure)
             // The title's number follows the rows, once the count lands, if no newer read has been made since.
             let counted = await count.value
             if failure == nil, !Task.isCancelled { self.setCount(counted, forRead: number) }
@@ -290,9 +282,7 @@ final class PagedListing: ItemListing {
         self.counted = counted
     }
 
-    private func finish(
-        _ number: Int, items read: [Item], next cursor: String?, completeness: Completeness, failure: (any Error)?
-    ) {
+    private func finish(_ number: Int, items read: [Item], next cursor: String?, failure: (any Error)?) {
         guard number == generation else { return }
         rereading = nil
         // A page read started before the swap reads from the old list's cursor, so it must not append.
@@ -309,7 +299,6 @@ final class PagedListing: ItemListing {
         countable = number
         items = read
         next = cursor
-        self.completeness = completeness
         if dropped { wantsMore(upTo: wanted) }
     }
 }

@@ -14,27 +14,21 @@ import Testing
 private final class ScriptedPages: Sendable {
     private let held: Mutex<[[Item]]>
     private let gate: Gate?
-    private let completeness: Mutex<Completeness>
 
-    init(_ pages: [[Item]], gate: Gate? = nil, completeness: Completeness = .complete) {
+    init(_ pages: [[Item]], gate: Gate? = nil) {
         held = Mutex(pages)
         self.gate = gate
-        self.completeness = Mutex(completeness)
     }
-
-    func become(_ completeness: Completeness) { self.completeness.withLock { $0 = completeness } }
 
     func replace(_ pages: [[Item]]) { held.withLock { $0 = pages } }
 
     @Sendable func read(_ query: ItemQuery, _ cursor: String?) async throws -> ItemPage {
         await gate?.wait()
         let number = cursor.flatMap(Int.init) ?? 0
-        let completeness = completeness.withLock { $0 }
         return held.withLock { pages in
             guard pages.indices.contains(number) else { return ItemPage(items: [], next: nil) }
             return ItemPage(
-                items: pages[number], next: pages.indices.contains(number + 1) ? String(number + 1) : nil,
-                completeness: completeness)
+                items: pages[number], next: pages.indices.contains(number + 1) ? String(number + 1) : nil)
         }
     }
 
@@ -43,8 +37,7 @@ private final class ScriptedPages: Sendable {
     }
 }
 
-/// What a Bin's or a saved view's title may count: the items the list holds once it has read its last page, and no
-/// number before.
+/// What a Bin's title may count: the items the list holds once it has read its last page, and no number before.
 @MainActor
 struct ListingTotalTests {
     private func listing(
@@ -233,19 +226,6 @@ struct ListingTotalTests {
         fake.sendUpdate(CopyUpdate(reread: .everything, connection: .following))
         await until { list.total == nil && !list.isLoading }
         #expect(list.count == 30)
-    }
-
-    // MARK: A list the copy is still filling
-
-    @Test func aListReadFromAPartialCopyHasNoTotalEvenAtItsLastPage() async throws {
-        let pages = ScriptedPages([ScriptedPages.items(0..<5)], completeness: .partial)
-        let fake = Fixtures.fake([])
-        let list = listing(pages, fake: fake) { _ in 5 }
-        await until { list.count == 5 && !list.isLoading }
-        #expect(list.total == nil)
-        pages.become(.complete)
-        fake.sendUpdate(CopyUpdate(reread: .everything, connection: .following))
-        await until { list.total == 5 }
     }
 }
 
