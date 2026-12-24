@@ -50,6 +50,14 @@ struct LiveTypesTests {
         #expect(await model.change(part.id, [.label("Piece")]) == nil)
         #expect(model.row(part.id)?.type.icon == "lucide:leaf", "The icon is the parent's.")
         #expect(try await server.definition(ofItemType: part.id)["display_hints"] == nil, "It stays the parent's.")
+
+        let first = try await client.getType(path: .init(id: part.id)).ok.body.json
+        #expect(await model.change(new.id, [.feedDays(30)]) == nil)
+        let second = try await client.getType(path: .init(id: part.id)).ok.body.json
+        #expect(!TypesModel.differOnlyInIcon(first, second), "The type's answer has what its parent now gives it.")
+        #expect(await model.setIcon("lucide:car", of: part.id) == nil)
+        let third = try await client.getType(path: .init(id: part.id)).ok.body.json
+        #expect(TypesModel.differOnlyInIcon(second, third) && second.value2.revision != third.value2.revision)
         #expect(await model.delete(part.id) == nil)
 
         #expect(await model.setIcon(nil, of: new.id) == nil)
