@@ -282,8 +282,8 @@ enum HeldReasons {
     static func why(_ refusal: Refusal, about write: Write = Write()) -> String {
         if refusal.trashed { return Words.saveInBin.string }
         if let grant = refusal.grant { return Words.saveRefusedGrant(SignOutQuestion.words(for: grant)) }
-        if let field = refusal.fields.first {
-            return Words.saveRefusedField(write.labels[field.field] ?? field.field, message: field.message)
+        if let fault = refusal.fields.first, let field = field(at: fault.field) {
+            return Words.saveRefusedField(write.labels[field] ?? field, message: fault.message)
         }
         guard let code = refusal.code else {
             if let message = refusal.message { return Words.saveRefusedWhy(message) }
@@ -298,6 +298,12 @@ enum HeldReasons {
             return Words.saveRefusedLink.string
         default: return refusal.message.map(Words.saveRefusedWhy) ?? Words.saveRefusedPlain.string
         }
+    }
+
+    /// The name of the item's property `pointer` leads into, or of its own field, such as `tags`.
+    private static func field(at pointer: String) -> String? {
+        let steps = JSONPointer.steps(pointer)
+        return steps.first == "properties" ? steps.dropFirst().first : steps.first
     }
 
     /// The thing a write waited for, as the words a reason names it by.

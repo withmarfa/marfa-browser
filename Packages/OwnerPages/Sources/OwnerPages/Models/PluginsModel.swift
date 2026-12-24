@@ -308,9 +308,9 @@ final class PluginsModel {
 
     /// Sends a bundle's bytes as they are, and answers what the Marfa did or why it refused, in the owner's words.
     ///
-    /// A bundle that writes a type's guidance needs a recent sign-in. When the Marfa asks for one, the owner confirms it is
-    /// them through `session` and the same bytes go once more; a second challenge is a failure, so the owner is asked at
-    /// most once for each install they start.
+    /// A bundle that writes a type's guidance, or changes its connector's code or sign-in, needs a recent sign-in. When
+    /// the Marfa asks for one, the owner confirms it is them through `session` and the same bytes go once more; a second
+    /// challenge is a failure, so the owner is asked at most once for each install they start.
     private func send(_ bytes: Data, confirmingWith session: WebAuthenticationSession?) async -> InstallAnswer {
         var answer = await post(bytes)
         if case .failure(.confirmationNeeded) = answer {

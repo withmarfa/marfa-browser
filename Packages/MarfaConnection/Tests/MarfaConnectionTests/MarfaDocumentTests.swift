@@ -179,7 +179,7 @@ struct MarfaDocumentTests {
     @Test func aRefusedSaveGivesTheTextBackAndSaysWhy() async throws {
         let fake = Fixtures.fake([Fixtures.item("a", title: "Title", body: "Body")])
         let refusal = Refusal(
-            reason: "validation_error", fields: [FieldRefusal(field: "title", message: "is too long.")])
+            reason: "validation_error", fields: [FieldRefusal(field: "/properties/title", message: "is too long.")])
         fake.verdict = { _ in .refused(refusal) }
         let edit = DocumentEdit(title: "A very long title", body: "kept body")
         let outcome = try await documents(fake).document(for: "a").save(edit, readAt: 1)
@@ -188,8 +188,7 @@ struct MarfaDocumentTests {
             return
         }
         #expect(unsent.edit == edit)
-        #expect(unsent.reason.contains("title"))
-        #expect(unsent.reason.contains("is too long."))
+        #expect(unsent.reason == "Your Marfa did not accept title: is too long.")
     }
 
     @Test func aSaveTooLargeForTheMarfaIsHeldWithItsText() async throws {
