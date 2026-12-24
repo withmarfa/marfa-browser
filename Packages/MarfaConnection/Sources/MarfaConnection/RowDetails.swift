@@ -167,6 +167,7 @@ final class RowDetails {
     private var moreGeneration = 0
     /// The items an update named less than a ``rest`` ago, and what updates have named each for since.
     @ObservationIgnored private var resting: [String: Since] = [:]
+    @ObservationIgnored private var recount: Task<Void, Never>?
     /// Waits as long as an item an update names again waits to be read again.
     @ObservationIgnored private let rest: @MainActor @Sendable () async -> Void
     /// Counts what each item's edges lead to, which the copy may ask of the Marfa.
@@ -215,6 +216,7 @@ final class RowDetails {
 
     isolated deinit {
         follow?.cancel()
+        recount?.cancel()
     }
 
     private func heard(_ update: CopyUpdate) {
@@ -225,14 +227,24 @@ final class RowDetails {
         case .everything:
             moreGeneration += 1
             Task { await self.checkCatalog() }
-            // Edges may be among the changes it does not name.
-            heard(changesAt: Set(details.keys).union(reading.keys), edges: true)
+            countAgain()
         case .parts(let parts):
             if parts.catalog { catalogChanged() }
             let rows = parts.rows
             heard(
                 changesAt: Set(rows.items + rows.removedItems + rows.tables.map(\.itemId)),
                 edges: !rows.edges.isEmpty || !rows.removedEdges.isEmpty)
+        }
+    }
+
+    /// Reads the details held now again once updates that name nothing have stopped for a ``rest``, because edges may
+    /// be among the changes they do not name. A copy sends them one after another while it fills.
+    private func countAgain() {
+        recount?.cancel()
+        let held = Set(details.keys).union(reading.keys)
+        recount = Task { [weak self, rest] in
+            await rest()
+            if !Task.isCancelled { self?.markStale(held) }
         }
     }
 

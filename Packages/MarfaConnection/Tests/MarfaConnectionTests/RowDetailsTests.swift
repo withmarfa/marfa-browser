@@ -131,11 +131,15 @@ struct RowDetailsTests {
         #expect(await drawn(items, details, reads: 8), "The next change after a rest is read at once.")
     }
 
-    @Test func anUpdateThatNamesNothingReadsEveryRowAgainOnce() async throws {
-        let (details, updates, _) = followed()
+    @Test func updatesThatNameNothingReadEveryRowAgainOnceWhenTheyStop() async throws {
+        let (details, updates, rests) = followed()
         #expect(await drawn(items, details, reads: 4))
         try await updates.everything()
         try await updates.everything()
+        #expect(await drawn(items, details, reads: 4))
+        rests.end(0)
+        #expect(await drawn(items, details, reads: 4), "Another update came before the first one's rest ended.")
+        rests.end(1)
         #expect(await drawn(items, details, reads: 8))
     }
 }
