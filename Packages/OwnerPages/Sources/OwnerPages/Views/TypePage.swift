@@ -206,7 +206,7 @@ struct TypePage: View {
 
     @ViewBuilder private func fields(_ row: TypeRow, in types: TypesModel) -> some View {
         let fields = row.type.fields
-        let editable = types.canChangeDefinitions && (row.group == .yours || row.group == .fromApps)
+        let editable = types.canChange && (row.group == .yours || row.group == .fromApps)
         SurfaceSection(Text(Words.typeFields.string), count: Text(verbatim: "\(fields.count)"), grouped: false) {
             if fields.isEmpty, !isAddingField {
                 SurfaceGroup {
@@ -326,7 +326,7 @@ struct TypePage: View {
                     Text(Words.typeFeed30.string).tag(Int?.some(30))
                     Text(Words.typeFeed90.string).tag(Int?.some(90))
                 }
-                .disabled(!types.canChangeDefinitions || !(row.group == .yours || row.group == .fromApps))
+                .disabled(!types.canChange || !(row.group == .yours || row.group == .fromApps))
                 .ownerWriteControl(needs: .schemaWrite)
             }
         }

@@ -164,9 +164,8 @@ public final class OwnerSurface {
                 allowMore: { permissions in asks.ask(permissions) }, unsaved: unsaved),
             sources: OwnerSources(
                 types: CopyTypes(read: types), counts: CopyCounts(read: typeCounts),
-                definitions: MarfaTypeDefinitions(), tags: CopyTags(read: tags),
-                titles: itemTitles.map(CopyTitles.init(read:)),
-                plugins: plugins, folders: folders))
+                tags: CopyTags(read: tags), titles: itemTitles.map(CopyTitles.init(read:)), plugins: plugins,
+                folders: folders))
         models.registerDrafts()
         wasConnected = sync.state == .connected
         followConnection()

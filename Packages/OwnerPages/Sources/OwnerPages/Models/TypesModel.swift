@@ -13,14 +13,6 @@ protocol OwnerTypeSource: Sendable {
     func itemTypes() async throws -> [ItemType]
 }
 
-/// Where a type's whole definition is read before one change is made to it.
-///
-/// A replacement sends the whole definition, so a change starts from everything the Marfa holds for the type, read from
-/// the Marfa the page is shown for (``MarfaTypeDefinitions``).
-protocol TypeDefinitionSource: Sendable {
-    func definition(of id: String, on server: Server) async throws -> Components.Schemas.TypeDefinitionUpdate
-}
-
 /// Where the owner's item counts by type are read from.
 protocol OwnerCountSource: Sendable {
     /// How many items of each type the Marfa holds, by the type's ID: in every state, or only those neither archived
@@ -55,15 +47,9 @@ enum TypeEdit: Hashable, Sendable {
     case label(String)
     case plural(String)
     case description(String)
-    /// An empty text takes the guidance away.
-    case guidance(String)
     /// How many whole days a feed item stays; `nil` keeps them.
     case feedDays(Int?)
     case addField(NewTypeField)
-    case removeField(String)
-    /// The words of the type's status field, each in one of the four groups.
-    case statusWords(field: String, [NewStatusWord])
-    case changeField(String, FieldChange)
 }
 
 struct NewTypeField: Hashable, Sendable {
@@ -74,19 +60,6 @@ struct NewTypeField: Hashable, Sendable {
     var choices: [String]
     var isRequired: Bool
     var isSearchable: Bool
-}
-
-struct FieldChange: Hashable, Sendable {
-    var label: String?
-    var description: String?
-    var isSearchable: Bool?
-    var maxLength: Int?
-}
-
-struct NewStatusWord: Hashable, Sendable {
-    var value: String
-    var group: StatusGroup
-    var meaning: String?
 }
 
 /// A type the owner makes, under `user.`.
@@ -193,7 +166,7 @@ struct TypeConflict: Hashable, Sendable {
 
 /// The part of a type a change is for, so a refusal shows under the row that asked for it.
 enum TypeChange: Hashable, Sendable {
-    /// The label, plural, description or guidance.
+    /// The label, plural or description.
     case words
     case icon
     /// The fields of the type.
@@ -208,9 +181,9 @@ enum TypeChange: Hashable, Sendable {
     static func of(_ edits: [TypeEdit]) -> TypeChange {
         guard let first = edits.first else { return .words }
         switch first {
-        case .label, .plural, .description, .guidance: return .words
+        case .label, .plural, .description: return .words
         case .feedDays: return .feed
-        case .addField, .removeField, .statusWords, .changeField: return .field
+        case .addField: return .field
         }
     }
 }
@@ -252,7 +225,6 @@ final class TypesModel: OwnerDraftHolding {
     private let context: OwnerContext
     private let source: any OwnerTypeSource
     private let itemCounts: (any OwnerCountSource)?
-    private let definitions: (any TypeDefinitionSource)?
     private var slot = DraftSlot()
 
     /// The prefix of the types an app keeps for itself, which the page leaves off the list. `system.*` is machinery and is always
@@ -261,19 +233,16 @@ final class TypesModel: OwnerDraftHolding {
 
     init(
         context: OwnerContext, source: any OwnerTypeSource, itemCounts: (any OwnerCountSource)? = nil,
-        definitions: (any TypeDefinitionSource)? = nil, ownVendor: String? = nil
+        ownVendor: String? = nil
     ) {
         self.context = context
         self.source = source
         self.itemCounts = itemCounts
-        self.definitions = definitions
         self.ownVendor = ownVendor
     }
 
     var allowance: OwnerAllowance { context.allowance(of: .schemaWrite) }
     var canChange: Bool { allowance.isAllowed }
-    /// Whether a definition can be changed from here.
-    var canChangeDefinitions: Bool { canChange && definitions != nil }
 
     /// How many items the type holds, or `nil` where the count is not known.
     func count(of id: String) -> Int? { counts?[id] }
@@ -444,15 +413,10 @@ final class TypesModel: OwnerDraftHolding {
 
     // MARK: Changing one type
 
-    /// Makes `edits` to the type `id`.
+    /// Makes `edits` to the type `id`, and answers why it was not saved, or `nil`.
     ///
-    /// The whole definition is read first, the edits are made on it, the Marfa checks it, and only then is it sent with
-    /// `revision`, or the revision the page read when none is given. It answers why it was not saved, or `nil`.
-    ///
-    /// Changing the guidance needs a recent sign-in. When the Marfa asks for one, this answers
-    /// ``OwnerFailure/confirmationNeeded`` and sends nothing more: the caller has the owner confirm with
-    /// ``OwnerContext/confirmItsYou(using:maxAgeSeconds:)`` and then makes the change once more with the same `revision`,
-    /// so nothing changed meanwhile is overwritten.
+    /// The edits are made on the definition the type itself declares, and the whole of it is sent back with `revision`, or
+    /// the revision the page read when none is given.
     ///
     /// Only the words the edits name move in a draft the owner holds for the type, so an unrelated success never drops what
     /// they typed.
@@ -465,34 +429,25 @@ final class TypesModel: OwnerDraftHolding {
         guard let held = row(id) else { return .notFound }
         let kind = TypeChange.of(edits)
         guard canChange else { return fail(id, kind, .notPermitted(InstancePermission.schemaWrite.rawValue)) }
-        guard let definitions else {
-            return fail(id, kind, .failed(Words.typeDefinitionUnsupported.string))
-        }
         guard held.group == .yours || held.group == .fromApps else {
             return fail(id, kind, .failed(fixedLine(of: held) ?? ""))
+        }
+        // The definition does not name the fields the type inherits.
+        for case .addField(let field) in edits where held.type.fields.contains(where: { $0.name == field.name }) {
+            return fail(id, kind, .rejected(Words.typeChangeFailed.string))
         }
         isWorking = true
         defer { isWorking = false }
         problems[id] = nil
         let sentRevision = revision ?? held.type.revision
-        let read = await context.callAny { server in try await definitions.definition(of: id, on: server) }
-        let definition: Components.Schemas.TypeDefinitionUpdate
-        switch read {
-        case .success(let value): definition = value
-        case .failure(let failure): return fail(id, kind, failure)
+        let instance = context.instanceID
+        let result = await context.call { server throws(MarfaError) in
+            var definition = try await server.definition(ofItemType: id)
+            for edit in edits { Self.apply(edit, to: &definition) }
+            // Not the revision just read: a type another sign-in changed since the page read it is refused.
+            definition["revision"] = sentRevision.map(JSONValue.string)
+            _ = try await server.replace(itemType: id, with: definition, expecting: instance)
         }
-        let sent: Components.Schemas.TypeDefinitionUpdate
-        let input: Components.Schemas.TypeDefinitionInput
-        do {
-            sent = try Self.apply(edits, to: definition, revision: sentRevision)
-            input = try Self.input(from: sent)
-        } catch {
-            return fail(id, kind, .rejected(Words.typeChangeFailed.string))
-        }
-        let client = Client(context.server)
-        let checked = await context.callAny { _ in _ = try await client.check(itemType: input) }
-        if case .failure(let failure) = checked { return fail(id, kind, failure) }
-        let result = await context.callAny { _ in _ = try await client.replace(itemType: id, with: sent) }
         switch result {
         case .success:
             conflicts[id] = nil

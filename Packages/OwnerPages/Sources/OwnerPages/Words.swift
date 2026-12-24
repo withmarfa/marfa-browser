@@ -315,7 +315,6 @@ enum Words: String, CaseIterable, Sendable {
     case typeFromApps = "type.fromApps"
     case typeFromPlugins = "type.fromPlugins"
     case typeFromMarfa = "type.fromMarfa"
-    case typeDefinitionUnsupported = "type.definitionUnsupported"
     case typeChangeFailed = "type.changeFailed"
     case typeCreateFirst = "type.createFirst"
     case typeChecking = "type.checking"

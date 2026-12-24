@@ -1817,17 +1817,6 @@
         }
       }
     },
-    "type.definitionUnsupported" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This app cannot change a type’s definition yet."
-          }
-        }
-      }
-    },
     "type.delete" : {
       "extractionState" : "manual",
       "localizations" : {

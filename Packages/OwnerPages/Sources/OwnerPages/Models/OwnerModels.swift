@@ -6,9 +6,6 @@ struct OwnerSources: Sendable {
     let types: any OwnerTypeSource
     /// Reads how many items each type holds. `nil` leaves the counts off the type list.
     let counts: (any OwnerCountSource)?
-    /// Reads a type's whole definition. `nil` while the package has no call for it, and changes to a definition are then not
-    /// offered.
-    let definitions: (any TypeDefinitionSource)?
     /// Reads the tags in use. `nil` leaves the Tags page empty.
     let tags: (any OwnerTagSource)?
     /// Reads items' titles for the Activity page. `nil` names each item there by its ID.
@@ -19,14 +16,12 @@ struct OwnerSources: Sendable {
     let ownVendor: String?
 
     init(
-        types: any OwnerTypeSource, counts: (any OwnerCountSource)? = nil,
-        definitions: (any TypeDefinitionSource)? = nil, tags: (any OwnerTagSource)? = nil,
+        types: any OwnerTypeSource, counts: (any OwnerCountSource)? = nil, tags: (any OwnerTagSource)? = nil,
         titles: (any OwnerTitleSource)? = nil, plugins: any PluginCatalog, folders: any OwnerFolders,
         ownVendor: String? = nil
     ) {
         self.types = types
         self.counts = counts
-        self.definitions = definitions
         self.tags = tags
         self.titles = titles
         self.plugins = plugins
@@ -67,8 +62,7 @@ final class OwnerModels {
         sources = SourcesModel(context: context)
         webhooks = WebhooksModel(context: context)
         types = TypesModel(
-            context: context, source: lent.types, itemCounts: lent.counts, definitions: lent.definitions,
-            ownVendor: lent.ownVendor)
+            context: context, source: lent.types, itemCounts: lent.counts, ownVendor: lent.ownVendor)
         tags = TagsModel(context: context, source: lent.tags)
         plugins = PluginsModel(context: context, catalog: lent.plugins)
         connectors = ConnectorsModel(context: context)
