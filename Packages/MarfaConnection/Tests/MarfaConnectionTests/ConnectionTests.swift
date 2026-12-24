@@ -594,6 +594,25 @@ struct OpeningOfflineTests {
         await connection.close()
     }
 
+    @Test func aWindowThatOpensAConnectionAlreadyOpeningStartsNoSecondOpen() async throws {
+        let calls = Calls()
+        let budgets = HeldBudgets(holding: [0])
+        let connection = Connection(
+            address: address, method: .key("a-key"), stores: temporaryRoot(),
+            services: calls.services(setBudget: budgets.set), fileCacheLimit: .gigabytes(5))
+        let launch = Task.immediate { await connection.open() }
+        guard case .connecting = connection.state else {
+            Issue.record("The open had not started: \(connection.state)")
+            return
+        }
+        await connection.open()
+        budgets.release(0)
+        await launch.value
+        #expect(calls.storesOpened.count == 1)
+        #expect(calls.describeCount == 1)
+        await connection.close()
+    }
+
     @Test func theRememberedAddressIsMatchedByItsOrigin() throws {
         let stores = temporaryRoot()
         let spelled = try #require(URL(string: "https://Marfa.Example.com:443/path"))
