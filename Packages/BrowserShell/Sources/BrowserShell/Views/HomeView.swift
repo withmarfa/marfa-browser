@@ -95,7 +95,10 @@ private struct HomeLibrary: View {
                 .padding(.horizontal, Spacing.textEdge)
             }
             .homeSection(title)
-            .onAppear { listing.prefetch(0..<PartSize.homeCards) }
+            .onAppear {
+                LaunchSignposts.homeRead()
+                listing.prefetch(0..<PartSize.homeCards)
+            }
         }
     }
 }
@@ -141,6 +144,9 @@ private struct HomeList: View {
                     }
                 }
                 .onAppear { listing.prefetch(0..<PartSize.homeRows) }
+                .onChange(of: listing.count > 0, initial: true) { _, hasRows in
+                    if hasRows { LaunchSignposts.homeRead() }
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
