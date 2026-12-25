@@ -506,6 +506,8 @@ enum Words: String, CaseIterable, Sendable {
     case actionSave = "action.save"
     case actionSet = "action.set"
     case actionChooseFile = "action.chooseFile"
+    case actionClear = "action.clear"
+    case actionUseDefault = "action.useDefault"
     case actionSignIn = "action.signIn"
 
     // MARK: plugins
@@ -578,6 +580,7 @@ enum Words: String, CaseIterable, Sendable {
     case intervalHour = "interval.hour"
     case intervalDay = "interval.day"
     case settingRequired = "plugin.settingRequired"
+    case settingUsesDefault = "plugin.settingUsesDefault"
     case settingsMissingCaption = "plugin.settingsMissing"
     case secretSet = "plugin.secretSet"
     case secretNotSet = "plugin.secretNotSet"
@@ -590,6 +593,8 @@ enum Words: String, CaseIterable, Sendable {
     case secretFileNotText = "plugin.secretFileNotText"
     case secretFileTooLarge = "plugin.secretFileTooLarge"
     case secretFileUnreadable = "plugin.secretFileUnreadable"
+    case removeSecretDetail = "plugin.removeSecret"
+    case removeRequiredSecretDetail = "plugin.removeRequiredSecret"
     case signInSignedIn = "signIn.signedIn"
     case signInWaiting = "signIn.waiting"
     case signInRequired = "signIn.required"
