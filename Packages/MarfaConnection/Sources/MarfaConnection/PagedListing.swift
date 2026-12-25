@@ -136,6 +136,10 @@ final class PagedListing: ItemListing {
         items.indices.contains(index) ? items[index].version : nil
     }
 
+    func updated(at index: Int) -> Date? {
+        items.indices.contains(index) ? items[index].updatedDate : nil
+    }
+
     func prefetch(_ visible: Range<Int>) {
         wantsMore(upTo: visible.upperBound)
     }

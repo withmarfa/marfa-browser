@@ -51,6 +51,10 @@ final class LiveListing: ItemListing {
         list?.item(at: index)?.version
     }
 
+    func updated(at index: Int) -> Date? {
+        list?.item(at: index)?.updatedDate
+    }
+
     func prefetch(_ visible: Range<Int>) {
         list?.prefetch(visible)
     }

@@ -132,6 +132,8 @@ final class PageModel {
     /// How many days the Bin keeps an item, 0 when nothing expires, or `nil` before the setting is read or when it
     /// cannot be.
     private(set) var binRetentionDays: Int?
+    /// The dates the Marfa gives the items of the Bin's list, which the page forgets as it leaves the Bin.
+    let binDates = BinDates()
 
     /// What the page reads the time from, which a test replaces.
     @ObservationIgnored var now: () -> Date = Date.init
@@ -161,11 +163,6 @@ final class PageModel {
     var place: Place { marfa.services.navigation.place }
     var placeIsHidden: Bool { window.placeIsHidden() }
 
-    /// Reads how long the Bin keeps an item, for its rule and its Expires column.
-    func readBinRetention() async {
-        binRetentionDays = await backend.binRetentionDays()
-    }
-
     // MARK: Keeping the page in step with navigation
 
     /// Brings the listings and the open item in step with where the navigation is, and says what changed.
@@ -185,6 +182,7 @@ final class PageModel {
             holdsPlace = false
             placeMoves += 1
             narrowing = narrowings[place] ?? ListNarrowing()
+            binDates.forget()
             syncHome(place == .home)
             if case .collection(let id) = place {
                 placeItem = PlaceQuery.item(withID: id).map { services.listings.listing(for: $0) }
@@ -395,6 +393,7 @@ final class PageModel {
         guard let listing, let window = viewport.window(count: listing.count), window != lastPrefetch else { return }
         lastPrefetch = window
         listing.prefetch(window)
+        readBinDates()
     }
 
     // periphery:ignore - Equality compares each field, which tells the loop when the listing has read again.
@@ -429,9 +428,12 @@ final class PageModel {
 
     /// Asks the listing for the rows on screen and its margin, whether or not it was asked for them before.
     func askForScreen() {
-        guard let listing, let window = viewport.window(count: listing.count) else { return }
+        guard let listing else { return }
+        if let binListing { binDates.keep(in: binListing) }
+        guard let window = viewport.window(count: listing.count) else { return }
         lastPrefetch = window
         listing.prefetch(window)
+        readBinDates()
     }
 
     // MARK: Selection
@@ -515,6 +517,27 @@ final class PageModel {
     /// The row the Bin's list shows for `id`, for an item the copy does not hold, or `nil` where it shows none.
     func binRow(of id: String) -> ItemRow? {
         binListing?.readRow(of: id)
+    }
+
+    /// Reads how long the Bin keeps an item, for its rule and its Expires column.
+    ///
+    /// Every date follows the setting, so a change of it forgets them.
+    func readBinRetention() async {
+        let days = await backend.binRetentionDays()
+        guard !Task.isCancelled else { return }
+        if days != binRetentionDays {
+            binRetentionDays = days
+            binDates.forget()
+        }
+        askForScreen()
+    }
+
+    /// Reads the dates of the rows on screen and those around them, where the Bin's Expires column shows.
+    private func readBinDates() {
+        guard display == .list, BinExpiry.shows(binRetentionDays), let binListing,
+            let window = viewport.window(count: binListing.count)
+        else { return }
+        binDates.read(window, of: binListing, from: backend)
     }
 }
 

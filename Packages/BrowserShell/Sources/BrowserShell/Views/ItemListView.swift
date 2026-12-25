@@ -202,7 +202,9 @@ struct RowColumns {
     }
 
     /// What VoiceOver reads of the row: its name, its type when no column shows it, then what each column shows.
-    func spoken(_ row: ItemRow, names: TypeNames) -> String {
+    ///
+    /// - Parameter deletionDate: The date the Marfa gives for deleting an item in the Bin for good, where it gave one.
+    func spoken(_ row: ItemRow, names: TypeNames, deletionDate: Date? = nil) -> String {
         var parts = [RowText.name(row)]
         if !shown.contains(.type) { parts.append(names.label(row.type)) }
         for column in shown {
@@ -212,15 +214,19 @@ struct RowColumns {
             case .tier: parts.append(contentsOf: RowText.tierLabel(row).map { [$0.name] } ?? [])
             case .count: parts.append(contentsOf: row.childCount.map { [Words.itemCount($0)] } ?? [])
             case .deleted: parts.append(ShellDates.deleted(row.updated, now: now))
-            case .expires:
-                if let retentionDays {
-                    parts.append(BinExpiry.words(deleted: row.updated, retentionDays: retentionDays, now: now))
-                }
+            case .expires: parts.append(contentsOf: expires(row, deletionDate: deletionDate).map { [$0] } ?? [])
             case .time:
                 if let sort { parts.append(time(RowText.date(of: row, sort: sort))) }
             }
         }
         return parts.joined(separator: ", ")
+    }
+
+    /// The Expires column of an item in the Bin, or `nil` while nothing in the Bin expires.
+    func expires(_ row: ItemRow, deletionDate: Date?) -> String? {
+        retentionDays.map {
+            BinExpiry.words(deleted: row.updated, retentionDays: $0, given: deletionDate, now: now)
+        }
     }
 
     /// The date column: only the time of day under the heading of a day, and the date under Earlier.
@@ -229,10 +235,10 @@ struct RowColumns {
         return ShellDates.timeOfDay(date)
     }
 
-    /// The row's columns.
-    @ViewBuilder func cells(_ row: ItemRow, names: TypeNames) -> some View {
+    /// The row's columns, which take what ``spoken(_:names:deletionDate:)`` does.
+    @ViewBuilder func cells(_ row: ItemRow, names: TypeNames, deletionDate: Date?) -> some View {
         ForEach(shown, id: \.self) { column in
-            cell(column, of: row, names: names)
+            cell(column, of: row, names: names, deletionDate: deletionDate)
         }
     }
 
@@ -247,7 +253,9 @@ struct RowColumns {
         }
     }
 
-    @ViewBuilder private func cell(_ column: Column, of row: ItemRow, names: TypeNames) -> some View {
+    @ViewBuilder private func cell(
+        _ column: Column, of row: ItemRow, names: TypeNames, deletionDate: Date? = nil
+    ) -> some View {
         ListCell(width: width(of: column), alignment: Self.alignment(column)) {
             switch column {
             case .type: Text(verbatim: names.label(row.type))
@@ -259,10 +267,7 @@ struct RowColumns {
             case .count:
                 if let count = row.childCount { Text(count, format: .number) }
             case .deleted: Text(verbatim: ShellDates.deleted(row.updated, now: now))
-            case .expires:
-                if let retentionDays {
-                    Text(verbatim: BinExpiry.words(deleted: row.updated, retentionDays: retentionDays, now: now))
-                }
+            case .expires: Text(verbatim: expires(row, deletionDate: deletionDate) ?? "")
             case .time:
                 if let sort { Text(verbatim: time(RowText.date(of: row, sort: sort))) }
             }
@@ -303,6 +308,7 @@ struct ItemRowView: View {
     var body: some View {
         let selected = model.page.selection.contains(row.id)
         let names = model.marfa.catalog.typeNames
+        let deletionDate = model.page.binDates.date(of: row)
         ListRow(highlight: highlight(selected: selected)) {
             ItemTypeIcon(type: row.type, names: names)
         } name: {
@@ -317,7 +323,7 @@ struct ItemRowView: View {
                 }
             }
         } columns: {
-            columns.cells(row, names: names)
+            columns.cells(row, names: names, deletionDate: deletionDate)
         }
         .reportsPlace(ofRow: index, isSelected: selected, in: model)
         .clicks(
@@ -327,7 +333,7 @@ struct ItemRowView: View {
         .modifier(RowDrag(model: model, row: row))
         .contextMenu { RowMenu(model: model, row: row, index: index).menuItemIcons() }
         .itemElement(
-            label: columns.spoken(row, names: names), isSelected: selected,
+            label: columns.spoken(row, names: names, deletionDate: deletionDate), isSelected: selected,
             isOpen: model.navigation.openItemID == row.id,
             select: { model.page.select(only: index) }, open: openRow)
     }

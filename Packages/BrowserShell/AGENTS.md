@@ -22,6 +22,9 @@ The browser window, its lists, commands and item windows, and the panel (`Anywhe
 - **A long list shows its first rows before it lists the rest.** What needs every item, or the last one, waits while
   `listing.isListingMore`, and does nothing but say so when the rest cannot be read (`saysWholeListIsUnread`).
 - **Rows are keyed by the item,** and a list reads only the rows on screen and a margin around them.
+- **The Bin's Expires column shows the date the Marfa gives (`BinDates`),** read a page of rows at a time, and works one
+  out only where it gave none. The dates last one visit and one retention setting, and an item binned again is asked for
+  again by its deleted date, because its version does not change.
 - **`PageView` always keeps the place's list in the view tree,** folded or hidden while an item shows, so its scroll
   position and filter row survive.
 - **A place's top is `ListTop`, above its header,** not its first row, which would hide the header.

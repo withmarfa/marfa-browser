@@ -5,8 +5,8 @@ import MarfaAPI
 import UniformTypeIdentifiers
 
 /// The calls that the package's fake copy cannot make: a purge, a delete with its preview, and what the adapter asks
-/// only the server, such as which of some items are in the Bin, counts by type, which items hold a file's bytes and how
-/// long the Bin keeps an item.
+/// only the server, such as which of some items are in the Bin, counts by type, which items hold a file's bytes, how long
+/// the Bin keeps an item and when it deletes one for good.
 ///
 /// The adapter reaches them through this protocol so that a test scripts them.
 @MainActor
@@ -30,6 +30,10 @@ protocol ServerItems {
     func itemsHoldingBytes(of files: [URL]) async throws -> [FileMatch]
     /// How many days the server keeps an item in the Bin, from its `trash_retention_days` setting.
     func trashRetentionDays() async throws -> Int
+    /// The date from which the server may delete each of `ids` for good, with no entry for one it gives no date.
+    ///
+    /// The server answers for the items named, as in ``binVersions(of:)``.
+    func deletionDates(of ids: [String]) async throws -> [String: Date]
 }
 
 /// The server-only calls of a working copy.
@@ -137,6 +141,12 @@ struct CopyServerItems: ServerItems {
             throw MarfaError.invalid(message: "The server's settings hold no trash_retention_days.")
         }
         return days
+    }
+
+    func deletionDates(of ids: [String]) async throws -> [String: Date] {
+        guard let server else { throw MarfaError.noServer(message: Words.shellNoServer.string) }
+        let dates = try await server.trashDates(ofItems: ids)
+        return dates.reduce(into: [:]) { $0[$1.id] = $1.eligibleForDeletionAt }
     }
 
     /// The `trash_retention_days` setting among `settings`, as the instance runs on it now, or `nil` where it is
@@ -330,6 +340,10 @@ public final class MarfaShellBackend: ShellBackend {
     /// Reads the setting each time the Bin shows, so a change the owner made elsewhere shows the next time.
     public func binRetentionDays() async -> Int? {
         try? await server.trashRetentionDays()
+    }
+
+    public func binDeletionDates(of itemIDs: [String]) async throws -> [String: Date] {
+        try await server.deletionDates(of: itemIDs)
     }
 
     // MARK: ItemActions

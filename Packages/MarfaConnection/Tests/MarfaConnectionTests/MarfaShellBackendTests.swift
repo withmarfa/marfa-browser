@@ -29,6 +29,13 @@ final class ScriptedServer: ServerItems {
         return retention
     }
 
+    /// The date the server gives each item of the Bin, or what it refuses with.
+    var deletionDates: Result<[String: Date], MarfaError> = .success([:])
+
+    func deletionDates(of ids: [String]) async throws -> [String: Date] {
+        try deletionDates.get().filter { ids.contains($0.key) }
+    }
+
     /// The core's own words for a refusal while the copy fills, which the person must never read.
     static let coreWords =
         "the working copy is not whole: wait for the hydration under way to complete, or hydrate again"
@@ -1035,6 +1042,8 @@ struct BinTests {
         }
         #expect(await eventually { listing.count == 1 })
         #expect(listing.version(at: 0) == 7)
+        #expect(listing.updated(at: 0) != nil)
+        #expect(listing.updated(at: 0) == listing.row(at: 0)?.updated)
         #expect(!listing.hasMore)
     }
 }

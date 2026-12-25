@@ -193,6 +193,7 @@ final class OfflineListing: ItemListing {
     func id(at index: Int) -> String? { base.id(at: index) }
     func row(at index: Int) -> ItemRow? { base.row(at: index) }
     func version(at index: Int) -> Int64? { base.version(at: index) }
+    func updated(at index: Int) -> Date? { base.updated(at: index) }
     var hasMore: Bool { base.hasMore }
     func prefetch(_ visible: Range<Int>) { base.prefetch(visible) }
     func change(to query: ItemQuery) { base.change(to: query) }

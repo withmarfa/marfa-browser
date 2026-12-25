@@ -63,6 +63,7 @@ final class CopyOrServerListing: ItemListing {
     func id(at index: Int) -> String? { current.id(at: index) }
     func row(at index: Int) -> ItemRow? { current.row(at: index) }
     func version(at index: Int) -> Int64? { current.version(at: index) }
+    func updated(at index: Int) -> Date? { current.updated(at: index) }
     func prefetch(_ visible: Range<Int>) { current.prefetch(visible) }
     func change(to query: ItemQuery) {
         guard query != self.query else { return }
