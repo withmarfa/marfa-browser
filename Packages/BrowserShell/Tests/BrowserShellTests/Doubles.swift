@@ -671,10 +671,12 @@ struct Rig {
     let preferences: AppPreferences
     let defaults: UserDefaults
 
+    /// Its list of unsaved text waits as long as a slow run can need, so a save that is refused is refused for the reason
+    /// the test gives, never for the time limit.
     init(
         world: [ItemRow] = [], parts: Set<String> = [], place: Place = .allItems, instance: String = "instance-a",
         defaults: UserDefaults? = nil,
-        panes: PaneProviders = PaneProviders(), unsavedText: UnsavedText = UnsavedText(),
+        panes: PaneProviders = PaneProviders(), unsavedText: UnsavedText = UnsavedText(timeout: .seconds(120)),
         shortcut: @escaping @MainActor (BrowserCommand) -> CommandShortcut? = { $0.defaultShortcut },
         catalogGather: Duration = .milliseconds(20),
         catalogPause: @escaping MarfaCatalog.Pause = { try? await Task.sleep(for: $0) },

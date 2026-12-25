@@ -10,11 +10,7 @@ import Testing
 /// it until it is kept or discarded.
 @MainActor
 struct SetAsideTests {
-    /// A Marfa whose list of unsaved text waits as long as a slow run can need, so a save that is refused is refused for
-    /// the reason the test gives, never for the time limit.
-    private func makeRig() throws -> Rig {
-        try Rig(world: [.make("a")], unsavedText: UnsavedText(timeout: .seconds(120)))
-    }
+    private func makeRig() throws -> Rig { try Rig(world: [.make("a")]) }
 
     /// An item window's own model, sharing the Marfa's set-aside changes, that sets one aside and then goes.
     private func setAsideInAWindowThatCloses(_ rig: Rig) async {
