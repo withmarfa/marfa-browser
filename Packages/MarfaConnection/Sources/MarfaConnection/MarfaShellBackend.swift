@@ -335,45 +335,52 @@ public final class MarfaShellBackend: ShellBackend {
     // MARK: ItemActions
 
     /// Applies `action` to every item in one write, so the keeper takes or refuses the batch as a whole.
+    ///
+    /// An item already as the action asks, such as one another device archived, is left as it is and named in
+    /// `unchanged`.
     public func apply(_ action: ItemAction, to ids: [String]) async -> BatchResult {
         do {
-            let failures = try await keeper.write { copy in
-                var failures: [BatchResult.Failure] = []
+            return try await keeper.write { copy in
+                var result = BatchResult()
                 for id in ids {
                     do {
-                        try await Self.apply(action, to: id, in: copy)
+                        if try await !Self.apply(action, to: id, in: copy) { result.unchanged.append(id) }
                     } catch {
-                        failures.append(.init(id: id, reason: Self.reason(error)))
+                        result.failures.append(.init(id: id, reason: Self.reason(error)))
                     }
                 }
-                return failures
+                return result
             }
-            return BatchResult(failures: failures)
         } catch {
             let reason = Self.reason(error)
             return BatchResult(failures: ids.map { .init(id: $0, reason: reason) })
         }
     }
 
-    /// The copy refuses to move an item to the state it is in, so one already there, such as one another device
-    /// archived, is left as it is.
-    private nonisolated static func apply(_ action: ItemAction, to id: String, in copy: WorkingCopy) async throws {
+    /// Whether the item changed: the copy refuses to move an item to the state it is in, so one already there is left
+    /// as it is.
+    private nonisolated static func apply(
+        _ action: ItemAction, to id: String, in copy: WorkingCopy
+    ) async throws -> Bool {
         switch action {
         case .setTier(let tier):
             let item = try await held(id, in: copy)
+            guard item.tier != tier else { return false }
             _ = try await copy.items.update(id, Edit(baseVersion: item.version, tier: tier))
         case .archive:
-            if try await held(id, in: copy).state != .archived {
-                _ = try await copy.items.transition(id, to: .archived)
-            }
+            guard try await held(id, in: copy).state != .archived else { return false }
+            _ = try await copy.items.transition(id, to: .archived)
         case .unarchive:
-            if try await held(id, in: copy).state != .active { _ = try await copy.items.transition(id, to: .active) }
+            guard try await held(id, in: copy).state != .active else { return false }
+            _ = try await copy.items.transition(id, to: .active)
         case .moveToBin:
-            if try await !MarfaDocument.isInBin(copy: copy, id: id) { _ = try await copy.items.delete(id) }
+            guard try await !MarfaDocument.isInBin(copy: copy, id: id) else { return false }
+            _ = try await copy.items.delete(id)
         case .restore: _ = try await copy.items.restore(id)
         case .addTag(let name): _ = try await copy.tags.add(name, to: held(id, in: copy).id)
         case .removeTag(let name): _ = try await copy.tags.remove(name, from: held(id, in: copy).id)
         }
+        return true
     }
 
     /// The item as the copy holds it outside the Bin, or why it takes no change there.
