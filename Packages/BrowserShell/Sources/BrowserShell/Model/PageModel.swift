@@ -272,7 +272,11 @@ final class PageModel {
 
     /// Reads the type counts each time ``typeCountKey`` changes, until the task ends, after a short wait so a run of
     /// changes asks once.
-    func keepTypeCounts() async {
+    ///
+    /// - Parameter pause: Waits for the time it is given, which a test holds to decide when a wait ends.
+    func keepTypeCounts(
+        pause: @escaping @MainActor (Duration) async -> Void = { try? await Task.sleep(for: $0) }
+    ) async {
         var reading: Task<Void, Never>?
         var last: TypeCountKey?
         defer { reading?.cancel() }
@@ -282,7 +286,7 @@ final class PageModel {
             last = key
             reading?.cancel()
             reading = Task { [self] in
-                try? await Task.sleep(for: .milliseconds(250))
+                await pause(.milliseconds(250))
                 guard !Task.isCancelled else { return }
                 await readTypeCounts()
             }

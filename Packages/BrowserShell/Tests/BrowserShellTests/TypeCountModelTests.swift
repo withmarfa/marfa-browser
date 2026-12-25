@@ -119,10 +119,12 @@ struct TypeCountEdgeTests {
     }
 
     /// Follows the counts as the list's page does, and waits for the first read.
-    private func keeping(_ rig: Rig) async throws -> Task<Void, Never> {
+    private func keeping(
+        _ rig: Rig, pause: @escaping @MainActor (Duration) async -> Void = { try? await Task.sleep(for: $0) }
+    ) async throws -> Task<Void, Never> {
         rig.marfa.start()
         let page = rig.model.page
-        let following = Task { await page.keepTypeCounts() }
+        let following = Task { await page.keepTypeCounts(pause: pause) }
         try await reach { reads(rig) > 0 }
         return following
     }
@@ -138,16 +140,31 @@ struct TypeCountEdgeTests {
         try await reach { reads(rig) > before }
     }
 
+    /// The wait before a read, which the test ends when it chooses, so the run of edges never depends on how fast the
+    /// machine sends them.
+    @MainActor
+    private final class HeldWait {
+        var gate = Gate()
+
+        func pause(_: Duration) async { await gate.wait() }
+    }
+
     @Test func aRunOfEdgesIsOneRead() async throws {
         let rig = try rig(at: .feed)
         defer { rig.marfa.stop() }
-        let following = try await keeping(rig)
+        let held = HeldWait()
+        held.gate.open()
+        let following = try await keeping(rig) { await held.pause($0) }
         defer { following.cancel() }
         let before = reads(rig)
-        for _ in 0..<20 {
+        held.gate = Gate()
+        for edge in 1...20 {
             rig.backend.changeEdges()
-            try await Task.sleep(for: .milliseconds(5))
+            // The page has seen this edge once it waits again, so each of the twenty restarts the wait.
+            try await reach { held.gate.arrivals >= edge }
         }
+        #expect(reads(rig) == before, "Nothing is read while the run goes on.")
+        held.gate.open()
         try await reach { reads(rig) > before }
         #expect(!(await eventually(timeout: .milliseconds(600)) { reads(rig) > before + 1 }))
     }
