@@ -271,6 +271,7 @@ enum Words: String, CaseIterable, Sendable {
     case foldersColumnWhere = "folders.column.where"
     case foldersColumnStatus = "folders.column.status"
     case foldersStopped = "folders.stopped"
+    case foldersUnlisted = "folders.unlisted"
     case foldersStopTitle = "folders.stop.title"
     case foldersStopThisMacDetail = "folders.stop.thisMacDetail"
     case lockedLimits = "locked.limits"
@@ -1049,6 +1050,7 @@ extension Words {
         "activity.kept",
         "activity.items",
         "activity.edges",
+        "folders.copyListed",
         "folders.unsent",
         "job.every.seconds",
         "job.every.hours",

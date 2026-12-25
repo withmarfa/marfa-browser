@@ -25,6 +25,16 @@ extension Words {
         String(localized: LocalizedStringResource("activity.edges", defaultValue: "\(count) edges", bundle: bundle))
     }
 
+    /// That the Marfa may still list this Mac's copy of a folder, and the command that takes it off.
+    static func foldersCopyListed(folder: String, copy: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "folders.copyListed",
+                defaultValue:
+                    "Your Marfa may still list this Mac’s copy of the folder. The command marfa folders withdraw \(folder) \(copy) takes it off the list.",
+                bundle: bundle))
+    }
+
     static func unsentChanges(_ count: Int) -> String {
         String(
             localized: LocalizedStringResource(
