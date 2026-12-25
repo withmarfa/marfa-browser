@@ -121,7 +121,8 @@ final class OverviewModel {
     /// Starts the update to the newest release, then keeps the status it answers.
     func startUpdate() async {
         guard updateAllowance.isAllowed else { return }
-        switch await context.call({ server throws(MarfaError) in try await server.startUpdate() }) {
+        let instance = context.instanceID
+        switch await context.call({ server throws(MarfaError) in try await server.startUpdate(expecting: instance) }) {
         case .success(let read):
             update = read
             failures[.update] = nil

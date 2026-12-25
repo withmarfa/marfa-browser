@@ -240,8 +240,9 @@ final class AccountModel: OwnerDraftHolding {
         let new = newPasswordDraft
         currentPasswordDraft = ""
         newPasswordDraft = ""
+        let instance = context.instanceID
         switch await context.call({ server throws(MarfaError) in
-            try await Client(server).changePassword(from: current, to: new)
+            try await Client(server).changePassword(from: current, to: new, expecting: instance)
         }) {
         case .success(.changed):
             return true

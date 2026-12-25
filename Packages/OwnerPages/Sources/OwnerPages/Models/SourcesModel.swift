@@ -81,8 +81,9 @@ final class SourcesModel: OwnerDraftHolding {
 
     private func change(_ code: String, name: SettingChange<String>? = nil, mark: SettingChange<String>? = nil) async {
         problem = nil
+        let instance = context.instanceID
         switch await context.call({ server throws(MarfaError) in
-            try await server.updateSource(code, name: name, mark: mark)
+            try await server.updateSource(code, name: name, mark: mark, expecting: instance)
         }) {
         case .success(let updated):
             if let index = sources.firstIndex(where: { $0.code == code }) { sources[index] = updated }

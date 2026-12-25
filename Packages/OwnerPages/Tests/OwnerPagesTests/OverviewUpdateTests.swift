@@ -70,4 +70,22 @@ struct OverviewUpdateTests {
 
         #expect(scripted.requests.contains { $0.method == "POST" && $0.path == "/update" })
     }
+
+    @Test func anUpdateMeantForAnotherMarfaIsRefusedAndTheStatusStays() async throws {
+        let scripted = try await ScriptedMarfa.start { request in
+            switch (request.method, request.headers["x-marfa-instance-id"]) {
+            case ("GET", _): .ok(updateStatus(available: true))
+            case (_, instance): .refusal(409, "instance_changed")
+            default: .refusal(404, "not_found")
+            }
+        }
+        defer { scripted.stop() }
+        let model = try model(scripted, grants: FixedGrants.everything)
+        await model.checkForUpdates()
+        let status = model.update
+        await model.startUpdate()
+
+        #expect(model.failures[.update] == .instanceChanged)
+        #expect(model.update == status && model.updateAvailable)
+    }
 }
