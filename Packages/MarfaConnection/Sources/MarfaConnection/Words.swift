@@ -152,13 +152,11 @@ extension Words {
     static let formattedKeys: Set<String> = [
         "account.exportLacking", "account.exportLackingOne", "account.exportUnchecked", "address.plainHTTP",
         "connection.differentMarfa", "connection.firstOpen", "data.filter",
-        "grant.addingFrom", "grant.changingExtension", "grant.changingLinks", "grant.changingType",
-        "grant.readingExtension",
+        "grant.changingExtension", "grant.changingLinks", "grant.changingType", "grant.readingExtension",
         "grant.readingLinks", "grant.readingType", "held.discardRemoves", "held.discardRemovesKeeping",
         "held.forSignIn", "held.permission", "held.waiting", "held.sentInstead", "held.stay", "held.titleWaiting",
-        "held.refused", "held.setAside", "held.keySpent", "held.behind", "organise.fieldNotText",
-        "organise.needsField",
-        "save.blockedGrant",
+        "held.refused", "held.setAside", "held.source", "held.keySpent", "held.behind",
+        "organise.fieldNotText", "organise.needsField", "save.blockedGrant", "save.blockedSource",
         "save.notSentWaitedFor", "save.refusedField", "save.refusedGrant", "save.refusedWhy", "save.refusedError",
         "save.tooLargeBy", "signOut.failureLine", "signOut.kept", "signOut.reached",
         "signOut.stillSignedIn", "signOut.textNotKept",
@@ -227,12 +225,6 @@ extension Words {
     }
 
     // MARK: Grants
-
-    static func grantAddingFrom(_ source: String) -> String {
-        String(
-            localized: LocalizedStringResource(
-                "grant.addingFrom", defaultValue: "adding items from \(source)", bundle: bundle))
-    }
 
     static func grantChangingExtension(_ name: String) -> String {
         String(
@@ -307,6 +299,16 @@ extension Words {
                 bundle: bundle))
     }
 
+    /// Changes that add items from sources the owner has not allowed this app, `sources` naming each once.
+    static func heldSource(_ sources: String, count: Int) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "held.source",
+                defaultValue:
+                    "This Mac sends \(count) changes only after the owner of this Marfa allows this app to add items from \(sources).",
+                bundle: bundle))
+    }
+
     /// What happens to the unsent changes of a question that only waits, for one change or several.
     static func heldStay(_ count: Int, host: String) -> String {
         String(
@@ -377,6 +379,15 @@ extension Words {
             localized: LocalizedStringResource(
                 "save.blockedGrant",
                 defaultValue: "Your sign-in does not allow \(missing), so your Marfa did not accept this change.",
+                bundle: bundle))
+    }
+
+    static func saveBlockedSource(_ source: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "save.blockedSource",
+                defaultValue:
+                    "This Mac sends this change only after the owner of this Marfa allows this app to add items from \(source).",
                 bundle: bundle))
     }
 

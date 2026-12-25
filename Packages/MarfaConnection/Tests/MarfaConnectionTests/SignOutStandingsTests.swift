@@ -60,10 +60,11 @@ struct EveryStanding: Sendable, CustomTestStringConvertible {
             standing: .sourceUnclaimed("readwise"),
             verdict: .blocked(reason: .credentialRefused, refusal: Refusal(reason: "forbidden", code: "forbidden")),
             willBeSent: false,
-            reason: "Your sign-in does not allow adding items from readwise, so your Marfa did not accept this change.",
+            reason: "This Mac sends this change only after the owner of this Marfa allows this app to add items from "
+                + "readwise.",
             choices: [.keepCopy, .stay], discarded: false,
-            message: "Your sign-in does not allow adding items from readwise, so your Marfa does not accept one change."
-        ),
+            message: "This Mac sends one change only after the owner of this Marfa allows this app to add items from "
+                + "readwise."),
         EveryStanding(
             standing: .waitsOn("root"), verdict: nil, willBeSent: false,
             reason: "It depends on a change that has not reached your Marfa, so this Mac sends it only after that "
@@ -228,13 +229,26 @@ struct SignOutStandingsTests {
         #expect(
             question.message
                 == "2 changes have not reached your Marfa yet. One change can be sent only after you sign in to this "
-                + "Marfa again. Your sign-in does not allow adding items from readwise or changing items of type "
-                + "core.task, so your Marfa does not accept 2 changes. Your Marfa refused one change, so this Mac will "
-                + "not send it. This Mac set aside 2 changes and will not send them. " + EveryStanding.keySpent
+                + "Marfa again. Your sign-in does not allow changing items of type core.task, so your Marfa does not "
+                + "accept one change. This Mac sends one change only after the owner of this Marfa allows this app to "
+                + "add items from readwise. Your Marfa refused one change, so this Mac will not send it. This Mac set "
+                + "aside 2 changes and will not send them. " + EveryStanding.keySpent
                 + " One change depends on changes that have not reached your Marfa, so this Mac sends it only after "
                 + "they do. If you keep changes on this Mac, the ones that can still be sent go after you sign in to "
                 + "this Marfa again. Discard Changes removes 4 changes that this Mac is not sending, and keeps the "
                 + "other 6 on this Mac.")
+    }
+
+    /// Changes that wait for the owner to allow their sources are told in one sentence that names each source once.
+    @Test func severalUnclaimedSourcesAreToldTogether() {
+        let question = SignOutQuestion(
+            writes: ["readwise", "github", "readwise"].enumerated().map { index, source in
+                HeldWrite(id: "w\(index)", itemID: "i\(index)", standing: .sourceUnclaimed(source))
+            })
+        #expect(
+            question.message
+                == "This Mac sends 3 changes only after the owner of this Marfa allows this app to add items from "
+                + "github and readwise.")
     }
 
     @Test func noWriteLeavesOnlySigningOutOrStaying() {
