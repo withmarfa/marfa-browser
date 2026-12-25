@@ -58,6 +58,7 @@ struct AppsPage: View {
         } message: { _ in
             Text(Words.appsDeleteDataMessage.string)
         }
+        .dialogPreventsAppTermination(false)
     }
 
     private var table: some View {

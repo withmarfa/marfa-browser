@@ -66,6 +66,7 @@ struct HostsPage: View {
         } message: { host in
             Text(verbatim: Self.removeMessage(host, titles: titles))
         }
+        .dialogPreventsAppTermination(false)
         .alert(Text(Words.moveConnectorTitle.string), isPresented: isMoving) {
             Button(role: .cancel) {
             } label: {
@@ -83,6 +84,7 @@ struct HostsPage: View {
                 verbatim: pendingMove?.destination.isEmpty == true
                     ? Words.moveRevokesToNoHost(host) : Words.moveRevokes(host))
         }
+        .dialogPreventsAppTermination(false)
     }
 
     /// Opens the Add Host sheet with no failure left from an action before it.

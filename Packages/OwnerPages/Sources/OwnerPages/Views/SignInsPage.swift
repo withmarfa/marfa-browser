@@ -36,6 +36,7 @@ struct SignInsPage: View {
         } message: { signIn in
             Text(verbatim: Self.endMessage(for: signIn, keysMade: account.keysMade(by: signIn)))
         }
+        .dialogPreventsAppTermination(false)
         .alert(
             Text((endingAll?.endAllTitle ?? .signInsEndAll).string),
             isPresented: Binding(get: { endingAll != nil }, set: { if !$0 { endingAll = nil } }),
@@ -45,6 +46,7 @@ struct SignInsPage: View {
         } message: { group in
             Text(verbatim: endAllMessage(for: group))
         }
+        .dialogPreventsAppTermination(false)
     }
 
     @ViewBuilder private var content: some View {

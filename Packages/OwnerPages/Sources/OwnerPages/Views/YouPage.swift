@@ -51,6 +51,7 @@ struct YouPage: View {
         } message: { _ in
             Text(Words.youRemovePasskeyMessage.string)
         }
+        .dialogPreventsAppTermination(false)
     }
 
     // MARK: Profile

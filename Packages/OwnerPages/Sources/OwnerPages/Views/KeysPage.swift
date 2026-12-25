@@ -68,6 +68,7 @@ struct KeysPage: View {
         } message: { _ in
             Text(Words.keysRevokeMessage.string)
         }
+        .dialogPreventsAppTermination(false)
     }
 
     private var table: some View {
