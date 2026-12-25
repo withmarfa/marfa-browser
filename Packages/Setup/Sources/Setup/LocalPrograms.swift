@@ -148,7 +148,8 @@ public final class LocalPrograms {
     ///   - updateLimit: How long an update may take before This Mac stops waiting for its outcome.
     ///   - hostStartLimit: How long This Mac reads a connector host it has just installed again while its service has
     ///     not started it, before it shows the host as stopped.
-    ///   - forgetLimitAtQuit: How long a quit that stops a host install waits for the Marfa to forget the host it made.
+    ///   - forgetLimitAtQuit: How long a quit that stops a host install waits for the Marfa to say which host it is
+    ///     making, and then to forget it.
     init(
         installer: (any MarfaInstalling)?, host: (any ConnectorHostInstalling)? = nil, hostArguments: [String] = [],
         records: UserDefaults? = nil, personsHostIsLoaded: @escaping @Sendable () async -> Bool = { false },

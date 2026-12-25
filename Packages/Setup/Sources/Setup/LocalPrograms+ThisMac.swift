@@ -470,7 +470,7 @@ extension LocalPrograms {
     /// The Marfa makes a host only for an owner who signed in lately, so it can ask the owner to confirm it's them
     /// through `session`, once. When they don't, nothing is made or installed (``HostState/unconfirmed(_:)``).
     ///
-    /// When the installer fails or stops before the host is linked, the Marfa is asked to forget the host it made, and
+    /// When the install fails or stops before the host is linked, the Marfa is asked to forget the host it made, and
     /// a host it does not forget shows as the install's failure until it does: trying again asks it first, says why
     /// when it does not, and installs only once it has. The host is kept on record until the Marfa forgets it, so a
     /// quit that stops waiting for the Marfa still shows it next time.
@@ -521,6 +521,9 @@ extension LocalPrograms {
                 return
             }
             do throws(InstallFailure) {
+                guard !Task.isCancelled else {
+                    throw InstallFailure(stage: .installing, kind: .canceled, reason: ErrorWords.stopped)
+                }
                 try await host.install(release, link: made.link, arguments: arguments) { _ in }
             } catch {
                 let listed = StillListed(id: made.id, origin: control.address.absoluteString)
@@ -549,9 +552,9 @@ extension LocalPrograms {
         on control: any MarfaControl, named name: String, confirmingWith session: WebAuthenticationSession?
     ) async throws(ControlFailure) -> NewConnectorHost {
         do {
-            return try await control.createConnectorHost(named: name)
+            return try await askForHost(on: control, named: name)
         } catch {
-            guard error.unconfirmed == .needed else { throw error }
+            guard error.unconfirmed == .needed, !Task.isCancelled else { throw error }
             let asking = Task { () -> Result<Void, ControlFailure> in
                 do throws(ControlFailure) {
                     return .success(try await control.confirmSignIn(using: session))
@@ -568,8 +571,30 @@ extension LocalPrograms {
                 throw ControlFailure(reason: error.reason, unconfirmed: .declined)
             }
             try answer.get()
-            return try await control.createConnectorHost(named: name)
+            return try await askForHost(on: control, named: name)
         }
+    }
+
+    /// Asks the Marfa for a host once, in a task of its own, so a stop does not end it.
+    ///
+    /// The Marfa makes the host all the same, and can forget it only once its answer says which it is. A quit waits for
+    /// that only `forgetLimitAtQuit`.
+    private func askForHost(on control: any MarfaControl, named name: String) async throws(ControlFailure)
+        -> NewConnectorHost
+    {
+        let stopped = ControlFailure(reason: ErrorWords.stopped)
+        guard !Task.isCancelled else { throw stopped }
+        let asking = Task { () -> Result<NewConnectorHost, ControlFailure> in
+            do throws(ControlFailure) {
+                return .success(try await control.createConnectorHost(named: name))
+            } catch {
+                return .failure(error)
+            }
+        }
+        guard let answer = await TaskWait.value(of: asking, limitOnceCancelled: forgetLimitAtQuit) else {
+            throw stopped
+        }
+        return try answer.get()
     }
 
     /// Reads a connector host just installed again while its service has not started it yet, once each

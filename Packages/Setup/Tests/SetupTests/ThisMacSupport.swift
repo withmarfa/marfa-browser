@@ -222,6 +222,10 @@ final class FakeControl: MarfaControl {
         var forgotten: [String] = []
         /// The name of every host asked for, past any confirmation.
         var created: [String] = []
+        /// While set, the answer that asks the owner to confirm it's them waits on it, as a Marfa that is slow to answer.
+        var challengeGate: Gate?
+        /// While set, the answer with the host just made waits on it.
+        var createGate: Gate?
         /// Each read of the update status takes the next answer; the last one repeats.
         var reads: [Result<ServerUpdate, ControlFailure>] = []
         var started: Result<ServerUpdate, ControlFailure>?
@@ -271,15 +275,17 @@ final class FakeControl: MarfaControl {
         if let failure { throw failure }
     }
 
+    /// A canceled task's call fails, as a real request does, though the Marfa makes the host.
     func createConnectorHost(named name: String) async throws(ControlFailure) -> NewConnectorHost {
-        let (failure, made) = state.withLock { state -> (ControlFailure?, NewConnectorHost) in
+        let (failure, made, gate) = state.withLock { state -> (ControlFailure?, NewConnectorHost, Gate?) in
             if state.challenges > 0 {
                 state.challenges -= 1
-                return (confirmationNeeded, state.made)
+                return (confirmationNeeded, state.made, state.challengeGate)
             }
             state.created.append(name)
-            return (state.createFailure, state.made)
+            return (state.createFailure, state.made, state.createGate)
         }
+        if let gate, !(await gate.wait()) { throw ControlFailure(reason: "canceled") }
         if let failure { throw failure }
         return made
     }

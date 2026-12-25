@@ -14,9 +14,9 @@ import Testing
 /// confirm it's them first.
 @MainActor @Suite(.timeLimit(.minutes(1))) struct ThisMacConfirmationTests {
     /// This Mac with no host, one that installs, and a Marfa that asks to confirm the owner `challenges` times.
-    private func ready(challenges: Int = 1, confirmFailure: ControlFailure? = nil) async -> (
-        programs: LocalPrograms, host: FakeHost, control: FakeControl
-    ) {
+    private func ready(
+        challenges: Int = 1, confirmFailure: ControlFailure? = nil, forgetLimitAtQuit: Duration = .seconds(5)
+    ) async -> (programs: LocalPrograms, host: FakeHost, control: FakeControl) {
         let host = FakeHost()
         host.set { $0.installs = try? hostStatus() }
         let control = FakeControl()
@@ -24,7 +24,7 @@ import Testing
             $0.challenges = challenges
             $0.confirmFailure = confirmFailure
         }
-        let programs = thisMac(host: host)
+        let programs = thisMac(host: host, forgetLimitAtQuit: forgetLimitAtQuit)
         await programs.readThisMac(open: control)
         return (programs, host, control)
     }
@@ -105,6 +105,64 @@ import Testing
         await afterPendingTasks()
         #expect(control.state.withLock { $0.created }.isEmpty)
         #expect(host.calls.isEmpty)
+    }
+
+    /// The Marfa makes the host it was asked for, so the app has to hear which it is to have it forgotten.
+    @Test(arguments: [0, 1])
+    func aQuitWhileTheMarfaMakesTheHostHasItForgottenAndInstallsNothing(challenges: Int) async throws {
+        let (programs, host, control) = await ready(challenges: challenges)
+        let answer = Gate()
+        control.set { $0.createGate = answer }
+        let install = Task { await programs.installHost(on: control, named: "Mira’s Mac") }
+        try await reach { answer.arrivals == 1 }
+
+        let quit = Task { await programs.stopWork() }
+        await afterPendingTasks()
+        answer.open()
+        await quit.value
+        await install.value
+
+        #expect(control.state.withLock { $0.created } == ["Mira’s Mac"])
+        #expect(control.state.withLock { $0.forgotten } == ["host-1"])
+        #expect(host.calls.isEmpty)
+        #expect(programs.unfinishedHost == nil)
+    }
+
+    @Test func aQuitBeforeTheMarfaAsksForASignInShowsNoneAndMakesNothing() async throws {
+        let (programs, host, control) = await ready()
+        let answer = Gate()
+        control.set { $0.challengeGate = answer }
+        let install = Task { await programs.installHost(on: control, named: "Mira’s Mac") }
+        try await reach { answer.arrivals == 1 }
+
+        let quit = Task { await programs.stopWork() }
+        await afterPendingTasks()
+        answer.open()
+        await quit.value
+        await install.value
+
+        #expect(control.state.withLock { $0.confirms } == 0)
+        #expect(control.state.withLock { $0.created }.isEmpty)
+        #expect(host.calls.isEmpty)
+    }
+
+    @Test func aQuitStopsWaitingForAMarfaThatNeverSaysItMadeTheHost() async throws {
+        let (programs, host, control) = await ready(challenges: 0, forgetLimitAtQuit: .milliseconds(50))
+        let answer = Gate()
+        control.set { $0.createGate = answer }
+        let install = Task { await programs.installHost(on: control, named: "Mira’s Mac") }
+        try await reach { answer.arrivals == 1 }
+
+        await programs.stopWork()
+        await install.value
+
+        #expect(!programs.isWorkingOnHost)
+        #expect(host.calls.isEmpty)
+        #expect(
+            programs.hostLog(open: control.address)
+                == HostFailure(
+                    log: "Your Marfa didn’t make a host for this Mac: You stopped this before it finished."))
+        answer.open()
     }
 
     @Test(arguments: [
