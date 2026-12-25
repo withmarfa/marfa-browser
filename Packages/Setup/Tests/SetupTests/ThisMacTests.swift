@@ -620,9 +620,13 @@ private func failInstallUnread(_ host: FakeHost) {
         let install = Task { await programs.installHost(on: control, named: "Mira’s Mac") }
         try await reach { installGate.arrivals == 1 }
 
-        let started = ContinuousClock.now
-        await programs.stopWork()
-        #expect(ContinuousClock.now - started < .seconds(3), "The quit waited on the Marfa.")
+        let stopped = Mutex(false)
+        Task {
+            await programs.stopWork()
+            stopped.withLock { $0 = true }
+        }
+        // The Marfa never answers, so a quit that waits for it never stops.
+        try await reach { stopped.withLock { $0 } }
         await install.value
         #expect(deleteGate.arrivals == 1)
         #expect(control.state.withLock { $0.forgotten }.isEmpty)

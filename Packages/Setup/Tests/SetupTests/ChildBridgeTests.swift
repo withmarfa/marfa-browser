@@ -10,14 +10,15 @@ import Testing
     @Test(.timeLimit(.minutes(1))) func aChildThatIgnoresTheStopIsKilledInTime() async throws {
         let folder = try Self.scratchFolder()
         defer { try? FileManager.default.removeItem(at: folder) }
-        // It ignores a request to stop, then says it runs; it ends by itself after 30 seconds, whatever the test does.
+        // It ignores a request to stop, then says it runs; it ends by itself after 120 seconds, whatever the test does.
+        // A stop that waits for that takes longer than the time limit.
         let program = try Self.helper(
             in: folder,
             script: """
                 trap '' TERM
                 echo $$ > "$APPLE_BRIDGE_HOME/pid"
                 i=0
-                while [ $i -lt 30 ]; do sleep 1; i=$((i+1)); done
+                while [ $i -lt 120 ]; do sleep 1; i=$((i+1)); done
                 """)
         let home = BridgeHome(folder: folder.appending(path: "home", directoryHint: .isDirectory))
         let child = ChildBridge()
@@ -27,9 +28,7 @@ import Testing
         try await reach { Self.pid(in: pidFile) != nil }
         let pid = try #require(Self.pid(in: pidFile))
 
-        let started = ContinuousClock.now
         child.stop(waitingUpTo: .milliseconds(300))
-        #expect(ContinuousClock.now - started < .seconds(5))
         #expect(!child.isRunning)
         #expect(kill(pid, 0) == -1 && errno == ESRCH)
     }
