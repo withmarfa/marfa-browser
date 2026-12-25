@@ -634,6 +634,15 @@ struct AlreadyBinnedTests {
         #expect(rig.server.inBin == ["a", "b"])
     }
 
+    @Test func anItemBinnedElsewhereSinceThePreviewIsNamedAsAlreadyThereNotAsMoved() async throws {
+        let rig = try Rig()
+        let preview = try await rig.backend.deletePreview(of: ["a", "b", "c"]) { _ in }
+        rig.server.binElsewhere(["b"])
+        let result = await rig.backend.delete(preview) { _ in }
+        #expect(result == BatchResult(unchanged: ["b"]))
+        #expect(rig.server.trashed == [["a", "c"]])
+    }
+
     @Test func aBinThatCannotBeReadIsNotReportedAsAGoneItem() async throws {
         let rig = try Rig()
         rig.server.binElsewhere(["b"])

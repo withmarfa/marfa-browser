@@ -433,7 +433,8 @@ public final class MarfaShellBackend: ShellBackend {
     /// or the server says it changed, the group is previewed again, and an item goes only while what it takes stays
     /// within what the person was shown. The package refuses a trash while a write to one of its items waits to be sent,
     /// such as an edit made a moment ago, so the keeper is asked once to send them and the group is previewed again. An
-    /// item that fails never holds back the others.
+    /// item that fails never holds back the others. An item the Bin already holds when the delete comes to it, such as
+    /// one another device moved there since the preview, is left as it is and named in `unchanged`.
     public func delete(_ preview: DeletePreview, progress: (DeleteStep) -> Void) async -> BatchResult {
         var run = DeleteRun(shown: preview)
         var done = 0
@@ -446,7 +447,7 @@ public final class MarfaShellBackend: ShellBackend {
             done += group.entries.count
             progress(.dealtWith(done))
         }
-        return BatchResult(failures: run.failures)
+        return BatchResult(failures: run.failures, unchanged: run.unchanged)
     }
 
     /// What a delete has done so far.
@@ -457,6 +458,11 @@ public final class MarfaShellBackend: ShellBackend {
         /// What the delete has moved to the Bin, as far as the server listed it.
         var binned: Set<String> = []
         var failures: [BatchResult.Failure] = []
+        /// The items the Bin already held when the delete came to them.
+        ///
+        /// Another device may have moved them there since the preview. They are not failures, and the delete did not
+        /// move them.
+        var unchanged: [String] = []
         /// When the delete stops waiting for the copy to fill, once a trash has been refused for it.
         var fillDeadline: ContinuousClock.Instant?
 
@@ -555,6 +561,7 @@ public final class MarfaShellBackend: ShellBackend {
                 plan = nil
                 let sorted = await stillHere(names, binIsDone: true)
                 run.failures += sorted.failures
+                run.unchanged += sorted.inBin
                 names = sorted.here
             } catch {
                 run.fail(names, Self.reason(error))
@@ -576,13 +583,17 @@ public final class MarfaShellBackend: ShellBackend {
         return entry.count <= before.count
     }
 
-    /// The items of `ids` that can still be deleted, each previewed alone, and why each of the others cannot.
+    /// The items of `ids` that can still be deleted, each previewed alone, those the Bin already holds, and why each of
+    /// the others cannot.
     ///
     /// - Parameters:
-    ///   - binIsDone: Whether an item the Bin already holds is where the delete would put it, as when an earlier group
-    ///     took it, rather than a failure.
-    func stillHere(_ ids: [String], binIsDone: Bool) async -> (here: [String], failures: [BatchResult.Failure]) {
+    ///   - binIsDone: Whether an item the Bin already holds is where the delete would put it, so it is named in
+    ///     `inBin`, rather than a failure.
+    func stillHere(_ ids: [String], binIsDone: Bool) async -> (
+        here: [String], inBin: [String], failures: [BatchResult.Failure]
+    ) {
         var here: [String] = []
+        var inBin: [String] = []
         var failures: [BatchResult.Failure] = []
         for id in ids {
             do {
@@ -591,7 +602,11 @@ public final class MarfaShellBackend: ShellBackend {
             } catch MarfaError.notFound {
                 do {
                     if try await isInBin(id) {
-                        if !binIsDone { failures.append(.init(id: id, reason: Self.inBinReason)) }
+                        if binIsDone {
+                            inBin.append(id)
+                        } else {
+                            failures.append(.init(id: id, reason: Self.inBinReason))
+                        }
                     } else {
                         failures.append(.init(id: id, reason: Self.goneReason))
                     }
@@ -602,7 +617,7 @@ public final class MarfaShellBackend: ShellBackend {
                 failures.append(.init(id: id, reason: Self.reason(error)))
             }
         }
-        return (here, failures)
+        return (here, inBin, failures)
     }
 
     private func isInBin(_ id: String) async throws -> Bool {
