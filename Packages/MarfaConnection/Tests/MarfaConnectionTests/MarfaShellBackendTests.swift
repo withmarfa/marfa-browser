@@ -789,7 +789,7 @@ struct WaitForWholeTests {
             .filling
         }
         #expect(whole == false)
-        #expect(ContinuousClock.now - start < .seconds(5))
+        expectWithinSpeedLimit(ContinuousClock.now - start, .seconds(5))
     }
 
     @Test func aWaitWithNoTimeLeftStillLooksOnce() async {

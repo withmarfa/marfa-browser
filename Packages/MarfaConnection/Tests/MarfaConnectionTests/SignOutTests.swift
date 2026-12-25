@@ -962,18 +962,19 @@ struct SignOutTests {
     }
 
     /// With no window open the question is in an alert of its own: a quit ends it with Stay Signed In at once.
-    @Test func aQuitEndsTheQuestionInAnAlertOfItsOwnAtOnceAndTheSignOutDoesNotGoAhead() async throws {
+    ///
+    /// A quit that waits for its patience to pass takes longer than the time limit.
+    @Test(.timeLimit(.minutes(1)))
+    func aQuitEndsTheQuestionInAnAlertOfItsOwnAtOnceAndTheSignOutDoesNotGoAhead() async throws {
         let connection = await open(try await unsentFake())
         let alert = OpenAlert()
         let prompt = SignOutPrompt(standalone: alert.standalone)
-        let runner = SignOutRunner(prompt: prompt, patience: .seconds(30))
+        let runner = SignOutRunner(prompt: prompt, patience: .seconds(120))
         let signingOut = Task { await runner.signOut(connection, flushing: UnsavedText()) }
         #expect(await eventually { alert.shown })
 
-        let started = ContinuousClock.now
         _ = await runner.flush(UnsavedText(), reportShown: true)
 
-        #expect(ContinuousClock.now - started < .seconds(5), "The quit did not wait for its patience to pass.")
         #expect(alert.ended == 1)
         #expect(await signingOut.value == .stayedSignedIn(.chose))
         #expect(isOpen(connection))
