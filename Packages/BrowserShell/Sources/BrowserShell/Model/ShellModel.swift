@@ -351,8 +351,8 @@ final class ShellModel {
         post(ShellNotice(text: text, kind: .info, undo: undo, opens: itemID), lasting: true)
     }
 
-    func showProblem(_ text: String) {
-        post(ShellNotice(text: text, kind: .problem), lasting: false)
+    func showProblem(_ text: String, undo: UndoStep? = nil) {
+        post(ShellNotice(text: text, kind: .problem, undo: undo), lasting: false)
     }
 
     func dismissNotice() {
@@ -411,28 +411,33 @@ final class ShellModel {
 
     /// Says what became of `action` on `ids`: why it failed, or that it is done.
     ///
-    /// Both kinds of window word it here. An item's own window closes once its item is in the Bin, so a browser window
-    /// tells the person how it went, when one is open.
+    /// The count and the undo are of the items that moved. Those already as asked stay as they were, and the selection
+    /// lets go of them with the rest. Both kinds of window word it here. An item's own window closes once its item is
+    /// in the Bin, so a browser window tells the person how it went, when one is open.
     func report(_ result: BatchResult, of action: ItemAction, on ids: [String]) {
-        let failed = Set(result.failures.map(\.id))
-        let done = ids.filter { !failed.contains($0) }
+        let moved = result.moved(of: ids)
         switch action {
         case .archive, .moveToBin, .restore, .unarchive:
-            page.selection.remove(done)
+            let failed = Set(result.failures.map(\.id))
+            page.selection.remove(ids.filter { !failed.contains($0) })
         default: break
         }
-        let closesWindow = action == .moveToBin && windowItem.map { done.contains($0.id) } == true
-        if let first = result.failures.first {
-            let problem = Words.failure(first.reason, count: result.failures.count, of: ids.count)
-            if closesWindow { navigation.tell(problem) } else { showProblem(problem) }
-        } else if closesWindow, let undo = Self.undoStep(for: action, ids: ids) {
+        let closesWindow = action == .moveToBin && windowItem.map { moved.contains($0.id) } == true
+        let step = Self.undoStep(for: action, ids: moved)
+        if let problem = result.failureWords(of: ids) {
+            if closesWindow {
+                navigation.tell(problem)
+            } else {
+                showProblem(problem, undo: step)
+                step.map(remember)
+            }
+        } else if closesWindow, let step {
             navigation.askToShow(
-                HandedNotice(
-                    text: Words.done(action, count: ids.count), undoAction: undo.action,
-                    ids: undo.ids))
+                HandedNotice(text: Words.done(action, count: moved.count), undoAction: step.action, ids: step.ids))
         } else {
-            let step = Self.undoStep(for: action, ids: ids)
-            showNotice(Words.done(action, count: ids.count), undo: step)
+            let said =
+                moved.isEmpty ? Words.alreadyDone(action, count: ids.count) : Words.done(action, count: moved.count)
+            said.map { showNotice($0, undo: step) }
             step.map(remember)
         }
         if closesWindow { windowItem?.close() }

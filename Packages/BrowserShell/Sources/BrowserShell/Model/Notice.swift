@@ -42,3 +42,16 @@ struct UndoStep: Sendable, Identifiable {
         UndoStep(title: title, name: name, action: action, redo: redo, ids: self.ids.filter(ids.contains))
     }
 }
+
+extension BatchResult {
+    /// The items of `ids` the action changed, leaving out those that failed and those already as it asked.
+    func moved(of ids: [String]) -> [String] {
+        let skipped = Set(failures.map(\.id)).union(unchanged)
+        return ids.filter { !skipped.contains($0) }
+    }
+
+    /// What the failures say, counted against the items the action tried, which leaves out those already as it asked.
+    func failureWords(of ids: [String]) -> String? {
+        failures.first.map { Words.failure($0.reason, count: failures.count, of: ids.count - unchanged.count) }
+    }
+}

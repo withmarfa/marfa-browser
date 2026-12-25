@@ -46,6 +46,18 @@ extension Words {
         }
     }
 
+    /// What is said when every item was already as `action` asks, or `nil` for an action with no such state.
+    static func alreadyDone(_ action: ItemAction, count: Int) -> String? {
+        switch action {
+        case .setTier(.library): text("done.alreadyLibrary", "\(count) items are already in the Library.")
+        case .setTier(.feed): text("done.alreadyFeed", "\(count) items are already in the Feed.")
+        case .archive: text("done.alreadyArchive", "\(count) items are already archived.")
+        case .unarchive: text("done.alreadyUnarchive", "\(count) items aren’t archived.")
+        case .moveToBin: text("done.alreadyBin", "\(count) items are already in the Bin.")
+        case .restore, .addTag, .removeTag: nil
+        }
+    }
+
     static func purged(count: Int) -> String { text("done.purged", "\(count) items deleted permanently.") }
 
     static func failure(_ reason: String, count: Int, of total: Int?) -> String {

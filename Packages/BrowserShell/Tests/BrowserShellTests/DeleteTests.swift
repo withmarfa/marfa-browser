@@ -112,6 +112,18 @@ struct DeleteTests {
         #expect(rig.backend.deleted.isEmpty)
     }
 
+    @Test func aDeleteWithNoPreviewCountsAndUndoesOnlyTheItemsItMoved() async throws {
+        let rig = try selected()
+        rig.backend.previewError = MarfaError.network(message: "The request did not reach the server.")
+        rig.backend.alreadyThere = ["a"]
+        await rig.model.deletes.prepareDelete(["a", "b"])
+        await rig.model.deletes.confirm(try #require(rig.model.deletes.confirmation))
+
+        #expect(rig.model.notice?.text == ShellWords.done(.moveToBin, count: 1))
+        #expect(rig.model.notice?.undo?.ids == ["b"])
+        #expect(rig.model.notice?.kind == .info, "An item already in the Bin is not a failure.")
+    }
+
     @Test func aPreviewRefusedForAnyOtherReasonSaysWhyAndDeletesNothing() async throws {
         let rig = try selected()
         rig.backend.previewError = MarfaError.forbidden(

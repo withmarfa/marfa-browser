@@ -5,7 +5,8 @@ import BrowserDesign
 /// A step on the model's undo manager, spent once whichever of the notice's button and the Mac's Undo runs it first.
 @MainActor
 final class UndoTarget {
-    let step: UndoStep
+    /// What it does, which narrows to the items an earlier run moved.
+    var step: UndoStep
     var isSpent = false
 
     init(_ step: UndoStep) {
@@ -14,8 +15,9 @@ final class UndoTarget {
 }
 
 extension ShellModel {
-    /// The step that undoes `action` on `ids`, or `nil` for an action that has none.
+    /// The step that undoes `action` on `ids`, or `nil` for an action that has none or no items to undo it on.
     static func undoStep(for action: ItemAction, ids: [String]) -> UndoStep? {
+        guard !ids.isEmpty else { return nil }
         let (undoing, name): (ItemAction, DesignWords)
         switch action {
         case .archive: (undoing, name) = (.unarchive, .archive)
@@ -80,16 +82,26 @@ extension ShellModel {
 
     /// Does what the step says.
     ///
-    /// When it fails for some items, the person is told and only those items are offered again.
+    /// When it fails for some items, the person is told and only those items are offered again. A step that finds an
+    /// item already as it asks leaves it, so the step that takes this one back leaves it too.
     ///
     /// - Parameter retrying: The step registered to take this one back, which goes when this one fails.
     private func perform(_ step: UndoStep, retrying back: UndoTarget?) async {
         let result = await backend.apply(step.action, to: step.ids)
         let failed = Set(result.failures.map(\.id))
         page.selection.remove(step.ids.filter { !failed.contains($0) })
-        guard let first = result.failures.first else { return }
-        showProblem(Words.failure(first.reason, count: result.failures.count, of: step.ids.count))
-        if let back { undoManager.removeAllActions(withTarget: back) }
-        register(UndoTarget(step.limited(to: failed)))
+        if let problem = result.failureWords(of: step.ids) {
+            showProblem(problem)
+            if let back { undoManager.removeAllActions(withTarget: back) }
+            register(UndoTarget(step.limited(to: failed)))
+            return
+        }
+        let moved = result.moved(of: step.ids)
+        if moved.isEmpty {
+            if let back { undoManager.removeAllActions(withTarget: back) }
+            Words.alreadyDone(step.action, count: step.ids.count).map { showNotice($0) }
+        } else if let back, moved.count < step.ids.count {
+            back.step = back.step.limited(to: Set(moved))
+        }
     }
 }

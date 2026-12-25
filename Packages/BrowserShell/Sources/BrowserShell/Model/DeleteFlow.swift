@@ -165,9 +165,7 @@ final class DeleteFlow {
 
     /// Says what became of an action on items, and keeps its first failure as the delete's problem.
     private func report(_ result: BatchResult, _ action: ItemAction, _ ids: [String]) {
-        if let first = result.failures.first {
-            problem = Words.failure(first.reason, count: result.failures.count, of: ids.count)
-        }
+        if let words = result.failureWords(of: ids) { problem = words }
         window.report(result, action, ids)
     }
 

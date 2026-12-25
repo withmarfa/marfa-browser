@@ -282,6 +282,24 @@ struct ItemWindowTests {
         #expect(ShellWords.done(.setTier(.feed), count: 1) == "Moved to the Feed.")
     }
 
+    @Test func anItemAlreadyInTheTierIsSaidSo() async throws {
+        let (rig, _) = try window()
+        rig.backend.alreadyThere = ["a"]
+        rig.model.itemActions(for: "a").setTier(.feed)
+        try await reach { rig.model.notice != nil }
+        #expect(rig.model.notice?.kind == .info)
+        #expect(rig.model.notice?.text == "This item is already in the Feed.")
+    }
+
+    @Test func aWindowWhoseItemWasAlreadyInTheBinStaysOpenAndSaysSo() throws {
+        let (rig, calls) = try window()
+        rig.model.report(BatchResult(unchanged: ["a"]), of: .moveToBin, on: ["a"])
+        #expect(rig.model.notice?.text == "This item is already in the Bin.")
+        #expect(rig.model.notice?.undo == nil)
+        #expect(calls.closed == 0, "Nothing moved, so there is no change for the window to close on.")
+        #expect(rig.hub.noticeRequest == nil)
+    }
+
     @Test func aFavouriteThatWasRefusedIsSaidAsWell() async throws {
         let (rig, _) = try window()
         rig.backend.failing = ["a"]

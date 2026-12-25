@@ -2,6 +2,7 @@ import Foundation
 import Marfa
 import Testing
 import enum BrowserCore.ErrorWords
+import enum BrowserCore.ItemAction
 
 @testable import BrowserShell
 
@@ -25,6 +26,23 @@ typealias ShellWords = Words
             #expect(!text.contains("hydrat"))
         }
         #expect(ShellWords.reason(MarfaError.closed(message: "closed")) == ErrorWords.copyClosed)
+    }
+
+    @Test(arguments: [
+        (ItemAction.archive, "This item is already archived.", "3 items are already archived."),
+        (.unarchive, "This item isn’t archived.", "3 items aren’t archived."),
+        (.moveToBin, "This item is already in the Bin.", "3 items are already in the Bin."),
+        (.setTier(.library), "This item is already in the Library.", "3 items are already in the Library."),
+        (.setTier(.feed), "This item is already in the Feed.", "3 items are already in the Feed."),
+    ])
+    func theWordsForItemsAlreadyAsAskedChooseByCount(action: ItemAction, one: String, many: String) {
+        #expect(ShellWords.alreadyDone(action, count: 1) == one)
+        #expect(ShellWords.alreadyDone(action, count: 3) == many)
+    }
+
+    @Test(arguments: [ItemAction.restore, .addTag("x"), .removeTag("x")])
+    func anActionWithNoStateToBeAlreadyInHasNoWordsForIt(action: ItemAction) {
+        #expect(ShellWords.alreadyDone(action, count: 2) == nil)
     }
 
     @Test func theCatalogHoldsNoWordWithoutAName() throws {

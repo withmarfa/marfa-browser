@@ -1329,6 +1329,121 @@
         }
       }
     },
+    "done.alreadyArchive" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "This item is already archived."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld items are already archived."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "done.alreadyBin" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "This item is already in the Bin."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld items are already in the Bin."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "done.alreadyFeed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "This item is already in the Feed."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld items are already in the Feed."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "done.alreadyLibrary" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "This item is already in the Library."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld items are already in the Library."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "done.alreadyUnarchive" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "This item isn’t archived."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld items aren’t archived."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "done.archive" : {
       "extractionState" : "manual",
       "localizations" : {

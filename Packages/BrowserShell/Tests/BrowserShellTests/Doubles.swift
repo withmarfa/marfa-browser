@@ -320,10 +320,15 @@ final class FakeBackend: ShellBackend {
     /// A gate each change waits at before it answers, for a test of a request made while one is out.
     var applyGate: AsyncStream<Void>?
 
+    /// The items a change finds already as asked, such as one another device moved.
+    var alreadyThere: Set<String> = []
+
     func apply(_ action: ItemAction, to ids: [String]) async -> BatchResult {
         applied.append((action, ids))
         if let applyGate { for await _ in applyGate { break } }
-        return BatchResult(failures: ids.filter(failing.contains).map { .init(id: $0, reason: "No.") })
+        return BatchResult(
+            failures: ids.filter(failing.contains).map { .init(id: $0, reason: "No.") },
+            unchanged: ids.filter { alreadyThere.contains($0) && !failing.contains($0) })
     }
 
     /// What goes to the Bin with any items named, as the server would list it.
