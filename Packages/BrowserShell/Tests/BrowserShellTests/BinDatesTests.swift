@@ -133,6 +133,31 @@ struct BinDatesTests {
         #expect(rig.model.notice == nil)
     }
 
+    @Test func aMarfaBackInReachIsAskedAgainWithNoReadOfTheListAndAnOutageDoesNotLoop() async throws {
+        let (rig, listing) = try opened((0..<300).map { Self.binned("r\($0)", daysAgo: 200) }, screen: 0..<1)
+        let keeping = Task { await rig.model.page.keepScreenRead() }
+        defer { keeping.cancel() }
+        try await reach { listing.prefetched.count == 2 }
+        rig.backend.deletionDates = ["r0": Self.date(in: 45)]
+        rig.backend.datesFailure = MarfaError.noConnection(message: "The server cannot be reached.")
+        await readSetting(rig)
+        #expect(rig.backend.datesAsked.count == 1)
+
+        listing.connection = .connecting
+        try await reach { rig.backend.datesAsked.count == 2 && rig.model.page.binDates.reading == nil }
+        for attempt in 1...20 {
+            listing.connection = attempt.isMultiple(of: 2) ? .connecting : .needsHydration(nil)
+            await scroll(rig, to: attempt..<attempt + 30)
+        }
+        #expect(rig.backend.datesAsked.count == 2, "Losing the connection costs one more request, and no try after it.")
+
+        rig.backend.datesFailure = nil
+        listing.connection = .following
+        try await reach { rig.backend.datesAsked.count > 2 }
+        await scroll(rig, to: 0..<30)
+        #expect(try expires(rig) == "In 45 days")
+    }
+
     @Test func eachRowIsAskedForOnceWhileScrollingBackAndForth() async throws {
         let (rig, listing) = try opened([], screen: 0..<1)
         listing.fixedCount = 400

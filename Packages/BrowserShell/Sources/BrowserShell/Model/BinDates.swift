@@ -20,7 +20,9 @@ final class BinDates {
 
     /// Why nothing more is asked after a request that failed.
     private enum Pause {
-        /// The Marfa could not answer, and may once the list has read from it again.
+        /// The Marfa could not answer, and may once the list has read again, or the connection is lost or comes back.
+        ///
+        /// The tries to connect in between lift nothing, so an outage costs one more request at most.
         case untilTheListReads
         /// The Marfa refused, or is too old to know the question.
         case forTheVisit
@@ -54,8 +56,10 @@ final class BinDates {
         reading = Task { await askForWanted(from: settings) }
     }
 
-    /// Drops the dates of the items `listing` holds no more, once it has read again: one deleted for good that comes
-    /// back from a backup has the deleted date it had and a later date to go.
+    /// Drops the dates of the items `listing` holds no more: one deleted for good that comes back from a backup has the
+    /// deleted date it had and a later date to go.
+    ///
+    /// Also lifts ``Pause/untilTheListReads``, unless the list's own read failed.
     func keep(in listing: any ItemListing) {
         if pause == .untilTheListReads, listing.error == nil { pause = nil }
         let held = Set((0..<listing.count).compactMap(listing.id(at:)))

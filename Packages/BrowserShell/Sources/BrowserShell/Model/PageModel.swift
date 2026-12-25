@@ -396,23 +396,26 @@ final class PageModel {
         readBinDates()
     }
 
-    // periphery:ignore - Equality compares each field, which tells the loop when the listing has read again.
+    // periphery:ignore - Equality compares each field, which tells the loop when to ask for the screen again.
     struct ListingReads: Equatable {
         var listing: ObjectIdentifier
         var count: Int
         var completeness: Completeness
         var isLoading: Bool
+        var isFollowing: Bool
     }
 
-    /// What says the listing has read again: a new listing, a new count or completeness, or the end of a read.
+    /// What says to ask for the screen again: a new listing, a new count or completeness, the end of a read, or a Marfa
+    /// lost or reached again.
     var listingReads: ListingReads? {
         listing.map {
             ListingReads(
-                listing: ObjectIdentifier($0), count: $0.count, completeness: $0.completeness, isLoading: $0.isLoading)
+                listing: ObjectIdentifier($0), count: $0.count, completeness: $0.completeness, isLoading: $0.isLoading,
+                isFollowing: $0.connection == .following)
         }
     }
 
-    /// Asks again for the rows on screen each time the listing has read again, until the task ends.
+    /// Asks again for the rows on screen each time ``listingReads`` changes, until the task ends.
     ///
     /// A read can let go of rows the screen still shows, and the screen asks only when its rows change, so a list
     /// standing still would stay blank. Asking for rows the listing holds reads nothing, so nothing changes at rest.
