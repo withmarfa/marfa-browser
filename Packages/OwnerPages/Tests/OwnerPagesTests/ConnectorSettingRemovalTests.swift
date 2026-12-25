@@ -13,7 +13,7 @@ private let control =
 
 /// A Marfa that keeps a connector's settings, takes a value or `null` for each as the server does, and refuses the empty
 /// text it refuses.
-private final class SettingsMarfa: Sendable {
+final class SettingsMarfa: Sendable {
     private struct Setting {
         var name: String
         var kind = "text"
@@ -31,6 +31,8 @@ private final class SettingsMarfa: Sendable {
     ])
     /// Why the next change is refused, or `nil` when it is taken.
     let refusal = Mutex<ScriptedMarfa.Reply?>(nil)
+    /// The body of every change taken, in the order the Marfa made them.
+    let made = Mutex<[String]>([])
 
     func answer(_ request: ScriptedMarfa.Request) -> ScriptedMarfa.Reply {
         switch (request.method, request.path) {
@@ -49,6 +51,7 @@ private final class SettingsMarfa: Sendable {
                         value is NSNull ? nil : (value as? String).map { "\"\($0)\"" } ?? "\(value)"
                 }
             }
+            made.withLock { $0.append(request.text) }
             return .ok(json)
         default: return .refusal(404, "not_found")
         }

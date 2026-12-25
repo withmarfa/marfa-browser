@@ -52,11 +52,20 @@ final class ConnectorModel: OwnerDraftHolding {
     private var mappingBase: ConnectorMapping?
 
     private let context: OwnerContext
+    /// How long a change to the settings waits for the one before it.
+    ///
+    /// It is well under ``UnsavedText/patience``, so a quit still saves behind a change that has no answer.
+    private let turnLimit: Duration
+    /// The change to the settings the owner made last, which the next one waits for.
+    private var lastChange: Task<SettingsRefusal?, Never>?
+    /// How many changes to the settings wait for an earlier one, and so are not sent yet.
+    private var changesWaiting = 0
     private var slot = DraftSlot()
 
-    init(context: OwnerContext, plugin: String) {
+    init(context: OwnerContext, plugin: String, turnLimit: Duration = .seconds(5)) {
         self.context = context
         self.plugin = plugin
+        self.turnLimit = turnLimit
     }
 
     var allowance: OwnerAllowance { context.allowance(of: .connectorsManage) }
@@ -267,18 +276,22 @@ final class ConnectorModel: OwnerDraftHolding {
         }
     }
 
-    /// Whether the owner typed settings or changed the mapping and has not saved them.
-    var hasUnsavedDraft: Bool { !draft.isEmpty || hasUnsavedMapping }
+    /// Whether the owner typed settings or changed the mapping and has not saved them, or a change to a setting is not
+    /// sent yet.
+    var hasUnsavedDraft: Bool { !draft.isEmpty || hasUnsavedMapping || changesWaiting > 0 }
 
     func registerDrafts() { slot.register("Connector \(plugin)", holder: self, in: context) }
 
     @discardableResult func unregisterDrafts() -> Task<Void, Never>? { slot.unregister(from: context) }
 
     /// Saves the settings and the mapping the owner changed, before the app quits, closes a window or signs out.
+    ///
+    /// It also waits for a change to a setting that is not sent yet. One already sent goes on by itself.
     func saveDraft() async -> OwnerFailure? {
+        let waiting = changesWaiting > 0 ? lastChange : nil
         if !draft.isEmpty, !(await saveSettings(asking: false)) { return problem }
         if hasUnsavedMapping, !(await saveMapping(asking: false)) { return problem }
-        return nil
+        return await waiting?.value?.failure
     }
 
     /// Keeps what the owner typed in the field of the plain setting `name`, which shows `held` until they type.
@@ -435,38 +448,62 @@ final class ConnectorModel: OwnerDraftHolding {
     @discardableResult
     private func sendAtOnce(_ change: ConnectorSettingChange, for name: String) async -> Bool {
         settingProblems[name] = nil
-        let plugin = plugin
-        let instance = context.instanceID
-        switch await context.call({ server throws(MarfaError) -> SettingAnswer in
-            do throws(MarfaError) {
-                return .saved(
-                    try await server.changeConnectorSettings([name: change], ofPlugin: plugin, expecting: instance))
-            } catch {
-                guard case .validation(_, let message, let details, let answer) = error else { throw error }
-                return .refused(message, Self.rowErrors(details ?? answer?.details))
-            }
-        }) {
-        case .success(.saved(let read)):
-            settings = read
+        guard let refusal = await changeSettings([name: change]) else {
+            // An earlier change of this setting can be refused while this one waits its turn.
+            settingProblems[name] = nil
             return true
-        case .success(.refused(let message, let rows)):
-            let known = Set((settings?.settings ?? []).map(\.name))
-            let placed = rows.filter { known.contains($0.key) }
-            if placed.isEmpty {
-                settingProblems[name] = message
-            } else {
-                for (row, reason) in placed { settingProblems[row] = reason }
-            }
-        case .failure(let failure):
-            settingProblems[name] = failure.message(keepingDraft: false)
-            await context.askForMore(failure)
         }
+        let known = Set((settings?.settings ?? []).map(\.name))
+        let placed = refusal.rows.filter { known.contains($0.key) }
+        if placed.isEmpty {
+            settingProblems[name] = refusal.failure.message(keepingDraft: false)
+        } else {
+            for (row, reason) in placed { settingProblems[row] = reason }
+        }
+        await context.askForMore(refusal.failure)
         return false
     }
 
-    private enum SettingAnswer: Sendable {
-        case saved(ConnectorSettings)
-        case refused(String, [String: String])
+    /// Why the Marfa did not take a change to the settings.
+    private struct SettingsRefusal: Sendable {
+        let failure: OwnerFailure
+        /// The reasons it gave, by the setting each one is about.
+        let rows: [String: String]
+    }
+
+    /// Sends `changes` once the change before them is answered, keeps the Marfa's answer, and says why it took none of
+    /// them, or `nil`.
+    ///
+    /// Every change to the settings goes through here, so the Marfa holds what the owner chose last. A change with no
+    /// answer holds up the ones after it for ``turnLimit`` at most.
+    private func changeSettings(_ changes: [String: ConnectorSettingChange]) async -> SettingsRefusal? {
+        let earlier = lastChange
+        let turn = Task { () -> SettingsRefusal? in
+            if let earlier { _ = await TaskWait.value(of: earlier, within: turnLimit) }
+            changesWaiting -= 1
+            let name = plugin
+            let instance = context.instanceID
+            var rows: [String: String] = [:]
+            let answer = await context.call { server throws(MarfaError) in
+                do throws(MarfaError) {
+                    return try await server.changeConnectorSettings(changes, ofPlugin: name, expecting: instance)
+                } catch {
+                    if case .validation(_, _, let details, let answer) = error {
+                        rows = Self.rowErrors(details ?? answer?.details)
+                    }
+                    throw error
+                }
+            }
+            switch answer {
+            case .success(let read):
+                settings = read
+                return nil
+            case .failure(let failure): return SettingsRefusal(failure: failure, rows: rows)
+            }
+        }
+        changesWaiting += 1
+        lastChange = turn
+        return await turn.value
     }
 
     /// The reasons of a refusal's `details.errors`, by the setting each one's `path` points at.
@@ -531,20 +568,11 @@ final class ConnectorModel: OwnerDraftHolding {
     private func send(_ changes: [String: ConnectorSettingChange], secrets sentSecrets: Set<String>, asking: Bool) async
         -> Bool
     {
-        let name = plugin
-        let instance = context.instanceID
-        switch await context.call({ server throws(MarfaError) in
-            try await server.changeConnectorSettings(changes, ofPlugin: name, expecting: instance)
-        }) {
-        case .success(let read):
-            settings = read
-            return true
-        case .failure(let failure):
-            problem = failure
-            secretsToEnterAgain.formUnion(sentSecrets)
-            if asking { await context.askForMore(failure) }
-            return false
-        }
+        guard let refusal = await changeSettings(changes) else { return true }
+        problem = refusal.failure
+        secretsToEnterAgain.formUnion(sentSecrets)
+        if asking { await context.askForMore(refusal.failure) }
+        return false
     }
 
     // MARK: The Apple bridge's key
@@ -564,17 +592,7 @@ final class ConnectorModel: OwnerDraftHolding {
         if Self.port(in: settings, portSetting, defaultPort: defaultPort) != port {
             changes[portSetting] = .number(port)
         }
-        let name = plugin
-        let instance = context.instanceID
-        switch await context.call({ server throws(MarfaError) in
-            try await server.changeConnectorSettings(changes, ofPlugin: name, expecting: instance)
-        }) {
-        case .success(let read):
-            settings = read
-            return nil
-        case .failure(let failure):
-            return failure.message(keepingDraft: false)
-        }
+        return await changeSettings(changes)?.failure.message(keepingDraft: false)
     }
 
     /// The port the connector uses, from its setting `name`, or `nil` while its settings aren't read.
@@ -590,17 +608,7 @@ final class ConnectorModel: OwnerDraftHolding {
     /// Removes the secret `name` from the Marfa, and answers whether it did.
     func clearSecret(_ name: String) async -> Bool {
         guard canManage else { return false }
-        let plugin = plugin
-        let instance = context.instanceID
-        switch await context.call({ server throws(MarfaError) in
-            try await server.changeConnectorSettings([name: .remove], ofPlugin: plugin, expecting: instance)
-        }) {
-        case .success(let read):
-            settings = read
-            return true
-        case .failure:
-            return false
-        }
+        return await changeSettings([name: .remove]) == nil
     }
 
     // MARK: Signing in to the vendor
