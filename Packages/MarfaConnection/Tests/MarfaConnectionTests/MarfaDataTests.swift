@@ -29,6 +29,14 @@ struct MarfaDataTests {
         return (MarfaData(copy: fake.copy, keeper: RecordingKeeper(copy: fake.copy)), fake, named)
     }
 
+    /// Details that read a row again only at once, for a test of what is read. The fake copy cannot count, so without
+    /// this every row is read again a second after its first read, for its failed count.
+    private func detailsThatOnlyReadAtOnce(_ fake: FakeCopy) -> RowDetails {
+        RowDetails(
+            copy: fake.copy, sources: SourceNames(load: nil), rest: { _ in try? await Task.sleep(for: .seconds(86_400)) }
+        )
+    }
+
     @Test func aRowTakesItsFieldsFromTheItemAndItsNameFromTheCopy() async throws {
         let (data, _, _) = data([Fixtures.item("a", title: "A note", tags: [], source: "device")])
         let listing = data.listing(for: ItemQuery())
@@ -195,8 +203,11 @@ struct MarfaDataTests {
 
     @Test func anEditOutsideTheWindowReadsNoVisibleRowAgainAndAnEditInsideUpdatesItsRow() async throws {
         let items = (0..<300).map { Fixtures.item(String(format: "item-%03d", $0), title: "Item \($0)") }
-        let (data, fake, named) = data(items)
-        let listing = data.listing(for: ItemQuery(sort: Sort(field: .createdAt, direction: .ascending)))
+        let (_, fake, named) = data(items)
+        let listing = LiveListing(
+            copy: fake.copy, place: .allItems,
+            query: ItemQuery(sort: Sort(field: .createdAt, direction: .ascending)),
+            details: detailsThatOnlyReadAtOnce(fake))
         #expect(await eventually { listing.count == 300 })
         listing.prefetch(0..<20)
         #expect(
@@ -228,14 +239,17 @@ struct MarfaDataTests {
                 Fixtures.item("feed-\(index)", title: title, tier: .feed),
             ]
         }
-        let (data, fake, _) = data(items)
+        let (_, fake, _) = data(items)
+        let details = detailsThatOnlyReadAtOnce(fake)
         let byTitle = ItemQuery(sort: Sort(field: .property(name: "title"), direction: .ascending))
-        let lists = [Place.library, .feed, .allItems].map { data.listing(for: $0, narrowedBy: byTitle) }
+        let lists = [Place.library, .feed, .allItems].map {
+            LiveListing(copy: fake.copy, place: $0, query: byTitle, details: details)
+        }
         for list in lists { list.prefetch(0..<5) }
         let shown = Set((0..<5).flatMap { ["library-\($0)", "feed-\($0)"] })
         func reads() -> Int {
             for list in lists { for index in 0..<5 { _ = list.row(at: index) } }
-            return data.details.itemsRead
+            return details.itemsRead
         }
         func change(_ ids: [String], edges: [String] = []) {
             fake.sendUpdate(
