@@ -474,8 +474,8 @@ final class ConnectorModel: OwnerDraftHolding {
     /// Sends `changes` once the change before them is answered, keeps the Marfa's answer, and says why it took none of
     /// them, or `nil`.
     ///
-    /// Every change to the settings goes through here, so the Marfa holds what the owner chose last. A change with no
-    /// answer holds up the ones after it for ``turnLimit`` at most.
+    /// Every change this model makes to the settings goes through here, so the Marfa holds what the owner chose last. A
+    /// change with no answer holds up the ones after it for ``turnLimit`` at most.
     private func changeSettings(_ changes: [String: ConnectorSettingChange]) async -> SettingsRefusal? {
         let earlier = lastChange
         let turn = Task { () -> SettingsRefusal? in
