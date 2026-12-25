@@ -63,17 +63,9 @@ import Testing
                 "Y10b-3b-Could-Not-Install-Still-Listed",
                 {
                     $0.unfinishedHost = UnfinishedHost(
-                        listed: unfinished, ending: .failed(HostFailure(log: "the link has expired")))
+                        listed: unfinished, failure: HostFailure(log: "the link has expired"))
                     $0.connectorHost = .stillListed(unfinished)
                     $0.hostProblem = .notForgotten("The Marfa isn’t answering.")
-                }
-            ),
-            (
-                "Y10b-8b-Check-Failed-Still-Listed",
-                {
-                    $0.unfinishedHost = UnfinishedHost(
-                        listed: unfinished, ending: .proofFailed(HostFailure(log: hostProofFailed.reason)))
-                    $0.connectorHost = .stillListed(unfinished)
                 }
             ),
             (

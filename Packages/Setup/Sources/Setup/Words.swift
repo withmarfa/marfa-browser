@@ -12,7 +12,6 @@ enum Words: String, CaseIterable, Sendable {
     case actionContinueInBrowser = "action.continueInBrowser"
     case actionDone = "action.done"
     case actionDontQuit = "action.dontQuit"
-    case actionForgetHost = "action.forgetHost"
     case actionInstall = "action.install"
     case actionInstallAnyway = "action.installAnyway"
     case actionKeepInstalling = "action.keepInstalling"

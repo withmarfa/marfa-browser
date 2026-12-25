@@ -20,6 +20,7 @@ private final class TypeList: OwnerTypeSource, OwnerCountSource {
     }
 
     func itemTypes() async throws -> [ItemType] { held.withLock { $0 } }
+    func heldItemTypes() async throws -> [ItemType] { [] }
 
     func typeCounts(everyState: Bool) async throws -> [String: Int] { everyState ? counts : listed }
 }

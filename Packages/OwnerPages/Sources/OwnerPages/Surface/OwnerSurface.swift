@@ -29,11 +29,13 @@ struct LentGrants: OwnerGrants, Hashable {
     func holds(scope: String) -> Bool? { scopes.map { $0.contains(scope) } }
 }
 
-/// The item types of the copy, read from it each time they are asked for.
-struct CopyTypes: OwnerTypeSource {
+/// The item types of the Marfa, and the ones the copy holds, each read when it is asked for.
+struct MarfaTypes: OwnerTypeSource {
     let read: @Sendable () async throws -> [ItemType]
+    let readHeld: @Sendable () async throws -> [ItemType]
 
     func itemTypes() async throws -> [ItemType] { try await read() }
+    func heldItemTypes() async throws -> [ItemType] { try await readHeld() }
 }
 
 /// The plugins the published index lists.
@@ -105,7 +107,8 @@ public final class OwnerSurface {
     ///   - unsaved: The app's list of text fields to save before it quits or signs out.
     ///   - navigation: Where a page's button goes, such as Show Storage.
     ///   - sync: How the copy's sync stands.
-    ///   - types: Reads the copy's item types.
+    ///   - types: Reads the item types from the Marfa.
+    ///   - heldTypes: Reads the item types the copy holds, for where the Marfa can't be reached.
     ///   - typeCounts: Reads how many items of each type the copy holds, in every state or only those listed.
     ///   - tags: Reads the tags in use and how many items carry each.
     ///   - itemTitles: Reads the titles of the items with these IDs, the Bin's included; an item the copy does not hold
@@ -119,6 +122,7 @@ public final class OwnerSurface {
         server: Server, held: Set<InstancePermission>?, scopes: Set<String>?, instanceID: String?, clientID: String?,
         instanceHost: String, unsaved: UnsavedText?, navigation: NavigationHub, sync: any OwnerSync,
         types: @escaping @Sendable () async throws -> [ItemType],
+        heldTypes: @escaping @Sendable () async throws -> [ItemType],
         typeCounts: @escaping @Sendable (_ everyState: Bool) async throws -> [String: Int],
         tags: @escaping @Sendable () async throws -> TagReading,
         itemTitles: @escaping @Sendable ([String]) async throws -> [String: String], folders: any OwnerFolders,
@@ -129,8 +133,9 @@ public final class OwnerSurface {
         self.init(
             server: server, held: held, scopes: scopes, instanceID: instanceID, clientID: clientID,
             instanceHost: instanceHost, unsaved: unsaved, navigation: navigation, sync: sync, types: types,
-            typeCounts: typeCounts, tags: tags, itemTitles: itemTitles, plugins: PublishedPlugins(), folders: folders,
-            thisMacHost: thisMacHost, bridge: bridge, signOut: signOut, signInAgain: signInAgain)
+            heldTypes: heldTypes, typeCounts: typeCounts, tags: tags, itemTitles: itemTitles,
+            plugins: PublishedPlugins(), folders: folders, thisMacHost: thisMacHost, bridge: bridge, signOut: signOut,
+            signInAgain: signInAgain)
     }
 
     /// Makes the pages with the published plugins read from `plugins`, as a test gives them.
@@ -138,6 +143,7 @@ public final class OwnerSurface {
         server: Server, held: Set<InstancePermission>?, scopes: Set<String>?, instanceID: String?, clientID: String?,
         instanceHost: String, unsaved: UnsavedText?, navigation: NavigationHub, sync: any OwnerSync,
         types: @escaping @Sendable () async throws -> [ItemType],
+        heldTypes: @escaping @Sendable () async throws -> [ItemType],
         typeCounts: @escaping @Sendable (_ everyState: Bool) async throws -> [String: Int],
         tags: @escaping @Sendable () async throws -> TagReading,
         itemTitles: (@Sendable ([String]) async throws -> [String: String])? = nil, plugins: any PluginCatalog,
@@ -163,10 +169,9 @@ public final class OwnerSurface {
                 lease: lease, instanceID: instanceID,
                 allowMore: { permissions in asks.ask(permissions) }, unsaved: unsaved),
             sources: OwnerSources(
-                types: CopyTypes(read: types), counts: CopyCounts(read: typeCounts),
-                definitions: MarfaTypeDefinitions(), tags: CopyTags(read: tags),
-                titles: itemTitles.map(CopyTitles.init(read:)),
-                plugins: plugins, folders: folders))
+                types: MarfaTypes(read: types, readHeld: heldTypes), counts: CopyCounts(read: typeCounts),
+                tags: CopyTags(read: tags), titles: itemTitles.map(CopyTitles.init(read:)), plugins: plugins,
+                folders: folders))
         models.registerDrafts()
         wasConnected = sync.state == .connected
         followConnection()

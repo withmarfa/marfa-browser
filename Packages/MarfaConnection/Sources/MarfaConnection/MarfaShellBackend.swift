@@ -355,18 +355,32 @@ public final class MarfaShellBackend: ShellBackend {
         }
     }
 
+    /// The copy refuses to move an item to the state it is in, so one already there, such as one another device
+    /// archived, is left as it is.
     private nonisolated static func apply(_ action: ItemAction, to id: String, in copy: WorkingCopy) async throws {
         switch action {
         case .setTier(let tier):
-            guard let item = try await copy.items.get(id) else { throw ItemMissing() }
+            let item = try await held(id, in: copy)
             _ = try await copy.items.update(id, Edit(baseVersion: item.version, tier: tier))
-        case .archive: _ = try await copy.items.transition(id, to: .archived)
-        case .unarchive: _ = try await copy.items.transition(id, to: .active)
-        case .moveToBin: _ = try await copy.items.delete(id)
+        case .archive:
+            if try await held(id, in: copy).state != .archived {
+                _ = try await copy.items.transition(id, to: .archived)
+            }
+        case .unarchive:
+            if try await held(id, in: copy).state != .active { _ = try await copy.items.transition(id, to: .active) }
+        case .moveToBin:
+            if try await !MarfaDocument.isInBin(copy: copy, id: id) { _ = try await copy.items.delete(id) }
         case .restore: _ = try await copy.items.restore(id)
-        case .addTag(let name): _ = try await copy.tags.add(name, to: id)
-        case .removeTag(let name): _ = try await copy.tags.remove(name, from: id)
+        case .addTag(let name): _ = try await copy.tags.add(name, to: held(id, in: copy).id)
+        case .removeTag(let name): _ = try await copy.tags.remove(name, from: held(id, in: copy).id)
         }
+    }
+
+    /// The item as the copy holds it outside the Bin, or why it takes no change there.
+    private nonisolated static func held(_ id: String, in copy: WorkingCopy) async throws -> Item {
+        if let item = try await copy.items.get(id) { return item }
+        if try await MarfaDocument.isInBin(copy: copy, id: id) { throw OrganiseRefusal(reason: SaveWords.inBin) }
+        throw ItemMissing()
     }
 
     /// Reads what deleting `ids` takes, one group of at most 20 at a time.

@@ -223,7 +223,7 @@ struct ConnectorModelTests {
             case ("PATCH", "/plugins/github/connector/settings"):
                 .refusal(
                     400, "validation_error", "refused",
-                    details: "{\"errors\":[{\"path\":\"limit\",\"code\":\"invalid\",\"message\":\"limit is too low\"}]}"
+                    details: "{\"errors\":[{\"path\":\"/limit\",\"message\":\"limit is too low\"}]}"
                 )
             default: .refusal(404, "not_found")
             }

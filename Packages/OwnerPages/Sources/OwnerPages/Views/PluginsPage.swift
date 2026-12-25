@@ -137,9 +137,11 @@ struct PluginsPage: View {
     }
 
     /// What the Marfa did with a bundle from a file, in a sentence.
+    ///
+    /// The Marfa answers only once the plugin is installed, so an outcome this app does not know is an install.
     static func outcome(_ installed: Components.Schemas.PluginInstalled) -> String {
         switch installed.outcome {
-        case .installed: Words.installedFromFile(installed.title, installed.version)
+        case .installed, .other: Words.installedFromFile(installed.title, installed.version)
         case .updated: Words.updatedFromFile(installed.title, installed.version)
         case .unchanged: Words.unchangedFromFile(installed.title, installed.version)
         }

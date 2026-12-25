@@ -46,6 +46,9 @@ final class ScriptedMarfa: Sendable {
                 headers: [:])
         }
 
+        /// The connection goes before the answer, though the Marfa did what it was asked.
+        static let lost = Reply(status: 0, body: "", headers: [:])
+
         /// The Marfa asking for a sign-in from the last 15 minutes before it does the act.
         static let recentSignInNeeded = Reply(
             status: 401,
@@ -183,6 +186,7 @@ final class ScriptedMarfa: Sendable {
                 body: received.dropFirst(headSize))
             log.withLock { $0.append(request) }
             let reply = handler(request)
+            guard reply.status > 0 else { return connection.cancel() }
             var head = "HTTP/1.1 \(reply.status) Answered\r\ncontent-type: application/json\r\n"
             head += "x-marfa-contract: \(marfaContractVersion)\r\n"
             for (name, value) in reply.headers { head += "\(name): \(value)\r\n" }

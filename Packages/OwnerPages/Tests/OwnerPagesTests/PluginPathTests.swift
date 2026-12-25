@@ -104,7 +104,7 @@ struct PluginPathTests {
         OwnerSurface(
             server: try scripted.server(), held: Set(InstancePermission.allCases), scopes: nil, instanceID: F.instance,
             clientID: nil, instanceHost: "mine.test.marfa.so", unsaved: nil, navigation: NavigationHub(),
-            sync: RenderSync(state: .connected), types: { [] }, typeCounts: { _ in [:] },
+            sync: RenderSync(state: .connected), types: { [] }, heldTypes: { [] }, typeCounts: { _ in [:] },
             tags: { TagReading(tags: [], completeness: .complete) }, itemTitles: { _ in [:] }, folders: NoFolders(),
             thisMacHost: host, bridge: bridge, signOut: {}, signInAgain: { _ in })
     }

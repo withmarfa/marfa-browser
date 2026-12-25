@@ -69,8 +69,7 @@ public final class ThisMacHost: ThisMacConnectorHost {
         guard let host = plugin.host else {
             let words: String? =
                 switch (programs.shownHost(open: control.address), programs.hostProblem) {
-                case (.failed, .notForgotten(let reason)), (.proofUnavailable, .notForgotten(let reason)):
-                    Words.pluginHostNotForgotten(reason)
+                case (.failed, .notForgotten(let reason)): Words.pluginHostNotForgotten(reason)
                 case (.failed, _): Words.pluginHostFailed.string
                 case (.proofUnavailable, _): Words.pluginHostProofUnavailable.string
                 case (.proofFailed, _): Words.pluginHostProofFailed(appName)

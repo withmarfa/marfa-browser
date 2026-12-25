@@ -45,9 +45,6 @@ enum RowAction: Hashable {
     case checkForUpdates
     case updateHost
     case retryUnlisting
-    /// Asks the Marfa to forget the host it made for an install whose release failed its proof, which is never tried
-    /// again.
-    case forgetHost
     case settleHost
 }
 
@@ -223,22 +220,22 @@ struct ThisMacRows {
                 end: .working(Words.workInstalling.string))
         case .failed:
             return ProgramRow(
-                name: name, line: endingLine(Words.hostFailed.string),
+                name: name,
+                line: RowLine(
+                    words: programs.hostProblem.map { words(for: $0) } ?? Words.hostFailed.string, needsYou: true),
                 end: .buttons([
                     RowButton(action: .showHostLog), RowButton(action: .tryAgain, isEnabled: context.control != nil),
                 ]))
         case .proofUnavailable:
             return ProgramRow(
-                name: name, line: endingLine(Words.hostProofUnavailable.string),
+                name: name, line: RowLine(words: Words.hostProofUnavailable.string, needsYou: true),
                 end: .buttons([
                     RowButton(action: .declineInstall), RowButton(action: .tryAgain, isEnabled: context.control != nil),
                 ]))
         case .proofFailed:
-            // A host its Marfa still lists can be forgotten, though never installed again.
-            var buttons = [RowButton(action: .showHostLog)]
-            if case .stillListed = programs.connectorHost { buttons.append(RowButton(action: .forgetHost)) }
             return ProgramRow(
-                name: name, line: endingLine(Words.hostProofFailed(context.appName)), end: .buttons(buttons))
+                name: name, line: RowLine(words: Words.hostProofFailed(context.appName), needsYou: true),
+                end: .buttons([RowButton(action: .showHostLog)]))
         case .unreadable(let failure):
             let words = programs.hostProblem.map { words(for: $0) } ?? Words.unreadable(failure.summary)
             return ProgramRow(name: name, line: RowLine(words: words, needsYou: true), end: .buttons([]))
@@ -262,11 +259,10 @@ struct ThisMacRows {
                 ? [RowButton(action: .retryUnlisting, isMain: true)]
                 : programs.canInstallHost && context.control != nil ? [RowButton(action: .install)] : []
             return ProgramRow(name: name, line: RowLine(words: words, needsYou: true), end: .buttons(buttons))
-        case .unlisting(let listed):
-            // A host made for an install that did not finish was never on this Mac to be removed from it.
-            let words = programs.unfinishedHost?.listed == listed ? Words.hostWhat : Words.hostStillListed
+        case .unlisting:
             return ProgramRow(
-                name: name, line: RowLine(words: words.string), end: .working(Words.workRemoving.string))
+                name: name, line: RowLine(words: Words.hostStillListed.string),
+                end: .working(Words.workRemoving.string))
         case .mayBeListed(let listed):
             let canSettle = SameMarfa.matches(listed.origin, context.control?.address)
             let words =
@@ -369,11 +365,6 @@ struct ThisMacRows {
         case .removedListingUnknown: Words.hostRemovedListingUnknown.string
         case .notForgotten(let reason): Words.hostNotForgotten(reason)
         }
-    }
-
-    /// The line of an install that did not finish: why the last thing asked since did not happen, else `words`.
-    private func endingLine(_ words: String) -> RowLine {
-        RowLine(words: programs.hostProblem.map { self.words(for: $0) } ?? words, needsYou: true)
     }
 
     /// An address as a person reads it: its host and port, without the scheme.

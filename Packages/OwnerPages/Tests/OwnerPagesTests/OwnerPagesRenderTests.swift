@@ -449,7 +449,7 @@ private let renderRestoreReport =
         OwnerSurface(
             server: try scripted.server(), held: held, scopes: nil, instanceID: renderInstanceID, clientID: clientID,
             instanceHost: "mine.test.marfa.so", unsaved: nil, navigation: NavigationHub(),
-            sync: RenderSync(state: state), types: { types }, typeCounts: { _ in counts },
+            sync: RenderSync(state: state), types: { types }, heldTypes: { [] }, typeCounts: { _ in counts },
             tags: { TagReading(tags: tags, completeness: .complete) }, itemTitles: { _ in renderTitles },
             folders: folders, thisMacHost: FakeThisMacHost(), bridge: FakeBridge(), signOut: {},
             signInAgain: { _ in })

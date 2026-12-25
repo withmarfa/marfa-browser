@@ -315,9 +315,10 @@ enum Words: String, CaseIterable, Sendable {
     case typeFromApps = "type.fromApps"
     case typeFromPlugins = "type.fromPlugins"
     case typeFromMarfa = "type.fromMarfa"
-    case typeDefinitionUnsupported = "type.definitionUnsupported"
     case typeChangeFailed = "type.changeFailed"
     case typeCreateFirst = "type.createFirst"
+    case typeWork = "type.work"
+    case typeWorkOutOfTime = "type.workOutOfTime"
     case typeChecking = "type.checking"
     case typeNameRule = "type.nameRule"
 
@@ -517,6 +518,9 @@ enum Words: String, CaseIterable, Sendable {
     case pluginsRemoveCaption = "plugins.removeCaption"
     case connectorsAlphaCaption = "plugins.connectorsAlpha"
     case catalogUnreachableTitle = "plugins.catalogUnreachable"
+    case catalogUnprovenTitle = "plugins.catalogUnprovenTitle"
+    case catalogUnproven = "plugins.catalogUnproven"
+    case catalogProofUnavailable = "plugins.catalogProofUnavailable"
     case searchPlugins = "plugins.search"
     case activitySearch = "activity.search"
     case pluginActive = "plugin.active"
@@ -545,8 +549,10 @@ enum Words: String, CaseIterable, Sendable {
     case installFileRefused = "install.fileRefused"
     case installFileUnreadable = "install.fileUnreadable"
     case installNarrows = "install.narrows"
+    case installProofUnavailable = "install.proofUnavailable"
     case installSourceHeld = "install.sourceHeld"
     case installTypeExists = "install.typeExists"
+    case installUnproven = "install.unproven"
     case installVersionOlder = "install.versionOlder"
 
     // MARK: remove
@@ -1034,6 +1040,7 @@ extension Words {
         "hosts.linkedElsewhere",
         "hosts.runsOnFor",
         "type.subtypeCount",
+        "type.addFieldFirst",
         "activity.kept",
         "activity.items",
         "activity.edges",
@@ -1276,6 +1283,13 @@ extension Words {
         String(
             localized: LocalizedStringResource(
                 "plugin.detailConnector", defaultValue: "Connector. Version \(version).", bundle: bundle))
+    }
+
+    /// "Add or cancel the new field for Note first.", why a quit stops while a field the owner has started is not added.
+    static func typeAddFieldFirst(_ type: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "type.addFieldFirst", defaultValue: "Add or cancel the new field for \(type) first.", bundle: bundle))
     }
 
     /// "Type family. Version 1.2.0.", what a plugin of types alone is.

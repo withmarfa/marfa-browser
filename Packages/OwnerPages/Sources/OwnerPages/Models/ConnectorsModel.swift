@@ -426,13 +426,12 @@ final class ConnectorModel: OwnerDraftHolding {
         case refused(String, [String: String])
     }
 
-    /// The reasons of a refusal's `details.errors`, by the setting each one's `path` names.
+    /// The reasons of a refusal's `details.errors`, by the setting each one's `path` points at.
     static func rowErrors(_ details: JSONValue?) -> [String: String] {
         var rows: [String: String] = [:]
         for entry in details?.object?["errors"]?.array ?? [] {
-            guard let path = entry.object?["path"]?.string, let row = path.split(separator: ".").first else { continue }
-            let reason = entry.object?["message"]?.string ?? ""
-            rows[String(row)] = rows[String(row)] ?? reason
+            guard let path = entry.object?["path"]?.string, let row = JSONPointer.steps(path).first else { continue }
+            rows[row] = rows[row] ?? entry.object?["message"]?.string ?? ""
         }
         return rows
     }

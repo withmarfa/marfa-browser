@@ -372,9 +372,26 @@ struct ItemActionTests {
     @Test func aFailureOnOneItemIsNamedAndTheOthersStillChange() async throws {
         let rig = try Rig(items: [ShellFixtures.item("a"), ShellFixtures.item("c")])
         let result = await rig.backend.apply(.archive, to: ["a", "missing", "c"])
-        #expect(result.failures.map(\.id) == ["missing"])
-        #expect(result.failures.first?.reason.isEmpty == false)
+        #expect(result.failures == [.init(id: "missing", reason: Words.deleteGone.string)])
         #expect(try await rig.fake.copy.items.get("c")?.state == .archived)
+    }
+
+    /// A selection can hold items another device, or the person, already put where the action takes them.
+    @Test(arguments: [
+        (ItemAction.archive, ItemState.archived), (.unarchive, .active), (.moveToBin, .trashed),
+    ])
+    func anItemAlreadyWhereAnActionTakesItNeedsNoWrite(action: ItemAction, state: ItemState) async throws {
+        let rig = try Rig(items: [ShellFixtures.item("a", state: state)])
+        #expect(await rig.backend.apply(action, to: ["a"]).failures.isEmpty)
+        #expect(rig.fake.writes.isEmpty)
+    }
+
+    @Test(arguments: [ItemAction.archive, .addTag("later"), .removeTag("later"), .setTier(.feed)])
+    func anItemInTheBinIsNotChangedAndSaysSo(action: ItemAction) async throws {
+        let rig = try Rig(items: [ShellFixtures.item("a", state: .trashed)])
+        let result = await rig.backend.apply(action, to: ["a"])
+        #expect(result.failures == [.init(id: "a", reason: Words.saveInBin.string)])
+        #expect(rig.fake.writes.isEmpty)
     }
 
     @Test func aNewItemIsMadeInTheTierAsked() async throws {

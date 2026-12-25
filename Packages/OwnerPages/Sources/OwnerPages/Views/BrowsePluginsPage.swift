@@ -39,9 +39,9 @@ struct BrowsePluginsPage: View {
         } content: {
             if let problem = plugins.catalogProblem {
                 EmptyState(
-                    Text(Words.catalogUnreachableTitle.string), detail: Text(verbatim: problem),
-                    actionTitle: Text(Words.actionTryAgain.string), actionSymbol: nil, isDefaultAction: true,
-                    onAction: { Task { await plugins.readCatalog() } })
+                    Text(problem.title.string), detail: Text(problem.detail.string),
+                    actionTitle: problem.canTryAgain ? Text(Words.actionTryAgain.string) : nil, actionSymbol: nil,
+                    isDefaultAction: true, onAction: { Task { await plugins.readCatalog() } })
             } else {
                 PluginChips(counts: plugins.availableCounts(matching: search), filter: $filter)
                 let shown = plugins.available(matching: search, filter)

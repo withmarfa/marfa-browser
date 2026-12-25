@@ -402,7 +402,7 @@ struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
     }
 
     /// Whether the copy holds the item in the Bin, which `get(_:)` answers as it answers an item the copy does not hold.
-    private static func isInBin(copy: WorkingCopy, id: String) async throws -> Bool {
+    static func isInBin(copy: WorkingCopy, id: String) async throws -> Bool {
         try await copy.items.get([id], includingBin: true).rows.first?.state == .trashed
     }
 

@@ -16,8 +16,8 @@ private let raindrop = F.Published(
 private let calendar = F.Published(
     name: "calendar", title: "Calendar", version: "2.0.0", marfa: "0.0.200", hasConnector: true)
 
-/// A scripted Marfa that holds a list of installed plugins, serves a published release under `/release`, and
-/// installs and removes as the Marfa does.
+/// A scripted Marfa that holds a list of installed plugins, serves a published release, and installs and removes as the
+/// Marfa does.
 private final class PluginMarfa: Sendable {
     let installed: Mutex<[String]>
     let release: [F.Published]
@@ -36,13 +36,6 @@ private final class PluginMarfa: Sendable {
         switch (request.method, request.path) {
         case ("GET", "/overview"): return .ok(F.overview(release: "0.0.141"))
         case ("GET", "/plugins"): return .ok(F.list(installed.withLock { $0 }))
-        case ("GET", "/release/plugins.json"): return .ok(F.index(release))
-        case ("GET", let path) where path.hasPrefix("/release/"):
-            let file = String(path.dropFirst("/release/".count))
-            guard let published = release.first(where: { "\($0.name).plugin.json" == file }) else {
-                return .status(404, "")
-            }
-            return .ok(published.bundle)
         case ("POST", "/plugins"):
             if let refuseInstall {
                 return .refusal(refuseInstall.status, refuseInstall.code, details: refuseInstall.details)
@@ -65,7 +58,7 @@ private final class PluginMarfa: Sendable {
                     + "\"key_id\":null,\"registrations\":[\"r1\",\"r2\"]}},"
                     + "\"kept\":{\"types\":[\"common.bookmark\",\"common.highlight\"],\"edge_types\":[],"
                     + "\"connector\":{\"source\":\"\(name)\",\"state\":true,\"agreements\":3}}}")
-        default: return .refusal(404, "not_found")
+        default: return F.released(release, at: request.path) ?? .refusal(404, "not_found")
         }
     }
 }
@@ -102,7 +95,7 @@ struct PluginsModelTests {
             context: OwnerContext(
                 server: try scripted.server(), grants: FixedGrants.everything, instanceID: F.instance,
                 confirm: confirm),
-            catalog: try PluginRelease(address: scripted.url.absoluteString + "/release"))
+            catalog: try F.catalog(of: scripted))
     }
 
     /// A scripted Marfa that answers as `marfa` does, except that an install is asked for a recent sign-in while
@@ -287,7 +280,7 @@ struct PluginsModelTests {
         let plugins = PluginsModel(
             context: OwnerContext(
                 lease: lease, instanceID: F.instance, confirm: { _ throws(MarfaError) in lease.server = gone }),
-            catalog: try PluginRelease(address: scripted.url.absoluteString + "/release"))
+            catalog: try F.catalog(of: scripted))
         await plugins.reload()
 
         await plugins.install(try #require(plugins.index.first { $0.name == "tickets" }), confirmingWith: nil)
@@ -340,7 +333,7 @@ struct PluginsModelTests {
             name: "tickets", title: "Tickets", version: "1.2.0", marfa: "0.0.100", hasConnector: false)
         let marfa = PluginMarfa(release: [altered])
         let scripted = try await ScriptedMarfa.start { request in
-            request.path == "/release/tickets.plugin.json" ? .ok(altered.bundle + " ") : marfa.answer(request)
+            request.path == "\(F.release)/tickets.plugin.json" ? .ok(altered.bundle + " ") : marfa.answer(request)
         }
         defer { scripted.stop() }
         let plugins = try model(scripted)
@@ -432,7 +425,7 @@ struct PluginsModelTests {
     @Test func anUnreachableIndexLeavesTheInstalledListUsable() async throws {
         let marfa = PluginMarfa(installed: [F.plugin("tickets", title: "Tickets")])
         let scripted = try await ScriptedMarfa.start { request in
-            request.path.hasPrefix("/release/") ? .status(500, "") : marfa.answer(request)
+            request.path.hasPrefix(F.release) ? .status(500, "") : marfa.answer(request)
         }
         defer { scripted.stop() }
         let plugins = try model(scripted)
@@ -440,8 +433,53 @@ struct PluginsModelTests {
 
         #expect(plugins.load == .loaded)
         #expect(plugins.installed.map(\.name) == ["tickets"])
-        #expect(plugins.catalogProblem == Words.pluginsCatalogUnavailable.string)
+        #expect(plugins.catalogProblem == .unreachable)
         #expect(plugins.available.isEmpty)
+    }
+
+    /// GitHub answers 404 for a proof a release does not have, and anything else is a proof that did not arrive.
+    @Test(arguments: [
+        (status: 404, problem: CatalogProblem.unproven), (status: 403, problem: CatalogProblem.proofUnavailable),
+    ])
+    func aReleaseWithNoProofListsNothingAndIsToldApartFromAProofThatDidNotArrive(
+        status: Int, problem: CatalogProblem
+    ) async throws {
+        let marfa = PluginMarfa(installed: [F.plugin("tickets", title: "Tickets")])
+        let scripted = try await ScriptedMarfa.start { request in
+            request.path == F.releaseProof ? .status(status, "") : marfa.answer(request)
+        }
+        defer { scripted.stop() }
+        let plugins = try model(scripted)
+        await plugins.reload()
+
+        #expect(plugins.catalogProblem == problem)
+        #expect(plugins.available.isEmpty)
+        #expect(plugins.installed.map(\.name) == ["tickets"])
+    }
+
+    @Test func aReleaseWhoseProofDoesNotHoldListsNothing() async throws {
+        let marfa = PluginMarfa()
+        let scripted = try await ScriptedMarfa.start { marfa.answer($0) }
+        defer { scripted.stop() }
+        let plugins = PluginsModel(
+            context: OwnerContext(server: try scripted.server(), grants: FixedGrants.everything),
+            catalog: try PluginRelease(address: scripted.url.absoluteString + F.release))
+        await plugins.reload()
+
+        #expect(plugins.catalogProblem == .unproven)
+        #expect(plugins.available.isEmpty)
+    }
+
+    @Test func anInstallSaysWhetherTheReleaseCannotBeProvedOrItsProofDidNotArrive() {
+        let address = "https://plugins.test.marfa.so/v0.0.43"
+        let unproven: [PluginReleaseError] = [
+            .releaseUntagged(address: address), .proofMissing(address: address),
+            .proofFailed(address: address, reason: "another repository made it"),
+        ]
+        #expect(unproven.allSatisfy { PluginsModel.reason($0) == Words.installUnproven.string })
+        #expect(
+            PluginsModel.reason(.proofUnavailable(address: address, reason: "no answer"))
+                == Words.installProofUnavailable.string)
     }
 
     @Test func aReadOfTheIndexCanceledAsThePageGoesKeepsTheListItHad() async throws {

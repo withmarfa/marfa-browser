@@ -82,11 +82,24 @@ struct MarfaChangesTests {
         #expect(
             HeldReasons.why(Refusal(reason: "x", code: "validation_error", message: "The file is empty."))
                 == "Your Marfa did not accept this change: The file is empty.")
-        let field = Refusal(
-            reason: "x", code: "invalid_properties", fields: [FieldRefusal(field: "due_on", message: "Not a date.")])
-        #expect(
-            HeldReasons.why(field, about: HeldReasons.Write(labels: ["due_on": "Due"]))
-                == "Your Marfa did not accept Due: Not a date.")
+    }
+
+    /// The Marfa names a fault by a JSON pointer into what was sent, which no reason shows.
+    @Test(arguments: [
+        ("/properties/due_on", "Your Marfa did not accept Due: No."),
+        ("/properties/due_on/1", "Your Marfa did not accept Due: No."),
+        ("/properties/a~1b~0c", "Your Marfa did not accept a/b~c: No."),
+        ("/tags/1", "Your Marfa did not accept tags: No."),
+        ("/properties", "Your Marfa did not accept this change: Refused."),
+        ("/properties/", "Your Marfa did not accept this change: Refused."),
+        ("/", "Your Marfa did not accept this change: Refused."),
+        ("", "Your Marfa did not accept this change: Refused."),
+    ])
+    func aRefusedFieldIsNamedByItsLabel(pointer: String, words: String) {
+        let refusal = Refusal(
+            reason: "x", code: "invalid_properties", message: "Refused.",
+            fields: [FieldRefusal(field: pointer, message: "No.")])
+        #expect(HeldReasons.why(refusal, about: HeldReasons.Write(labels: ["due_on": "Due"])) == words)
     }
 
     @Test func onlyAWriteTheCopySetAsideCanGoAgain() {

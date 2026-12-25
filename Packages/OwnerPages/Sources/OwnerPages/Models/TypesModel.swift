@@ -1,3 +1,4 @@
+import BrowserCore
 import Foundation
 import Marfa
 import MarfaAPI
@@ -5,20 +6,11 @@ import MarfaTypes
 import Observation
 
 /// Where the types come from.
-///
-/// The app answers it from the working copy's catalog, which reads the Marfa's types with their revisions and where each
-/// came from.
 protocol OwnerTypeSource: Sendable {
-    /// The Marfa's item types, read from it now.
+    /// The Marfa's item types, read from the Marfa now.
     func itemTypes() async throws -> [ItemType]
-}
-
-/// Where a type's whole definition is read before one change is made to it.
-///
-/// A replacement sends the whole definition, so a change starts from everything the Marfa holds for the type, read from
-/// the Marfa the page is shown for (``MarfaTypeDefinitions``).
-protocol TypeDefinitionSource: Sendable {
-    func definition(of id: String, on server: Server) async throws -> Components.Schemas.TypeDefinitionUpdate
+    /// The item types the copy on this Mac holds, which can be minutes behind the Marfa.
+    func heldItemTypes() async throws -> [ItemType]
 }
 
 /// Where the owner's item counts by type are read from.
@@ -55,15 +47,9 @@ enum TypeEdit: Hashable, Sendable {
     case label(String)
     case plural(String)
     case description(String)
-    /// An empty text takes the guidance away.
-    case guidance(String)
     /// How many whole days a feed item stays; `nil` keeps them.
     case feedDays(Int?)
     case addField(NewTypeField)
-    case removeField(String)
-    /// The words of the type's status field, each in one of the four groups.
-    case statusWords(field: String, [NewStatusWord])
-    case changeField(String, FieldChange)
 }
 
 struct NewTypeField: Hashable, Sendable {
@@ -74,19 +60,6 @@ struct NewTypeField: Hashable, Sendable {
     var choices: [String]
     var isRequired: Bool
     var isSearchable: Bool
-}
-
-struct FieldChange: Hashable, Sendable {
-    var label: String?
-    var description: String?
-    var isSearchable: Bool?
-    var maxLength: Int?
-}
-
-struct NewStatusWord: Hashable, Sendable {
-    var value: String
-    var group: StatusGroup
-    var meaning: String?
 }
 
 /// A type the owner makes, under `user.`.
@@ -110,6 +83,51 @@ struct NewType: Hashable, Sendable {
     }
 
     var id: String { "user.\(name)" }
+
+    /// Whether `type`, which has this ID, is what the Marfa makes from it.
+    func isMade(as type: ItemType) -> Bool {
+        TypeEdit.label(label).isMade(on: type) && TypeEdit.plural(plural).isMade(on: type)
+            && (icon == nil || type.icon == icon) && type.parent == parent && type.description == nil
+            && type.fields.allSatisfy { $0.declaredBy != id }
+    }
+}
+
+/// What the owner asks for one type.
+enum TypeRequest: Hashable, Sendable {
+    case edit([TypeEdit])
+    /// The icon the owner's type shows; `nil` takes the owner's away and shows the author's again.
+    case setIcon(String?)
+    case make(NewType)
+    /// `force` deletes a type that items, types or settings still name, and leaves them as they are.
+    case delete(force: Bool)
+
+    /// The part of the type it is for.
+    var part: TypeChange {
+        switch self {
+        case .edit(let edits):
+            switch edits.first {
+            case .feedDays: .feed
+            case .addField: .field
+            default: .words
+            }
+        case .setIcon: .icon
+        case .make: .create
+        case .delete: .delete
+        }
+    }
+
+    /// Whether the type the Marfa holds, or `nil` where it holds none, is as the request leaves it.
+    ///
+    /// Taking an icon away is never recognized, because nothing the page reads says which icon is the author's.
+    func isMade(on type: ItemType?) -> Bool {
+        switch (self, type) {
+        case (.edit(let edits), let type?): edits.allSatisfy { $0.isMade(on: type) }
+        case (.setIcon(let icon?), let type?): type.icon == icon
+        case (.make(let new), let type?): new.isMade(as: type)
+        case (.delete, nil): true
+        default: false
+        }
+    }
 }
 
 /// The three texts of a type that the owner can change from the type's page.
@@ -118,82 +136,105 @@ struct TypeWords: Hashable, Sendable {
     var plural: String
     var description: String
 
-    init(label: String, plural: String, description: String) {
-        self.label = label
-        self.plural = plural
-        self.description = description
-    }
+    static var each: [WritableKeyPath<Self, String>] { [\.label, \.plural, \.description] }
 
     init(_ type: ItemType) {
-        self.init(label: type.label ?? "", plural: type.plural, description: type.description ?? "")
+        label = type.label ?? ""
+        plural = type.plural
+        description = type.description ?? ""
+    }
+
+    /// The words with the ones `edits` names changed.
+    func with(_ edits: [TypeEdit]) -> Self {
+        var words = self
+        for edit in edits {
+            switch edit {
+            case .label(let text): words.label = text
+            case .plural(let text): words.plural = text
+            case .description(let text): words.description = text
+            case .feedDays, .addField: break
+            }
+        }
+        return words
     }
 }
 
 /// What the owner types about one type, kept until it is saved.
-///
-/// It remembers what the Marfa held when it started (``base`` and ``revision``). A save sends that revision and only the
-/// words that differ from ``base``, so a type another sign-in changed since is refused, and a word the owner left alone is
-/// never written back over the Marfa's.
+@dynamicMemberLookup
 struct TypeTextDraft: Hashable, Sendable {
-    var label: String
-    var plural: String
-    var description: String
-    /// The words the Marfa held when the draft started, or when it was last rebased.
+    /// The words as the owner has them now.
+    private var words: TypeWords
+    /// The words the Marfa held when the owner typed over them.
     private(set) var base: TypeWords
-    /// The revision the Marfa held them at.
-    private(set) var revision: String?
+    /// The words a save sent, until the page knows whether the Marfa holds them.
+    private(set) var sent: [TypeEdit] = []
+    /// The words the Marfa holds once the ones sent are saved.
+    private var landed: TypeWords { base.with(sent) }
 
     init(_ type: ItemType) {
-        let words = TypeWords(type)
-        label = words.label
-        plural = words.plural
-        description = words.description
+        words = TypeWords(type)
         base = words
-        revision = type.revision
     }
 
-    /// The words as the owner has them now.
-    var words: TypeWords { TypeWords(label: label, plural: plural, description: description) }
-
-    /// Whether the owner changed any word from what the draft started with.
-    var hasChanges: Bool { words != base }
-
-    /// Takes the Marfa's current type as the new start.
-    ///
-    /// A word the owner did not touch takes its current value; a word the owner changed stays as typed.
-    mutating func rebase(onto type: ItemType) {
-        let current = TypeWords(type)
-        if label == base.label { label = current.label }
-        if plural == base.plural { plural = current.plural }
-        if description == base.description { description = current.description }
-        base = current
-        revision = type.revision
+    subscript(dynamicMember word: WritableKeyPath<TypeWords, String>) -> String {
+        get { words[keyPath: word] }
+        set { words[keyPath: word] = newValue }
     }
 
-    /// Records that the Marfa now holds `edits` as the start of the draft, so the owner's other words stay changed.
-    mutating func rebase(after edits: [TypeEdit]) {
-        for edit in edits {
-            switch edit {
-            case .label(let text): base.label = text
-            case .plural(let text): base.plural = text
-            case .description(let text): base.description = text
-            default: break
-            }
+    var hasChanges: Bool { TypeWords.each.contains(where: isChanged) }
+
+    /// Whether the word is not saved, or would not be once the words sent are.
+    private func isChanged(_ word: KeyPath<TypeWords, String>) -> Bool {
+        words[keyPath: word] != base[keyPath: word] || words[keyPath: word] != landed[keyPath: word]
+    }
+
+    /// The words the owner changed.
+    var edits: [TypeEdit] {
+        var edits: [TypeEdit] = []
+        if words.label != base.label { edits.append(.label(words.label)) }
+        if words.plural != base.plural { edits.append(.plural(words.plural)) }
+        if words.description != base.description { edits.append(.description(words.description)) }
+        return edits
+    }
+
+    /// Whether the Marfa now holds another text in a word the owner changed than the one they typed over.
+    func isDisputed(by now: TypeWords) -> Bool {
+        TypeWords.each.contains {
+            isUnsaved($0, over: now) && ![base[keyPath: $0], landed[keyPath: $0]].contains(now[keyPath: $0])
         }
     }
 
-    mutating func move(to revision: String?) { self.revision = revision }
-}
+    private func isUnsaved(_ word: KeyPath<TypeWords, String>, over now: TypeWords) -> Bool {
+        isChanged(word) && words[keyPath: word] != now[keyPath: word]
+    }
 
-/// What the Marfa holds for a type that changed while the owner was changing it.
-struct TypeConflict: Hashable, Sendable {
-    let current: ItemType?
-    let revision: String?
+    /// Records that a save sends the words the owner changed.
+    mutating func send() { sent = edits }
+
+    /// Counts the words sent that `isSaved` as the ones the Marfa holds, and leaves what the owner has typed as it is.
+    mutating func settle(_ isSaved: (TypeEdit) -> Bool) {
+        base = base.with(sent.filter(isSaved))
+        sent = []
+    }
+
+    /// Moves on to what the Marfa holds now, except in a word the owner changed.
+    mutating func follow(_ now: TypeWords) {
+        for word in TypeWords.each where !isUnsaved(word, over: now) {
+            words[keyPath: word] = now[keyPath: word]
+            base[keyPath: word] = now[keyPath: word]
+        }
+    }
+
+    /// Moves on to what the Marfa holds now, with the words the owner changed typed over it.
+    mutating func rebase(onto now: TypeWords) {
+        follow(now)
+        base = now
+    }
 }
 
 /// The part of a type a change is for, so a refusal shows under the row that asked for it.
 enum TypeChange: Hashable, Sendable {
-    /// The label, plural, description or guidance.
+    /// The label, plural or description.
     case words
     case icon
     /// The fields of the type.
@@ -203,39 +244,34 @@ enum TypeChange: Hashable, Sendable {
     case delete
     /// The type the New Type sheet makes.
     case create
-
-    /// The part of the type the edits are for.
-    static func of(_ edits: [TypeEdit]) -> TypeChange {
-        guard let first = edits.first else { return .words }
-        switch first {
-        case .label, .plural, .description, .guidance: return .words
-        case .feedDays: return .feed
-        case .addField, .removeField, .statusWords, .changeField: return .field
-        }
-    }
 }
 
-/// Why a change to one type was not made, and the part of the type it was for.
+/// Why what the owner asked for one type was not made.
 struct TypeProblem: Sendable {
-    let change: TypeChange
+    let asked: TypeRequest
     let failure: OwnerFailure
+
+    var change: TypeChange { asked.part }
 }
 
 /// The types of the Marfa: the list with counts and where each came from, one type's words, fields, icon and feed window,
 /// and making and deleting a type.
 ///
-/// A change sends the revision the page read, and a draft sends the revision it started with. If another sign-in changed the
-/// type meanwhile the Marfa refuses, nothing is written, the owner's draft stays and ``conflicts`` holds what the Marfa holds
-/// now. The owner then keeps their words on top of the current type (``keepMine(_:)``) or takes the current one
-/// (``useCurrent(_:)``).
+/// - The page shows what the Marfa last answered about a type, whether to a read or to a change, so a read older than what the
+///   page shows is dropped. The copy on this Mac can be minutes behind a change just made, so its types show only until the
+///   Marfa has answered once.
+/// - A change is sent for the revision the page showed when the change was asked for, which only the owner's own changes move
+///   on. Words are sent only while the Marfa holds what the owner typed them over; when it holds another text in the same
+///   word, the owner takes the current type (``useCurrent(_:)``) or keeps theirs on top of it (``keepMine(_:)``).
+/// - A failed change counts as saved only after a read that succeeded and shows what was asked, because the Marfa can make a
+///   change whose answer is then lost.
+/// - Changes to one type are made one at a time, in the order they were asked for.
 @MainActor @Observable
 final class TypesModel: OwnerDraftHolding {
     private(set) var load: OwnerLoad = .notLoaded
     private(set) var rows: [TypeRow] = []
-    private(set) var problem: OwnerFailure?
     /// Why the last change to one type was not made, by the type.
     private(set) var problems: [String: TypeProblem] = [:]
-    private(set) var conflicts: [String: TypeConflict] = [:]
     /// How many items each type holds in every state, by the type's ID, or `nil` where no read has answered yet.
     private(set) var counts: [String: Int]?
     /// How many items a type's list shows, by the type's ID: the type's and its subtypes', neither archived nor in the
@@ -247,13 +283,34 @@ final class TypesModel: OwnerDraftHolding {
     /// Create makes the type from it; Cancel empties it. A type is never made from it any other way, so a quit does not
     /// make one.
     var newType = NewTypeDraft()
-    private(set) var isWorking = false
+    /// What the owner has typed in the Add Field row of each type's page, by the type's ID.
+    ///
+    /// The row shows while there is one. Only Add adds the field, and only Cancel drops what was typed.
+    var newFields: [String: NewFieldDraft] = [:]
 
     private let context: OwnerContext
     private let source: any OwnerTypeSource
     private let itemCounts: (any OwnerCountSource)?
-    private let definitions: (any TypeDefinitionSource)?
     private var slot = DraftSlot()
+    /// The changes asked for and not finished, in the order they were asked for.
+    private var turns: [Turn] = []
+    private var readsBegun = 0
+    /// The last read shown or, where a change was made since, the last one begun before its answer: what the page shows is
+    /// newer than what an earlier read answers.
+    private var newestRead = 0
+    /// The last read begun before the last change to each type ended, or `.max` while one is being sent: only a later read
+    /// answers whether the change was made.
+    private var lastReadBeforeChange: [String: Int] = [:]
+    /// Whether the Marfa has answered with a type, so the copy may be behind what the page shows.
+    private var hasAnswered = false
+
+    private struct Turn {
+        let id: String
+        let part: TypeChange
+        /// The revision the page showed when the change was asked for, as the owner's own changes have moved it on since.
+        var revision: String?
+        let task: Task<OwnerFailure?, Never>
+    }
 
     /// The prefix of the types an app keeps for itself, which the page leaves off the list. `system.*` is machinery and is always
     /// left off.
@@ -261,19 +318,16 @@ final class TypesModel: OwnerDraftHolding {
 
     init(
         context: OwnerContext, source: any OwnerTypeSource, itemCounts: (any OwnerCountSource)? = nil,
-        definitions: (any TypeDefinitionSource)? = nil, ownVendor: String? = nil
+        ownVendor: String? = nil
     ) {
         self.context = context
         self.source = source
         self.itemCounts = itemCounts
-        self.definitions = definitions
         self.ownVendor = ownVendor
     }
 
     var allowance: OwnerAllowance { context.allowance(of: .schemaWrite) }
     var canChange: Bool { allowance.isAllowed }
-    /// Whether a definition can be changed from here.
-    var canChangeDefinitions: Bool { canChange && definitions != nil }
 
     /// How many items the type holds, or `nil` where the count is not known.
     func count(of id: String) -> Int? { counts?[id] }
@@ -297,34 +351,70 @@ final class TypesModel: OwnerDraftHolding {
         }
     }
 
-    func reload() async { await refresh() }
+    /// Reads the types again and shows them.
+    func reload() async { _ = await read() }
 
-    /// Reads the types again, and answers them, or `nil` where the read did not work.
-    ///
-    /// A draft the owner has not changed starts again from what the Marfa holds now. One they have changed stays as typed,
-    /// with the revision it started with.
-    @discardableResult
-    private func refresh() async -> [ItemType]? {
+    /// Reads the types again and shows them, and answers why the page does not show what the Marfa holds now, or `nil`.
+    private func read() async -> OwnerFailure? {
         if rows.isEmpty { load = .loading }
-        let result = await context.callAny { _ in try await source.itemTypes() }
-        guard case .success(let types) = result else {
-            if case .failure(let failure) = result { load = load.after(failure) }
-            return nil
+        readsBegun += 1
+        let number = readsBegun
+        let types: [ItemType]
+        let unread: OwnerFailure?
+        switch await context.callAny({ _ in try await readTypes() }) {
+        case .success(let read): (types, unread) = read
+        case .failure where number <= newestRead: return await read()
+        case .failure(let failure):
+            load = load.after(failure)
+            return failure
         }
+        let everyCount = try? await itemCounts?.typeCounts(everyState: true)
+        let listCount = try? await itemCounts?.typeCounts(everyState: false)
+        guard number > newestRead, unread == nil || !hasAnswered else { return await read() }
+        newestRead = number
         // A count read that fails keeps the counts last read, so a type that holds items is not taken for an empty one.
-        if let itemCounts {
-            if let fresh = try? await itemCounts.typeCounts(everyState: true) { counts = fresh }
-            if let fresh = try? await itemCounts.typeCounts(everyState: false) {
-                listedCounts = Self.familyCounts(fresh, types: types)
-            }
+        if let everyCount { counts = everyCount }
+        if let listCount { listedCounts = Self.familyCounts(listCount, types: types) }
+        if unread == nil { settle(by: types, read: number) }
+        show(types)
+        load = .loaded
+        return unread
+    }
+
+    /// The Marfa's types or, where it can't answer now and never has, the ones the copy holds with why.
+    private func readTypes() async throws -> (types: [ItemType], unread: OwnerFailure?) {
+        do {
+            let types = try await source.itemTypes()
+            hasAnswered = true
+            return (types, nil)
+        } catch let error as MarfaError where error.isTransient && !hasAnswered {
+            guard let held = try? await source.heldItemTypes(), !held.isEmpty else { throw error }
+            return (held, OwnerFailure(error))
         }
+    }
+
+    /// Settles what was not known to be saved by the types the Marfa answered the read `number` with.
+    private func settle(by types: [ItemType], read number: Int) {
+        let held = Dictionary(types.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        func isAnswered(_ id: String) -> Bool { number > lastReadBeforeChange[id, default: 0] }
+        for (id, problem) in problems where isAnswered(id) && problem.asked.isMade(on: held[id]) {
+            // The owner was told that the delete failed, so what they typed for the type stays.
+            if problem.change == .delete { problems[id] = nil } else { settle(problem.asked, of: id) }
+        }
+        for id in drafts.keys where isAnswered(id) {
+            drafts[id]?.settle { TypeRequest.edit([$0]).isMade(on: held[id]) }
+        }
+    }
+
+    /// Puts `types` on the page, moves the drafts on to them and drops a draft with nothing left to save.
+    private func show(_ types: [ItemType]) {
         let shown = types.filter { !Self.isHidden($0.id, ownVendor: ownVendor) }
         rows = shown.map { TypeRow(type: $0, group: Self.group(of: $0)) }.sorted {
             $0.title.localizedStandardCompare($1.title) == .orderedAscending
         }
+        for type in shown { drafts[type.id]?.follow(TypeWords(type)) }
         drafts = drafts.filter { $0.value.hasChanges }
-        load = .loaded
-        return types
+        problems = problems.filter { $0.value.change != .words || drafts[$0.key] != nil }
     }
 
     /// Each type's count with its subtypes' counts added, as a list of the type shows them.
@@ -367,27 +457,34 @@ final class TypesModel: OwnerDraftHolding {
         return draft
     }
 
-    /// Whether a quit or a sign-out has something to keep: a word the owner changed, or a New Type the owner has started.
-    var hasUnsavedDraft: Bool { newType.isStarted || drafts.values.contains { $0.hasChanges } }
+    /// Whether a quit or a sign-out has something to keep: a word the owner changed, or a new type or field they started.
+    var hasUnsavedDraft: Bool {
+        newType.isStarted || newFields.values.contains(where: \.isStarted)
+            || drafts.values.contains(where: \.hasChanges)
+    }
 
     func registerDrafts() { slot.register("Type words", holder: self, in: context) }
 
     @discardableResult func unregisterDrafts() -> Task<Void, Never>? { slot.unregister(from: context) }
 
-    /// Saves every changed word of every type.
+    /// Saves every changed word of every type, once the changes under way have ended.
     ///
-    /// A draft the owner did not change is never saved, and no sign-in is offered while the app quits. A type is never made
-    /// here: making one needs the owner's Create in the New Type sheet. A started New Type is not made either, and is
-    /// returned as a failure so the quit lists it and the owner keeps the text.
+    /// A draft the owner did not change is never saved, and no sign-in is offered while the app quits. A new type or field is
+    /// never made here: making one needs the owner's Create or Add. One the owner has started is returned as a failure, so the
+    /// quit lists it and the owner keeps the text.
     ///
     /// The drafts of a refused save stay as typed.
     func saveDraft() async -> OwnerFailure? {
-        var first: OwnerFailure?
-        if newType.isStarted { first = .rejected(Words.typeCreateFirst.string) }
-        for id in drafts.keys.sorted() where drafts[id]?.hasChanges == true {
-            if let failure = await saveWords(of: id, asking: false), first == nil { first = failure }
+        for turn in turns { _ = await turn.task.value }
+        var failures: [OwnerFailure] = []
+        if newType.isStarted { failures.append(.rejected(Words.typeCreateFirst.string)) }
+        for id in newFields.keys.sorted() where newFields[id]?.isStarted == true {
+            failures.append(row(id).map { .rejected(Words.typeAddFieldFirst($0.title)) } ?? .notFound)
         }
-        return first
+        for id in drafts.keys.sorted() {
+            if let failure = await saveWords(of: id, asking: false) { failures.append(failure) }
+        }
+        return failures.first
     }
 
     /// Makes the type the New Type sheet holds, when it is valid, and empties the sheet once it is made.
@@ -395,218 +492,247 @@ final class TypesModel: OwnerDraftHolding {
     /// An invalid one is not made and says why, and the sheet keeps what was typed.
     @discardableResult
     func makeNewType() async -> OwnerFailure? {
-        let draft = newType
-        guard draft.isStarted else { return nil }
-        guard draft.isValid else { return .rejected(Words.typeNameRule.string) }
-        let failure = await make(draft.type)
-        if failure == nil { newType = NewTypeDraft() }
-        return failure
+        guard newType.isStarted else { return nil }
+        guard newType.isValid else { return .rejected(Words.typeNameRule.string) }
+        return await make(newType.type)
     }
 
-    /// Cancel in the New Type sheet: the typed type is dropped, and nothing is made.
+    /// Cancel in the New Type sheet: what was typed is dropped, unless the type is already being made.
     func cancelNewType() {
-        newType = NewTypeDraft()
+        if !isUnderWay(.create) { newType = NewTypeDraft() }
     }
 
-    /// Saves the words the owner changed in the draft for `id`, with the revision the draft started with.
+    /// Adds the field typed in the type's Add Field row, and empties the row once it is added.
+    @discardableResult
+    func addNewField(to id: String) async -> OwnerFailure? {
+        guard let draft = newFields[id], draft.isValid else { return nil }
+        return await change(id, [.addField(draft.field)])
+    }
+
+    /// Cancel in the Add Field row: what was typed is dropped, unless the field is already being added.
+    func cancelNewField(of id: String) {
+        if !isUnderWay(.field, of: id) { newFields[id] = nil }
+    }
+
+    /// Saves the words the owner changed in the draft for `id`.
     ///
-    /// A word the owner left alone is not sent, so a change another sign-in made to it stays.
+    /// A word the owner left alone is not sent, so a change another sign-in made to it stays. A save asked for while another
+    /// is under way sends what that one left.
     @discardableResult
     func saveWords(of id: String) async -> OwnerFailure? { await saveWords(of: id, asking: true) }
 
     private func saveWords(of id: String, asking: Bool) async -> OwnerFailure? {
-        guard let draft = drafts[id], draft.hasChanges else { return nil }
-        var edits: [TypeEdit] = []
-        if draft.label != draft.base.label { edits.append(.label(draft.label)) }
-        if draft.plural != draft.base.plural { edits.append(.plural(draft.plural)) }
-        if draft.description != draft.base.description { edits.append(.description(draft.description)) }
-        return await change(id, edits, revision: draft.revision, asking: asking)
+        // A word typed back to what it was is no change, and takes what the Marfa holds now.
+        if let row = row(id) { drafts[id]?.follow(TypeWords(row.type)) }
+        guard drafts[id]?.hasChanges == true else { return nil }
+        return await inTurn(id, .words, asking: asking) { [self] in
+            // Whether the Marfa holds the words sent last is not known, so neither is what these would be sent over.
+            if drafts[id]?.sent.isEmpty == false, let failure = await read() { return failure }
+            guard let draft = drafts[id], draft.hasChanges else { return nil }
+            if isDisputed(id) { return .changed(version: nil, revision: row(id)?.type.revision) }
+            drafts[id]?.send()
+            return await perform(.edit(draft.edits), on: id)
+        }
     }
 
-    /// Takes the Marfa's current type in place of the owner's draft, after a conflict.
+    /// Whether another sign-in changed a word of the type that the owner is changing, so the owner is asked which to keep.
+    func isDisputed(_ id: String) -> Bool {
+        row(id).map { drafts[id]?.isDisputed(by: TypeWords($0.type)) == true } ?? false
+    }
+
+    /// Takes the Marfa's current type in place of the owner's draft.
     func useCurrent(_ id: String) {
-        guard let current = conflicts[id]?.current else { return }
-        drafts[id] = TypeTextDraft(current)
-        conflicts[id] = nil
+        guard let row = row(id) else { return }
+        drafts[id] = TypeTextDraft(row.type)
         problems[id] = nil
     }
 
-    /// Keeps the owner's words on top of the Marfa's current type, after a conflict, so the next save can go through.
+    /// Keeps the owner's words on top of the Marfa's current type, so the next save can go through.
     ///
     /// A word the owner did not touch takes the current value, and a word they changed stays as typed.
     func keepMine(_ id: String) {
-        guard let current = conflicts[id]?.current, var draft = drafts[id] else { return }
-        draft.rebase(onto: current)
-        drafts[id] = draft
-        conflicts[id] = nil
+        guard let row = row(id) else { return }
+        drafts[id]?.rebase(onto: TypeWords(row.type))
         problems[id] = nil
     }
 
     // MARK: Changing one type
 
-    /// Makes `edits` to the type `id`.
-    ///
-    /// The whole definition is read first, the edits are made on it, the Marfa checks it, and only then is it sent with
-    /// `revision`, or the revision the page read when none is given. It answers why it was not saved, or `nil`.
-    ///
-    /// Changing the guidance needs a recent sign-in. When the Marfa asks for one, this answers
-    /// ``OwnerFailure/confirmationNeeded`` and sends nothing more: the caller has the owner confirm with
-    /// ``OwnerContext/confirmItsYou(using:maxAgeSeconds:)`` and then makes the change once more with the same `revision`,
-    /// so nothing changed meanwhile is overwritten.
-    ///
-    /// Only the words the edits name move in a draft the owner holds for the type, so an unrelated success never drops what
-    /// they typed.
+    /// Makes `edits` to the type `id`, and answers why it was not saved, or `nil`.
     @discardableResult
-    func change(_ id: String, _ edits: [TypeEdit], revision: String? = nil) async -> OwnerFailure? {
-        await change(id, edits, revision: revision, asking: true)
-    }
-
-    private func change(_ id: String, _ edits: [TypeEdit], revision: String?, asking: Bool) async -> OwnerFailure? {
-        guard let held = row(id) else { return .notFound }
-        let kind = TypeChange.of(edits)
-        guard canChange else { return fail(id, kind, .notPermitted(InstancePermission.schemaWrite.rawValue)) }
-        guard let definitions else {
-            return fail(id, kind, .failed(Words.typeDefinitionUnsupported.string))
-        }
-        guard held.group == .yours || held.group == .fromApps else {
-            return fail(id, kind, .failed(fixedLine(of: held) ?? ""))
-        }
-        isWorking = true
-        defer { isWorking = false }
-        problems[id] = nil
-        let sentRevision = revision ?? held.type.revision
-        let read = await context.callAny { server in try await definitions.definition(of: id, on: server) }
-        let definition: Components.Schemas.TypeDefinitionUpdate
-        switch read {
-        case .success(let value): definition = value
-        case .failure(let failure): return fail(id, kind, failure)
-        }
-        let sent: Components.Schemas.TypeDefinitionUpdate
-        let input: Components.Schemas.TypeDefinitionInput
-        do {
-            sent = try Self.apply(edits, to: definition, revision: sentRevision)
-            input = try Self.input(from: sent)
-        } catch {
-            return fail(id, kind, .rejected(Words.typeChangeFailed.string))
-        }
-        let client = Client(context.server)
-        let checked = await context.callAny { _ in _ = try await client.check(itemType: input) }
-        if case .failure(let failure) = checked { return fail(id, kind, failure) }
-        let result = await context.callAny { _ in _ = try await client.replace(itemType: id, with: sent) }
-        switch result {
-        case .success:
-            conflicts[id] = nil
-            if var draft = drafts[id] {
-                draft.rebase(after: edits)
-                drafts[id] = draft
-            }
-            await refresh()
-            if var draft = drafts[id], draft.revision == sentRevision {
-                draft.move(to: row(id)?.type.revision)
-                drafts[id] = draft
-            }
-            return nil
-        case .failure(let failure):
-            if failure.isConflict { await readConflict(id) }
-            if asking { await context.askForMore(failure) }
-            return fail(id, kind, failure)
-        }
-    }
-
-    private func fail(_ id: String, _ change: TypeChange, _ failure: OwnerFailure) -> OwnerFailure {
-        problems[id] = TypeProblem(change: change, failure: failure)
-        problem = failure
-        return failure
-    }
-
-    private func readConflict(_ id: String) async {
-        guard let types = await refresh() else { return }
-        let current = types.first { $0.id == id }
-        conflicts[id] = TypeConflict(current: current, revision: current?.revision)
-    }
-
-    // MARK: Icon
+    func change(_ id: String, _ edits: [TypeEdit]) async -> OwnerFailure? { await ask(.edit(edits), of: id) }
 
     /// Sets the icon the owner's type shows, or with `nil` removes the owner's and shows the author's again.
-    ///
-    /// The Marfa answers the icon the type has now, which the page then draws. A refusal is kept as the type's problem.
     @discardableResult
-    func setIcon(_ icon: String?, of id: String) async -> OwnerFailure? {
-        guard let held = row(id) else { return .notFound }
-        guard canChange else { return fail(id, .icon, .notPermitted(InstancePermission.schemaWrite.rawValue)) }
-        guard held.group == .yours || held.group == .fromApps else {
-            return fail(id, .icon, .failed(fixedLine(of: held) ?? ""))
-        }
-        problems[id] = nil
-        let result = await context.call { server throws(MarfaError) in
-            try await server.setTypeIcon(icon, ofType: id)
-        }
-        switch result {
-        case .success:
-            await refresh()
-            return nil
-        case .failure(let failure):
-            await context.askForMore(failure)
-            return fail(id, .icon, failure)
-        }
-    }
-
-    // MARK: Making and deleting
+    func setIcon(_ icon: String?, of id: String) async -> OwnerFailure? { await ask(.setIcon(icon), of: id) }
 
     /// Makes a type of the owner's.
     ///
     /// The Marfa checks it first, and a refusal keeps what the owner typed.
     @discardableResult
-    func make(_ new: NewType) async -> OwnerFailure? {
-        guard canChange else { return fail(new.id, .create, .notPermitted(InstancePermission.schemaWrite.rawValue)) }
-        isWorking = true
-        defer { isWorking = false }
-        problem = nil
-        let definition: Components.Schemas.TypeDefinitionInput
-        do {
-            definition = try Self.definition(of: new)
-        } catch {
-            return fail(new.id, .create, .rejected(Words.typeNameRule.string))
-        }
-        let client = Client(context.server)
-        let checked = await context.callAny { _ in _ = try await client.check(itemType: definition) }
-        if case .failure(let failure) = checked { return fail(new.id, .create, failure) }
-        let result = await context.callAny { _ in _ = try await client.register(itemType: definition) }
-        switch result {
-        case .success:
-            await reload()
-            return nil
-        case .failure(let failure):
-            await context.askForMore(failure)
-            return fail(new.id, .create, failure)
-        }
-    }
+    func make(_ new: NewType) async -> OwnerFailure? { await ask(.make(new), of: new.id) }
 
     /// Deletes a type no item, type or setting uses. `force` is for a type the Marfa says is in use, after the owner agreed to
     /// leave the items and settings naming it as they are.
     @discardableResult
-    func delete(_ id: String, force: Bool = false) async -> OwnerFailure? {
-        guard let row = row(id) else { return .notFound }
-        guard canChange else { return fail(id, .delete, .notPermitted(InstancePermission.schemaWrite.rawValue)) }
-        guard row.group == .yours || row.group == .fromApps else {
-            return fail(id, .delete, .failed(fixedLine(of: row) ?? ""))
+    func delete(_ id: String, force: Bool = false) async -> OwnerFailure? { await ask(.delete(force: force), of: id) }
+
+    /// Whether a change to one part of a type, or of any type with no `id`, is asked for and not finished.
+    func isUnderWay(_ part: TypeChange, of id: String? = nil) -> Bool {
+        turns.contains { $0.part == part && (id == nil || $0.id == id) }
+    }
+
+    private func ask(_ asked: TypeRequest, of id: String) async -> OwnerFailure? {
+        await inTurn(id, asked.part) { [self] in await perform(asked, on: id) }
+    }
+
+    /// Runs a change to a type once the ones asked for before it are done, so no two are sent at the same revision.
+    ///
+    /// A quit waits for it from the moment it is asked for. The words are text, which a quit saves itself (``saveDraft()``).
+    private func inTurn(
+        _ id: String, _ part: TypeChange, asking: Bool = true, _ change: @escaping @MainActor () async -> OwnerFailure?
+    ) async -> OwnerFailure? {
+        let earlier = turns.last { $0.id == id }?.task
+        let task = Task {
+            _ = await earlier?.value
+            let failure = await change()
+            // The changes to one type end in the order they were asked for.
+            if let index = turns.firstIndex(where: { $0.id == id }) { turns.remove(at: index) }
+            return failure
         }
-        isWorking = true
-        defer { isWorking = false }
-        let client = Client(context.server)
-        let revision = row.type.revision
-        let result = await context.callAny { _ in
-            try await client.delete(itemType: id, force: force, revision: revision)
+        turns.append(Turn(id: id, part: part, revision: row(id)?.type.revision, task: task))
+        let work =
+            part == .words
+            ? nil
+            : context.unsaved?.registerWork(Words.typeWork.string, outOfTime: Words.typeWorkOutOfTime.string) {
+                await task.value.map { .failed(reason: $0.message) } ?? .kept
+            }
+        let failure = await task.value
+        if let work { context.unsaved?.unregister(work) }
+        if asking, let failure { await context.askForMore(failure) }
+        return failure
+    }
+
+    /// Makes one change, and answers why it was not made, or `nil`.
+    private func perform(_ asked: TypeRequest, on id: String) async -> OwnerFailure? {
+        problems[id] = nil
+        let held = row(id)?.type
+        let result: Result<ItemType?, OwnerFailure>
+        if let refusal = refusal(of: asked, on: id) {
+            result = .failure(refusal)
+        } else {
+            lastReadBeforeChange[id] = .max
+            result = await send(asked, to: id, holding: held)
+            lastReadBeforeChange[id] = readsBegun
         }
         switch result {
-        case .success:
-            problems[id] = nil
+        case .success(let type):
+            hasAnswered = true
+            newestRead = readsBegun
+            for index in turns.indices where turns[index].id == id && turns[index].revision == held?.revision {
+                turns[index].revision = type?.revision
+            }
+            settle(asked, of: id)
+            // Words are sent only over the ones the owner typed them over, so what else the answer changed, such as a
+            // plural the Marfa makes from the label, is no other sign-in's.
+            if asked.part == .words, let type { drafts[id]?.rebase(onto: TypeWords(type)) }
+            show(rows.map(\.type).filter { $0.id != id } + (type.map { [$0] } ?? []))
             await reload()
             return nil
         case .failure(let failure):
-            if failure.isConflict { await readConflict(id) }
-            await context.askForMore(failure)
-            return fail(id, .delete, failure)
+            guard await read() == nil, asked.isMade(on: row(id)?.type) else {
+                // The New Type sheet says itself why a type was not made.
+                if asked.part != .create { problems[id] = TypeProblem(asked: asked, failure: failure) }
+                return failure
+            }
+            settle(asked, of: id)
+            return nil
+        }
+    }
+
+    /// Records that the Marfa holds what was asked, so the text it was asked with is no longer unsaved.
+    ///
+    /// Text the owner has typed since stays.
+    private func settle(_ asked: TypeRequest, of id: String) {
+        problems[id] = nil
+        switch asked {
+        case .edit(let edits):
+            if asked.part == .words { drafts[id]?.settle { _ in true } }
+            if let draft = newFields[id], edits.contains(.addField(draft.field)) { newFields[id] = nil }
+        case .setIcon: break
+        case .make(let new):
+            if newType.type == new { newType = NewTypeDraft() }
+        case .delete:
+            drafts[id] = nil
+            newFields[id] = nil
+        }
+    }
+
+    /// Why the change cannot be made at all, before anything is sent, or `nil`.
+    private func refusal(of asked: TypeRequest, on id: String) -> OwnerFailure? {
+        guard canChange else { return .notPermitted(InstancePermission.schemaWrite.rawValue) }
+        if case .make(let new) = asked {
+            return NewTypeDraft.isValidName(new.name) ? nil : .rejected(Words.typeNameRule.string)
+        }
+        guard let held = row(id) else { return .notFound }
+        guard held.group == .yours || held.group == .fromApps else { return .failed(fixedLine(of: held) ?? "") }
+        // Words are held to the ones they were typed over instead.
+        if asked.part != .words, turns.first(where: { $0.id == id })?.revision != held.type.revision {
+            return .changed(version: nil, revision: held.type.revision)
+        }
+        // The definition does not name the fields the type inherits.
+        if case .edit(let edits) = asked {
+            for case .addField(let field) in edits where held.type.fields.contains(where: { $0.name == field.name }) {
+                return .rejected(Words.typeChangeFailed.string)
+            }
+        }
+        return nil
+    }
+
+    /// Sends one change, and answers the type as the Marfa then holds it: `nil` once it is deleted.
+    private func send(
+        _ asked: TypeRequest, to id: String, holding held: ItemType?
+    ) async -> Result<ItemType?, OwnerFailure> {
+        let instance = context.instanceID
+        return await context.callAny { server in
+            let client = Client(server)
+            // The type to change, which must be the one the page shows. The Marfa's own check is not enough: an icon call names
+            // no revision, and a type changed back to what it was has the revision it had.
+            func shown(at revision: String?) throws -> ItemType {
+                guard let held, revision == held.revision else {
+                    throw MarfaError.versionConflict(message: "the type changed since the page read it", server: nil)
+                }
+                return held
+            }
+            switch asked {
+            case .edit(let edits):
+                var definition = try await server.definition(ofItemType: id)
+                let held = try shown(at: definition["revision"]?.string)
+                for edit in edits { Self.apply(edit, to: &definition) }
+                let answer = try await server.replace(itemType: id, with: definition, expecting: instance)
+                return Self.type(held, with: edits, icon: held.icon, answered: answer)
+            case .setIcon(let icon):
+                let before = try await client.getType(path: .init(id: id)).ok.body.json
+                let held = try shown(at: before.value2.revision)
+                let set = try await server.setTypeIcon(icon, ofType: id, expecting: instance)
+                // The call answers only the icon. The revision it leaves also names what another sign-in changed meanwhile,
+                // in the type or in one it takes from, so it is taken only where the page shows all it names.
+                if let now = try? await client.getType(path: .init(id: id)).ok.body.json,
+                    Self.differOnlyInIcon(before, now)
+                {
+                    return Self.type(held, icon: now.value1.displayHints?.icon, answered: now)
+                }
+                return Self.type(held, icon: set, answered: before)
+            case .make(let new):
+                let definition = try Self.definition(of: new)
+                _ = try await client.check(itemType: definition)
+                let answer = try await client.register(itemType: definition)
+                let made = ItemType(id: id, parent: new.parent, origin: .registered)
+                return Self.type(made, icon: new.icon, answered: answer)
+            case .delete(let force):
+                try await client.delete(itemType: id, force: force, revision: held?.revision)
+                return nil
+            }
         }
     }
 }
