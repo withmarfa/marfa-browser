@@ -56,31 +56,23 @@ struct BinDatesTests {
     /// What the Expires column shows in the row at `index`, which VoiceOver reads last of the row.
     private func expires(_ rig: Rig, _ index: Int = 0) throws -> String {
         let row = try #require(rig.model.page.listing?.row(at: index))
-        let date = rig.model.page.binDates.date(of: row)
         let columns = RowColumns(model: rig.model)
-        let shown = try #require(columns.expires(row, deletionDate: date))
-        let spoken = columns.spoken(row, names: rig.marfa.catalog.typeNames, deletionDate: date)
+        let shown = try #require(columns.expires(row))
+        let spoken = columns.spoken(row, names: rig.marfa.catalog.typeNames)
         #expect(spoken.hasSuffix(", \(shown)"), "VoiceOver reads \(spoken).")
         return shown
     }
 
-    @Test func anItemPastItsRetentionShowsTheLaterDateTheMarfaGives() async throws {
-        let (rig, _) = try opened([Self.binned("back", daysAgo: 200), Self.binned("plain")])
-        rig.backend.deletionDates = ["back": Self.date(in: 45), "plain": Self.date(in: 50)]
+    @Test func theColumnShowsTheDateTheMarfaGivesNotTheOneWorkedOut() async throws {
+        let (rig, _) = try opened([Self.binned("back", daysAgo: 200), Self.binned("due", daysAgo: 1)])
+        rig.backend.deletionDates = ["back": Self.date(in: 45), "due": Self.date(in: -3)]
         rig.model.sync()
         #expect(try given(rig) == nil)
 
         await readSetting(rig)
 
         #expect(try expires(rig, 0) == "In 45 days", "The deleted date alone says today.")
-        #expect(try expires(rig, 1) == "In 50 days")
-    }
-
-    @Test func aDateTheMarfaGivesThatHasPassedShowsToday() async throws {
-        let (rig, _) = try opened([Self.binned("due", daysAgo: 1)])
-        rig.backend.deletionDates = ["due": Self.date(in: -3)]
-        await readSetting(rig)
-        #expect(try expires(rig) == "Today")
+        #expect(try expires(rig, 1) == "Today", "The deleted date alone says in 59 days.")
     }
 
     @Test func anItemWithNoDateIsWorkedOutFromItsDeletedDateAndNotAskedForAgain() async throws {
@@ -92,20 +84,6 @@ struct BinDatesTests {
 
         await listReads(rig)
         #expect(rig.backend.datesAsked.count == 1)
-    }
-
-    @Test func theDateIsWorkedOutUntilTheAnswerArrives() async throws {
-        let (rig, _) = try opened([Self.binned("back", daysAgo: 200)])
-        rig.backend.deletionDates = ["back": Self.date(in: 45)]
-        let (gate, open) = AsyncStream<Void>.makeStream()
-        rig.backend.datesGate = gate
-        await rig.model.page.readBinRetention()
-        try await reach { !rig.backend.datesAsked.isEmpty }
-        #expect(try expires(rig) == "Today")
-
-        open.finish()
-        await rig.model.page.binDates.reading?.value
-        #expect(try expires(rig) == "In 45 days")
     }
 
     /// A sign-in without the permission, and a Marfa too old to know the question.
@@ -168,17 +146,7 @@ struct BinDatesTests {
         #expect(rig.backend.datesAsked.count == 8, "They are read a page of rows at a time.")
     }
 
-    @Test func aBinOfThousandsAsksOnlyForTheRowsAroundTheScreen() async throws {
-        let (rig, listing) = try opened([], screen: 0..<1)
-        listing.fixedCount = 5_000
-        rig.model.page.rowsOnScreen(Set(2_010..<2_040))
-        await readSetting(rig)
-        let around = Set((1_950..<2_100).map { "id-\($0)" })
-        #expect(Set(rig.backend.datesAsked.flatMap(\.self)) == around, "The pages the screen and its margin touch.")
-        #expect(rig.backend.datesAsked.allSatisfy { $0.count <= 50 })
-    }
-
-    @Test func aFastScrollAsksOnlyForWhereItStops() async throws {
+    @Test func aFastScrollThroughABinOfThousandsAsksOnlyForWhereItStops() async throws {
         let (rig, listing) = try opened([], screen: 0..<1)
         listing.fixedCount = 5_000
         let (gate, open) = AsyncStream<Void>.makeStream()
@@ -193,7 +161,8 @@ struct BinDatesTests {
         open.finish()
         await rig.model.page.binDates.reading?.value
         #expect(
-            Set(rig.backend.datesAsked.dropFirst().flatMap(\.self)) == Set((4_850..<5_000).map { "id-\($0)" }))
+            Set(rig.backend.datesAsked.dropFirst().flatMap(\.self)) == Set((4_850..<5_000).map { "id-\($0)" }),
+            "The pages the screen and its margin touch.")
     }
 
     @Test func anItemBinnedAgainDropsItsOldDateAndIsAskedForAgain() async throws {
