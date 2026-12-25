@@ -1028,15 +1028,17 @@ final class ConnectorsModel: OwnerDraftHolding {
     ///
     /// A host this Mac cannot link, or a connector the owner put on another host while the install ran, assigns
     /// nothing; ``movedWhileInstalling`` keeps the other host. The install runs in `host`, so leaving the page does not
-    /// stop it.
+    /// stop it, and it can have the owner confirm it's them through `session`.
     @discardableResult
-    func runOnThisMac(plugin name: String, host: any ThisMacConnectorHost) async -> Bool {
+    func runOnThisMac(
+        plugin name: String, host: any ThisMacConnectorHost, confirmingWith session: WebAuthenticationSession?
+    ) async -> Bool {
         guard canManage, !runningOnThisMac.contains(name) else { return false }
         runningOnThisMac.insert(name)
         defer { runningOnThisMac.remove(name) }
         clearRowProblem(name)
         let before = self.host(ofPlugin: name)?.id
-        guard let id = await host.link() else { return false }
+        guard let id = await host.link(confirmingWith: session) else { return false }
         await reloadHosts()
         let now = self.host(ofPlugin: name)?.id
         if now == id { return true }

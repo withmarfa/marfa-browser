@@ -1,5 +1,6 @@
 import AppKit
 import AppleBridgeControl
+import AuthenticationServices
 import BrowserCore
 import BrowserDesign
 import MarfaAPI
@@ -154,6 +155,7 @@ struct ThisMacContent: View {
     let context: ThisMacContext
     let bridge: AppleBridge?
     @Binding var question: ThisMacPage.Question?
+    @Environment(\.webAuthenticationSession) private var session
 
     /// This Mac's connector host, while it is linked to the open Marfa.
     private var linkedHostID: String? {
@@ -221,7 +223,7 @@ struct ThisMacContent: View {
     }
 
     private func perform(_ action: RowAction) {
-        let (programs, context) = (programs, context)
+        let (programs, context, session) = (programs, context, session)
         switch action {
         case .stop: question = .stopMarfa
         case .start: Task { await programs.startMarfa() }
@@ -232,7 +234,7 @@ struct ThisMacContent: View {
             if let log = programs.marfaLog { NSWorkspace.shared.open(log) }
         case .install, .tryAgain:
             guard let control = context.control else { return }
-            Task { await programs.installHost(on: control, named: context.hostName) }
+            Task { await programs.installHost(on: control, named: context.hostName, confirmingWith: session) }
         case .declineInstall: programs.declineHostInstall(open: context.control?.address)
         case .showHostLog:
             if let failure = programs.hostLog(open: context.control?.address), let file = HostLog.write(failure) {

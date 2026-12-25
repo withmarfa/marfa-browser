@@ -413,9 +413,9 @@ public final class OwnerSurface {
     /// Runs a plugin's connector on this Mac's host, then reads the connector and the plugins again.
     ///
     /// They are read whatever came of it, since the install can take long enough for the connector to be put elsewhere.
-    func runOnThisMac(plugin name: String) async {
+    func runOnThisMac(plugin name: String, confirmingWith session: WebAuthenticationSession?) async {
         let connectors = models.connectors
-        await connectors.runOnThisMac(plugin: name, host: thisMacHost)
+        await connectors.runOnThisMac(plugin: name, host: thisMacHost, confirmingWith: session)
         await connectors.openModel(forPlugin: name)?.reload()
         await models.plugins.refreshInstalled()
     }

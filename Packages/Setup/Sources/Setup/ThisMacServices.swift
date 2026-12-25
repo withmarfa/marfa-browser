@@ -1,7 +1,10 @@
+import AuthenticationServices
+import BrowserCore
 import Foundation
 import Marfa
 import MarfaAPI
 import MarfaInstall
+import SwiftUI
 
 /// What installs and looks after the connector host on this Mac: `LocalConnectorHost`, or a stand-in in a test.
 protocol ConnectorHostInstalling: Sendable {
@@ -22,13 +25,25 @@ extension LocalConnectorHost: ConnectorHostInstalling {}
 
 /// Why the open Marfa refused or failed a call, in words a person can read.
 public struct ControlFailure: Error, Sendable, Hashable {
+    /// Why the Marfa does not take it that the owner is the one asking.
+    enum Unconfirmed: Sendable, Hashable {
+        /// The owner signed in too long ago for what was asked, so they confirm it's them first.
+        case needed
+        /// The owner closed or declined the sign-in that confirms it.
+        case declined
+        /// The app signed in with a key, which has no sign-in to confirm.
+        case keySignIn
+    }
+
     public let reason: String
     /// Whether the Marfa holds no such thing, such as a host already deleted or a plugin not installed.
     let isNotFound: Bool
+    let unconfirmed: Unconfirmed?
 
-    init(reason: String, isNotFound: Bool = false) {
+    init(reason: String, isNotFound: Bool = false, unconfirmed: Unconfirmed? = nil) {
         self.reason = reason
         self.isNotFound = isNotFound
+        self.unconfirmed = unconfirmed
     }
 }
 
@@ -97,6 +112,9 @@ public struct ServerUpdate: Sendable, Hashable {
 public protocol MarfaControl: Sendable {
     /// The address the Marfa signs in at.
     var address: URL { get }
+    /// Has the owner confirm it's them in the browser, through a page's `session`.
+    func confirmSignIn(using session: WebAuthenticationSession?) async throws(ControlFailure)
+    /// Makes a connector host; ``ControlFailure/Unconfirmed/needed`` when the owner has to confirm it's them first.
     func createConnectorHost(named name: String) async throws(ControlFailure) -> NewConnectorHost
     func deleteConnectorHost(id: String) async throws(ControlFailure)
     func updateStatus() async throws(ControlFailure) -> ServerUpdate
@@ -111,19 +129,36 @@ public protocol MarfaControl: Sendable {
 }
 
 /// The open Marfa, reached through its server with the owner's sign-in.
+///
+/// Every change names the Marfa the window opened, so another one that answers at its address refuses it.
 public struct ServerControl: MarfaControl {
     public let address: URL
     private let server: Server
+    private let instanceID: String
 
-    public init(server: Server, address: URL) {
+    public init(server: Server, address: URL, instanceID: String) {
         self.server = server
         self.address = address
+        self.instanceID = instanceID
+    }
+
+    public func confirmSignIn(using session: WebAuthenticationSession?) async throws(ControlFailure) {
+        do {
+            try await (session.map { server.confirming(using: $0) } ?? server).confirmSignIn()
+        } catch {
+            let failure = Self.failure(error)
+            switch error {
+            case .canceled, .forbidden("access_denied", _, _):
+                throw ControlFailure(reason: failure.reason, unconfirmed: .declined)
+            default: throw failure
+            }
+        }
     }
 
     public func createConnectorHost(named name: String) async throws(ControlFailure) -> NewConnectorHost {
         let made: ConnectorHostLink
         do {
-            made = try await server.createConnectorHost(named: name)
+            made = try await server.createConnectorHost(named: name, expecting: instanceID)
         } catch {
             throw Self.failure(error)
         }
@@ -135,7 +170,7 @@ public struct ServerControl: MarfaControl {
 
     public func deleteConnectorHost(id: String) async throws(ControlFailure) {
         do {
-            try await server.deleteConnectorHost(id: id)
+            try await server.deleteConnectorHost(id: id, expecting: instanceID)
         } catch {
             throw Self.failure(error)
         }
@@ -151,7 +186,7 @@ public struct ServerControl: MarfaControl {
 
     public func startUpdate() async throws(ControlFailure) -> ServerUpdate {
         do {
-            return ServerUpdate(try await server.startUpdate())
+            return ServerUpdate(try await server.startUpdate(expecting: instanceID))
         } catch {
             throw Self.failure(error)
         }
@@ -161,7 +196,7 @@ public struct ServerControl: MarfaControl {
         async throws(ControlFailure)
     {
         do {
-            _ = try await server.changeConnectorSettings(changes, ofPlugin: plugin)
+            _ = try await server.changeConnectorSettings(changes, ofPlugin: plugin, expecting: instanceID)
         } catch {
             throw Self.failure(error)
         }
@@ -181,7 +216,15 @@ public struct ServerControl: MarfaControl {
             case .connectorHostNotFound, .pluginNotFound, .pluginConnectorNotFound, .connectorNotFound: true
             default: false
             }
-        return ControlFailure(reason: error.message, isNotFound: isNotFound)
+        let unconfirmed: ControlFailure.Unconfirmed? =
+            switch error {
+            case .confirmationRequired: .needed
+            case .appSignInRequired: .keySignIn
+            default: nil
+            }
+        let reason =
+            if case .instanceChanged = error { Words.problemAnotherMarfa.string } else { ErrorWords.reason(for: error) }
+        return ControlFailure(reason: reason, isNotFound: isNotFound, unconfirmed: unconfirmed)
     }
 }
 

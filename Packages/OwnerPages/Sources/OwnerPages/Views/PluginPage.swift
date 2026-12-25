@@ -688,7 +688,7 @@ struct PluginPage: View {
     private func move(_ move: ConnectorMove) async {
         let connectors = surface.models.connectors
         switch move {
-        case .thisMac: return await surface.runOnThisMac(plugin: name)
+        case .thisMac: return await surface.runOnThisMac(plugin: name, confirmingWith: session)
         case .host(let id): await connectors.assign(plugin: name, toHost: id)
         case .noHost: await connectors.assign(plugin: name, toHost: nil)
         }

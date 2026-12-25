@@ -1,8 +1,10 @@
 import AppKit
+import AuthenticationServices
 import BrowserCore
 import Foundation
 import MarfaInstall
 import Observation
+import SwiftUI
 
 /// The connector host on this Mac for one open Marfa, as a plugin's page shows it and runs a connector on it.
 ///
@@ -48,7 +50,7 @@ public final class ThisMacHost: ThisMacConnectorHost {
         case .notInstalled: return canInstall ? .canInstall : .unavailable(Words.hostNotThisBuild.string)
         case .installing: return .installing
         case .failed: return .failed(ThisMacHostFailure(hasLog: true, canTryAgain: true))
-        case .proofUnavailable: return .failed(ThisMacHostFailure(hasLog: false, canTryAgain: true))
+        case .proofUnavailable, .unconfirmed: return .failed(ThisMacHostFailure(hasLog: false, canTryAgain: true))
         case .proofFailed: return .failed(ThisMacHostFailure(hasLog: true, canTryAgain: false))
         case .installed(let status), .updating(let status, _):
             return notLinkedHere(status, open: address) ?? status.id.map { .linked($0) } ?? needsYou
@@ -73,6 +75,7 @@ public final class ThisMacHost: ThisMacConnectorHost {
                 case (.failed, _): Words.pluginHostFailed.string
                 case (.proofUnavailable, _): Words.pluginHostProofUnavailable.string
                 case (.proofFailed, _): Words.pluginHostProofFailed(appName)
+                case (.unconfirmed(let why), _): Words.pluginHostUnconfirmed(why).string
                 default: nil
                 }
             return words.map { ThisMacNeed(.whereItRuns, words: $0) }
@@ -87,13 +90,13 @@ public final class ThisMacHost: ThisMacConnectorHost {
         await programs.readHost(open: control.address)
     }
 
-    public func link() async -> String? {
+    public func link(confirmingWith session: WebAuthenticationSession?) async -> String? {
         if let job = programs.jobs[.host], job.work == .installingHost {
             await job.task.value
         } else {
             if state == .unknown { await read() }
             if state == .canInstall || state.failure?.canTryAgain == true {
-                await programs.installHost(on: control, named: hostName)
+                await programs.installHost(on: control, named: hostName, confirmingWith: session)
             }
         }
         guard case .linked(let id) = state else { return nil }

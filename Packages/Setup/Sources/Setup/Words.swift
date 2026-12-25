@@ -133,6 +133,9 @@ enum Words: String, CaseIterable, Sendable {
     case hostWhat = "host.what"
     case hostFailed = "host.failed"
     case hostProofUnavailable = "host.proofUnavailable"
+    case hostConfirmationNeeded = "host.confirmationNeeded"
+    case hostNotConfirmed = "host.notConfirmed"
+    case hostKeySignIn = "host.keySignIn"
     case hostLinked = "host.linked"
     case hostNotLinked = "host.notLinked"
     case hostStillListed = "host.stillListed"
@@ -148,6 +151,10 @@ enum Words: String, CaseIterable, Sendable {
     case pluginHostNeedsYou = "pluginHost.needsYou"
     case pluginHostNotRunning = "pluginHost.notRunning"
     case pluginHostProofUnavailable = "pluginHost.proofUnavailable"
+    case pluginHostConfirmationNeeded = "pluginHost.confirmationNeeded"
+    case pluginHostNotConfirmed = "pluginHost.notConfirmed"
+    case pluginHostKeySignIn = "pluginHost.keySignIn"
+    case problemAnotherMarfa = "problem.anotherMarfa"
 
     // MARK: the Apple bridge
     case actionAddShortcut = "action.addShortcut"
@@ -635,6 +642,24 @@ extension Words {
                     there’s an update to \(app), installing it and then trying again may help.
                     """,
                 bundle: bundle))
+    }
+
+    /// Why This Mac's row says no host was installed while the owner had not confirmed it's them.
+    static func hostUnconfirmed(_ why: ControlFailure.Unconfirmed) -> Words {
+        switch why {
+        case .needed: .hostConfirmationNeeded
+        case .declined: .hostNotConfirmed
+        case .keySignIn: .hostKeySignIn
+        }
+    }
+
+    /// As ``hostUnconfirmed(_:)``, on a plugin's page.
+    static func pluginHostUnconfirmed(_ why: ControlFailure.Unconfirmed) -> Words {
+        switch why {
+        case .needed: .pluginHostConfirmationNeeded
+        case .declined: .pluginHostNotConfirmed
+        case .keySignIn: .pluginHostKeySignIn
+        }
     }
 
     static func hostLinkRefused(_ reason: String) -> String {

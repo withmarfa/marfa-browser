@@ -363,7 +363,7 @@ struct PluginPathTests {
         await connectors.reloadHosts()
         let host = FakeThisMacHost(.linked(F.studioID))
 
-        #expect(await connectors.runOnThisMac(plugin: "rss", host: host))
+        #expect(await connectors.runOnThisMac(plugin: "rss", host: host, confirmingWith: nil))
 
         #expect(host.installs == 0)
         #expect(assignments(scripted) == [F.studioID])
@@ -537,7 +537,7 @@ struct PluginPathTests {
         }
         host.installing.open()
 
-        #expect(await connectors.runOnThisMac(plugin: "rss", host: host))
+        #expect(await connectors.runOnThisMac(plugin: "rss", host: host, confirmingWith: nil))
 
         #expect(host.installs == 1)
         #expect(assignments(scripted) == [thisMacID])
@@ -553,8 +553,8 @@ struct PluginPathTests {
         failing.installing.open()
         let elsewhere = FakeThisMacHost(.linkedToAnother("other.marfa.so"))
 
-        #expect(!(await connectors.runOnThisMac(plugin: "rss", host: failing)))
-        #expect(!(await connectors.runOnThisMac(plugin: "rss", host: elsewhere)))
+        #expect(!(await connectors.runOnThisMac(plugin: "rss", host: failing, confirmingWith: nil)))
+        #expect(!(await connectors.runOnThisMac(plugin: "rss", host: elsewhere, confirmingWith: nil)))
 
         #expect(failing.state == .installFailed)
         #expect(assignments(scripted).isEmpty)
@@ -576,7 +576,7 @@ struct PluginPathTests {
         await surface.models.plugins.refreshInstalled()
         await connectors.reloadHosts()
 
-        await surface.runOnThisMac(plugin: "rss")
+        await surface.runOnThisMac(plugin: "rss", confirmingWith: nil)
 
         #expect(assignments(scripted).isEmpty)
         #expect(connectors.host(ofPlugin: "rss")?.id == F.serverID)
@@ -599,7 +599,7 @@ struct PluginPathTests {
         let connectors = surface.models.connectors
         await surface.models.plugins.refreshInstalled()
         await connectors.reloadHosts()
-        await surface.runOnThisMac(plugin: "rss")
+        await surface.runOnThisMac(plugin: "rss", confirmingWith: nil)
         #expect(connectors.movedWhileInstalling["rss"] == F.serverID)
 
         try #require(surface.sync as? RenderSync).state = .notAnswering(lastAnswered: nil)
@@ -620,10 +620,10 @@ struct PluginPathTests {
             return thisMacID
         }
 
-        let first = Task { await connectors.runOnThisMac(plugin: "rss", host: host) }
+        let first = Task { await connectors.runOnThisMac(plugin: "rss", host: host, confirmingWith: nil) }
         #expect(await eventually { host.installing.arrivals == 1 })
         #expect(connectors.isRunningOnThisMac("rss"))
-        #expect(!(await connectors.runOnThisMac(plugin: "rss", host: host)))
+        #expect(!(await connectors.runOnThisMac(plugin: "rss", host: host, confirmingWith: nil)))
         host.installing.open()
 
         #expect(await first.value)

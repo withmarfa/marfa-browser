@@ -1,6 +1,8 @@
+import AuthenticationServices
 import BrowserCore
 import Foundation
 import MarfaInstall
+import SwiftUI
 
 /// Marfa on this Mac, as This Mac shows it.
 enum MarfaState: Sendable, Hashable {
@@ -55,6 +57,9 @@ enum HostState: Sendable, Hashable {
     /// The last install found that the release's proof of who made it does not hold, so it installed nothing, with
     /// what its log holds.
     case proofFailed(HostFailure)
+    /// The last install needed the owner to confirm it's them and they had not, so the Marfa made no host and nothing
+    /// was installed.
+    case unconfirmed(ControlFailure.Unconfirmed)
     /// The host's files are there, but its state cannot be read, for the reason given.
     case unreadable(InstallFailure)
     case installed(ConnectorHostStatus)
@@ -462,14 +467,19 @@ extension LocalPrograms {
     /// shows as ``HostState/proofUnavailable``, and the host is never installed without it: its own install script
     /// would run unchecked with the Marfa's one-time link. After a proof that failed, nothing installs again.
     ///
+    /// The Marfa makes a host only for an owner who signed in lately, so it can ask the owner to confirm it's them
+    /// through `session`, once. When they don't, nothing is made or installed (``HostState/unconfirmed(_:)``).
+    ///
     /// When the installer fails or stops before the host is linked, the Marfa is asked to forget the host it made, and
     /// a host it does not forget shows as the install's failure until it does: trying again asks it first, says why
     /// when it does not, and installs only once it has. The host is kept on record until the Marfa forgets it, so a
     /// quit that stops waiting for the Marfa still shows it next time.
-    func installHost(on control: any MarfaControl, named name: String) async {
+    func installHost(
+        on control: any MarfaControl, named name: String, confirmingWith session: WebAuthenticationSession?
+    ) async {
         guard let host, jobs[.host] == nil else { return }
         switch shownHost(open: control.address) {
-        case .notInstalled, .failed, .stillListed, .proofUnavailable: break
+        case .notInstalled, .failed, .stillListed, .proofUnavailable, .unconfirmed: break
         default: return
         }
         let arguments = hostArguments
@@ -503,9 +513,11 @@ extension LocalPrograms {
             }
             let made: NewConnectorHost
             do throws(ControlFailure) {
-                made = try await control.createConnectorHost(named: name)
+                made = try await makeHost(on: control, named: name, confirmingWith: session)
             } catch {
-                connectorHost = .failed(HostFailure(log: Words.hostLinkRefused(error.reason)))
+                connectorHost =
+                    error.unconfirmed.map { .unconfirmed($0) }
+                    ?? .failed(HostFailure(log: Words.hostLinkRefused(error.reason)))
                 return
             }
             do throws(InstallFailure) {
@@ -527,6 +539,37 @@ extension LocalPrograms {
             connectorHost = await state(of: host, open: control.address)
             followStart(of: host, open: control.address)
         }.value
+    }
+
+    /// Has the Marfa make a host, and once more after the owner confirms it's them when it asks for that first.
+    ///
+    /// The sign-in can stay open in the browser however long the owner leaves it, so work that is stopped, as at a
+    /// quit, does not wait for it, and never makes a host once it ends.
+    private func makeHost(
+        on control: any MarfaControl, named name: String, confirmingWith session: WebAuthenticationSession?
+    ) async throws(ControlFailure) -> NewConnectorHost {
+        do {
+            return try await control.createConnectorHost(named: name)
+        } catch {
+            guard error.unconfirmed == .needed else { throw error }
+            let asking = Task { () -> Result<Void, ControlFailure> in
+                do throws(ControlFailure) {
+                    return .success(try await control.confirmSignIn(using: session))
+                } catch {
+                    return .failure(error)
+                }
+            }
+            let answer = await withTaskCancellationHandler {
+                await TaskWait.value(of: asking, limitOnceCancelled: .zero)
+            } onCancel: {
+                asking.cancel()
+            }
+            guard let answer, !Task.isCancelled else {
+                throw ControlFailure(reason: error.reason, unconfirmed: .declined)
+            }
+            try answer.get()
+            return try await control.createConnectorHost(named: name)
+        }
     }
 
     /// Reads a connector host just installed again while its service has not started it yet, once each
@@ -564,10 +607,14 @@ extension LocalPrograms {
         hostStart = (id, task)
     }
 
-    /// Cancel, at ``HostState/proofUnavailable``: installs nothing, and shows the host as it is without the install.
+    /// Cancel, at ``HostState/proofUnavailable`` or ``HostState/unconfirmed(_:)``: installs nothing, and shows the host
+    /// as it is without the install.
     func declineHostInstall(open address: URL?) {
-        guard connectorHost == .proofUnavailable, jobs[.host] == nil else { return }
-        connectorHost = listedState(open: address)
+        guard jobs[.host] == nil else { return }
+        switch connectorHost {
+        case .proofUnavailable, .unconfirmed: connectorHost = listedState(open: address)
+        default: return
+        }
     }
 
     /// Reads the connector host again after an install that did not finish and could not read it, then keeps the host
