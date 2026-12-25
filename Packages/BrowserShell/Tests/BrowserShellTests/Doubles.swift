@@ -390,7 +390,8 @@ final class FakeBackend: ShellBackend {
             progress(.dealtWith(done))
             if index == 0, let groupGate { for await _ in groupGate { break } }
         }
-        return BatchResult(failures: failures)
+        let unchanged = preview.named.filter { alreadyThere.contains($0) && !failing.contains($0) }
+        return BatchResult(failures: failures, unchanged: unchanged)
     }
 
     /// The items the Bin no longer holds, with why.

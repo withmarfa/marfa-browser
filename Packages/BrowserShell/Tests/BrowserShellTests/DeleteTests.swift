@@ -124,6 +124,17 @@ struct DeleteTests {
         #expect(rig.model.notice?.kind == .info, "An item already in the Bin is not a failure.")
     }
 
+    @Test func aPreviewedDeleteCountsAndUndoesOnlyTheItemsItMoved() async throws {
+        let rig = try selected()
+        rig.backend.alreadyThere = ["a"]
+        await rig.model.deletes.prepareDelete(["a", "b"])
+
+        #expect(rig.backend.deleted.map(\.named) == [["a", "b"]])
+        #expect(rig.model.notice?.text == ShellWords.done(.moveToBin, count: 1))
+        #expect(rig.model.notice?.undo?.ids == ["b"])
+        #expect(rig.model.notice?.kind == .info, "An item already in the Bin is not a failure.")
+    }
+
     @Test func aPreviewRefusedForAnyOtherReasonSaysWhyAndDeletesNothing() async throws {
         let rig = try selected()
         rig.backend.previewError = MarfaError.forbidden(

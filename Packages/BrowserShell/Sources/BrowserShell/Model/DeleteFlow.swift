@@ -337,7 +337,7 @@ final class DeleteFlow {
             preview.named.isEmpty
             ? BatchResult()
             : await backend.delete(preview) { showDeleteStep($0, of: preview.named.count) }
-        let outcome = BatchResult(failures: preview.refused + result.failures)
+        let outcome = BatchResult(failures: preview.refused + result.failures, unchanged: result.unchanged)
         report(outcome, .moveToBin, preview.named + preview.refused.map(\.id))
         return outcome
     }

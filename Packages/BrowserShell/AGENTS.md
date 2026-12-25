@@ -97,10 +97,11 @@ The browser window, its lists, commands and item windows, and the panel (`Anywhe
 
 - **Item steps use the model's own undo manager** (`ShellModel.undoManager`), never the window's, which typing uses.
 - **The notice's Undo and Command-Z run the same step once** (`UndoTarget.isSpent`). When a step fails for some items,
-  only those are offered again.
+  only those are offered again, and a notice that says some failed still offers Undo for the items that did move.
 - **An item already as the action asks is left out of its count, its Undo and its Redo.** The backend names it in
   `BatchResult.unchanged`, `ShellModel.report` and `perform` count and undo only the rest, and the selection still lets
-  go of it. A notice for a selection with none left to move offers no Undo and adds nothing to Command-Z.
+  go of it. A previewed Move to Bin names it too, when the Bin already holds it by the time the delete comes to it. A
+  notice for a selection with none left to move offers no Undo and adds nothing to Command-Z.
 - **Edit > Undo and Redo are ours** (`UndoRouting`). They go to the text while an editable `NSTextView` or a view in a
   `TypingSurface` holds the keyboard, and to the model's manager otherwise. A viewer's web view is not text.
 - **Tier moves, Change Type, tags and Delete for good are not undoable on purpose.** The model does not hold the earlier
