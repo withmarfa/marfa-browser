@@ -944,7 +944,8 @@ final class ConnectorsModel: OwnerDraftHolding {
 
     /// Adds a host for a machine with the name the owner typed, and shows its one-time link.
     ///
-    /// The name stays as typed when the Marfa refuses, or the owner doesn't confirm it is them.
+    /// The name stays as typed when the Marfa refuses, or the owner doesn't confirm it is them. Canceling its task makes
+    /// no host while the owner confirms; a host the Marfa was already making shows in the list, without its link.
     @discardableResult
     func addHost(confirmingWith session: WebAuthenticationSession?) async -> Bool {
         let name = hostName.trimmingCharacters(in: .whitespaces)
@@ -984,25 +985,27 @@ final class ConnectorsModel: OwnerDraftHolding {
 
     private func makeLink(
         confirmingWith session: WebAuthenticationSession?,
-        _ work: (Server, String?) async throws(MarfaError) -> ConnectorHostLink
+        _ work: @escaping @Sendable (Server, String?) async throws(MarfaError) -> ConnectorHostLink
     ) async -> Bool {
         guard canManage else { return false }
         problem = nil
         let instance = context.instanceID
-        switch await context.callConfirming(
-            with: session, { server throws(MarfaError) in try await work(server, instance) })
-        {
-        case .success(let made):
-            link = made
-            await reloadHosts()
-            return true
-        case .failure(let failure):
-            // Cancel in the sheet ended it, so there is nothing to tell the owner.
-            guard !Task.isCancelled else { return false }
-            problem = failure
-            await context.askForMore(failure)
-            return false
+        let answer = await context.callConfirming(with: session) { server throws(MarfaError) in
+            try await work(server, instance)
         }
+        if !Task.isCancelled {
+            switch answer {
+            case .success(let made): link = made
+            case .failure(let failure):
+                problem = failure
+                await context.askForMore(failure)
+                return false
+            }
+        }
+        // The Marfa may have made the host of a canceled add too, so the list shows what it holds. The read is a task of
+        // its own, because a sheet that goes meanwhile cancels this one.
+        await Task { await reloadHosts() }.value
+        return !Task.isCancelled
     }
 
     /// Forgets the note of the last host removed.

@@ -73,37 +73,6 @@ struct SettingRowConfirmTests {
             return found.sorted { $0.convert(NSPoint.zero, to: nil).y > $1.convert(NSPoint.zero, to: nil).y }
         }
 
-        /// The elements of the window's accessibility tree, each with the words it reads.
-        private var elements: [(element: NSObject, words: [String])] {
-            var found: [(NSObject, [String])] = []
-            func walk(_ element: Any) {
-                guard let object = element as? NSObject else { return }
-                var words: [String] = []
-                for key in ["accessibilityLabel", "accessibilityTitle", "accessibilityValue"]
-                where object.responds(to: NSSelectorFromString(key)) {
-                    if let text = object.value(forKey: key) as? String, !text.isEmpty { words.append(text) }
-                }
-                found.append((object, words))
-                // A SwiftUI container gives its children without conforming to `NSAccessibilityProtocol`.
-                let children = NSSelectorFromString("accessibilityChildren")
-                guard object.responds(to: children) else { return }
-                for child in object.perform(children)?.takeUnretainedValue() as? [Any] ?? [] { walk(child) }
-            }
-            walk(window.contentView as Any)
-            return found
-        }
-
-        func shows(_ words: String) -> Bool { elements.contains { $0.words.contains(words) } }
-
-        /// Presses the button that reads `title`, as VoiceOver does.
-        func press(_ title: String) throws {
-            let button = try #require(elements.first { $0.words.contains(title) }?.element)
-            let selector = NSSelectorFromString("accessibilityPerformPress")
-            try #require(button.responds(to: selector))
-            typealias Press = @convention(c) (AnyObject, Selector) -> Bool
-            #expect(unsafeBitCast(button.method(for: selector), to: Press.self)(button, selector))
-        }
-
         /// Moves the keyboard to `field`.
         func focus(_ field: NSTextField) async throws {
             window.makeFirstResponder(field)
@@ -133,9 +102,7 @@ struct SettingRowConfirmTests {
     }
 
     private func open() async throws -> Rows {
-        let app = NSApplication.shared
-        app.setValue(true, forKey: "accessibilityEnhancedUserInterface")
-        app.setValue(true, forKey: "accessibilityEnabled")
+        NSWindow.turnOnAccessibility()
         let asked = Asked()
         let server = try await ScriptedMarfa.start { request in
             switch (request.method, request.path) {
@@ -186,8 +153,8 @@ struct SettingRowConfirmTests {
         #expect(rows.asked == 0)
         #expect(rows.sent == ["/Volumes/Backups"])
         #expect(rows.settings.drafts["backup_path"] == "/Volumes/Backups")
-        #expect(rows.shows(Words.failureConfirmationNeededKeepingDraft.string))
-        #expect(rows.shows(Words.actionConfirm.string))
+        #expect(rows.window.shows(Words.failureConfirmationNeededKeepingDraft.string))
+        #expect(rows.window.shows(Words.actionConfirm.string))
     }
 
     @Test func returnInTheFieldAsksAndSendsTheTextAgain() async throws {
@@ -201,7 +168,7 @@ struct SettingRowConfirmTests {
 
         #expect(rows.asked == 1)
         #expect(rows.sent == Array(repeating: "/Volumes/Backups", count: 3))
-        #expect(!rows.shows(Words.actionConfirm.string))
+        #expect(!rows.window.shows(Words.actionConfirm.string))
     }
 
     @Test func confirmUnderTheRowAsksAndSendsTheTextAgain() async throws {
@@ -209,11 +176,11 @@ struct SettingRowConfirmTests {
         defer { rows.close() }
         try await typeAndLeave(rows)
 
-        try rows.press(Words.actionConfirm.string)
+        try rows.window.press(Words.actionConfirm.string)
         try await settle(rows.window) { rows.settings.drafts["backup_path"] == nil }
 
         #expect(rows.asked == 1)
         #expect(rows.sent == Array(repeating: "/Volumes/Backups", count: 3))
-        #expect(!rows.shows(Words.failureConfirmationNeededKeepingDraft.string))
+        #expect(!rows.window.shows(Words.failureConfirmationNeededKeepingDraft.string))
     }
 }

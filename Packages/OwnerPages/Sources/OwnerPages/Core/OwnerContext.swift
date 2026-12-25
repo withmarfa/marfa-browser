@@ -130,15 +130,19 @@ struct OwnerContext {
     /// them through `session`, and the same call goes once more.
     ///
     /// A second challenge is a failure, so the owner is asked at most once for each act they start. An act canceled while
-    /// they confirm is not sent again.
+    /// they confirm is not sent again. A call already sent goes on to its answer even so, because the Marfa can do what
+    /// it asks whether or not the app still listens.
     func callConfirming<Value: Sendable>(
-        with session: WebAuthenticationSession?, _ work: (Server) async throws(MarfaError) -> Value
+        with session: WebAuthenticationSession?, _ work: @escaping @Sendable (Server) async throws(MarfaError) -> Value
     ) async -> Result<Value, OwnerFailure> {
-        let answer = await call(work)
-        guard case .failure(.confirmationNeeded) = answer else { return answer }
+        func send() async -> Result<Value, OwnerFailure> {
+            guard !Task.isCancelled else { return .failure(.notConfirmed) }
+            return await Task { await call(work) }.value
+        }
+        let answer = await send()
+        guard case .failure(.confirmationNeeded) = answer, !Task.isCancelled else { return answer }
         if let failure = await confirmItsYou(using: session) { return .failure(failure) }
-        guard !Task.isCancelled else { return .failure(.notConfirmed) }
-        return await call(work)
+        return await send()
     }
 
     /// Runs one call whose errors the package does not type, and says how it ended in the owner's words.

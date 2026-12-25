@@ -11,7 +11,7 @@ private typealias F = PluginFixtures
 
 /// A scripted Marfa with two hosts: Raindrop.io runs on Studio Mac, which made it a key, and GitHub on Server,
 /// which has not yet.
-private final class HostMarfa: Sendable {
+final class HostMarfa: Sendable {
     let hosts = Mutex<[(id: String, name: String, connectors: [(String, Bool)])]>([
         (F.studioID, "Studio Mac", [("raindrop", true)]),
         (F.serverID, "Server", [("github", false)]),
@@ -24,6 +24,8 @@ private final class HostMarfa: Sendable {
         self.refuseMove = refuseMove
         self.challenges = Mutex(challenges)
     }
+
+    var names: [String] { hosts.withLock { $0.map(\.name) } }
 
     private func list() -> String {
         F.hosts(hosts.withLock { $0.map { F.host($0.id, name: $0.name, connectors: $0.connectors) } })
@@ -274,6 +276,63 @@ struct HostsModelTests {
         #expect(scripted.writes.count == 1)
         #expect(connectors.problem == nil)
         #expect(connectors.hostName.isEmpty)
+    }
+
+    /// The sheet is gone, so the host's one-time link shows nowhere, and **New Link** in its row makes another.
+    @Test(arguments: [false, true], [false, true])
+    func cancelWhileTheMarfaMakesTheHostListsItAndShowsNoLink(challenges: Bool, losesAnswer: Bool) async throws {
+        let made = BlockingGate()
+        let marfa = HostMarfa(challenges: challenges)
+        let scripted = try await ScriptedMarfa.start { request in
+            let reply = marfa.answer(request)
+            guard request.method == "POST", marfa.names.contains("Laptop") else { return reply }
+            made.hold()
+            return losesAnswer ? .lost : reply
+        }
+        defer { scripted.stop() }
+        defer { made.open() }
+        let connectors = try model(scripted) { _ throws(MarfaError) in marfa.challenges.withLock { $0 = false } }
+        await connectors.reloadHosts()
+        connectors.hostName = "Laptop"
+
+        let adding = Task { await connectors.addHost(confirmingWith: nil) }
+        try await reach { made.arrivals == 1 }
+        adding.cancel()
+        connectors.cancelAddHost()
+        // The owner has opened the sheet again and typed another name before the Marfa answers.
+        connectors.hostName = "Desk"
+        made.open()
+
+        #expect(!(await adding.value))
+        #expect(connectors.hosts.map(\.name).contains("Laptop"))
+        #expect(connectors.link == nil)
+        #expect(connectors.problem == nil)
+        #expect(connectors.hostName == "Desk")
+        #expect(scripted.writes.count == (challenges ? 2 : 1))
+    }
+
+    @Test func cancelBeforeTheMarfaAsksForASignInShowsNone() async throws {
+        let asking = BlockingGate()
+        let marfa = HostMarfa(challenges: true)
+        let scripted = try await ScriptedMarfa.start { request in
+            if request.method == "POST" { asking.hold() }
+            return marfa.answer(request)
+        }
+        defer { scripted.stop() }
+        defer { asking.open() }
+        var asked = 0
+        let connectors = try model(scripted) { _ throws(MarfaError) in asked += 1 }
+        connectors.hostName = "Laptop"
+
+        let adding = Task { await connectors.addHost(confirmingWith: nil) }
+        try await reach { asking.arrivals == 1 }
+        adding.cancel()
+        asking.open()
+
+        #expect(!(await adding.value))
+        #expect(asked == 0)
+        #expect(connectors.problem == nil)
+        #expect(scripted.writes.count == 1)
     }
 
     @Test func removingAHostSaysWhatItRevokedAndLeftOnNoHost() async throws {

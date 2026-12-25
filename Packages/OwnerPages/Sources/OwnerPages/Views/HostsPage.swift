@@ -44,7 +44,7 @@ struct HostsPage: View {
             }
             onNoHost
         }
-        .sheet(isPresented: showsSheet) {
+        .sheet(isPresented: HostLinkSheet.isShown(connectors, addingHost: $addingHost)) {
             HostLinkSheet(connectors: connectors, addingHost: $addingHost)
         }
         .alert(
@@ -281,17 +281,6 @@ struct HostsPage: View {
 
     // MARK: Acting
 
-    private var showsSheet: Binding<Bool> {
-        Binding(
-            get: { addingHost || surface.models.connectors.link != nil },
-            set: { shown in
-                if !shown {
-                    addingHost = false
-                    surface.models.connectors.forgetLink()
-                }
-            })
-    }
-
     private var isRemoving: Binding<Bool> {
         Binding(get: { removingHost != nil }, set: { if !$0 { removingHost = nil } })
     }
@@ -317,10 +306,32 @@ struct HostLinkSheet: View {
     let connectors: ConnectorsModel
     @Binding var addingHost: Bool
     @Environment(\.webAuthenticationSession) private var session
-    /// The Add under way, which Cancel ends while the owner is still confirming it is them.
+    /// The Add under way, which ends with the sheet while the owner is still confirming it is them.
     @State private var adding: Task<Void, Never>?
 
+    /// Whether the sheet shows.
+    ///
+    /// Escape sets it without running a button, so every dismissal drops what the sheet holds here: the name typed, any
+    /// failure and the link.
+    static func isShown(_ connectors: ConnectorsModel, addingHost: Binding<Bool>) -> Binding<Bool> {
+        Binding(
+            get: { addingHost.wrappedValue || connectors.link != nil },
+            set: { shown in
+                if !shown {
+                    addingHost.wrappedValue = false
+                    connectors.cancelAddHost()
+                    connectors.forgetLink()
+                }
+            })
+    }
+
     var body: some View {
+        // One container, so going from the name to the link is not the sheet's disappearance.
+        VStack(spacing: 0) { content }
+            .onDisappear { adding?.cancel() }
+    }
+
+    @ViewBuilder private var content: some View {
         if let link = connectors.link {
             SheetForm(
                 Text(verbatim: Words.linkFor(link.host.name)), message: Text(Words.linkCaption.string)
@@ -333,7 +344,7 @@ struct HostLinkSheet: View {
                     .fixedSize(horizontal: false, vertical: true)
             } foot: {
                 CommandButton(action: copy) { Text(Words.actionCopy.string) }
-                CommandButton(BrowserDesign.Words.done, .main, action: close)
+                CommandButton(BrowserDesign.Words.done, .main, action: dismiss)
                     .keyboardShortcut(.defaultAction)
             }
         } else {
@@ -349,7 +360,7 @@ struct HostLinkSheet: View {
                         .foregroundStyle(DesignColor.needsYou)
                 }
             } foot: {
-                CommandButton(BrowserDesign.Words.cancel, action: cancel)
+                CommandButton(BrowserDesign.Words.cancel, action: dismiss)
                     .keyboardShortcut(.cancelAction)
                 CommandButton(BrowserDesign.Words.add, .main, action: add)
                     .keyboardShortcut(.defaultAction)
@@ -358,11 +369,9 @@ struct HostLinkSheet: View {
         }
     }
 
-    /// Closes the sheet unsent, dropping the name typed and any failure.
-    private func cancel() {
+    private func dismiss() {
         adding?.cancel()
-        connectors.cancelAddHost()
-        addingHost = false
+        Self.isShown(connectors, addingHost: $addingHost).wrappedValue = false
     }
 
     private func add() {
@@ -377,10 +386,5 @@ struct HostLinkSheet: View {
         guard let link = connectors.link else { return }
         // The link signs a host in once, so it is copied as a key is: concealed, transient and kept on this Mac.
         KeyCopy.write(link.link, to: NSPasteboard.general)
-    }
-
-    private func close() {
-        addingHost = false
-        connectors.forgetLink()
     }
 }
