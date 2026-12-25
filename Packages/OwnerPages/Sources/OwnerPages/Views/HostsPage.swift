@@ -46,6 +46,8 @@ struct HostsPage: View {
         }
         .sheet(isPresented: HostLinkSheet.isShown(connectors, addingHost: $addingHost)) {
             HostLinkSheet(connectors: connectors, addingHost: $addingHost)
+                // The link shows only once, so a quit does not take it away.
+                .presentationPreventsAppTermination(connectors.link != nil)
         }
         .alert(
             Text(verbatim: Words.removeTitle(removingHost?.name ?? "")), isPresented: isRemoving,

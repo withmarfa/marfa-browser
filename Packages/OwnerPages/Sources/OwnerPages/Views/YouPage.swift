@@ -34,6 +34,7 @@ struct YouPage: View {
         .renameSheet(account)
         .sheet(isPresented: $changingPassword) {
             PasswordSheet(account: account) { passwordChanged = true }
+                .presentationPreventsAppTermination(false)
         }
         .alert(
             Text(verbatim: Words.removePasskeyTitle(removing.map(Self.name(of:)) ?? "")),
