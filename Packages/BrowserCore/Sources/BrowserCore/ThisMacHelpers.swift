@@ -99,8 +99,8 @@ public enum ThisMacHostState: Hashable, Sendable {
 public struct ThisMacHostFailure: Hashable, Sendable {
     /// Whether ``ThisMacConnectorHost/showLog()`` has a log to open.
     public let hasLog: Bool
-    /// Whether ``ThisMacConnectorHost/link(confirmingWith:)`` tries again; when it cannot, nothing is installed until something else
-    /// changes, such as an update to the app.
+    /// Whether ``ThisMacConnectorHost/link(confirmingWith:)`` tries again; when it cannot, nothing is installed until
+    /// something else changes, such as an update to the app.
     public let canTryAgain: Bool
 
     public init(hasLog: Bool, canTryAgain: Bool) {

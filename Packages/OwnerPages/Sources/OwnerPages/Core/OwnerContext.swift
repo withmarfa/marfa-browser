@@ -87,8 +87,8 @@ struct OwnerContext {
     ///
     /// An act that is one call goes through ``callConfirming(with:_:)``, which calls this. A page calls it itself when a
     /// failure ``OwnerFailure/offersConfirmation``, and then does the act again; or before such an act whose write rests
-    /// on what the page read, then reads, then writes. A sign-in younger than `maxAgeSeconds` is
-    /// taken as it is, with no password or passkey asked. It answers why the owner did not confirm, or `nil` when they did.
+    /// on what the page read, then reads, then writes. A sign-in younger than `maxAgeSeconds` is taken as it is, with no
+    /// password or passkey asked. It answers why the owner did not confirm, or `nil` when they did.
     ///
     /// A page passes its `webAuthenticationSession`, which shows the sign-in over the page's window: the server the app
     /// lends is not set up to confirm by itself. The confirmed sign-in is kept for the credential, so the page's next calls
