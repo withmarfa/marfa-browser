@@ -12,6 +12,8 @@ struct MultilineSecretControls: View {
     let setting: ConnectorSetting
     let state: ConnectorSetting.SecretState
     let connector: ConnectorModel
+    /// Asks the owner before the secret is removed.
+    let remove: @MainActor () -> Void
     @State private var isChoosingFile = false
     @State private var isSending = false
 
@@ -30,6 +32,7 @@ struct MultilineSecretControls: View {
             CommandButton(isSmall: true, action: { isChoosingFile = true }) {
                 Text(Words.actionChooseFile.string)
             }
+            if state != .unset { CommandButton(command: .remove, isSmall: true, action: remove) }
         }
         .disabled(isSending)
         .fileImporter(isPresented: $isChoosingFile, allowedContentTypes: [.data]) { chosen in

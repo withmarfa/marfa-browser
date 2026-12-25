@@ -1,7 +1,9 @@
+import AuthenticationServices
 import Foundation
 import MarfaAPI
 import MarfaInstall
 import MarfaTesting
+import SwiftUI
 import Synchronization
 import TestSupport
 import Testing
@@ -108,6 +110,8 @@ final class FakeHost: ConnectorHostInstalling {
         var installFailure: InstallFailure?
         /// Why the newest release can't be installed, which its check finds before anything runs.
         var releaseFailure: InstallFailure?
+        /// The check of the newest release waits on this, and then goes on even when it was canceled meanwhile.
+        var releaseGate: Gate?
         var statusFailure: InstallFailure?
         /// How many reads of an installed host find it not running yet, as a service that is starting.
         var startingReads = 0
@@ -142,6 +146,7 @@ final class FakeHost: ConnectorHostInstalling {
         -> ConnectorHostRelease
     {
         if let failure = state.withLock({ $0.releaseFailure }) { throw failure }
+        if let gate = state.withLock({ $0.releaseGate }) { await gate.wait() }
         return .standIn()
     }
 
@@ -199,18 +204,31 @@ final class FakeHost: ConnectorHostInstalling {
     }
 }
 
-/// The open Marfa, as the test sets it: the hosts it makes and deletes, and its own update status, read by read.
+/// The open Marfa, as the test sets it: the hosts it makes and deletes, whether it asks the owner to confirm it's them,
+/// and its own update status, read by read.
 final class FakeControl: MarfaControl {
     let address: URL
 
     struct State {
         var createFailure: ControlFailure?
+        /// How many asks for a new host are answered by asking the owner to confirm it's them.
+        var challenges = 0
+        /// How many times the owner was asked to confirm it's them, and why they did not.
+        var confirms = 0
+        var confirmFailure: ControlFailure?
+        /// While set, the sign-in that confirms it stays open, whatever becomes of who waits for it.
+        var confirmGate: Gate?
         var made = NewConnectorHost(id: "host-1", link: URL(string: "https://mira.marfa.so/connector-hosts/link#code")!)
         var deleteFailures: [ControlFailure] = []
         /// Every host asked to be deleted, and those deleted.
         var deleted: [String] = []
         var forgotten: [String] = []
+        /// The name of every host asked for, past any confirmation.
         var created: [String] = []
+        /// While set, the answer that asks the owner to confirm it's them waits on it, as a Marfa that is slow to answer.
+        var challengeGate: Gate?
+        /// While set, the answer with the host just made waits on it.
+        var createGate: Gate?
         /// Each read of the update status takes the next answer; the last one repeats.
         var reads: [Result<ServerUpdate, ControlFailure>] = []
         var started: Result<ServerUpdate, ControlFailure>?
@@ -251,11 +269,26 @@ final class FakeControl: MarfaControl {
         return host
     }
 
-    func createConnectorHost(named name: String) async throws(ControlFailure) -> NewConnectorHost {
-        let (failure, made) = state.withLock { state in
-            state.created.append(name)
-            return (state.createFailure, state.made)
+    func confirmSignIn(using session: WebAuthenticationSession?) async throws(ControlFailure) {
+        let (failure, gate) = state.withLock { state in
+            state.confirms += 1
+            return (state.confirmFailure, state.confirmGate)
         }
+        if let gate { _ = await Task { await gate.wait() }.value }
+        if let failure { throw failure }
+    }
+
+    /// A canceled task's call fails, as a real request does, though the Marfa makes the host.
+    func createConnectorHost(named name: String) async throws(ControlFailure) -> NewConnectorHost {
+        let (failure, made, gate) = state.withLock { state -> (ControlFailure?, NewConnectorHost, Gate?) in
+            if state.challenges > 0 {
+                state.challenges -= 1
+                return (confirmationNeeded, state.made, state.challengeGate)
+            }
+            state.created.append(name)
+            return (state.createFailure, state.made, state.createGate)
+        }
+        if let gate, !(await gate.wait()) { throw ControlFailure(reason: "canceled") }
         if let failure { throw failure }
         return made
     }
@@ -292,6 +325,18 @@ final class FakeControl: MarfaControl {
         }
         guard let started else { throw ControlFailure(reason: "not ready") }
         return try started.get()
+    }
+}
+
+/// How the Marfa asks the owner to confirm it's them, and how the owner and a key answer.
+let confirmationNeeded = ControlFailure(reason: "sign in again", unconfirmed: .needed)
+let confirmationDeclined = ControlFailure(reason: "canceled", unconfirmed: .declined)
+let confirmationWithAKey = ControlFailure(reason: "a key has no sign-in to confirm", unconfirmed: .keySignIn)
+
+extension LocalPrograms {
+    /// An install with no page to confirm it's the owner through; a test's Marfa answers for the owner.
+    func installHost(on control: any MarfaControl, named name: String) async {
+        await installHost(on: control, named: name, confirmingWith: nil)
     }
 }
 

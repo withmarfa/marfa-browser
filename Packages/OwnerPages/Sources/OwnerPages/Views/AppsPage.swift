@@ -32,13 +32,16 @@ struct AppsPage: View {
             }
         }
         .sheet(item: $sheet) { sheet in
-            switch sheet {
-            case .data(let grant): AppDataSheet(apps: apps, grant: grant)
-            case .give(let grant): GiveDataSheet(apps: apps, grant: grant)
-            case .lessAccess(let grant): AppLessAccessSheet(apps: apps, grant: grant)
-            case .disconnect(let grant):
-                DisconnectSheet(apps: apps, account: surface.models.account, grant: grant)
+            Group {
+                switch sheet {
+                case .data(let grant): AppDataSheet(apps: apps, grant: grant)
+                case .give(let grant): GiveDataSheet(apps: apps, grant: grant)
+                case .lessAccess(let grant): AppLessAccessSheet(apps: apps, grant: grant)
+                case .disconnect(let grant):
+                    DisconnectSheet(apps: apps, account: surface.models.account, grant: grant)
+                }
             }
+            .presentationPreventsAppTermination(false)
         }
         .alert(
             Text(verbatim: Words.deleteDataTitle(deleting.map(apps.appName(of:)) ?? "")),
@@ -55,6 +58,7 @@ struct AppsPage: View {
         } message: { _ in
             Text(Words.appsDeleteDataMessage.string)
         }
+        .dialogPreventsAppTermination(false)
     }
 
     private var table: some View {

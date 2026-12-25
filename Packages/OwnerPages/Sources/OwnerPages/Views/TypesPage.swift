@@ -33,6 +33,7 @@ struct TypesPage: View {
             list
                 .sheet(isPresented: $isCreating) {
                     NewTypeSheet(surface: surface, isPresented: $isCreating) { id in open(id) }
+                        .presentationPreventsAppTermination(false)
                 }
         }
     }

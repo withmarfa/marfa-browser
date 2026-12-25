@@ -439,6 +439,9 @@ private let renderRestoreReport =
         try draw(live.pane(for: .activity), "V3c-Activity", folder, name, colorScheme)
         try draw(live.pane(for: .settings), "V3b-Settings", folder, name, colorScheme)
         try draw(live.pane(for: .folders), "V3d-Folders", folder, name, colorScheme)
+        let folders = live.models.folders
+        await folders.removeFromThisMac(try #require(folders.folders.first))
+        try draw(live.pane(for: .folders), "V3d-Folders-Stopped", folder, name, colorScheme)
     }
 
     private func surface(
@@ -581,8 +584,10 @@ private struct RenderFolders: OwnerFolders {
         [ListedFolder(directory: URL(filePath: "/Users/mira/Notes", directoryHint: .isDirectory), folderId: "f-notes")]
     }
 
-    func remove(_ directory: URL) async throws -> FolderRemoval {
-        throw MarfaError.invalid(message: "Stop is not drawn")
+    func remove(_ directory: URL) async throws -> StoppedFolder {
+        StoppedFolder(
+            listedCopy: StoppedFolder.Copy(
+                folder: "01a1f46f-bed0-7310-bb7c-840868eb64ac", id: "01a1f470-2c11-7d52-9a0e-4b6d1f83c2aa"))
     }
 }
 

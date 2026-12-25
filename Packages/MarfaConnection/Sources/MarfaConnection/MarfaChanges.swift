@@ -260,7 +260,7 @@ enum HeldReasons {
         case .willSend, .willRelease: nil
         case .waitsForSignIn: Words.saveBlockedCredentialRefused.string
         case .needsPermission(let grant): Words.saveBlockedGrant(SignOutQuestion.words(for: grant))
-        case .sourceUnclaimed(let source): Words.saveBlockedGrant(Words.grantAddingFrom(source))
+        case .sourceUnclaimed(let source): Words.saveBlockedSource(source)
         case .waitsOn: Words.heldWaitingOn.string
         case .refused:
             if case .refused(let refusal)? = verdict { why(refusal, about: write) } else { nil }

@@ -252,7 +252,8 @@ final class AppRoot {
                 thisMacHost: ThisMacHost(
                     programs: programs,
                     control: { [weak connection] in
-                        ServerControl(server: connection?.server ?? server, address: instance.address)
+                        ServerControl(
+                            server: connection?.server ?? server, address: instance.address, instanceID: instance.id)
                     }, hostName: computerName, appName: bundleDisplayName),
                 bridge: bridge,
                 signOut: { [weak self] in await self?.signOut() },
@@ -518,7 +519,9 @@ final class AppRoot {
     /// and how to close it before it is removed.
     private func thisMacContext(_ connection: Connection, _ instance: Connection.Instance) -> ThisMacContext {
         ThisMacContext(
-            control: connection.server.map { ServerControl(server: $0, address: instance.address) },
+            control: connection.server.map {
+                ServerControl(server: $0, address: instance.address, instanceID: instance.id)
+            },
             closeOpenMarfa: { [weak self] in await self?.closeForAnotherMarfa() }, appName: bundleDisplayName,
             hostName: computerName)
     }

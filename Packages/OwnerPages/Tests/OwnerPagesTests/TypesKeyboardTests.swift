@@ -67,9 +67,7 @@ struct TypesKeyboardTests {
     }
 
     private func open(keyboardOn: String) async throws -> Page {
-        let app = NSApplication.shared
-        app.setValue(true, forKey: "accessibilityEnhancedUserInterface")
-        app.setValue(true, forKey: "accessibilityEnabled")
+        NSWindow.turnOnAccessibility()
         let server = try await ScriptedMarfa.start { _ in .refusal(404, "not_found") }
         let types = [
             ItemType(id: "core.note", label: "Note", plural: "Notes", origin: .platform),

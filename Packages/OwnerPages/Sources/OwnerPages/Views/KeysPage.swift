@@ -45,10 +45,13 @@ struct KeysPage: View {
                 .interactiveDismissDisabled()
         }
         .sheet(item: $sheet) { sheet in
-            switch sheet {
-            case .lessAccess(let key): KeyLessAccessSheet(keys: keys, key: key)
-            case .expiry(let key): KeyExpirySheet(keys: keys, key: key)
+            Group {
+                switch sheet {
+                case .lessAccess(let key): KeyLessAccessSheet(keys: keys, key: key)
+                case .expiry(let key): KeyExpirySheet(keys: keys, key: key)
+                }
             }
+            .presentationPreventsAppTermination(false)
         }
         .alert(
             Text(verbatim: Words.revokeTitle(revoking?.label ?? "")),
@@ -65,6 +68,7 @@ struct KeysPage: View {
         } message: { _ in
             Text(Words.keysRevokeMessage.string)
         }
+        .dialogPreventsAppTermination(false)
     }
 
     private var table: some View {

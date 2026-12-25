@@ -309,6 +309,12 @@ struct BackupsPageLogicTests {
         #expect(try #require(backups.keptApart).missing == nil)
     }
 
+    /// An export with no file list says nothing of a file it lacks, so it counts as saved.
+    @Test func anExportWithNoFileListCountsAsSaved() {
+        let place = URL(filePath: "/a.tar")
+        #expect(ArchiveKeptApart(.noFileList, wanted: place, keptAt: place) == nil)
+    }
+
     @Test func aWholeArchiveIsSavedWhereTheOwnerChose() async throws {
         let tar = try archive(fileList: wholeList)
         let scripted = try await ScriptedMarfa.start { request in

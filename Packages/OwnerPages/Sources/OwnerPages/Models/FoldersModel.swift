@@ -8,7 +8,47 @@ public protocol OwnerFolders: Sendable {
     func list() async throws -> [ListedFolder]
     /// Takes the folder off this Mac, leaving its files as plain files, and asks the Marfa to drop this copy's status
     /// report.
-    func remove(_ directory: URL) async throws -> FolderRemoval
+    func remove(_ directory: URL) async throws -> StoppedFolder
+}
+
+/// What taking a folder off this Mac did, as the page tells it.
+public struct StoppedFolder: Hashable, Sendable {
+    /// What the Marfa calls one Mac's copy of a folder.
+    struct Copy: Hashable {
+        let folder: String
+        let id: String
+    }
+
+    /// `false` where the directory no longer held the folder, so it only came off this Mac's list.
+    let removed: Bool
+    /// How many changes the Marfa never received.
+    let unsent: Int
+    /// This Mac's copy, where the Marfa may still list it.
+    ///
+    /// Nothing on this Mac asks the Marfa to drop it again.
+    let listedCopy: Copy?
+
+    init(removed: Bool = true, unsent: Int = 0, listedCopy: Copy? = nil) {
+        self.removed = removed
+        self.unsent = unsent
+        self.listedCopy = listedCopy
+    }
+
+    public init(_ removal: FolderRemoval) {
+        let copy: Copy? =
+            if removal.reportKept != nil, let folder = removal.folderId, let id = removal.copy {
+                Copy(folder: folder, id: id)
+            } else {
+                nil
+            }
+        self.init(removed: removal.removed, unsent: Int(removal.unsent), listedCopy: copy)
+    }
+
+    /// What stopping it did, for the person.
+    var message: String {
+        if !removed { return Words.foldersUnlisted.string }
+        return unsent > 0 ? Words.unsentChanges(unsent) : Words.foldersStopped.string
+    }
 }
 
 /// One synced folder: where it is on this Mac and which folder of the Marfa it follows.
@@ -22,13 +62,14 @@ struct SyncedFolder: Hashable, Sendable, Identifiable {
 /// The folders this Mac keeps in step with the Marfa: the list, and stopping one on this Mac.
 ///
 /// ``removeFromThisMac(_:)`` takes the folder off this Mac only and leaves its files as plain files. Writes still waiting
-/// to be sent hold it back, and ``lastRemoval`` says which files hold changes the Marfa never received.
+/// to be sent hold it back, and ``stopped`` says how many the Marfa never received.
 @MainActor @Observable
 final class FoldersModel {
     private(set) var load: OwnerLoad = .notLoaded
     private(set) var folders: [SyncedFolder] = []
     private(set) var problem: OwnerFailure?
-    private(set) var lastRemoval: FolderRemoval?
+    /// What the last stop did.
+    private(set) var stopped: StoppedFolder?
 
     private let context: OwnerContext
     private let source: any OwnerFolders
@@ -53,22 +94,17 @@ final class FoldersModel {
     /// Takes the folder off this Mac only.
     ///
     /// It stays in the Marfa, and other devices keep it in step.
-    ///
-    /// It answers whether the folder came off this Mac.
-    @discardableResult
-    func removeFromThisMac(_ folder: SyncedFolder) async -> Bool {
+    func removeFromThisMac(_ folder: SyncedFolder) async {
         problem = nil
-        lastRemoval = nil
+        stopped = nil
         let directory = folder.directory
         let result = await context.callAny { _ in try await source.remove(directory) }
         switch result {
-        case .success(let removal):
-            lastRemoval = removal
+        case .success(let stopped):
+            self.stopped = stopped
             await reload()
-            return removal.removed
         case .failure(let failure):
             problem = failure
-            return false
         }
     }
 }

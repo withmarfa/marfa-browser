@@ -21,11 +21,15 @@ struct WebhookSheet: View {
     @State private var secret: ShownWebhookSecret?
 
     var body: some View {
-        if let secret {
-            WebhookSecretSheet(secret: secret) { isPresented = false }
-        } else {
-            form
+        Group {
+            if let secret {
+                WebhookSecretSheet(secret: secret) { isPresented = false }
+            } else {
+                form
+            }
         }
+        // The secret shows only once, so a quit does not take it away.
+        .presentationPreventsAppTermination(secret != nil)
     }
 
     private var form: some View {

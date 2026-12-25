@@ -1,5 +1,7 @@
+import AuthenticationServices
 import BrowserCore
 import Observation
+import SwiftUI
 import TestSupport
 
 /// This Mac's connector host as a test sets it: how it stands, what it needs of each plugin, and what an install makes.
@@ -24,7 +26,7 @@ final class FakeThisMacHost: ThisMacConnectorHost {
 
     func read() async { reads += 1 }
 
-    func link() async -> String? {
+    func link(confirmingWith session: WebAuthenticationSession?) async -> String? {
         if case .linked(let id) = state { return id }
         guard state == .canInstall || state.failure?.canTryAgain == true else { return nil }
         installs += 1

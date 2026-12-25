@@ -75,7 +75,7 @@ struct FoldersPage: View {
             })
     }
 
-    /// The problem the last read or Stop had, or what Stop did: the files kept, and any changes the Marfa never received.
+    /// Why the last Stop failed, or what it did and what it left on the Marfa.
     @ViewBuilder private var caption: some View {
         let folders = surface.models.folders
         VStack(alignment: .leading, spacing: Spacing.step8) {
@@ -84,19 +84,16 @@ struct FoldersPage: View {
                     .textStyle(.callout)
                     .foregroundStyle(DesignColor.needsYou)
             }
-            if let removal = folders.lastRemoval {
-                if !removal.removed, let reason = removal.reason {
-                    Text(verbatim: reason)
-                        .textStyle(.callout)
-                        .foregroundStyle(DesignColor.needsYou)
-                } else if removal.unsent > 0 {
-                    Text(verbatim: Words.unsentChanges(Int(removal.unsent)))
-                        .textStyle(.callout)
-                        .foregroundStyle(DesignColor.needsYou)
-                } else if removal.removed {
-                    Text(verbatim: Words.foldersStopped.string)
+            if let stopped = folders.stopped {
+                Text(verbatim: stopped.message)
+                    .textStyle(.callout)
+                    .foregroundStyle(stopped.unsent > 0 ? DesignColor.needsYou : DesignColor.textSecondary)
+                if let copy = stopped.listedCopy {
+                    Text(verbatim: Words.foldersCopyListed(folder: copy.folder, copy: copy.id))
                         .textStyle(.callout)
                         .foregroundStyle(DesignColor.textSecondary)
+                        .textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
         }

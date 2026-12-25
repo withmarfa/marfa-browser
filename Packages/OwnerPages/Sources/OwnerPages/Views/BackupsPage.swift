@@ -45,6 +45,7 @@ struct BackupsPage: View {
         } message: { backup in
             Text(Self.restoreMessage(for: backup, in: backups))
         }
+        .dialogPreventsAppTermination(false)
         .alert(
             restoringArchive.map { Words.archiveRestoreTitle($0.lastPathComponent) } ?? "",
             isPresented: Binding(get: { restoringArchive != nil }, set: { if !$0 { restoringArchive = nil } }),
@@ -57,6 +58,7 @@ struct BackupsPage: View {
         } message: { _ in
             Text(Words.backupsRestoreArchiveMessage.string)
         }
+        .dialogPreventsAppTermination(false)
         .sheet(isPresented: Binding(get: { backups.restored != nil }, set: { if !$0 { backups.closeReport() } })) {
             if let report = backups.restored {
                 RestoreReportSheet(report: report) { backups.closeReport() }

@@ -308,35 +308,24 @@ final class PluginsModel {
 
     /// Sends a bundle's bytes as they are, and answers what the Marfa did or why it refused, in the owner's words.
     ///
-    /// A bundle that writes a type's guidance, or changes its connector's code or sign-in, needs a recent sign-in. When
-    /// the Marfa asks for one, the owner confirms it is them through `session` and the same bytes go once more; a second
-    /// challenge is a failure, so the owner is asked at most once for each install they start.
+    /// A bundle that writes a type's guidance, or changes its connector's code or sign-in, needs a recent sign-in.
     private func send(_ bytes: Data, confirmingWith session: WebAuthenticationSession?) async -> InstallAnswer {
-        var answer = await post(bytes)
-        if case .failure(.confirmationNeeded) = answer {
-            if let failure = await context.confirmItsYou(using: session) {
-                answer = .failure(failure)
-            } else {
-                answer = await post(bytes)
-            }
-        }
-        switch answer {
+        let instance = context.instanceID
+        switch await context.callConfirming(
+            with: session,
+            { server throws(MarfaError) -> InstallAnswer in
+                do throws(MarfaError) {
+                    return .installed(try await server.install(pluginBundle: bytes, expecting: instance))
+                } catch {
+                    if let refusal = Self.refusal(error) { return .refused(refusal) }
+                    throw error
+                }
+            })
+        {
         case .success(let answer): return answer
         case .failure(let failure):
             await context.askForMore(failure)
             return .refused(failure.message)
-        }
-    }
-
-    private func post(_ bytes: Data) async -> Result<InstallAnswer, OwnerFailure> {
-        let instance = context.instanceID
-        return await context.call { server throws(MarfaError) -> InstallAnswer in
-            do throws(MarfaError) {
-                return .installed(try await server.install(pluginBundle: bytes, expecting: instance))
-            } catch {
-                if let refusal = Self.refusal(error) { return .refused(refusal) }
-                throw error
-            }
         }
     }
 

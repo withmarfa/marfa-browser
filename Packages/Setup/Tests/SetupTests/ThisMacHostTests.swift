@@ -23,7 +23,7 @@ private let installFailed = ThisMacHostState.failed(ThisMacHostFailure(hasLog: t
         let mac = helper(thisMac(host: host), control)
         #expect(mac.state == .unknown)
 
-        #expect(await mac.link() == "host-1")
+        #expect(await mac.link(confirmingWith: nil) == "host-1")
 
         #expect(mac.state == .linked("host-1"))
         #expect(!host.calls.contains("install"))
@@ -38,7 +38,7 @@ private let installFailed = ThisMacHostState.failed(ThisMacHostFailure(hasLog: t
         await mac.read()
         #expect(mac.state == .canInstall)
 
-        #expect(await mac.link() == "host-1")
+        #expect(await mac.link(confirmingWith: nil) == "host-1")
 
         #expect(control.state.withLock { $0.created } == ["Mira’s Mac"])
         #expect(host.calls == ["install"])
@@ -59,7 +59,7 @@ private let installFailed = ThisMacHostState.failed(ThisMacHostFailure(hasLog: t
         try await reach { gate.arrivals == 1 }
         #expect(mac.state == .installing)
 
-        let fromThePage = Task { await mac.link() }
+        let fromThePage = Task { await mac.link(confirmingWith: nil) }
         await afterPendingTasks()
         gate.open()
 
@@ -75,7 +75,7 @@ private let installFailed = ThisMacHostState.failed(ThisMacHostFailure(hasLog: t
         let mac = helper(thisMac(host: host), FakeControl())
         await mac.read()
 
-        #expect(await mac.link() == nil)
+        #expect(await mac.link(confirmingWith: nil) == nil)
 
         #expect(mac.state == installFailed)
         #expect(
@@ -93,14 +93,14 @@ private let installFailed = ThisMacHostState.failed(ThisMacHostFailure(hasLog: t
         let mac = helper(thisMac(host: host), control)
         await mac.read()
 
-        #expect(await mac.link() == nil)
+        #expect(await mac.link(confirmingWith: nil) == nil)
 
         #expect(mac.state == installFailed)
         #expect(
             mac.need(of: ThisMacPlugin(host: nil))
                 == ThisMacNeed(.whereItRuns, words: "The connector host couldn’t be installed. The log says why."))
 
-        #expect(await mac.link() == nil)
+        #expect(await mac.link(confirmingWith: nil) == nil)
 
         #expect(mac.state == installFailed)
         #expect(
@@ -119,7 +119,7 @@ private let installFailed = ThisMacHostState.failed(ThisMacHostFailure(hasLog: t
         let mac = helper(thisMac(host: host), control)
         await mac.read()
 
-        #expect(await mac.link() == nil)
+        #expect(await mac.link(confirmingWith: nil) == nil)
 
         #expect(mac.state == .failed(ThisMacHostFailure(hasLog: false, canTryAgain: true)))
         #expect(
@@ -132,7 +132,7 @@ private let installFailed = ThisMacHostState.failed(ThisMacHostFailure(hasLog: t
             $0.releaseFailure = nil
             $0.installs = try? hostStatus()
         }
-        #expect(await mac.link() == "host-1")
+        #expect(await mac.link(confirmingWith: nil) == "host-1")
         #expect(control.state.withLock { $0.created.count } == 1)
     }
 
@@ -143,7 +143,7 @@ private let installFailed = ThisMacHostState.failed(ThisMacHostFailure(hasLog: t
         let mac = helper(thisMac(host: host), control)
         await mac.read()
 
-        #expect(await mac.link() == nil)
+        #expect(await mac.link(confirmingWith: nil) == nil)
 
         #expect(mac.state == .failed(ThisMacHostFailure(hasLog: true, canTryAgain: false)))
         #expect(
@@ -153,7 +153,7 @@ private let installFailed = ThisMacHostState.failed(ThisMacHostFailure(hasLog: t
                     words: "The connector host wasn’t installed, because the check of who made this release failed. "
                         + "If there’s an update to Marfa Browser, installing it and then trying again may help."))
         host.set { $0.releaseFailure = nil }
-        #expect(await mac.link() == nil)
+        #expect(await mac.link(confirmingWith: nil) == nil)
         #expect(control.state.withLock { $0.created }.isEmpty)
     }
 
@@ -182,7 +182,7 @@ private let installFailed = ThisMacHostState.failed(ThisMacHostFailure(hasLog: t
         await mac.read()
         let plugin = ThisMacPlugin(host: "host-1")
 
-        #expect(await mac.link() == "host-1")
+        #expect(await mac.link(confirmingWith: nil) == "host-1")
 
         #expect(mac.need(of: plugin) == nil)
         try await reach { !programs.isStartingHost }
@@ -203,7 +203,7 @@ private let installFailed = ThisMacHostState.failed(ThisMacHostFailure(hasLog: t
         await mac.read()
         let plugin = ThisMacPlugin(host: "host-1")
 
-        #expect(await mac.link() == "host-1")
+        #expect(await mac.link(confirmingWith: nil) == "host-1")
 
         await until { mac.need(of: plugin) != nil }
         #expect(mac.need(of: plugin) == ThisMacNeed(.onThisMac, words: "The connector host on this Mac isn’t running."))
@@ -222,7 +222,7 @@ private let installFailed = ThisMacHostState.failed(ThisMacHostFailure(hasLog: t
         let mac = helper(programs, FakeControl())
         await mac.read()
 
-        #expect(await mac.link() == "host-1")
+        #expect(await mac.link(confirmingWith: nil) == "host-1")
         host.set { $0.statusFailure = InstallFailure(stage: .status, kind: .refused, reason: "bad status file") }
 
         try await reach { !programs.isStartingHost }
@@ -239,7 +239,7 @@ private let installFailed = ThisMacHostState.failed(ThisMacHostFailure(hasLog: t
         let control = FakeControl()
         let mac = helper(thisMac(host: host), control)
 
-        #expect(await mac.link() == nil)
+        #expect(await mac.link(confirmingWith: nil) == nil)
 
         #expect(mac.state == .linkedToAnother("mira.marfa.so"))
         #expect(control.state.withLock { $0.created }.isEmpty)
@@ -258,7 +258,7 @@ private let installFailed = ThisMacHostState.failed(ThisMacHostFailure(hasLog: t
         #expect(
             noHost.state
                 == .unavailable("Not installed. This build installs it only into a test folder, and none is set."))
-        #expect(await noHost.link() == nil)
+        #expect(await noHost.link(confirmingWith: nil) == nil)
     }
 
     @Test func aHostThisMarfaStillListsIsInstalledAgain() {

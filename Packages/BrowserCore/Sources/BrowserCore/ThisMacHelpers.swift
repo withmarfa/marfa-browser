@@ -1,4 +1,6 @@
+import AuthenticationServices
 import Observation
+import SwiftUI
 
 /// A program on this Mac that a plugin can need before it runs, such as the connector host.
 ///
@@ -60,7 +62,10 @@ public protocol ThisMacConnectorHost: ThisMacHelper {
     /// A host already linked to the open Marfa is answered at once. With none, it installs one and links it, as This
     /// Mac's Install does; an install already under way is waited for, never started twice. A failed install leaves
     /// ``state`` at ``ThisMacHostState/failed(_:)``, and one that cannot be tried again installs nothing.
-    func link() async -> String?
+    ///
+    /// The Marfa makes a host only for an owner who signed in lately, so an install can have the owner confirm it's them
+    /// through `session`, the page's. When they don't, nothing is installed, and the install can be tried again.
+    func link(confirmingWith session: WebAuthenticationSession?) async -> String?
 
     /// Opens the log of the install that failed.
     func showLog()
@@ -70,7 +75,7 @@ public protocol ThisMacConnectorHost: ThisMacHelper {
 public enum ThisMacHostState: Hashable, Sendable {
     /// Not read yet.
     case unknown
-    /// None is linked to the open Marfa, and ``ThisMacConnectorHost/link()`` can install one.
+    /// None is linked to the open Marfa, and ``ThisMacConnectorHost/link(confirmingWith:)`` can install one.
     case canInstall
     /// One is being installed and linked.
     case installing
@@ -94,8 +99,8 @@ public enum ThisMacHostState: Hashable, Sendable {
 public struct ThisMacHostFailure: Hashable, Sendable {
     /// Whether ``ThisMacConnectorHost/showLog()`` has a log to open.
     public let hasLog: Bool
-    /// Whether ``ThisMacConnectorHost/link()`` tries again; when it cannot, nothing is installed until something else
-    /// changes, such as an update to the app.
+    /// Whether ``ThisMacConnectorHost/link(confirmingWith:)`` tries again; when it cannot, nothing is installed until
+    /// something else changes, such as an update to the app.
     public let canTryAgain: Bool
 
     public init(hasLog: Bool, canTryAgain: Bool) {

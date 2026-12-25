@@ -16,7 +16,7 @@ struct MarfaFolders: OwnerFolders {
         try await folders.list()
     }
 
-    func remove(_ directory: URL) async throws -> FolderRemoval {
-        try await folders.remove(directory)
+    func remove(_ directory: URL) async throws -> StoppedFolder {
+        StoppedFolder(try await folders.remove(directory))
     }
 }
