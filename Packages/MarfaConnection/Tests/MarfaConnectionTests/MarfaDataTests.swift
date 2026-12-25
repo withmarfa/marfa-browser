@@ -29,6 +29,16 @@ struct MarfaDataTests {
         return (MarfaData(copy: fake.copy, keeper: RecordingKeeper(copy: fake.copy)), fake, named)
     }
 
+    /// Details that read a row again only at once, for a test of what is read.
+    ///
+    /// The fake copy cannot count, so without this a row is read again a second after its first read, for its failed
+    /// count.
+    private func detailsThatOnlyReadAtOnce(_ fake: FakeCopy) -> RowDetails {
+        RowDetails(
+            copy: fake.copy, sources: SourceNames(load: nil),
+            rest: { _ in try? await Task.sleep(for: .seconds(86_400)) })
+    }
+
     @Test func aRowTakesItsFieldsFromTheItemAndItsNameFromTheCopy() async throws {
         let (data, _, _) = data([Fixtures.item("a", title: "A note", tags: [], source: "device")])
         let listing = data.listing(for: ItemQuery())
@@ -139,7 +149,7 @@ struct MarfaDataTests {
         #expect(
             try PlaceReading.reading(of: .type("core.note"), narrowedBy: ListFilters())
                 == .items(ListFilters(types: ["core.note"])))
-        #expect(try PlaceReading.reading(of: .view("v1"), narrowedBy: ListFilters()) == .view("v1"))
+        #expect(try PlaceReading.reading(of: .view("v1"), narrowedBy: ListFilters()) == .none)
         #expect(try PlaceReading.reading(of: .bin, narrowedBy: ListFilters()) == .bin)
         #expect(try PlaceReading.reading(of: .yourMarfa(.overview), narrowedBy: ListFilters()) == .none)
     }
@@ -195,8 +205,11 @@ struct MarfaDataTests {
 
     @Test func anEditOutsideTheWindowReadsNoVisibleRowAgainAndAnEditInsideUpdatesItsRow() async throws {
         let items = (0..<300).map { Fixtures.item(String(format: "item-%03d", $0), title: "Item \($0)") }
-        let (data, fake, named) = data(items)
-        let listing = data.listing(for: ItemQuery(sort: Sort(field: .createdAt, direction: .ascending)))
+        let (_, fake, named) = data(items)
+        let listing = LiveListing(
+            copy: fake.copy, place: .allItems,
+            query: ItemQuery(sort: Sort(field: .createdAt, direction: .ascending)),
+            details: detailsThatOnlyReadAtOnce(fake))
         #expect(await eventually { listing.count == 300 })
         listing.prefetch(0..<20)
         #expect(
@@ -213,14 +226,54 @@ struct MarfaDataTests {
 
         // The listing hears the edits in the order they were made, so it has heard the first when it shows the second.
         #expect(await eventually { listing.row(at: 3)?.title == "Name: Changed here" })
+        #expect(named.all.count { $0 == "item-003" } == readsOfThree + 1, "Only the row that changed was read again.")
         for index in 0..<20 { _ = listing.row(at: index) }
         // A row read again for the edit outside the window would start at once, so it would show in this window.
         #expect(!(await eventually(timeout: .milliseconds(200)) { named.all.contains("item-290") }))
-        #expect(named.all.count { $0 == "item-003" } == readsOfThree + 1, "Only the row that changed was read again.")
+    }
+
+    /// Home left alone while its Marfa syncs: three lists, two of which share their items, with their rows drawn.
+    @Test func whileNothingShownChangesNoRowIsReadAgain() async throws {
+        let items = (0..<40).flatMap { index -> [Item] in
+            let title = String(format: "%02d", index)
+            return [
+                Fixtures.item("library-\(index)", title: title, tier: .library),
+                Fixtures.item("feed-\(index)", title: title, tier: .feed),
+            ]
+        }
+        let (_, fake, _) = data(items)
+        let details = detailsThatOnlyReadAtOnce(fake)
+        let byTitle = ItemQuery(sort: Sort(field: .property(name: "title"), direction: .ascending))
+        let lists = [Place.library, .feed, .allItems].map {
+            LiveListing(copy: fake.copy, place: $0, query: byTitle, details: details)
+        }
+        for list in lists { list.prefetch(0..<5) }
+        let shown = Set((0..<5).flatMap { ["library-\($0)", "feed-\($0)"] })
+        func reads() -> Int {
+            for list in lists { for index in 0..<5 { _ = list.row(at: index) } }
+            return details.itemsRead
+        }
+        func change(_ ids: [String], edges: [String] = []) {
+            fake.sendUpdate(
+                CopyUpdate(
+                    reread: .parts(.init(rows: ChangedRows(items: ids, edges: edges))), connection: .following))
+        }
+        #expect(await eventually { reads() == shown.count })
+
+        change(["library-30"])
+        change(["feed-31", "library-32"], edges: ["e-1"])
+        // The updates are heard in order, so the two before it have been heard once this one has its row read.
+        change(["feed-1", "library-33"], edges: ["e-2"])
+        #expect(await eventually { reads() > shown.count })
+        #expect(!(await eventually(timeout: .milliseconds(200)) { reads() > shown.count + 1 }))
+
+        _ = try await fake.copy.items.update("library-2", Edit(properties: ["body": .string("New")], baseVersion: 1))
+        #expect(await eventually { reads() > shown.count + 1 })
     }
 
     @Test func aSourceShowsItsNameOnceTheConnectionComesBackAfterAFailedRead() async throws {
-        let fake = Fixtures.fake([])
+        // A copy's own opening update can say the Marfa is reachable, which would read the names again.
+        let updates = SentUpdates()
         let reads = Mutex(0)
         let sources = SourceNames {
             let attempt = reads.withLock { count in
@@ -230,22 +283,23 @@ struct MarfaDataTests {
             guard attempt > 1 else { throw MarfaError.network(message: "Offline.") }
             return [ItemSource(code: "readwise", name: "Readwise", nameOrigin: .app)]
         }
-        let details = RowDetails(copy: fake.copy, sources: sources)
+        let details = RowDetails(copy: Fixtures.fake([]).copy, sources: sources, updates: updates)
         let item = Fixtures.item("a", title: "A", source: "readwise")
 
         #expect(details.row(for: item).sourceName == "readwise")
         #expect(await eventually { reads.withLock { $0 } == 1 && sources.failed })
 
         // Offline and connecting say nothing about the Marfa being reachable.
-        fake.sendUpdate(CopyUpdate(reread: .everything, connection: .offline(.network(message: "Offline."))))
-        fake.sendUpdate(CopyUpdate(reread: .everything, connection: .connecting))
-        fake.sendUpdate(CopyUpdate(reread: .everything, connection: .following))
+        try await updates.changed([], connection: .offline(.network(message: "Offline.")))
+        try await updates.changed([], connection: .connecting)
+        #expect(reads.withLock { $0 } == 1)
+        try await updates.changed([], connection: .following)
         #expect(await eventually { reads.withLock { $0 } == 2 })
         #expect(await eventually { details.row(for: item).sourceName == "Readwise" })
 
         // A read that answered is not made again.
-        fake.sendUpdate(CopyUpdate(reread: .everything, connection: .following))
-        fake.sendUpdate(CopyUpdate(reread: .everything, connection: .needsHydration(nil)))
+        try await updates.changed([], connection: .following)
+        try await updates.changed([], connection: .needsHydration(nil))
         #expect(await eventually { details.row(for: item).sourceName == "Readwise" })
         #expect(reads.withLock { $0 } == 2)
     }
@@ -319,7 +373,7 @@ struct MarfaDataTests {
         let (_, fake, _) = data([])
         let listing = PagedListing(
             copy: fake.copy, query: ItemQuery(), details: RowDetails(copy: fake.copy, sources: SourceNames(load: nil)),
-            following: .items, showing: MarfaData.binError
+            following: .bin, showing: MarfaData.binError
         ) { _, _ in throw MarfaError.network(message: "offline") }
         #expect(await eventually { listing.error != nil })
         #expect(listing.error as? DataError == .binNeedsMarfa)

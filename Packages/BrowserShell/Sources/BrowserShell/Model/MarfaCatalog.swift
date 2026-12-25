@@ -29,6 +29,11 @@ final class MarfaCatalog {
     /// How many changes have been gathered into a run, for a test to see that a run has all it was given.
     @ObservationIgnored private(set) var changesGathered = 0
     @ObservationIgnored private var gathering: Task<Void, Never>?
+    @ObservationIgnored private let now: @MainActor () -> ContinuousClock.Instant
+    @ObservationIgnored private var gatheringTags: Task<Void, Never>?
+    /// Whether a tag may have changed since the read of the tags that is waiting or under way began.
+    @ObservationIgnored private var tagsChanged = false
+    @ObservationIgnored private var tagsRestUntil: ContinuousClock.Instant?
     @ObservationIgnored private var attempted: CatalogChange = []
     @ObservationIgnored private var isStopped = false
     @ObservationIgnored private var waiting: [UUID: CheckedContinuation<Void, Never>] = [:]
@@ -42,14 +47,24 @@ final class MarfaCatalog {
     /// - Parameters:
     ///   - gather: How long a run of changes is gathered before the parts they name are read.
     ///   - pause: Waits that long. A test gives one that ends the run when it chooses.
+    ///   - now: The time, which a test gives to say how long a read of the tags took.
     init(
         backend: any ItemCatalog, gather: Duration = .milliseconds(250),
-        pause: @escaping Pause = { try? await Task.sleep(for: $0) }
+        pause: @escaping Pause = { try? await Task.sleep(for: $0) },
+        now: @escaping @MainActor () -> ContinuousClock.Instant = { .now }
     ) {
         self.backend = backend
         gatherFor = gather
         self.pause = pause
+        self.now = now
     }
+
+    /// How many times as long as a read of the tags took they rest before they are read again, up to ``longestRest``.
+    ///
+    /// The copy counts every tag on every item for it, and applies no change meanwhile, so reading them back to back
+    /// would hold up a sync that changes items for minutes.
+    static let restPerRead = 10
+    static let longestRest = Duration.seconds(2)
 
     /// Reads the parts named, and keeps the last good value of a part whose read fails.
     ///
@@ -127,7 +142,10 @@ final class MarfaCatalog {
     /// Reads as the copy says the catalog changed, until the task ends: at once for the first change, which is
     /// everything, and after a short wait for a run of changes after that, so a busy copy is asked once.
     func follow() async {
-        defer { gathering?.cancel() }
+        defer {
+            gathering?.cancel()
+            gatheringTags?.cancel()
+        }
         for await change in backend.catalogChanges() {
             if !hasRead, gathering == nil {
                 await read(change)
@@ -139,8 +157,12 @@ final class MarfaCatalog {
 
     private func gather(_ change: CatalogChange) {
         changesGathered += 1
-        pending.formUnion(change)
-        guard gathering == nil else { return }
+        if change.contains(.tags) {
+            tagsChanged = true
+            gatherTags()
+        }
+        pending.formUnion(change.subtracting(.tags))
+        guard gathering == nil, !pending.isEmpty else { return }
         gathering = Task { [weak self, wait = gatherFor, pause] in
             await pause(wait)
             guard !Task.isCancelled, let self else { return }
@@ -151,10 +173,27 @@ final class MarfaCatalog {
         }
     }
 
+    private func gatherTags() {
+        guard gatheringTags == nil else { return }
+        let wait = max(gatherFor, tagsRestUntil.map { now().duration(to: $0) } ?? .zero)
+        gatheringTags = Task { [weak self, pause] in
+            await pause(wait)
+            guard !Task.isCancelled, let self else { return }
+            tagsChanged = false
+            let began = now()
+            await read(.tags)
+            guard !Task.isCancelled else { return }
+            tagsRestUntil = now() + min(began.duration(to: now()) * Self.restPerRead, Self.longestRest)
+            gatheringTags = nil
+            if tagsChanged { gatherTags() }
+        }
+    }
+
     /// Ends the catalog's reads, and lets whoever waits for the first read go.
     func stop() {
         isStopped = true
         gathering?.cancel()
+        gatheringTags?.cancel()
         settle()
     }
 

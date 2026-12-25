@@ -30,8 +30,6 @@ enum DataError: Error, Hashable, Sendable, LocalizedError {
 enum PlaceReading: Equatable {
     /// Items the copy lists by these filters, read a window at a time.
     case items(ListFilters)
-    /// The items of a saved view, read a page at a time.
-    case view(String)
     /// The server's bin, read a page at a time online.
     case bin
     /// A place that is not a list.
@@ -56,11 +54,9 @@ enum PlaceReading: Equatable {
             if !filters.tags.contains(tag) { filters.tags.append(tag) }
         case .collection(let id):
             filters.filter = try membersFilter(of: id, with: narrowing.filter)
-        case .view(let id):
-            return .view(id)
         case .bin:
             return .bin
-        case .views, .yourMarfa:
+        case .view, .views, .yourMarfa:
             return .none
         }
         return .items(filters)

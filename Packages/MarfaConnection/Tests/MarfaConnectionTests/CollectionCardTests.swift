@@ -9,9 +9,11 @@ import Testing
 
 /// A collection's card and its page, read from a real copy on disk with no Marfa: the fake copy refuses every filter,
 /// and a collection's page lists its members by one.
+///
+/// Counts are what a Marfa would answer from the same links, and nothing rests between two reads.
 @MainActor
 final class CardCopy {
-    static let trip = "app.cardtests.trip"
+    nonisolated static let trip = "app.cardtests.trip"
     static let picture: JSONValue = .string(
         "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
     )
@@ -31,7 +33,26 @@ final class CardCopy {
         try await copy.declareTypes([
             ["id": .string(Self.trip), "label": "Trip", "parent": .string(RowDetails.collectionType)]
         ])
-        details = RowDetails(copy: copy, sources: SourceNames(load: nil), updates: updates)
+        details = RowDetails(
+            copy: copy, sources: SourceNames(load: nil), updates: updates, rest: { _ in },
+            counts: { [copy] ids, counted in try await Self.counts(of: ids, counted, in: copy) })
+    }
+
+    private nonisolated static func counts(
+        of ids: [String], _ counted: Counted, in copy: WorkingCopy
+    ) async throws -> [ItemCount] {
+        var counts: [ItemCount] = []
+        for id in ids {
+            let linked: [String] =
+                switch counted {
+                case .backref(let type): try await copy.edges.from(id, types: [type]).edges.map(\.toId)
+                case .edge(let type): try await copy.edges.to(id, types: [type]).edges.map(\.fromId)
+                case .rows: []
+                }
+            let active = try await copy.items.get(linked).rows.filter { $0.state == .active }
+            counts.append(ItemCount(id: id, total: active.count, held: false))
+        }
+        return counts
     }
 
     func close() async {
@@ -181,6 +202,60 @@ struct CollectionCardTests {
         await marfa.close()
     }
 
+    enum Leaving: CaseIterable {
+        case binned, deleted, archived
+    }
+
+    /// The links stay when an item leaves, so an update names the item and never what holds it.
+    @Test(arguments: [CardCopy.trip, "core.note"], Leaving.allCases)
+    func whatHoldsAnItemIsCountedAgainAsItLeavesAndComesBack(holder type: String, leaving: Leaving) async throws {
+        let marfa = try await CardCopy()
+        let holder = try await marfa.item(marfa.make(type, "Holder"))
+        let holdsMembers = type == CardCopy.trip
+        let older = try await marfa.make("core.note", "Older")
+        let newer = try await marfa.make("core.note", "Newer")
+        for held in [older, newer] {
+            if holdsMembers {
+                try await marfa.link(held, to: holder.id)
+            } else {
+                _ = try await marfa.copy.edges.create(from: holder.id, to: held, type: "parent-of")
+            }
+        }
+        /// Whether the row comes to show `count` and `front` and still does once nothing more is read, drawing it all
+        /// the while as a screen does, so what it shows next follows from the next change alone.
+        func settles(at count: Int, front: String) async -> Bool {
+            func shows() -> Bool {
+                marfa.details.row(for: holder).childCount == count
+                    && (!holdsMembers || marfa.front(of: holder) == front)
+            }
+            guard await eventually(shows) else { return false }
+            var read = marfa.details.itemsRead
+            func readsMore() -> Bool {
+                _ = shows()
+                return marfa.details.itemsRead > read
+            }
+            while await eventually(timeout: .milliseconds(100), readsMore) { read = marfa.details.itemsRead }
+            return shows()
+        }
+        #expect(await settles(at: 2, front: newer))
+
+        _ =
+            switch leaving {
+            case .binned: try await marfa.copy.items.trashNamed(newer)
+            case .deleted: try await marfa.copy.items.delete(newer)
+            case .archived: try await marfa.copy.items.transition(newer, to: .archived)
+            }
+        #expect(await settles(at: 1, front: older))
+
+        _ =
+            switch leaving {
+            case .binned, .deleted: try await marfa.copy.items.restore(newer)
+            case .archived: try await marfa.copy.items.transition(newer, to: .active)
+            }
+        #expect(await settles(at: 2, front: newer))
+        await marfa.close()
+    }
+
     @Test func aNewerMemberTakesTheFrontAndALeavingOneGivesItBack() async throws {
         let marfa = try await CardCopy()
         let trip = try await marfa.item(marfa.make(RowDetails.collectionType, "Trip"))
@@ -239,11 +314,12 @@ struct CollectionCardTests {
     }
 
     @Test func anEmptyCollectionKeepsShowingItHasNoneWhileItIsReadAgain() async throws {
-        let marfa = try await CardCopy()
+        let updates = SentUpdates()
+        let marfa = try await CardCopy(updates: updates)
         let trip = try await marfa.item(marfa.make(RowDetails.collectionType, "Trip"))
         #expect(await eventually { marfa.card(of: trip) == CardMember.none })
         let readBefore = marfa.details.itemsRead
-        marfa.details.edgesChanged()
+        try await updates.changed([trip.id], edges: ["e"])
         var shown: [CardMember?] = []
         var looksAfterReading = 0
         #expect(

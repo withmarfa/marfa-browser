@@ -1,5 +1,6 @@
 import BrowserCore
 import Foundation
+import TestSupport
 import Testing
 
 @testable import BrowserShell
@@ -66,6 +67,37 @@ struct CatalogReadTests {
         #expect(rig.marfa.catalog.types.isEmpty)
         #expect(rig.marfa.catalog.savedViews.isEmpty)
         #expect(rig.marfa.catalog.tags.isEmpty)
+    }
+
+    @Test func theTagsRestAfterAReadOfThemAndNothingElseWaitsForThem() async throws {
+        let backend = try Rig().backend
+        var time = ContinuousClock.now
+        var waits: [Duration] = []
+        let catalog = MarfaCatalog(
+            backend: backend,
+            pause: {
+                waits.append($0)
+                time = time.advanced(by: $0)
+            }, now: { time })
+        let following = Task { await catalog.follow() }
+        defer { following.cancel() }
+        try await reach { catalog.hasRead }
+
+        // A read of the tags that takes 150 ms, with a change to a tag and to a view meanwhile.
+        let (gate, open) = AsyncStream<Void>.makeStream()
+        backend.tagGates = [gate]
+        backend.changeCatalog(.tags)
+        try await reach { backend.tagReads == 2 }
+        time = time.advanced(by: .milliseconds(150))
+        let viewReads = backend.viewReads
+        backend.changeCatalog([.tags, .views])
+        try await reach { backend.viewReads == viewReads + 1 }
+        #expect(backend.tagReads == 2, "One read of the tags at a time.")
+        open.finish()
+
+        try await reach { backend.tagReads == 3 }
+        #expect(waits.first == .milliseconds(250))
+        #expect(waits.last.map { $0 >= .milliseconds(1_250) && $0 <= MarfaCatalog.longestRest } == true)
     }
 }
 

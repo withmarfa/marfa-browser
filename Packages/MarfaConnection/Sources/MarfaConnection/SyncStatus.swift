@@ -1,3 +1,4 @@
+import BrowserCore
 import Foundation
 import Marfa
 import Observation
@@ -69,5 +70,6 @@ public final class SyncStatus {
         if connection != update.connection { connection = update.connection }
         if fill != update.fill { fill = update.fill }
         if let synced = update.lastSynced { setLastCaughtUp(synced) }
+        if update.connection == .following, update.fill == nil { LaunchSignposts.caughtUp() }
     }
 }

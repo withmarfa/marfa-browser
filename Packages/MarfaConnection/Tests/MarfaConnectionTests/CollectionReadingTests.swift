@@ -106,23 +106,25 @@ struct CollectionReadingTests {
     @Test func theMarfasPagesReadAgainOnceForARunOfChangesInTheCopy() async throws {
         let fake = Fixtures.fake(Self.items(["a"]))
         let reads = Mutex(0)
+        let held = Mutex(Self.items(["x"]))
         let listing = PagedListing(
             copy: fake.copy, query: ItemQuery(), details: RowDetails(copy: fake.copy, sources: SourceNames(load: nil)),
-            following: .marfaItems, settle: .milliseconds(40)
+            following: .items, settle: .milliseconds(40)
         ) { _, _ in
             reads.withLock { $0 += 1 }
-            return ItemPage(items: Self.items(["x"]))
+            return ItemPage(items: held.withLock { $0 })
         }
         #expect(await eventually { listing.count == 1 })
         // The copy's opening update reads once more; the count starts after it.
         #expect(await eventually { reads.withLock { $0 } == 2 && !listing.isLoading })
         let first = reads.withLock { $0 }
 
+        held.withLock { $0 = Self.items(["x", "y"]) }
         for _ in 0..<5 {
             fake.sendUpdate(
                 CopyUpdate(reread: .parts(.init(rows: ChangedRows(items: ["a"]))), connection: .following))
         }
-        #expect(await eventually { reads.withLock { $0 } == first + 1 })
+        #expect(await eventually { listing.count == 2 }, "What changed arrives.")
         // A read that came too late would show before this ends, which counts only the time the wait had its turns.
         #expect(!(await eventually(timeout: .milliseconds(200)) { reads.withLock { $0 } > first + 1 }))
         #expect(reads.withLock { $0 } == first + 1, "Five changes in a run read the Marfa once.")

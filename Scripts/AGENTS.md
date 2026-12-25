@@ -11,6 +11,12 @@ The root `AGENTS.md` still governs. Each script says what it does and takes at i
 - **Run `Scripts/local-marfa-swift --undo` before you push.** `Scripts/check-pins.sh` fails until you do, and the pull
   request pins a released marfa-swift.
 
+## Measuring the app
+
+- **Run `Scripts/measure-app.py <path to a Debug build>` before a release that touches lists or the start.** It fails
+  when Home takes more than 1 second to draw its first row, or when the app uses 2% of a core or more while nothing
+  changes. `MARFA_API_URL` and `MARFA_API_KEY` name a throwaway Marfa. It opens the app's window behind the others.
+
 ## Live tests
 
 - **Use a disposable Marfa, never a person's.** The tests need a key with every owner permission, and some delete items

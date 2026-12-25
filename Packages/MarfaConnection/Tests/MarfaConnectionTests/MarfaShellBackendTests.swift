@@ -868,7 +868,7 @@ struct BinTests {
     private func binList(_ rig: Rig, _ bin: ScriptedBin) -> PagedListing {
         PagedListing(
             copy: rig.fake.copy, query: ItemQuery(),
-            details: RowDetails(copy: rig.fake.copy, sources: SourceNames(load: nil)), following: .items,
+            details: RowDetails(copy: rig.fake.copy, sources: SourceNames(load: nil)), following: .bin,
             showing: MarfaData.binError
         ) { _, cursor in bin.page(after: cursor) }
     }
@@ -977,7 +977,7 @@ struct BinTests {
         let rig = try Rig()
         let listing = PagedListing(
             copy: rig.fake.copy, query: ItemQuery(),
-            details: RowDetails(copy: rig.fake.copy, sources: SourceNames(load: nil)), following: .items
+            details: RowDetails(copy: rig.fake.copy, sources: SourceNames(load: nil)), following: .bin
         ) { [trashed = trashed("a")] _, cursor in
             cursor == nil ? ItemPage(items: [], next: "1") : ItemPage(items: [trashed], next: nil)
         }

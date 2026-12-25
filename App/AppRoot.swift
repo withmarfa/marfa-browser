@@ -161,7 +161,9 @@ final class AppRoot {
             problem = Connection.reason(for: error)
         }
         #endif
-        if connection == nil, problem == nil, let last = defaults.string(forKey: Self.lastAddressKey) {
+        if let connection {
+            startOpening(connection)
+        } else if problem == nil, let last = defaults.string(forKey: Self.lastAddressKey) {
             try? connect(to: last)
         }
         watchFileCacheLimit()
@@ -423,8 +425,12 @@ final class AppRoot {
     ///
     /// - Throws: `AddressProblem` when `text` is not an address the app can use, with the reason to show.
     func connect(to text: String) throws(AddressProblem) {
-        let connection = try connection(to: MarfaAddress.parse(text))
-        Task { await connection.open() }
+        startOpening(try connection(to: MarfaAddress.parse(text)))
+    }
+
+    /// Starts opening `connection` before this returns, so at launch the copy opens while the first window is made.
+    private func startOpening(_ connection: Connection) {
+        Task.immediate { await connection.open() }
     }
 
     /// Makes the connection to the Marfa at `address` and remembers the address, without opening it.

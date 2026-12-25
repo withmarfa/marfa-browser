@@ -263,7 +263,7 @@ enum SyncStatus: Equatable {
         case .signInRefused: self = .signInRefused
         case .connecting: self = .catchingUp
         case .online:
-            guard model.marfa.overview.completeness == .partial else { return nil }
+            guard model.marfa.isFilling(model.marfa.overview) else { return nil }
             self = .catchingUp
         }
     }

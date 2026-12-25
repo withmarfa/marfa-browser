@@ -3,20 +3,19 @@ import BrowserCore
 import enum Marfa.Completeness
 
 extension PageModel {
-    /// Whether the copy is still filling, so none of Home's counts is final.
-    ///
-    /// A count of a listing that is partial can fall as well as rise while the first catch-up reads, so Home shows none.
-    var homeIsFilling: Bool {
-        [marfa.overview, homeLibrary, homeFeed, homeAllItems].contains { $0?.completeness == .partial }
+    private var homeLists: [any ItemListing] {
+        [marfa.overview, homeLibrary, homeFeed, homeAllItems].compactMap(\.self)
     }
 
-    /// How many items a list on Home holds, or `nil` while the copy is filling.
+    /// How many items a list on Home holds, or `nil` until every list on Home is whole, so the counts show together.
     func homeCount(of listing: (any ItemListing)?) -> Int? {
-        homeIsFilling ? nil : listing?.count
+        homeLists.contains { $0.completeness == .partial } ? nil : listing?.total
     }
 
-    /// The line at the foot of Home that says how many items All Items lists, or that the copy is still filling.
-    var homeSummary: String {
-        homeCount(of: homeAllItems).map(Words.itemCount) ?? Words.stillFilling.string
+    /// The line at the foot of Home that says how many items All Items lists or that the copy is still filling, or
+    /// `nil` while a whole copy's lists are being read.
+    var homeSummary: String? {
+        homeCount(of: homeAllItems).map(Words.itemCount)
+            ?? (homeLists.contains(where: marfa.isFilling) ? Words.stillFilling.string : nil)
     }
 }

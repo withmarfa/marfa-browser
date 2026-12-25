@@ -543,7 +543,7 @@
 			repositoryURL = "https://github.com/withmarfa/marfa-swift";
 			requirement = {
 				kind = exactVersion;
-				version = 0.0.170;
+				version = 0.0.171;
 			};
 		};
 		01A7C6850A220614285E21B9 /* XCRemoteSwiftPackageReference "apple-bridge" */ = {

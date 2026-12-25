@@ -87,6 +87,13 @@ public final class MarfaModel {
         overview.count == 0 && overview.completeness == .complete && !overview.isLoading && overview.error == nil
     }
 
+    /// Whether `listing` lacks items because the copy is still filling, and not only because its first read is under
+    /// way or a read of it failed.
+    func isFilling(_ listing: any ItemListing) -> Bool {
+        listing.completeness == .partial && listing.error == nil
+            && (!listing.isLoading || services.changes.catchUp != nil)
+    }
+
     // MARK: Running
 
     /// Starts reading the catalog and following it, keeping the counts by type and keeping the held changes, once.

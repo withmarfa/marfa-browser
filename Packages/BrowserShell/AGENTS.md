@@ -19,6 +19,8 @@ The browser window, its lists, commands and item windows, and the panel (`Anywhe
 ## Lists
 
 - **A title counts `listing.total`, not `count`, and shows no number for `nil`,** as while the copy fills.
+- **A long list shows its first rows before it lists the rest.** What needs every item, or the last one, waits while
+  `listing.isListingMore`, and does nothing but say so when the rest cannot be read (`saysWholeListIsUnread`).
 - **Rows are keyed by the item,** and a list reads only the rows on screen and a margin around them.
 - **`PageView` always keeps the place's list in the view tree,** folded or hidden while an item shows, so its scroll
   position and filter row survive.

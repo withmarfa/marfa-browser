@@ -6,8 +6,8 @@ import Observation
 /// An ``ItemListing`` that reads from the copy, and from the Marfa's own pages once the copy refuses its filter.
 ///
 /// The copy answers a `backref` condition only where it holds that edge type whole, and refuses it `invalid` where it
-/// does not. Then this listing reads the same query from the Marfa a page at a time, as a saved view and the Bin are
-/// read. While the Marfa cannot be reached, that read fails and says why, and Try Again asks the Marfa again.
+/// does not. Then this listing reads the same query from the Marfa a page at a time, as the Bin is read. While the
+/// Marfa cannot be reached, that read fails and says why, and Try Again asks the Marfa again.
 @MainActor
 @Observable
 final class CopyOrServerListing: ItemListing {

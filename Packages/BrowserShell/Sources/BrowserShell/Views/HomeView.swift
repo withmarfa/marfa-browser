@@ -85,6 +85,7 @@ private struct HomeLibrary: View {
                         if let row = listing.row(at: index) {
                             ShellCard(model: model, row: row, index: nil, selectable: false, placement: .home)
                                 .id(row.id)
+                                .onAppear { LaunchSignposts.homeDrawn() }
                         } else {
                             Color.clear.frame(maxWidth: .infinity)
                         }
@@ -94,7 +95,10 @@ private struct HomeLibrary: View {
                 .padding(.horizontal, Spacing.textEdge)
             }
             .homeSection(title)
-            .onAppear { listing.prefetch(0..<PartSize.homeCards) }
+            .onAppear {
+                LaunchSignposts.homeRead()
+                listing.prefetch(0..<PartSize.homeCards)
+            }
         }
     }
 }
@@ -133,12 +137,16 @@ private struct HomeList: View {
                                 ].joined(separator: ", ")
                             ) { model.open(row.id, listed: row) }
                             .contextMenu { RowMenu(model: model, row: row, index: index).menuItemIcons() }
+                            .onAppear { LaunchSignposts.homeDrawn() }
                         } else {
                             Color.clear.scaledFrame(height: RowHeight.list)
                         }
                     }
                 }
                 .onAppear { listing.prefetch(0..<PartSize.homeRows) }
+                .onChange(of: listing.count > 0, initial: true) { _, hasRows in
+                    if hasRows { LaunchSignposts.homeRead() }
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
@@ -146,7 +154,8 @@ private struct HomeList: View {
     }
 }
 
-/// The line at the foot of Home: the Marfa's address and how many items it holds, or that it is still filling.
+/// The line at the foot of Home: the Marfa's address and how many items it holds, once they are counted, or that it is
+/// still filling.
 ///
 /// Its size and when it was last backed up are owner reads the shell does not make, so they are not here.
 private struct HomeFooter: View {
@@ -157,7 +166,9 @@ private struct HomeFooter: View {
             if let host = model.services.instanceHost {
                 Text(verbatim: host)
             }
-            Text(verbatim: model.page.homeSummary)
+            if let summary = model.page.homeSummary {
+                Text(verbatim: summary)
+            }
         }
         // The line stays while the page scrolls, so it stands clear of what the page cuts off above it.
         .padding(.top, Spacing.step16)

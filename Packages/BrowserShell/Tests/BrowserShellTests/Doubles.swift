@@ -39,6 +39,20 @@ final class FakeListing: ItemListing {
         self.rows = rows
     }
 
+    /// Lists only the first `count` items so far, as a long list does while it reads the rest.
+    func listFirst(_ count: Int) {
+        fixedCount = count
+        completeness = .partial
+        isLoading = true
+    }
+
+    /// Lists all `count` items, as a long list does once it has read them.
+    func listAll(_ count: Int) {
+        fixedCount = count
+        completeness = .complete
+        isLoading = false
+    }
+
     var count: Int { fixedCount ?? rows.count }
 
     func id(at index: Int) -> String? {
@@ -658,7 +672,7 @@ struct Rig {
         shortcut: @escaping @MainActor (BrowserCommand) -> CommandShortcut? = { $0.defaultShortcut },
         catalogGather: Duration = .milliseconds(20),
         catalogPause: @escaping MarfaCatalog.Pause = { try? await Task.sleep(for: $0) },
-        rowPatience: Duration = .seconds(1)
+        rowPatience: Duration = .seconds(1), changes: any ChangeReading = NoChanges()
     ) throws {
         let defaults = try defaults ?? ScratchDefaults.make("shell-tests")
         self.defaults = defaults
@@ -672,7 +686,7 @@ struct Rig {
         let services = BrowserServices(
             listings: source, unsavedText: unsavedText, navigation: hub,
             preferences: preferences, commands: CommandCatalog(BrowserCommand.foundation, BrowserShell.commands),
-            panes: panes, shortcut: shortcut)
+            panes: panes, changes: changes, shortcut: shortcut)
         marfa = MarfaModel(
             services: services, backend: backend, defaults: defaults, gatherCatalogFor: catalogGather,
             catalogPause: catalogPause)

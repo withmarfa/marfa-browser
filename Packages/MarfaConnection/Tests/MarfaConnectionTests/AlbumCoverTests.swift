@@ -195,7 +195,7 @@ struct AlbumCoverTests {
 
         let made = try await fake.copy.edges.create(from: "s", to: "al", type: MarfaShellBackend.inCollection)
         let readBefore = details.itemsRead
-        try await updates.changed([], edges: [made.edgeId ?? "l"])
+        try await updates.changed(["s", "al"], edges: [made.edgeId ?? "l"])
         // The song's details are read again under the new links while its cover read is still held.
         try await reach {
             _ = details.row(for: song)
@@ -204,6 +204,21 @@ struct AlbumCoverTests {
         gate.open()
         #expect(await eventually { Self.lender(of: details.row(for: song)) == "al" })
         #expect(gate.arrivals == 2)
+    }
+
+    /// What lends a cover is an album by its type, so a change to the types can change it.
+    @Test func aCatalogChangeReadsACoverAgain() async throws {
+        let song = Self.song()
+        let (_, details, _, gate) = Self.held([song, Self.album("al")], [Self.link("s", "al", at: 1)])
+        gate.open()
+        #expect(await eventually { Self.lender(of: details.row(for: song)) == "al" })
+        #expect(gate.arrivals == 1)
+        details.catalogChanged()
+        #expect(
+            await eventually {
+                _ = details.row(for: song)
+                return gate.arrivals == 2
+            })
     }
 
     @Test func anAlbumMovedToTheBinStopsLending() async throws {
@@ -222,7 +237,7 @@ struct AlbumCoverTests {
         #expect(await eventually { details.row(for: song).card?.cover == CardCover.none })
 
         let made = try await fake.copy.edges.create(from: "s", to: "al", type: MarfaShellBackend.inCollection)
-        Self.changed([], on: fake, edges: [made.edgeId ?? "l"])
+        Self.changed(["s", "al"], on: fake, edges: [made.edgeId ?? "l"])
         #expect(await eventually { Self.lender(of: details.row(for: song)) == "al" })
     }
 
@@ -252,10 +267,27 @@ final class SentUpdates: AsyncSequence, Sendable {
     /// Sends that the items `ids` and the links `edges` changed, as a change from the server does, and waits until the
     /// details have heard it.
     @MainActor
-    func changed(_ ids: [String], edges: [String] = []) async throws {
+    func changed(
+        _ ids: [String], edges: [String] = [], connection: CopyConnection = .following
+    ) async throws {
+        try await deliver(.parts(.init(rows: ChangedRows(items: ids, edges: edges))), connection)
+    }
+
+    /// Sends that the item `id` was deleted for good with its links, as the copy tells it: the links and the items at
+    /// their other ends are named, and the item only as one the copy no longer holds.
+    @MainActor
+    func deleted(_ id: String, links: [String], leadingTo ends: [String]) async throws {
+        try await deliver(.parts(.init(rows: ChangedRows(items: ends, removedItems: [id], removedEdges: links))))
+    }
+
+    /// Sends an update that asks to read everything again, and waits until the details have heard it.
+    @MainActor
+    func everything() async throws { try await deliver(.everything) }
+
+    @MainActor
+    private func deliver(_ reread: Reread, _ connection: CopyConnection = .following) async throws {
         let before = asks.withLock { $0 }
-        send.yield(
-            CopyUpdate(reread: .parts(.init(rows: ChangedRows(items: ids, edges: edges))), connection: .following))
+        send.yield(CopyUpdate(reread: reread, connection: connection))
         try await reach { self.asks.withLock { $0 } > before }
     }
 

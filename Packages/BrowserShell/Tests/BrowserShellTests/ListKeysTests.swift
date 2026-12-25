@@ -281,6 +281,81 @@ struct ListKeyModelTests {
         let window = (40_000 - ListViewport.margin)..<(40_030 + ListViewport.margin)
         #expect(listing.rowReads.isSubset(of: Set(window)))
     }
+
+    /// A list of 50,000 items that lists only its first 45 so far, with its first row selected.
+    private func opening(_ rig: Rig? = nil) throws -> (page: PageModel, listing: FakeListing) {
+        let rig = try rig ?? Rig()
+        rig.model.sync()
+        let listing = try #require(rig.model.page.listing as? FakeListing)
+        listing.listFirst(45)
+        rig.model.page.click(0, command: false, shift: false)
+        return (rig.model.page, listing)
+    }
+
+    @Test(arguments: [ListMove.last, .page(1_000)])
+    func aKeyThatGoesPastTheRowsListedSoFarWaitsForTheWholeList(move: ListMove) async throws {
+        let (page, listing) = try opening()
+        page.rowsOnScreen(Set(0..<51))
+        #expect(page.moveSelection(move, extending: false) == nil)
+        #expect(!(await eventually(timeout: .milliseconds(100)) { page.selection.ids != ["id-0"] }))
+
+        listing.listAll(50_000)
+        #expect(await eventually { page.selection.ids == ["id-49999"] })
+        #expect(page.rowToReveal?.index == 49_999)
+    }
+
+    @Test func aMoveWithinTheRowsListedSoFarGoesAtOnce() throws {
+        let (page, _) = try opening()
+        #expect(page.moveSelection(.by(1), extending: false) == 1)
+        #expect(page.moveSelection(.first, extending: false) == 0)
+    }
+
+    @Test func selectAllWaitsForTheWholeList() async throws {
+        let (page, listing) = try opening()
+        page.selectAll()
+        #expect(!(await eventually(timeout: .milliseconds(100)) { page.selection.count > 1 }))
+        listing.listAll(50_000)
+        #expect(await eventually { page.selection.count == 50_000 })
+    }
+
+    /// The first rows are still listed after the read of the rest fails, and stand for no more than themselves.
+    @Test(arguments: [true, false])
+    func whatNeedsTheWholeListSaysSoAndSelectsNothingWhenTheRestCannotBeRead(failsAsItWaits: Bool) async throws {
+        let acts: [(PageModel) -> Void] = [
+            { $0.selectAll() }, { $0.moveSelection(.last, extending: true) },
+            {
+                $0.selection.clear()
+                $0.moveSelection(.by(-1), extending: false)
+            },
+        ]
+        for act in acts {
+            let rig = try Rig()
+            let (page, listing) = try opening(rig)
+            if failsAsItWaits { act(page) }
+            listing.error = CocoaError(.fileReadUnknown)
+            listing.isLoading = false
+            if !failsAsItWaits { act(page) }
+            #expect(await eventually { rig.model.notice?.text == ShellWords.couldNotReadList.string })
+            #expect(page.selection.count <= 1 && !page.selection.ids.contains("id-44"))
+        }
+    }
+
+    @Test func aMoveAmongTheRowsListedStillGoesOnceTheRestCannotBeRead() throws {
+        let (page, listing) = try opening()
+        listing.error = CocoaError(.fileReadUnknown)
+        listing.isLoading = false
+        page.click(43, command: false, shift: false)
+        #expect(page.moveSelection(.by(1), extending: false) == 44)
+    }
+
+    @Test func aKeyThatWaitsForTheWholeListGivesWayToALaterChoice() async throws {
+        let (page, listing) = try opening()
+        page.selectAll()
+        page.moveSelection(.last, extending: false)
+        page.moveSelection(.by(1), extending: false)
+        listing.listAll(50_000)
+        #expect(!(await eventually(timeout: .milliseconds(100)) { page.selection.ids != ["id-1"] }))
+    }
 }
 
 extension RealWindowTests {
