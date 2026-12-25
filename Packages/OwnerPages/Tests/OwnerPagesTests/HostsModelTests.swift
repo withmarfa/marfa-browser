@@ -2,6 +2,7 @@ import Foundation
 import Marfa
 import MarfaAPI
 import Synchronization
+import TestSupport
 import Testing
 
 @testable import OwnerPages
@@ -16,8 +17,13 @@ private final class HostMarfa: Sendable {
         (F.serverID, "Server", [("github", false)]),
     ])
     let refuseMove: Bool
+    /// Whether it asks for a recent sign-in before it makes a host's link.
+    let challenges: Mutex<Bool>
 
-    init(refuseMove: Bool = false) { self.refuseMove = refuseMove }
+    init(refuseMove: Bool = false, challenges: Bool = false) {
+        self.refuseMove = refuseMove
+        self.challenges = Mutex(challenges)
+    }
 
     private func list() -> String {
         F.hosts(hosts.withLock { $0.map { F.host($0.id, name: $0.name, connectors: $0.connectors) } })
@@ -25,6 +31,8 @@ private final class HostMarfa: Sendable {
 
     func answer(_ request: ScriptedMarfa.Request) -> ScriptedMarfa.Reply {
         switch (request.method, request.path) {
+        case ("POST", let path) where path.hasPrefix("/connector-hosts") && challenges.withLock({ $0 }):
+            return .recentSignInNeeded
         case ("GET", "/connector-hosts"): return .ok(list())
         case ("GET", "/connectors"): return .ok("{\"data\":[]}")
         case ("POST", "/connector-hosts"):
@@ -77,10 +85,13 @@ private final class HostMarfa: Sendable {
 @Suite(.timeLimit(.minutes(1)))
 @MainActor
 struct HostsModelTests {
-    private func model(_ scripted: ScriptedMarfa) throws -> ConnectorsModel {
+    private func model(
+        _ scripted: ScriptedMarfa, confirm: (@MainActor (UInt64) async throws(MarfaError) -> Void)? = nil
+    ) throws -> ConnectorsModel {
         ConnectorsModel(
-            context: OwnerContext(server: try scripted.server(), grants: FixedGrants.everything, instanceID: F.instance)
-        )
+            context: OwnerContext(
+                server: try scripted.server(), grants: FixedGrants.everything, instanceID: F.instance,
+                confirm: confirm))
     }
 
     @Test func addHostSendsTheNameShowsTheLinkOnceAndClearsTheName() async throws {
@@ -92,7 +103,7 @@ struct HostsModelTests {
         connectors.hostName = "  Laptop  "
         #expect(connectors.hasUnsavedDraft)
 
-        #expect(await connectors.addHost())
+        #expect(await connectors.addHost(confirmingWith: nil))
 
         let sent = try #require(scripted.writes.first)
         #expect(sent.method == "POST" && sent.path == "/connector-hosts")
@@ -126,10 +137,143 @@ struct HostsModelTests {
         await connectors.reloadHosts()
         let studio = try #require(connectors.hosts.first { $0.id == F.studioID })
 
-        #expect(await connectors.newLink(for: studio))
+        #expect(await connectors.newLink(for: studio, confirmingWith: nil))
 
         #expect(scripted.writes.map(\.path) == ["/connector-hosts/\(F.studioID)/link"])
         #expect(connectors.link?.host.name == "Studio Mac")
+    }
+
+    // MARK: Confirming it's the owner
+
+    /// The two ways the page asks the Marfa for a host's one-time link, which it gives only after a recent sign-in.
+    enum LinkAct: CaseIterable {
+        case addHost, newLink
+
+        var path: String {
+            switch self {
+            case .addHost: "/connector-hosts"
+            case .newLink: "/connector-hosts/\(F.studioID)/link"
+            }
+        }
+
+        @MainActor func act(on connectors: ConnectorsModel) async throws -> Bool {
+            switch self {
+            case .addHost:
+                connectors.hostName = "Laptop "
+                return await connectors.addHost(confirmingWith: nil)
+            case .newLink:
+                let studio = try #require(connectors.hosts.first { $0.id == F.studioID })
+                return await connectors.newLink(for: studio, confirmingWith: nil)
+            }
+        }
+
+        /// Why the page says it made no link: under the sheet's field, or under the host's row.
+        @MainActor func reason(in connectors: ConnectorsModel) -> String? {
+            switch self {
+            case .addHost: connectors.problem?.message(keepingDraft: true)
+            case .newLink: connectors.rowProblems[F.studioID]
+            }
+        }
+    }
+
+    @Test(arguments: LinkAct.allCases)
+    func aLinkTheMarfaChallengesHasTheOwnerConfirmOnceAndIsAskedForAgain(_ link: LinkAct) async throws {
+        let marfa = HostMarfa(challenges: true)
+        let scripted = try await ScriptedMarfa.start { marfa.answer($0) }
+        defer { scripted.stop() }
+        var asked = 0
+        let connectors = try model(scripted) { _ throws(MarfaError) in
+            asked += 1
+            marfa.challenges.withLock { $0 = false }
+        }
+        await connectors.reloadHosts()
+
+        #expect(try await link.act(on: connectors))
+
+        #expect(asked == 1)
+        #expect(scripted.writes.map(\.path) == [link.path, link.path])
+        #expect(scripted.writes.first?.body == scripted.writes.last?.body)
+        #expect(scripted.writes.allSatisfy { $0.headers["x-marfa-instance-id"] == F.instance })
+        #expect(connectors.link != nil)
+        #expect(link.reason(in: connectors) == nil)
+        #expect(connectors.hostName.isEmpty)
+    }
+
+    @Test(arguments: LinkAct.allCases)
+    func anOwnerWhoDoesNotConfirmMakesNoLinkAndTryingAgainAsksAgain(_ link: LinkAct) async throws {
+        let marfa = HostMarfa(challenges: true)
+        let scripted = try await ScriptedMarfa.start { marfa.answer($0) }
+        defer { scripted.stop() }
+        var asked = 0
+        let connectors = try model(scripted) { _ throws(MarfaError) in
+            asked += 1
+            throw asked == 1
+                ? .canceled(message: "closed")
+                : .forbidden(code: "access_denied", message: "the owner did not approve", server: nil)
+        }
+        await connectors.reloadHosts()
+
+        for attempt in 1...2 {
+            #expect(!(try await link.act(on: connectors)))
+
+            #expect(asked == attempt)
+            #expect(scripted.writes.count == attempt)
+            #expect(connectors.link == nil)
+            #expect(link.reason(in: connectors) == Words.failureNotConfirmed.string)
+            #expect(connectors.hostName == (link == .addHost ? "Laptop " : ""))
+        }
+    }
+
+    @Test(arguments: LinkAct.allCases)
+    func aSecondChallengeAfterConfirmingIsAFailure(_ link: LinkAct) async throws {
+        let marfa = HostMarfa(challenges: true)
+        let scripted = try await ScriptedMarfa.start { marfa.answer($0) }
+        defer { scripted.stop() }
+        var asked = 0
+        let connectors = try model(scripted) { _ throws(MarfaError) in asked += 1 }
+        await connectors.reloadHosts()
+
+        #expect(!(try await link.act(on: connectors)))
+
+        #expect(asked == 1)
+        #expect(scripted.writes.count == 2)
+        #expect(
+            link.reason(in: connectors)
+                == OwnerFailure.confirmationNeeded.message(keepingDraft: link == .addHost))
+    }
+
+    @Test(arguments: LinkAct.allCases)
+    func aKeyHasNoSignInToConfirmAndIsToldSo(_ link: LinkAct) async throws {
+        let marfa = HostMarfa(challenges: true)
+        let scripted = try await ScriptedMarfa.start { marfa.answer($0) }
+        defer { scripted.stop() }
+        let connectors = try model(scripted)
+        await connectors.reloadHosts()
+
+        #expect(!(try await link.act(on: connectors)))
+
+        #expect(scripted.writes.count == 1)
+        #expect(link.reason(in: connectors) == Words.failureAppSignInRequired.string)
+    }
+
+    @Test func cancelWhileTheOwnerConfirmsAddsNoHostAndLeavesNoFailure() async throws {
+        let marfa = HostMarfa(challenges: true)
+        let scripted = try await ScriptedMarfa.start { marfa.answer($0) }
+        defer { scripted.stop() }
+        let confirming = Gate()
+        let connectors = try model(scripted) { _ throws(MarfaError) in await confirming.wait() }
+        connectors.hostName = "Laptop"
+
+        let adding = Task { await connectors.addHost(confirmingWith: nil) }
+        #expect(await eventually { confirming.arrivals == 1 })
+        adding.cancel()
+        connectors.cancelAddHost()
+        confirming.open()
+
+        #expect(!(await adding.value))
+        #expect(scripted.writes.count == 1)
+        #expect(connectors.problem == nil)
+        #expect(connectors.hostName.isEmpty)
     }
 
     @Test func removingAHostSaysWhatItRevokedAndLeftOnNoHost() async throws {

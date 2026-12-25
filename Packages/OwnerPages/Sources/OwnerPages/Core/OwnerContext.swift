@@ -82,11 +82,12 @@ struct OwnerContext {
     static let recentSignInGrace: UInt64 = 300
 
     /// Has the owner confirm it is them, for the acts the Marfa allows only after a recent sign-in: restoring a backup or
-    /// an archive, moving the sign-in address, allowing private addresses, changing where files and backups go, and
-    /// writing a type's guidance.
+    /// an archive, moving the sign-in address, allowing private addresses, changing where files and backups go, writing a
+    /// type's guidance, and making a connector host's link.
     ///
-    /// A page calls it when a failure ``OwnerFailure/offersConfirmation``, and then does the act again; or before such an
-    /// act whose write rests on what the page read, then reads, then writes. A sign-in younger than `maxAgeSeconds` is
+    /// An act that is one call goes through ``callConfirming(with:_:)``, which calls this. A page calls it itself when a
+    /// failure ``OwnerFailure/offersConfirmation``, and then does the act again; or before such an act whose write rests
+    /// on what the page read, then reads, then writes. A sign-in younger than `maxAgeSeconds` is
     /// taken as it is, with no password or passkey asked. It answers why the owner did not confirm, or `nil` when they did.
     ///
     /// A page passes its `webAuthenticationSession`, which shows the sign-in over the page's window: the server the app
@@ -123,6 +124,21 @@ struct OwnerContext {
         } catch {
             return .failure(classified(OwnerFailure(error)))
         }
+    }
+
+    /// Runs one call that the Marfa may allow only after a recent sign-in: when it asks for one, the owner confirms it is
+    /// them through `session`, and the same call goes once more.
+    ///
+    /// A second challenge is a failure, so the owner is asked at most once for each act they start. An act canceled while
+    /// they confirm is not sent again.
+    func callConfirming<Value: Sendable>(
+        with session: WebAuthenticationSession?, _ work: (Server) async throws(MarfaError) -> Value
+    ) async -> Result<Value, OwnerFailure> {
+        let answer = await call(work)
+        guard case .failure(.confirmationNeeded) = answer else { return answer }
+        if let failure = await confirmItsYou(using: session) { return .failure(failure) }
+        guard !Task.isCancelled else { return .failure(.notConfirmed) }
+        return await call(work)
     }
 
     /// Runs one call whose errors the package does not type, and says how it ended in the owner's words.

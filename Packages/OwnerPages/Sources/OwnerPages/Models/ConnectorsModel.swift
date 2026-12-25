@@ -1,8 +1,10 @@
+import AuthenticationServices
 import BrowserCore
 import Foundation
 import Marfa
 import MarfaAPI
 import Observation
+import SwiftUI
 
 /// What the owner typed for a connector's settings.
 ///
@@ -900,12 +902,12 @@ final class ConnectorsModel: OwnerDraftHolding {
 
     /// Adds a host for a machine with the name the owner typed, and shows its one-time link.
     ///
-    /// The name stays as typed when the Marfa refuses.
+    /// The name stays as typed when the Marfa refuses, or the owner doesn't confirm it is them.
     @discardableResult
-    func addHost() async -> Bool {
+    func addHost(confirmingWith session: WebAuthenticationSession?) async -> Bool {
         let name = hostName.trimmingCharacters(in: .whitespaces)
         guard !name.isEmpty else { return false }
-        let made = await makeLink { server, instance throws(MarfaError) in
+        let made = await makeLink(confirmingWith: session) { server, instance throws(MarfaError) in
             try await server.createConnectorHost(named: name, expecting: instance)
         }
         if made { hostName = "" }
@@ -916,10 +918,10 @@ final class ConnectorsModel: OwnerDraftHolding {
     ///
     /// Using it revokes the host's key.
     @discardableResult
-    func newLink(for host: ConnectorHost) async -> Bool {
+    func newLink(for host: ConnectorHost, confirmingWith session: WebAuthenticationSession?) async -> Bool {
         rowProblems[host.id] = nil
         let id = host.id
-        let made = await makeLink { server, instance throws(MarfaError) in
+        let made = await makeLink(confirmingWith: session) { server, instance throws(MarfaError) in
             try await server.createConnectorHostLink(id: id, expecting: instance)
         }
         if !made, let failure = problem {
@@ -939,17 +941,22 @@ final class ConnectorsModel: OwnerDraftHolding {
     }
 
     private func makeLink(
+        confirmingWith session: WebAuthenticationSession?,
         _ work: (Server, String?) async throws(MarfaError) -> ConnectorHostLink
     ) async -> Bool {
         guard canManage else { return false }
         problem = nil
         let instance = context.instanceID
-        switch await context.call({ server throws(MarfaError) in try await work(server, instance) }) {
+        switch await context.callConfirming(
+            with: session, { server throws(MarfaError) in try await work(server, instance) })
+        {
         case .success(let made):
             link = made
             await reloadHosts()
             return true
         case .failure(let failure):
+            // Cancel in the sheet ended it, so there is nothing to tell the owner.
+            guard !Task.isCancelled else { return false }
             problem = failure
             await context.askForMore(failure)
             return false

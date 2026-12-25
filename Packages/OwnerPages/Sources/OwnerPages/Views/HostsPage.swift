@@ -1,4 +1,5 @@
 import AppKit
+import AuthenticationServices
 import BrowserCore
 import BrowserDesign
 import Marfa
@@ -18,6 +19,8 @@ struct HostedConnector: Identifiable, Hashable {
 /// The machines that run connectors: each one's link and state, the connectors on it, and the way to move one.
 struct HostsPage: View {
     let surface: OwnerSurface
+    /// Shows the sign-in that confirms it is the owner over this window.
+    @Environment(\.webAuthenticationSession) private var session
     @State private var addingHost = false
     @State private var removingHost: ConnectorHost?
     /// A connector to move, and where to (`""` for no host), waiting for the owner to agree it revokes a key.
@@ -139,7 +142,10 @@ struct HostsPage: View {
                         }
                     } trailing: {
                         HStack(spacing: Spacing.step8) {
-                            CommandButton(isSmall: true, action: { Task { await connectors.newLink(for: host) } }) {
+                            CommandButton(
+                                isSmall: true,
+                                action: { Task { await connectors.newLink(for: host, confirmingWith: session) } }
+                            ) {
                                 Text(Words.actionNewLink.string)
                             }
                             CommandButton(command: .remove, isSmall: true, action: { removingHost = host })
@@ -310,7 +316,9 @@ struct HostsPage: View {
 struct HostLinkSheet: View {
     let connectors: ConnectorsModel
     @Binding var addingHost: Bool
-    @State private var adding = false
+    @Environment(\.webAuthenticationSession) private var session
+    /// The Add under way, which Cancel ends while the owner is still confirming it is them.
+    @State private var adding: Task<Void, Never>?
 
     var body: some View {
         if let link = connectors.link {
@@ -345,23 +353,23 @@ struct HostLinkSheet: View {
                     .keyboardShortcut(.cancelAction)
                 CommandButton(BrowserDesign.Words.add, .main, action: add)
                     .keyboardShortcut(.defaultAction)
-                    .disabled(!connectors.hasUnsavedDraft || adding)
+                    .disabled(!connectors.hasUnsavedDraft || adding != nil)
             }
         }
     }
 
     /// Closes the sheet unsent, dropping the name typed and any failure.
     private func cancel() {
+        adding?.cancel()
         connectors.cancelAddHost()
         addingHost = false
     }
 
     private func add() {
-        guard connectors.hasUnsavedDraft, !adding else { return }
-        adding = true
-        Task {
-            if await connectors.addHost() { addingHost = false }
-            adding = false
+        guard connectors.hasUnsavedDraft, adding == nil else { return }
+        adding = Task {
+            if await connectors.addHost(confirmingWith: session) { addingHost = false }
+            adding = nil
         }
     }
 
