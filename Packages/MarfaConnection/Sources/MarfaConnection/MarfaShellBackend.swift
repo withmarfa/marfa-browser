@@ -5,8 +5,8 @@ import MarfaAPI
 import UniformTypeIdentifiers
 
 /// The calls that the package's fake copy cannot make: a purge, a delete with its preview, and what the adapter asks
-/// only the server, such as which of some items are in the Bin, counts by type, which items hold a file's bytes and how
-/// long the Bin keeps an item.
+/// only the server, such as which of some items are in the Bin, counts by type, which items hold a file's bytes, how long
+/// the Bin keeps an item and when it deletes one for good.
 ///
 /// The adapter reaches them through this protocol so that a test scripts them.
 @MainActor
@@ -30,6 +30,10 @@ protocol ServerItems {
     func itemsHoldingBytes(of files: [URL]) async throws -> [FileMatch]
     /// How many days the server keeps an item in the Bin, from its `trash_retention_days` setting.
     func trashRetentionDays() async throws -> Int
+    /// The date from which the server may delete each of `ids` for good, with no entry for one it gives no date.
+    ///
+    /// The server answers for the items named, as in ``binVersions(of:)``.
+    func deletionDates(of ids: [String]) async throws -> [String: Date]
 }
 
 /// The server-only calls of a working copy.
@@ -137,6 +141,12 @@ struct CopyServerItems: ServerItems {
             throw MarfaError.invalid(message: "The server's settings hold no trash_retention_days.")
         }
         return days
+    }
+
+    func deletionDates(of ids: [String]) async throws -> [String: Date] {
+        guard let server else { throw MarfaError.noServer(message: Words.shellNoServer.string) }
+        let dates = try await server.trashDates(ofItems: ids)
+        return dates.reduce(into: [:]) { $0[$1.id] = $1.eligibleForDeletionAt }
     }
 
     /// The `trash_retention_days` setting among `settings`, as the instance runs on it now, or `nil` where it is
@@ -332,48 +342,59 @@ public final class MarfaShellBackend: ShellBackend {
         try? await server.trashRetentionDays()
     }
 
+    public func binDeletionDates(of itemIDs: [String]) async throws -> [String: Date] {
+        try await server.deletionDates(of: itemIDs)
+    }
+
     // MARK: ItemActions
 
     /// Applies `action` to every item in one write, so the keeper takes or refuses the batch as a whole.
+    ///
+    /// An item already as the action asks, such as one another device archived, is left as it is and named in
+    /// `unchanged`.
     public func apply(_ action: ItemAction, to ids: [String]) async -> BatchResult {
         do {
-            let failures = try await keeper.write { copy in
-                var failures: [BatchResult.Failure] = []
+            return try await keeper.write { copy in
+                var result = BatchResult()
                 for id in ids {
                     do {
-                        try await Self.apply(action, to: id, in: copy)
+                        if try await !Self.apply(action, to: id, in: copy) { result.unchanged.append(id) }
                     } catch {
-                        failures.append(.init(id: id, reason: Self.reason(error)))
+                        result.failures.append(.init(id: id, reason: Self.reason(error)))
                     }
                 }
-                return failures
+                return result
             }
-            return BatchResult(failures: failures)
         } catch {
             let reason = Self.reason(error)
             return BatchResult(failures: ids.map { .init(id: $0, reason: reason) })
         }
     }
 
-    /// The copy refuses to move an item to the state it is in, so one already there, such as one another device
-    /// archived, is left as it is.
-    private nonisolated static func apply(_ action: ItemAction, to id: String, in copy: WorkingCopy) async throws {
+    /// Whether the item changed: the copy refuses to move an item to the state it is in, so one already there is left
+    /// as it is.
+    private nonisolated static func apply(
+        _ action: ItemAction, to id: String, in copy: WorkingCopy
+    ) async throws -> Bool {
         switch action {
         case .setTier(let tier):
             let item = try await held(id, in: copy)
+            guard item.tier != tier else { return false }
             _ = try await copy.items.update(id, Edit(baseVersion: item.version, tier: tier))
         case .archive:
-            if try await held(id, in: copy).state != .archived {
-                _ = try await copy.items.transition(id, to: .archived)
-            }
+            guard try await held(id, in: copy).state != .archived else { return false }
+            _ = try await copy.items.transition(id, to: .archived)
         case .unarchive:
-            if try await held(id, in: copy).state != .active { _ = try await copy.items.transition(id, to: .active) }
+            guard try await held(id, in: copy).state != .active else { return false }
+            _ = try await copy.items.transition(id, to: .active)
         case .moveToBin:
-            if try await !MarfaDocument.isInBin(copy: copy, id: id) { _ = try await copy.items.delete(id) }
+            guard try await !MarfaDocument.isInBin(copy: copy, id: id) else { return false }
+            _ = try await copy.items.delete(id)
         case .restore: _ = try await copy.items.restore(id)
         case .addTag(let name): _ = try await copy.tags.add(name, to: held(id, in: copy).id)
         case .removeTag(let name): _ = try await copy.tags.remove(name, from: held(id, in: copy).id)
         }
+        return true
     }
 
     /// The item as the copy holds it outside the Bin, or why it takes no change there.
@@ -426,7 +447,8 @@ public final class MarfaShellBackend: ShellBackend {
     /// or the server says it changed, the group is previewed again, and an item goes only while what it takes stays
     /// within what the person was shown. The package refuses a trash while a write to one of its items waits to be sent,
     /// such as an edit made a moment ago, so the keeper is asked once to send them and the group is previewed again. An
-    /// item that fails never holds back the others.
+    /// item that fails never holds back the others. An item the Bin already holds when the delete comes to it, such as
+    /// one another device moved there since the preview, is left as it is and named in `unchanged`.
     public func delete(_ preview: DeletePreview, progress: (DeleteStep) -> Void) async -> BatchResult {
         var run = DeleteRun(shown: preview)
         var done = 0
@@ -439,7 +461,7 @@ public final class MarfaShellBackend: ShellBackend {
             done += group.entries.count
             progress(.dealtWith(done))
         }
-        return BatchResult(failures: run.failures)
+        return BatchResult(failures: run.failures, unchanged: run.unchanged)
     }
 
     /// What a delete has done so far.
@@ -450,6 +472,11 @@ public final class MarfaShellBackend: ShellBackend {
         /// What the delete has moved to the Bin, as far as the server listed it.
         var binned: Set<String> = []
         var failures: [BatchResult.Failure] = []
+        /// The items the Bin already held when the delete came to them.
+        ///
+        /// Another device may have moved them there since the preview. They are not failures, and the delete did not
+        /// move them.
+        var unchanged: [String] = []
         /// When the delete stops waiting for the copy to fill, once a trash has been refused for it.
         var fillDeadline: ContinuousClock.Instant?
 
@@ -548,6 +575,7 @@ public final class MarfaShellBackend: ShellBackend {
                 plan = nil
                 let sorted = await stillHere(names, binIsDone: true)
                 run.failures += sorted.failures
+                run.unchanged += sorted.inBin
                 names = sorted.here
             } catch {
                 run.fail(names, Self.reason(error))
@@ -569,13 +597,17 @@ public final class MarfaShellBackend: ShellBackend {
         return entry.count <= before.count
     }
 
-    /// The items of `ids` that can still be deleted, each previewed alone, and why each of the others cannot.
+    /// The items of `ids` that can still be deleted, each previewed alone, those the Bin already holds, and why each of
+    /// the others cannot.
     ///
     /// - Parameters:
-    ///   - binIsDone: Whether an item the Bin already holds is where the delete would put it, as when an earlier group
-    ///     took it, rather than a failure.
-    func stillHere(_ ids: [String], binIsDone: Bool) async -> (here: [String], failures: [BatchResult.Failure]) {
+    ///   - binIsDone: Whether an item the Bin already holds is where the delete would put it, so it is named in
+    ///     `inBin`, rather than a failure.
+    func stillHere(_ ids: [String], binIsDone: Bool) async -> (
+        here: [String], inBin: [String], failures: [BatchResult.Failure]
+    ) {
         var here: [String] = []
+        var inBin: [String] = []
         var failures: [BatchResult.Failure] = []
         for id in ids {
             do {
@@ -584,7 +616,11 @@ public final class MarfaShellBackend: ShellBackend {
             } catch MarfaError.notFound {
                 do {
                     if try await isInBin(id) {
-                        if !binIsDone { failures.append(.init(id: id, reason: Self.inBinReason)) }
+                        if binIsDone {
+                            inBin.append(id)
+                        } else {
+                            failures.append(.init(id: id, reason: Self.inBinReason))
+                        }
                     } else {
                         failures.append(.init(id: id, reason: Self.goneReason))
                     }
@@ -595,7 +631,7 @@ public final class MarfaShellBackend: ShellBackend {
                 failures.append(.init(id: id, reason: Self.reason(error)))
             }
         }
-        return (here, failures)
+        return (here, inBin, failures)
     }
 
     private func isInBin(_ id: String) async throws -> Bool {

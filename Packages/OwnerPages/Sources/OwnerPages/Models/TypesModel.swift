@@ -640,7 +640,8 @@ final class TypesModel: OwnerDraftHolding {
             await reload()
             return nil
         case .failure(let failure):
-            guard await read() == nil, asked.isMade(on: row(id)?.type) else {
+            // Another Marfa's types say nothing about the change, and are not the page's to show.
+            guard failure != .instanceChanged, await read() == nil, asked.isMade(on: row(id)?.type) else {
                 // The New Type sheet says itself why a type was not made.
                 if asked.part != .create { problems[id] = TypeProblem(asked: asked, failure: failure) }
                 return failure
@@ -725,12 +726,12 @@ final class TypesModel: OwnerDraftHolding {
                 return Self.type(held, icon: set, answered: before)
             case .make(let new):
                 let definition = try Self.definition(of: new)
-                _ = try await client.check(itemType: definition)
-                let answer = try await client.register(itemType: definition)
+                _ = try await client.check(itemType: definition, expecting: instance)
+                let answer = try await client.register(itemType: definition, expecting: instance)
                 let made = ItemType(id: id, parent: new.parent, origin: .registered)
                 return Self.type(made, icon: new.icon, answered: answer)
             case .delete(let force):
-                try await client.delete(itemType: id, force: force, revision: held?.revision)
+                try await client.delete(itemType: id, force: force, revision: held?.revision, expecting: instance)
                 return nil
             }
         }

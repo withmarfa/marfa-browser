@@ -121,8 +121,9 @@ final class AppsModel {
         problem = nil
         problemRow = nil
         let seen = grant.scopes
+        let instance = context.instanceID
         switch await context.call({ server throws(MarfaError) in
-            try await server.narrow(grant: grant.id, to: scopes, expecting: seen)
+            try await server.narrow(grant: grant.id, to: scopes, from: seen, expecting: instance)
         }) {
         case .success:
             await reload()

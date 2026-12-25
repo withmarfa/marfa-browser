@@ -1,3 +1,4 @@
+import Foundation
 import Marfa
 import Observation
 
@@ -50,6 +51,12 @@ public protocol ItemListing: AnyObject, Observable {
     ///
     /// A delete for good names the version the person was shown, so the server refuses an item that changed since.
     func version(at index: Int) -> Int64?
+
+    /// The row's ``ItemRow/updated`` at `index` as the listing read it, which in the Bin is when the item was deleted,
+    /// or `nil` before its row is read or past the end.
+    ///
+    /// Unlike ``row(at:)``, it reads nothing.
+    func updated(at index: Int) -> Date?
 
     /// Whether the list has more items than it has read: a list read a page at a time that has not reached its last
     /// page. ``count`` then counts only the items read so far, and ``total`` is `nil`.

@@ -29,6 +29,13 @@ final class ScriptedServer: ServerItems {
         return retention
     }
 
+    /// The date the server gives each item of the Bin, or what it refuses with.
+    var deletionDates: Result<[String: Date], MarfaError> = .success([:])
+
+    func deletionDates(of ids: [String]) async throws -> [String: Date] {
+        try deletionDates.get().filter { ids.contains($0.key) }
+    }
+
     /// The core's own words for a refusal while the copy fills, which the person must never read.
     static let coreWords =
         "the working copy is not whole: wait for the hydration under way to complete, or hydrate again"
@@ -382,8 +389,51 @@ struct ItemActionTests {
     ])
     func anItemAlreadyWhereAnActionTakesItNeedsNoWrite(action: ItemAction, state: ItemState) async throws {
         let rig = try Rig(items: [ShellFixtures.item("a", state: state)])
-        #expect(await rig.backend.apply(action, to: ["a"]).failures.isEmpty)
+        let result = await rig.backend.apply(action, to: ["a"])
+        #expect(result == BatchResult(unchanged: ["a"]))
         #expect(rig.fake.writes.isEmpty)
+    }
+
+    /// A tier move is a write of a new version, so an item already in the tier is left out of it.
+    @Test(arguments: [Tier.library, .feed])
+    func anItemAlreadyInTheTierNeedsNoWrite(tier: Tier) async throws {
+        let other: Tier = tier == .library ? .feed : .library
+        let rig = try Rig(items: [
+            ShellFixtures.item("a", tier: tier), ShellFixtures.item("b", tier: other),
+            ShellFixtures.item("c", tier: tier),
+        ])
+        let result = await rig.backend.apply(.setTier(tier), to: ["a", "b", "c"])
+        #expect(result == BatchResult(unchanged: ["a", "c"]))
+        #expect(rig.fake.writes.count == 1, "Only the item in the other tier is written.")
+        #expect(try await rig.fake.copy.items.get("a")?.version == 1)
+        #expect(try await rig.fake.copy.items.get("b")?.tier == tier)
+    }
+
+    @Test(arguments: [
+        (ItemAction.archive, ItemState.archived, ItemState.active),
+        (.unarchive, .active, .archived),
+        (.moveToBin, .trashed, .active),
+    ])
+    func aMixedSelectionNamesTheItemsAlreadyThereAndWritesOnlyForTheOthers(
+        action: ItemAction, there: ItemState, elsewhere: ItemState
+    ) async throws {
+        let rig = try Rig(items: [
+            ShellFixtures.item("a", state: elsewhere), ShellFixtures.item("b", state: there),
+            ShellFixtures.item("c", state: elsewhere), ShellFixtures.item("d", state: there),
+        ])
+        let result = await rig.backend.apply(action, to: ["a", "b", "c", "d"])
+        #expect(result == BatchResult(unchanged: ["b", "d"]))
+        #expect(rig.fake.writes.count == 2)
+    }
+
+    @Test func aRealFailureAmongMovedAndAlreadyThereItemsIsTheOnlyFailure() async throws {
+        let rig = try Rig(items: [
+            ShellFixtures.item("a"), ShellFixtures.item("b", state: .archived), ShellFixtures.item("d"),
+        ])
+        let result = await rig.backend.apply(.archive, to: ["a", "b", "missing", "d"])
+        #expect(result.failures == [.init(id: "missing", reason: Words.deleteGone.string)])
+        #expect(result.unchanged == ["b"])
+        #expect(rig.fake.writes.count == 2)
     }
 
     @Test(arguments: [ItemAction.archive, .addTag("later"), .removeTag("later"), .setTier(.feed)])
@@ -589,6 +639,15 @@ struct AlreadyBinnedTests {
         let result = await rig.backend.delete(preview) { _ in }
         #expect(result.failures == [])
         #expect(rig.server.inBin == ["a", "b"])
+    }
+
+    @Test func anItemBinnedElsewhereSinceThePreviewIsNamedAsAlreadyThereNotAsMoved() async throws {
+        let rig = try Rig()
+        let preview = try await rig.backend.deletePreview(of: ["a", "b", "c"]) { _ in }
+        rig.server.binElsewhere(["b"])
+        let result = await rig.backend.delete(preview) { _ in }
+        #expect(result == BatchResult(unchanged: ["b"]))
+        #expect(rig.server.trashed == [["a", "c"]])
     }
 
     @Test func aBinThatCannotBeReadIsNotReportedAsAGoneItem() async throws {
@@ -983,6 +1042,8 @@ struct BinTests {
         }
         #expect(await eventually { listing.count == 1 })
         #expect(listing.version(at: 0) == 7)
+        #expect(listing.updated(at: 0) != nil)
+        #expect(listing.updated(at: 0) == listing.row(at: 0)?.updated)
         #expect(!listing.hasMore)
     }
 }
@@ -1073,6 +1134,7 @@ struct ShellWriteSendingTests {
         let result = await backend.apply(.archive, to: ["a", "b"])
         #expect(result.failures.map(\.id) == ["a", "b"])
         #expect(result.failures.allSatisfy { $0.reason == ErrorWords.copyClosed })
+        #expect(result.unchanged.isEmpty, "A batch the keeper refused found nothing as asked.")
         #expect(fake.writes.isEmpty)
     }
 

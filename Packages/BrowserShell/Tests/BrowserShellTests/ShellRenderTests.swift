@@ -763,6 +763,7 @@ final class RenderBackend: ShellBackend {
 
     func types() async throws -> [TypeEntry] { madeUpTypes }
     func binRetentionDays() async -> Int? { 60 }
+    func binDeletionDates(of itemIDs: [String]) async throws -> [String: Date] { [:] }
     func views() async throws -> SavedViews { SavedViews(savedViews) }
     func query(forView id: String) async -> SavedViewQuery? {
         // A view whose query never arrives, for the picture of one still being read.

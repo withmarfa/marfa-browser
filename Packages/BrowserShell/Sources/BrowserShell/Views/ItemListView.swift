@@ -101,6 +101,8 @@ struct RowColumns {
     private let now: Date
     /// How many days the Bin keeps an item, where its Expires column shows.
     private let retentionDays: Int?
+    /// Read by each row as it draws, so a date that arrives draws the rows again and not the list.
+    private let binDates: BinDates
 
     var isCompact: Bool { shown == [.time] }
 
@@ -112,6 +114,7 @@ struct RowColumns {
         sort = model.page.listOrder
         isGrouped = model.page.groupsByDay && sort != nil
         now = model.page.now()
+        binDates = model.page.binDates
         retentionDays = BinExpiry.shows(model.page.binRetentionDays) ? model.page.binRetentionDays : nil
         if model.isItemBesideList {
             shown = [.time]
@@ -212,15 +215,19 @@ struct RowColumns {
             case .tier: parts.append(contentsOf: RowText.tierLabel(row).map { [$0.name] } ?? [])
             case .count: parts.append(contentsOf: row.childCount.map { [Words.itemCount($0)] } ?? [])
             case .deleted: parts.append(ShellDates.deleted(row.updated, now: now))
-            case .expires:
-                if let retentionDays {
-                    parts.append(BinExpiry.words(deleted: row.updated, retentionDays: retentionDays, now: now))
-                }
+            case .expires: parts.append(contentsOf: expires(row).map { [$0] } ?? [])
             case .time:
                 if let sort { parts.append(time(RowText.date(of: row, sort: sort))) }
             }
         }
         return parts.joined(separator: ", ")
+    }
+
+    /// The Expires column of an item in the Bin, or `nil` while nothing in the Bin expires.
+    func expires(_ row: ItemRow) -> String? {
+        retentionDays.map {
+            BinExpiry.words(deleted: row.updated, retentionDays: $0, given: binDates.date(of: row), now: now)
+        }
     }
 
     /// The date column: only the time of day under the heading of a day, and the date under Earlier.
@@ -259,10 +266,7 @@ struct RowColumns {
             case .count:
                 if let count = row.childCount { Text(count, format: .number) }
             case .deleted: Text(verbatim: ShellDates.deleted(row.updated, now: now))
-            case .expires:
-                if let retentionDays {
-                    Text(verbatim: BinExpiry.words(deleted: row.updated, retentionDays: retentionDays, now: now))
-                }
+            case .expires: Text(verbatim: expires(row) ?? "")
             case .time:
                 if let sort { Text(verbatim: time(RowText.date(of: row, sort: sort))) }
             }

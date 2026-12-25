@@ -345,6 +345,7 @@ struct TypesModelTests {
         let register = try #require(scripted.writes.last)
         #expect(failure == nil)
         #expect(register.path == "/types")
+        #expect(scripted.writes.map { $0.headers["x-marfa-instance-id"] } == [instance, instance])
         #expect(register.json?["id"] as? String == "user.recipe")
         #expect((register.json?["display_hints"] as? [String: Any])?["icon"] as? String == "lucide:book-open")
         let bad = await model.make(NewType(name: "Bad Name", label: "x"))

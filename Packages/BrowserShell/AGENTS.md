@@ -22,6 +22,9 @@ The browser window, its lists, commands and item windows, and the panel (`Anywhe
 - **A long list shows its first rows before it lists the rest.** What needs every item, or the last one, waits while
   `listing.isListingMore`, and does nothing but say so when the rest cannot be read (`saysWholeListIsUnread`).
 - **Rows are keyed by the item,** and a list reads only the rows on screen and a margin around them.
+- **The Bin's Expires column shows the date the Marfa gives (`BinDates`),** read a page of rows at a time, and works one
+  out only where it gave none. The dates last one visit and one retention setting, and an item binned again is asked for
+  again by its deleted date, because its version does not change.
 - **`PageView` always keeps the place's list in the view tree,** folded or hidden while an item shows, so its scroll
   position and filter row survive.
 - **A place's top is `ListTop`, above its header,** not its first row, which would hide the header.
@@ -97,7 +100,11 @@ The browser window, its lists, commands and item windows, and the panel (`Anywhe
 
 - **Item steps use the model's own undo manager** (`ShellModel.undoManager`), never the window's, which typing uses.
 - **The notice's Undo and Command-Z run the same step once** (`UndoTarget.isSpent`). When a step fails for some items,
-  only those are offered again.
+  only those are offered again, and a notice that says some failed still offers Undo for the items that did move.
+- **An item already as the action asks is left out of its count, its Undo and its Redo.** The backend names it in
+  `BatchResult.unchanged`, `ShellModel.report` and `perform` count and undo only the rest, and the selection still lets
+  go of it. A previewed Move to Bin names it too, when the Bin already holds it by the time the delete comes to it. A
+  notice for a selection with none left to move offers no Undo and adds nothing to Command-Z.
 - **Edit > Undo and Redo are ours** (`UndoRouting`). They go to the text while an editable `NSTextView` or a view in a
   `TypingSurface` holds the keyboard, and to the model's manager otherwise. A viewer's web view is not text.
 - **Tier moves, Change Type, tags and Delete for good are not undoable on purpose.** The model does not hold the earlier

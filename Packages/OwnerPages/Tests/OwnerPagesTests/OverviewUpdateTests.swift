@@ -1,7 +1,11 @@
+import AppKit
+import BrowserCore
 import Foundation
 import Marfa
 import MarfaAPI
+import SwiftUI
 import Synchronization
+import TestSupport
 import Testing
 
 @testable import OwnerPages
@@ -69,5 +73,39 @@ struct OverviewUpdateTests {
         await model.startUpdate()
 
         #expect(scripted.requests.contains { $0.method == "POST" && $0.path == "/update" })
+    }
+
+    /// The Update button of the Overview, in a real window that is made but never shown.
+    @Test func anUpdateAnotherMarfaRefusesSaysWhyAndTheStatusStays() async throws {
+        let scripted = try await ScriptedMarfa.start { request in
+            switch (request.method, request.path) {
+            case ("GET", "/overview"): .ok(overview)
+            case ("GET", "/update"): .ok(updateStatus(available: true))
+            case ("POST", "/update") where request.headers["x-marfa-instance-id"] == instance:
+                .refusal(409, "instance_changed")
+            default: .refusal(404, "not_found")
+            }
+        }
+        defer { scripted.stop() }
+        let surface = OwnerSurface(
+            server: try scripted.server(), held: [.instanceRead, .instanceMaintain], scopes: nil, instanceID: instance,
+            clientID: nil, instanceHost: "marfa.test", unsaved: nil, navigation: NavigationHub(),
+            sync: RenderSync(state: .connected), types: { [] }, heldTypes: { [] }, typeCounts: { _ in [:] },
+            tags: { TagReading(tags: [], completeness: .complete) }, itemTitles: { _ in [:] }, folders: NoFolders(),
+            thisMacHost: FakeThisMacHost(), bridge: FakeBridge(), signOut: {}, signInAgain: { _ in })
+        await surface.models.overview.reload()
+        NSWindow.turnOnAccessibility()
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 900, height: 1200), styleMask: [.titled], backing: .buffered,
+            defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        window.contentView = NSHostingView(rootView: surface.pane(for: .overview))
+        try await settle(window) { window.shows(Words.actionUpdate.string) }
+
+        try window.press(Words.actionUpdate.string)
+
+        try await settle(window) { window.shows(Words.failureInstanceChanged.string) }
+        #expect(window.shows(Words.actionUpdate.string), "The release still waits.")
     }
 }

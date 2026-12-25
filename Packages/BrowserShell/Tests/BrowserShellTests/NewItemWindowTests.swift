@@ -220,7 +220,8 @@ extension RealWindowTests {
         }
 
         @Test func keysPressedInTheTitleDuringAnAddOrTheRowWaitAreNotTaken() async throws {
-            let rig = try await makeRig()
+            // The row never comes, and the wait outlasts the test, however slow the run.
+            let rig = try await makeRig(rowPatience: .seconds(600))
             let window = makeWindow(rig)
             defer { window.close() }
             try await settle(window)

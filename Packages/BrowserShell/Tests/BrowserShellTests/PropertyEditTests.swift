@@ -11,7 +11,8 @@ import Testing
 struct PropertyEditTests {
     @MainActor private struct Rig {
         let backend = FakeBackend()
-        let unsaved = UnsavedText()
+        /// It waits as long as a slow run can need, so a save fails for the reason the test gives.
+        let unsaved = UnsavedText(timeout: .seconds(120))
         let model: PropertyEditModel
         let saved = Counter()
 

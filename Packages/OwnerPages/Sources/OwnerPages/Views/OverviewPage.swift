@@ -88,7 +88,10 @@ struct OverviewPage: View {
         let overview = surface.models.overview
         let update = overview.update
         let release = update?.release ?? overview.overview?.version
-        return SurfaceSection(Text(Words.overviewMarfa.string)) {
+        return SurfaceSection(
+            Text(Words.overviewMarfa.string),
+            caption: overview.failures[.update].map { Text(verbatim: $0.message(keepingDraft: false)) }
+        ) {
             SurfaceRow(
                 Text(verbatim: release.map(Words.release) ?? Words.overviewMarfa.string),
                 detail: Text(verbatim: updateLine(update))

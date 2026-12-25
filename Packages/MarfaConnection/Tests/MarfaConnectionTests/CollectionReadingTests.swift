@@ -194,6 +194,24 @@ struct CollectionReadingTests {
         let noServer = MarfaShellBackend(instanceID: "i", address: address, data: data)
         #expect(await noServer.binRetentionDays() == nil, "A copy with no Marfa cannot read the setting.")
     }
+
+    @Test func theBackendGivesTheDatesTheMarfaDoesAndThrowsWhereItGivesNone() async throws {
+        let address = try #require(URL(string: "https://marfa.example"))
+        let fake = Fixtures.fake([])
+        let data = MarfaData(copy: fake.copy, keeper: RecordingKeeper(copy: fake.copy))
+        let server = ScriptedServer()
+        let backend = MarfaShellBackend(instanceID: "i", address: address, data: data, server: server)
+        let date = Date(timeIntervalSince1970: 1_800_000_000)
+        server.deletionDates = .success(["a": date, "other": date])
+        #expect(try await backend.binDeletionDates(of: ["a", "b"]) == ["a": date])
+
+        let refusal = MarfaError.forbidden(code: "forbidden", message: "The key may not purge.", server: nil)
+        server.deletionDates = .failure(refusal)
+        await #expect(throws: refusal) { try await backend.binDeletionDates(of: ["a"]) }
+
+        let noServer = MarfaShellBackend(instanceID: "i", address: address, data: data)
+        await #expect(throws: MarfaError.self) { try await noServer.binDeletionDates(of: ["a"]) }
+    }
 }
 
 /// Collections read by the edges between them, and the Bin's setting, on a real Marfa named by the environment.

@@ -267,7 +267,8 @@ public struct PurgePlan: Hashable, Sendable {
 
 /// What became of an action on several items.
 ///
-/// An action on many items can succeed for some and fail for others, so the result names each failure.
+/// An action on many items can succeed for some and fail for others, so the result names each failure. It also names
+/// the items it found already as asked, so a caller counts and undoes only the items the action moved.
 public struct BatchResult: Hashable, Sendable {
     public struct Failure: Hashable, Sendable {
         public var id: String
@@ -281,9 +282,14 @@ public struct BatchResult: Hashable, Sendable {
     }
 
     public var failures: [Failure]
+    /// The items the action found already as asked, such as one another device archived, and left as they were.
+    ///
+    /// They are not failures, and an undo or a redo of the action leaves them alone.
+    public var unchanged: [String]
 
-    public init(failures: [Failure] = []) {
+    public init(failures: [Failure] = [], unchanged: [String] = []) {
         self.failures = failures
+        self.unchanged = unchanged
     }
 }
 

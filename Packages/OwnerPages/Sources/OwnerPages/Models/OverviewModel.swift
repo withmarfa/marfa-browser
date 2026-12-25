@@ -39,7 +39,7 @@ final class OverviewModel {
     private(set) var update: UpdateStatus?
     private(set) var usage: StorageUsage?
     private(set) var attention: [AttentionItem] = []
-    /// Why one part of the page could not be read, so the rest of the page still shows.
+    /// Why one part of the page could not be read, or an update not started, so the rest of the page still shows.
     private(set) var failures: [OverviewRead: OwnerFailure] = [:]
     private let context: OwnerContext
     private let dismissals: any AttentionDismissals
@@ -121,7 +121,8 @@ final class OverviewModel {
     /// Starts the update to the newest release, then keeps the status it answers.
     func startUpdate() async {
         guard updateAllowance.isAllowed else { return }
-        switch await context.call({ server throws(MarfaError) in try await server.startUpdate() }) {
+        let instance = context.instanceID
+        switch await context.call({ server throws(MarfaError) in try await server.startUpdate(expecting: instance) }) {
         case .success(let read):
             update = read
             failures[.update] = nil

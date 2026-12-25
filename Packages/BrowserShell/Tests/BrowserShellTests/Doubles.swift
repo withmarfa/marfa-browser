@@ -76,6 +76,10 @@ final class FakeListing: ItemListing {
         id(at: index).map { versions[$0] ?? 1 }
     }
 
+    func updated(at index: Int) -> Date? {
+        id(at: index).map { _ in rows.indices.contains(index) ? rows[index].updated : .distantPast }
+    }
+
     func prefetch(_ visible: Range<Int>) { prefetched.append(visible) }
 
     /// The rows a new query selects, when the listing reads again as its query changes, as the live list does.
@@ -250,6 +254,22 @@ final class FakeBackend: ShellBackend {
 
     func binRetentionDays() async -> Int? { retention }
 
+    /// The date the Marfa gives each item in the Bin, by the item's ID, and the items each request named.
+    var deletionDates: [String: Date] = [:]
+    private(set) var datesAsked: [[String]] = []
+    /// What a request for the dates throws while it is set.
+    var datesFailure: (any Error)?
+    /// Holds back the answer to each request for the dates, which is worked out as the request is made.
+    var datesGate: AsyncStream<Void>?
+
+    func binDeletionDates(of itemIDs: [String]) async throws -> [String: Date] {
+        datesAsked.append(itemIDs)
+        let (failure, dates) = (datesFailure, deletionDates.filter { itemIDs.contains($0.key) })
+        if let datesGate { for await _ in datesGate { break } }
+        if let failure { throw failure }
+        return dates
+    }
+
     /// What the catalog reads throw while it is set.
     var catalogFailure: (any Error)?
     private var catalogListeners: [AsyncStream<CatalogChange>.Continuation] = []
@@ -320,10 +340,15 @@ final class FakeBackend: ShellBackend {
     /// A gate each change waits at before it answers, for a test of a request made while one is out.
     var applyGate: AsyncStream<Void>?
 
+    /// The items a change finds already as asked, such as one another device moved.
+    var alreadyThere: Set<String> = []
+
     func apply(_ action: ItemAction, to ids: [String]) async -> BatchResult {
         applied.append((action, ids))
         if let applyGate { for await _ in applyGate { break } }
-        return BatchResult(failures: ids.filter(failing.contains).map { .init(id: $0, reason: "No.") })
+        return BatchResult(
+            failures: ids.filter(failing.contains).map { .init(id: $0, reason: "No.") },
+            unchanged: ids.filter { alreadyThere.contains($0) && !failing.contains($0) })
     }
 
     /// What goes to the Bin with any items named, as the server would list it.
@@ -385,7 +410,8 @@ final class FakeBackend: ShellBackend {
             progress(.dealtWith(done))
             if index == 0, let groupGate { for await _ in groupGate { break } }
         }
-        return BatchResult(failures: failures)
+        let unchanged = preview.named.filter { alreadyThere.contains($0) && !failing.contains($0) }
+        return BatchResult(failures: failures, unchanged: unchanged)
     }
 
     /// The items the Bin no longer holds, with why.
@@ -665,10 +691,12 @@ struct Rig {
     let preferences: AppPreferences
     let defaults: UserDefaults
 
+    /// Its list of unsaved text waits as long as a slow run can need, so a save that is refused is refused for the reason
+    /// the test gives, never for the time limit.
     init(
         world: [ItemRow] = [], parts: Set<String> = [], place: Place = .allItems, instance: String = "instance-a",
         defaults: UserDefaults? = nil,
-        panes: PaneProviders = PaneProviders(), unsavedText: UnsavedText = UnsavedText(),
+        panes: PaneProviders = PaneProviders(), unsavedText: UnsavedText = UnsavedText(timeout: .seconds(120)),
         shortcut: @escaping @MainActor (BrowserCommand) -> CommandShortcut? = { $0.defaultShortcut },
         catalogGather: Duration = .milliseconds(20),
         catalogPause: @escaping MarfaCatalog.Pause = { try? await Task.sleep(for: $0) },
