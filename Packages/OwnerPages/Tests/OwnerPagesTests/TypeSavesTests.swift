@@ -234,6 +234,36 @@ struct TypeSavesTests {
         #expect(model.row("user.note")?.title == "Theirs")
     }
 
+    /// The read answers what the Marfa held before the change, so it can't tell whether the change was made.
+    @Test func aReadFromBeforeAChangeThatFailedShowsAndSettlesNoWords() async throws {
+        let scripted = try await start { request, types in
+            guard request.method == "PUT" else { return nil }
+            _ = types.answer(request)
+            types.setAway(true)
+            return .lost
+        }
+        defer { scripted.stop() }
+        let slow = SlowTypes(of: types)
+        let model = try model(scripted, source: slow)
+        await model.reload()
+        types.replace([
+            ItemType(id: "user.note", label: "Note", plural: "Notes", revision: "r1", origin: .registered),
+            ItemType(id: "user.food", label: "Food", revision: "f1", origin: .registered),
+        ])
+        slow.holdNextRead()
+        let read = Task { await model.reload() }
+        #expect(await eventually { slow.isHolding })
+        try type("Jotting", in: model)
+        #expect(await model.saveWords(of: "user.note") == .offline)
+        try type("Note", in: model)
+
+        slow.answer()
+        await read.value
+
+        #expect(model.row("user.food") != nil)
+        #expect(model.hasUnsavedDraft, "The Marfa may hold the word that was sent.")
+    }
+
     @Test func aWordTypedBackWhileItsSaveIsUnderWayIsKept() async throws {
         let gate = BlockingGate()
         let scripted = try await start { request, _ in
@@ -728,36 +758,83 @@ struct TypeSavesTests {
 
     // MARK: Text for a type that is gone
 
-    /// No page shows the type, so the app's report shows the text, and a quit lists it until it is read.
-    @Test func whatIsTypedForATypeAnotherSignInRemovedIsReported() async throws {
+    /// Quits as the app does, and answers whether it quits and what it asked about first.
+    private func quit(_ unsaved: UnsavedText, anyway: Bool = false) async -> (goes: Bool, reasons: [String]) {
+        var reasons: [String] = []
+        let goes = await QuitDecision(
+            text: unsaved, flush: { await unsaved.flushAll(reportShown: true) }, signOutIsRunning: { false },
+            work: QuitDecision.Work(isUnderWay: { false }, askToStop: { true }, stop: {}),
+            askQuitAnyway: { report in
+                reasons = report.failures.map(\.reason)
+                return anyway
+            }
+        ).decide()
+        return (goes, reasons)
+    }
+
+    /// No page shows the type, so Quit Anyway is the way out.
+    @Test(arguments: [true, false])
+    func whatIsTypedForATypeAnotherSignInRemovedStopsAQuit(isField: Bool) async throws {
         let scripted = try await start()
         defer { scripted.stop() }
         let unsaved = UnsavedText()
-        var reports: [UnkeptTextReport] = []
-        unsaved.tellNotKept = { reports.append($0) }
+        let model = try model(scripted, unsaved: unsaved)
+        model.registerDrafts()
+        await model.reload()
+        if isField {
+            model.newFields["user.note"] = NewFieldDraft(name: "ripe_on")
+        } else {
+            try type("Jotting", in: model)
+        }
+        types.replace([])
+        await model.reload()
+
+        #expect(await quit(unsaved) == (false, [OwnerFailure.notFound.message]))
+        #expect(model.hasUnsavedDraft)
+        #expect(await quit(unsaved, anyway: true).goes)
+    }
+
+    @Test func aQuitThatFindsTheTypeGoneKeepsWordsWhoseSaveFailedOffline() async throws {
+        let isAway = Mutex(true)
+        let scripted = try await start { _, _ in isAway.withLock { $0 } ? .lost : nil }
+        defer { scripted.stop() }
+        let unsaved = UnsavedText()
         let model = try model(scripted, unsaved: unsaved)
         model.registerDrafts()
         await model.reload()
         try type("Jotting", in: model)
-        model.newFields["user.note"] = NewFieldDraft(name: "ripe_on")
+        types.setAway(true)
+        #expect(await model.saveWords(of: "user.note") == .offline)
+
         types.replace([])
+        types.setAway(false)
+        isAway.withLock { $0 = false }
 
-        await model.reload()
-
-        #expect(await eventually { !reports.isEmpty })
-        let report = try #require(reports.first)
-        #expect(report.item == "Note")
-        #expect(report.text == "Jotting\nripe_on")
-        #expect(report.failures.map(\.reason) == [OwnerFailure.notFound.message])
-        #expect(!model.hasUnsavedDraft)
-        #expect(!(await unsaved.flushAll(reportShown: true)).canProceed)
-
-        for field in report.fields { unsaved.unregister(field) }
-        #expect(await unsaved.flushAll(reportShown: true).canProceed)
-        #expect(reports.count == 1)
+        #expect(await quit(unsaved) == (false, [OwnerFailure.notFound.message]))
+        #expect(model.drafts["user.note"]?.label == "Jotting")
     }
 
-    @Test func wordsTypedAfterADeleteWhoseAnswerWasLostAreReported() async throws {
+    @Test func aQuitWhoseSaveFindsAnotherTypeGoneKeepsTheWordsForIt() async throws {
+        let scripted = try await start()
+        defer { scripted.stop() }
+        let food = ItemType(id: "user.food", label: "Food", revision: "f1", origin: .registered)
+        types.replace([food, ItemType(id: "user.note", label: "Note", revision: "r1", origin: .registered)])
+        let unsaved = UnsavedText()
+        let model = try model(scripted, unsaved: unsaved)
+        model.registerDrafts()
+        await model.reload()
+        var draft = try #require(model.draft(for: food.id))
+        draft.label = "Meal"
+        model.drafts[food.id] = draft
+        try type("Jotting", in: model)
+        types.replace([food])
+
+        #expect(await quit(unsaved) == (false, [OwnerFailure.notFound.message]))
+        #expect(model.row(food.id)?.title == "Meal")
+        #expect(model.drafts["user.note"]?.label == "Jotting")
+    }
+
+    @Test func wordsTypedAfterADeleteWhoseAnswerWasLostAreKept() async throws {
         let scripted = try await start { request, types in
             guard request.method == "DELETE" else { return nil }
             _ = types.answer(request)
@@ -765,10 +842,7 @@ struct TypeSavesTests {
             return .lost
         }
         defer { scripted.stop() }
-        let unsaved = UnsavedText()
-        var reports: [UnkeptTextReport] = []
-        unsaved.tellNotKept = { reports.append($0) }
-        let model = try model(scripted, unsaved: unsaved)
+        let model = try model(scripted)
         await model.reload()
         #expect(await model.delete("user.note") == .offline)
         try type("Jotting", in: model)
@@ -776,8 +850,9 @@ struct TypeSavesTests {
         types.setAway(false)
         await model.reload()
 
-        #expect(await eventually { reports.map(\.text) == ["Jotting"] })
         #expect(model.problems.isEmpty)
+        #expect(await model.saveDraft() == .notFound)
+        #expect(model.drafts["user.note"]?.label == "Jotting")
     }
 
     // MARK: Refused before it is sent

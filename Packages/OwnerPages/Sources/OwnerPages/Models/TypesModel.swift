@@ -181,11 +181,9 @@ struct TypeTextDraft: Hashable, Sendable {
         set { words[keyPath: word] = newValue }
     }
 
-    var hasChanges: Bool { !unsaved.isEmpty }
+    var hasChanges: Bool { TypeWords.each.contains(where: isChanged) }
 
-    /// The texts that are not saved, or would not be once the words sent are.
-    var unsaved: [String] { TypeWords.each.filter(isChanged).map { words[keyPath: $0] } }
-
+    /// Whether the word is not saved, or would not be once the words sent are.
     private func isChanged(_ word: KeyPath<TypeWords, String>) -> Bool {
         words[keyPath: word] != base[keyPath: word] || words[keyPath: word] != landed[keyPath: word]
     }
@@ -296,12 +294,13 @@ final class TypesModel: OwnerDraftHolding {
     private var slot = DraftSlot()
     /// The changes asked for and not finished, in the order they were asked for.
     private var turns: [Turn] = []
-    /// The types a change is being sent for.
-    private var sending: Set<String> = []
     private var readsBegun = 0
-    /// The last read shown or, where a change has ended since, the last one begun before that: what the page shows is newer
-    /// than what an earlier read answers.
+    /// The last read shown or, where a change was made since, the last one begun before its answer: what the page shows is
+    /// newer than what an earlier read answers.
     private var newestRead = 0
+    /// The last read begun before the last change to each type ended, or `.max` while one is being sent: only a later read
+    /// answers whether the change was made.
+    private var lastReadBeforeChange: [String: Int] = [:]
     /// Whether the Marfa has answered with a type, so the copy may be behind what the page shows.
     private var hasAnswered = false
 
@@ -376,7 +375,7 @@ final class TypesModel: OwnerDraftHolding {
         // A count read that fails keeps the counts last read, so a type that holds items is not taken for an empty one.
         if let everyCount { counts = everyCount }
         if let listCount { listedCounts = Self.familyCounts(listCount, types: types) }
-        if unread == nil { settle(by: types) }
+        if unread == nil { settle(by: types, read: number) }
         show(types)
         load = .loaded
         return unread
@@ -394,27 +393,17 @@ final class TypesModel: OwnerDraftHolding {
         }
     }
 
-    /// Settles what was not known to be saved by the types the Marfa answered a read with, and reports what the owner typed
-    /// for a type that is gone.
-    private func settle(by types: [ItemType]) {
+    /// Settles what was not known to be saved by the types the Marfa answered the read `number` with.
+    private func settle(by types: [ItemType], read number: Int) {
         let held = Dictionary(types.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        // Before a delete that turns out to be made is settled, which drops what was typed: the owner was told that it failed.
-        for id in Set(drafts.keys).union(newFields.keys) where held[id] == nil && !isUnderWay(.delete, of: id) {
-            report(id)
+        func isAnswered(_ id: String) -> Bool { number > lastReadBeforeChange[id, default: 0] }
+        for (id, problem) in problems where isAnswered(id) && problem.asked.isMade(on: held[id]) {
+            // The owner was told that the delete failed, so what they typed for the type stays.
+            if problem.change == .delete { problems[id] = nil } else { settle(problem.asked, of: id) }
         }
-        for (id, problem) in problems where problem.asked.isMade(on: held[id]) { settle(problem.asked, of: id) }
-        for (id, type) in held where !sending.contains(id) { drafts[id]?.settle { $0.isMade(on: type) } }
-    }
-
-    /// Hands what the owner typed for a type to the app's report of text that is not kept, which shows it at once and lists it
-    /// for a quit until it is read: no page shows a type that is gone.
-    private func report(_ id: String) {
-        let field = newFields.removeValue(forKey: id)
-        let typed = (drafts.removeValue(forKey: id)?.unsaved ?? []) + [field?.name ?? "", field?.choices ?? ""]
-        let text = typed.filter { !$0.isEmpty }.joined(separator: "\n")
-        guard !text.isEmpty, let unsaved = context.unsaved else { return }
-        let place = unsaved.register(Self.draftName) { .failed(reason: OwnerFailure.notFound.message) }
-        unsaved.letGo(place, item: row(id)?.title ?? id, text: { text })
+        for id in drafts.keys where isAnswered(id) {
+            drafts[id]?.settle { TypeRequest.edit([$0]).isMade(on: held[id]) }
+        }
     }
 
     /// Puts `types` on the page, moves the drafts on to them and drops a draft with nothing left to save.
@@ -474,9 +463,7 @@ final class TypesModel: OwnerDraftHolding {
             || drafts.values.contains(where: \.hasChanges)
     }
 
-    private static let draftName = "Type words"
-
-    func registerDrafts() { slot.register(Self.draftName, holder: self, in: context) }
+    func registerDrafts() { slot.register("Type words", holder: self, in: context) }
 
     @discardableResult func unregisterDrafts() -> Task<Void, Never>? { slot.unregister(from: context) }
 
@@ -492,7 +479,7 @@ final class TypesModel: OwnerDraftHolding {
         var failures: [OwnerFailure] = []
         if newType.isStarted { failures.append(.rejected(Words.typeCreateFirst.string)) }
         for id in newFields.keys.sorted() where newFields[id]?.isStarted == true {
-            failures.append(.rejected(Words.typeAddFieldFirst(row(id)?.title ?? id)))
+            failures.append(row(id).map { .rejected(Words.typeAddFieldFirst($0.title)) } ?? .notFound)
         }
         for id in drafts.keys.sorted() {
             if let failure = await saveWords(of: id, asking: false) { failures.append(failure) }
@@ -634,14 +621,14 @@ final class TypesModel: OwnerDraftHolding {
         if let refusal = refusal(of: asked, on: id) {
             result = .failure(refusal)
         } else {
-            sending.insert(id)
+            lastReadBeforeChange[id] = .max
             result = await send(asked, to: id, holding: held)
-            sending.remove(id)
-            newestRead = readsBegun
+            lastReadBeforeChange[id] = readsBegun
         }
         switch result {
         case .success(let type):
             hasAnswered = true
+            newestRead = readsBegun
             for index in turns.indices where turns[index].id == id && turns[index].revision == held?.revision {
                 turns[index].revision = type?.revision
             }
