@@ -129,7 +129,10 @@ private func failInstallUnread(_ host: FakeHost) {
             Issue.record("The host should have failed, not \(programs.connectorHost).")
             return
         }
-        #expect(failure.log.contains("This sign-in can’t manage connectors."))
+        #expect(
+            failure
+                == HostFailure(
+                    log: "Your Marfa didn’t make a host for this Mac: This sign-in can’t manage connectors."))
         #expect(!host.calls.contains("install"))
         let row = rows(programs, page).host
         #expect(row.line == RowLine(words: "It couldn’t be installed. The log says why.", needsYou: true))

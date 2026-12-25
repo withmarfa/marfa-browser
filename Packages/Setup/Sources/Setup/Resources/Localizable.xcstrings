@@ -1684,6 +1684,17 @@
         }
       }
     },
+    "host.makeUnknown" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your Marfa didn’t say whether it made a host for this Mac. If Hosts lists one that isn’t linked, remove it."
+          }
+        }
+      }
+    },
     "host.mayBeListed" : {
       "extractionState" : "manual",
       "localizations" : {

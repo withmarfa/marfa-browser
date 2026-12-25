@@ -161,8 +161,27 @@ import Testing
         #expect(
             programs.hostLog(open: control.address)
                 == HostFailure(
-                    log: "Your Marfa didn’t make a host for this Mac: You stopped this before it finished."))
+                    log: "Your Marfa didn’t say whether it made a host for this Mac. If Hosts lists one that isn’t "
+                        + "linked, remove it."))
         answer.open()
+    }
+
+    @Test func aQuitBeforeTheCreateIsSentSaysNoHostWasMade() async throws {
+        let (programs, host, control) = await ready(challenges: 0)
+        let release = Gate()
+        host.set { $0.releaseGate = release }
+        let install = Task { await programs.installHost(on: control, named: "Mira’s Mac") }
+        try await reach { release.arrivals == 1 }
+
+        await programs.stopWork()
+        await install.value
+
+        #expect(control.state.withLock { $0.created }.isEmpty)
+        #expect(host.calls.isEmpty)
+        #expect(
+            programs.hostLog(open: control.address)
+                == HostFailure(
+                    log: "Your Marfa didn’t make a host for this Mac: You stopped this before it finished."))
     }
 
     @Test(arguments: [

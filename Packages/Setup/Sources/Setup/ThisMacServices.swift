@@ -39,11 +39,14 @@ public struct ControlFailure: Error, Sendable, Hashable {
     /// Whether the Marfa holds no such thing, such as a host already deleted or a plugin not installed.
     let isNotFound: Bool
     let unconfirmed: Unconfirmed?
+    /// Whether the call was sent and the Marfa did not answer in time, so it may have gone ahead all the same.
+    let isUnanswered: Bool
 
-    init(reason: String, isNotFound: Bool = false, unconfirmed: Unconfirmed? = nil) {
+    init(reason: String, isNotFound: Bool = false, unconfirmed: Unconfirmed? = nil, isUnanswered: Bool = false) {
         self.reason = reason
         self.isNotFound = isNotFound
         self.unconfirmed = unconfirmed
+        self.isUnanswered = isUnanswered
     }
 }
 

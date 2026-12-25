@@ -140,6 +140,7 @@ enum Words: String, CaseIterable, Sendable {
     case hostNotLinked = "host.notLinked"
     case hostStillListed = "host.stillListed"
     case hostRemovedListingUnknown = "host.removedListingUnknown"
+    case hostMakeUnknown = "host.makeUnknown"
     case hostMayBeListed = "host.mayBeListed"
     case hostPersonsHostRuns = "host.personsHostRuns"
     case hostDailyUpdates = "host.dailyUpdates"

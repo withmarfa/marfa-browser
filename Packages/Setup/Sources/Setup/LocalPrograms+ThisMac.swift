@@ -515,9 +515,8 @@ extension LocalPrograms {
             do throws(ControlFailure) {
                 made = try await makeHost(on: control, named: name, confirmingWith: session)
             } catch {
-                connectorHost =
-                    error.unconfirmed.map { .unconfirmed($0) }
-                    ?? .failed(HostFailure(log: Words.hostLinkRefused(error.reason)))
+                let log = error.isUnanswered ? Words.hostMakeUnknown.string : Words.hostLinkRefused(error.reason)
+                connectorHost = error.unconfirmed.map { .unconfirmed($0) } ?? .failed(HostFailure(log: log))
                 return
             }
             do throws(InstallFailure) {
@@ -578,12 +577,11 @@ extension LocalPrograms {
     /// Asks the Marfa for a host once, in a task of its own, so a stop does not end it.
     ///
     /// The Marfa makes the host all the same, and can forget it only once its answer says which it is. A quit waits for
-    /// that only `forgetLimitAtQuit`.
+    /// that only `forgetLimitAtQuit`, and then the failure is ``ControlFailure/isUnanswered``.
     private func askForHost(on control: any MarfaControl, named name: String) async throws(ControlFailure)
         -> NewConnectorHost
     {
-        let stopped = ControlFailure(reason: ErrorWords.stopped)
-        guard !Task.isCancelled else { throw stopped }
+        guard !Task.isCancelled else { throw ControlFailure(reason: ErrorWords.stopped) }
         let asking = Task { () -> Result<NewConnectorHost, ControlFailure> in
             do throws(ControlFailure) {
                 return .success(try await control.createConnectorHost(named: name))
@@ -592,7 +590,7 @@ extension LocalPrograms {
             }
         }
         guard let answer = await TaskWait.value(of: asking, limitOnceCancelled: forgetLimitAtQuit) else {
-            throw stopped
+            throw ControlFailure(reason: ErrorWords.stopped, isUnanswered: true)
         }
         return try answer.get()
     }

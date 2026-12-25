@@ -110,6 +110,8 @@ final class FakeHost: ConnectorHostInstalling {
         var installFailure: InstallFailure?
         /// Why the newest release can't be installed, which its check finds before anything runs.
         var releaseFailure: InstallFailure?
+        /// The check of the newest release waits on this, and then goes on even when it was canceled meanwhile.
+        var releaseGate: Gate?
         var statusFailure: InstallFailure?
         /// How many reads of an installed host find it not running yet, as a service that is starting.
         var startingReads = 0
@@ -144,6 +146,7 @@ final class FakeHost: ConnectorHostInstalling {
         -> ConnectorHostRelease
     {
         if let failure = state.withLock({ $0.releaseFailure }) { throw failure }
+        if let gate = state.withLock({ $0.releaseGate }) { await gate.wait() }
         return .standIn()
     }
 
