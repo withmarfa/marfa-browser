@@ -1,4 +1,5 @@
 import AppKit
+import AuthenticationServices
 import BrowserCore
 import BrowserDesign
 import Marfa
@@ -18,6 +19,8 @@ struct HostedConnector: Identifiable, Hashable {
 /// The machines that run connectors: each one's link and state, the connectors on it, and the way to move one.
 struct HostsPage: View {
     let surface: OwnerSurface
+    /// Shows the sign-in that confirms it is the owner over this window.
+    @Environment(\.webAuthenticationSession) private var session
     @State private var addingHost = false
     @State private var removingHost: ConnectorHost?
     /// A connector to move, and where to (`""` for no host), waiting for the owner to agree it revokes a key.
@@ -41,8 +44,10 @@ struct HostsPage: View {
             }
             onNoHost
         }
-        .sheet(isPresented: showsSheet) {
+        .sheet(isPresented: HostLinkSheet.isShown(connectors, addingHost: $addingHost)) {
             HostLinkSheet(connectors: connectors, addingHost: $addingHost)
+                // The link shows only once, so a quit does not take it away.
+                .presentationPreventsAppTermination(connectors.link != nil)
         }
         .alert(
             Text(verbatim: Words.removeTitle(removingHost?.name ?? "")), isPresented: isRemoving,
@@ -61,6 +66,7 @@ struct HostsPage: View {
         } message: { host in
             Text(verbatim: Self.removeMessage(host, titles: titles))
         }
+        .dialogPreventsAppTermination(false)
         .alert(Text(Words.moveConnectorTitle.string), isPresented: isMoving) {
             Button(role: .cancel) {
             } label: {
@@ -78,6 +84,7 @@ struct HostsPage: View {
                 verbatim: pendingMove?.destination.isEmpty == true
                     ? Words.moveRevokesToNoHost(host) : Words.moveRevokes(host))
         }
+        .dialogPreventsAppTermination(false)
     }
 
     /// Opens the Add Host sheet with no failure left from an action before it.
@@ -139,7 +146,10 @@ struct HostsPage: View {
                         }
                     } trailing: {
                         HStack(spacing: Spacing.step8) {
-                            CommandButton(isSmall: true, action: { Task { await connectors.newLink(for: host) } }) {
+                            CommandButton(
+                                isSmall: true,
+                                action: { Task { await connectors.newLink(for: host, confirmingWith: session) } }
+                            ) {
                                 Text(Words.actionNewLink.string)
                             }
                             CommandButton(command: .remove, isSmall: true, action: { removingHost = host })
@@ -275,17 +285,6 @@ struct HostsPage: View {
 
     // MARK: Acting
 
-    private var showsSheet: Binding<Bool> {
-        Binding(
-            get: { addingHost || surface.models.connectors.link != nil },
-            set: { shown in
-                if !shown {
-                    addingHost = false
-                    surface.models.connectors.forgetLink()
-                }
-            })
-    }
-
     private var isRemoving: Binding<Bool> {
         Binding(get: { removingHost != nil }, set: { if !$0 { removingHost = nil } })
     }
@@ -310,9 +309,33 @@ struct HostsPage: View {
 struct HostLinkSheet: View {
     let connectors: ConnectorsModel
     @Binding var addingHost: Bool
-    @State private var adding = false
+    @Environment(\.webAuthenticationSession) private var session
+    /// The Add under way, which ends with the sheet while the owner is still confirming it is them.
+    @State private var adding: Task<Void, Never>?
+
+    /// Whether the sheet shows.
+    ///
+    /// Escape sets it without running a button, so every dismissal drops what the sheet holds here: the name typed, any
+    /// failure and the link.
+    static func isShown(_ connectors: ConnectorsModel, addingHost: Binding<Bool>) -> Binding<Bool> {
+        Binding(
+            get: { addingHost.wrappedValue || connectors.link != nil },
+            set: { shown in
+                if !shown {
+                    addingHost.wrappedValue = false
+                    connectors.cancelAddHost()
+                    connectors.forgetLink()
+                }
+            })
+    }
 
     var body: some View {
+        // One container, so going from the name to the link is not the sheet's disappearance.
+        VStack(spacing: 0) { content }
+            .onDisappear { adding?.cancel() }
+    }
+
+    @ViewBuilder private var content: some View {
         if let link = connectors.link {
             SheetForm(
                 Text(verbatim: Words.linkFor(link.host.name)), message: Text(Words.linkCaption.string)
@@ -325,7 +348,7 @@ struct HostLinkSheet: View {
                     .fixedSize(horizontal: false, vertical: true)
             } foot: {
                 CommandButton(action: copy) { Text(Words.actionCopy.string) }
-                CommandButton(BrowserDesign.Words.done, .main, action: close)
+                CommandButton(BrowserDesign.Words.done, .main, action: dismiss)
                     .keyboardShortcut(.defaultAction)
             }
         } else {
@@ -341,27 +364,25 @@ struct HostLinkSheet: View {
                         .foregroundStyle(DesignColor.needsYou)
                 }
             } foot: {
-                CommandButton(BrowserDesign.Words.cancel, action: cancel)
+                CommandButton(BrowserDesign.Words.cancel, action: dismiss)
                     .keyboardShortcut(.cancelAction)
                 CommandButton(BrowserDesign.Words.add, .main, action: add)
                     .keyboardShortcut(.defaultAction)
-                    .disabled(!connectors.hasUnsavedDraft || adding)
+                    .disabled(!connectors.hasUnsavedDraft || adding != nil)
             }
         }
     }
 
-    /// Closes the sheet unsent, dropping the name typed and any failure.
-    private func cancel() {
-        connectors.cancelAddHost()
-        addingHost = false
+    private func dismiss() {
+        adding?.cancel()
+        Self.isShown(connectors, addingHost: $addingHost).wrappedValue = false
     }
 
     private func add() {
-        guard connectors.hasUnsavedDraft, !adding else { return }
-        adding = true
-        Task {
-            if await connectors.addHost() { addingHost = false }
-            adding = false
+        guard connectors.hasUnsavedDraft, adding == nil else { return }
+        adding = Task {
+            if await connectors.addHost(confirmingWith: session) { addingHost = false }
+            adding = nil
         }
     }
 
@@ -369,10 +390,5 @@ struct HostLinkSheet: View {
         guard let link = connectors.link else { return }
         // The link signs a host in once, so it is copied as a key is: concealed, transient and kept on this Mac.
         KeyCopy.write(link.link, to: NSPasteboard.general)
-    }
-
-    private func close() {
-        addingHost = false
-        connectors.forgetLink()
     }
 }

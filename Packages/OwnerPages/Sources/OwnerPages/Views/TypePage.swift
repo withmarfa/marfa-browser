@@ -44,6 +44,7 @@ struct TypePage: View {
         } message: {
             Text(verbatim: Words.typeDeleteMessage.string)
         }
+        .dialogPreventsAppTermination(false)
     }
 
     private var head: some View {

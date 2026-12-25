@@ -419,17 +419,6 @@
         }
       }
     },
-    "grant.addingFrom": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "adding items from %@"
-          }
-        }
-      }
-    },
     "grant.changingExtension": {
       "extractionState": "manual",
       "localizations": {
@@ -769,6 +758,39 @@
                 "stringUnit": {
                   "state": "translated",
                   "value": "This Mac set aside %lld changes and will not send them."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "held.source": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This Mac sends %#@changes@ only after the owner of this Marfa allows this app to add items from %2$@."
+          },
+          "substitutions": {
+            "changes": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "one change"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg changes"
+                    }
+                  }
                 }
               }
             }
@@ -1247,6 +1269,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Your Marfa was restored to an earlier point, so this Mac set this change aside and will not send it."
+          }
+        }
+      }
+    },
+    "save.blockedSource": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This Mac sends this change only after the owner of this Marfa allows this app to add items from %@."
           }
         }
       }

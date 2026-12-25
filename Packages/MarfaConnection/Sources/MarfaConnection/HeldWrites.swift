@@ -205,6 +205,7 @@ public struct SignOutQuestion: Sendable, Hashable {
         var waiting = 0
         var forSignIn = 0
         var missing: [String] = []
+        var unclaimed: [String] = []
         var refused = 0
         var setAside = 0
         var keySpent = 0
@@ -214,7 +215,7 @@ public struct SignOutQuestion: Sendable, Hashable {
             case .willSend, .willRelease: waiting += 1
             case .waitsForSignIn: forSignIn += 1
             case .needsPermission(let grant): missing.append(Self.words(for: grant))
-            case .sourceUnclaimed(let source): missing.append(Words.grantAddingFrom(source))
+            case .sourceUnclaimed(let source): unclaimed.append(source)
             case .refused: refused += 1
             case .blocked(.keySpent): keySpent += 1
             case .dead, .blocked: setAside += 1
@@ -230,6 +231,10 @@ public struct SignOutQuestion: Sendable, Hashable {
         if !missing.isEmpty {
             let named = Set(missing).sorted().formatted(.list(type: .or))
             sentences.append(Words.heldPermission(named, count: missing.count))
+        }
+        if !unclaimed.isEmpty {
+            let sources = Set(unclaimed).sorted().formatted(.list(type: .and))
+            sentences.append(Words.heldSource(sources, count: unclaimed.count))
         }
         if refused > 0 {
             sentences.append(Words.heldRefused(refused))

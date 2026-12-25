@@ -25,6 +25,8 @@ struct PluginPage: View {
     @State private var pendingRewrite: ConnectorRewrite?
     /// The secret settings the owner chose to type again.
     @State private var replacing: Set<String> = []
+    /// The secret setting the owner chose to remove, while they decide.
+    @State private var removingSecret: ConnectorSetting?
     /// Whether the last sign-in address the server gave was refused, so the Sign In row says why it did not open.
     @State private var signInRefused = false
     @Environment(\.openURL) private var openURL
@@ -100,6 +102,24 @@ struct PluginPage: View {
             Text(
                 verbatim: [PluginRemovalWords.alert(for: plugin), revokes ? Words.removeBridgeRevokes.string : nil]
                     .compactMap(\.self).joined(separator: " "))
+        }
+        .dialogPreventsAppTermination(false)
+        .alert(
+            Text(verbatim: Words.removeTitle(removingSecret?.label ?? "")), isPresented: isRemovingSecret,
+            presenting: removingSecret
+        ) { secret in
+            Button(role: .cancel) {
+            } label: {
+                Text(BrowserDesign.Words.cancel)
+            }
+            .keyboardShortcut(.defaultAction)
+            Button(role: .destructive) {
+                Task { await connector?.removeSetting(secret.name) }
+            } label: {
+                Text(BrowserDesign.Words.remove)
+            }
+        } message: { secret in
+            Text(secret.isRequired ? Words.removeRequiredSecretDetail.string : Words.removeSecretDetail.string)
         }
         .dialogPreventsAppTermination(false)
         .alert(
@@ -321,17 +341,21 @@ struct PluginPage: View {
                 RowDetail(Text(again.string), tone: .needsYou)
             } else if connector.missing.contains(setting.name) {
                 RowDetail(Text(Words.settingRequired.string), tone: .needsYou)
+            } else if connector.showsDefault(setting) {
+                RowDetail(Text(Words.settingUsesDefault.string))
             }
         } trailing: {
             settingControl(setting, connector)
                 .ownerWriteControl(needs: .connectorsManage)
         }
+        .fillingTrailing()
     }
 
     @ViewBuilder private func settingControl(_ setting: ConnectorSetting, _ connector: ConnectorModel) -> some View {
         switch setting.state {
         case .secret(let state) where setting.isMultiline:
-            MultilineSecretControls(setting: setting, state: state, connector: connector)
+            MultilineSecretControls(
+                setting: setting, state: state, connector: connector, remove: { removingSecret = setting })
         case .secret(let state):
             HStack(spacing: Spacing.step8) {
                 if replacing.contains(setting.name) {
@@ -356,16 +380,30 @@ struct PluginPage: View {
                     CommandButton(isSmall: true, action: { replacing.insert(setting.name) }) {
                         Text(state == .set ? Words.actionReplace.string : Words.actionSet.string)
                     }
+                    if state != .unset {
+                        CommandButton(command: .remove, isSmall: true, action: { removingSecret = setting })
+                    }
                 }
             }
-        case .plain(let value, let defaultValue, _):
-            plainControl(setting, value: value ?? defaultValue, connector)
+        case .plain(let value, let defaultValue, let isSet):
+            HStack(spacing: Spacing.step8) {
+                if isSet {
+                    CommandButton(isSmall: true, action: { Task { await connector.removeSetting(setting.name) } }) {
+                        Text(defaultValue == nil ? Words.actionClear.string : Words.actionUseDefault.string)
+                    }
+                }
+                plainControl(setting, value: value ?? defaultValue, defaultValue: defaultValue, connector)
+            }
         }
     }
 
     @ViewBuilder private func plainControl(
-        _ setting: ConnectorSetting, value: JSONValue?, _ connector: ConnectorModel
+        _ setting: ConnectorSetting, value: JSONValue?, defaultValue: JSONValue?, _ connector: ConnectorModel
     ) -> some View {
+        let held = Self.text(value)
+        let typed = Binding(
+            get: { connector.draft.values[setting.name] ?? held },
+            set: { connector.typeDraft($0, for: setting.name, holding: held) })
         switch setting.kind {
         case .boolean:
             Toggle(
@@ -391,22 +429,13 @@ struct PluginPage: View {
             }
         case .text where setting.isMultiline:
             MultilineSettingField(
-                label: setting.label,
-                text: Binding(
-                    get: { connector.draft.values[setting.name] ?? Self.text(value) },
-                    set: { connector.draft.values[setting.name] = $0 }),
+                label: setting.label, text: typed,
                 onLeave: { Task { await connector.saveSetting(setting.name) } })
         case .text, .number, .other:
-            TextField(
-                Self.text(value),
-                text: Binding(
-                    get: { connector.draft.values[setting.name] ?? Self.text(value) },
-                    set: { connector.draft.values[setting.name] = $0 })
-            )
-            .textFieldStyle(.roundedBorder)
-            .scaledFrame(width: ControlWidth.text)
-            .onSubmit { Task { await connector.saveSettings() } }
-            .accessibilityLabel(Text(verbatim: setting.label))
+            LineSettingField(
+                label: setting.label, prompt: Self.text(defaultValue), text: typed,
+                onSubmit: { Task { await connector.saveSettings() } },
+                onLeave: { Task { await connector.saveSetting(setting.name) } })
         }
     }
 
@@ -651,6 +680,10 @@ struct PluginPage: View {
         Binding(get: { pendingMove != nil }, set: { if !$0 { pendingMove = nil } })
     }
 
+    private var isRemovingSecret: Binding<Bool> {
+        Binding(get: { removingSecret != nil }, set: { if !$0 { removingSecret = nil } })
+    }
+
     private var isRewriting: Binding<Bool> {
         Binding(get: { pendingRewrite != nil }, set: { if !$0 { pendingRewrite = nil } })
     }
@@ -688,7 +721,7 @@ struct PluginPage: View {
     private func move(_ move: ConnectorMove) async {
         let connectors = surface.models.connectors
         switch move {
-        case .thisMac: return await surface.runOnThisMac(plugin: name)
+        case .thisMac: return await surface.runOnThisMac(plugin: name, confirmingWith: session)
         case .host(let id): await connectors.assign(plugin: name, toHost: id)
         case .noHost: await connectors.assign(plugin: name, toHost: nil)
         }

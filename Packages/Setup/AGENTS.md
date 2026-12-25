@@ -24,6 +24,9 @@ bridge. The root `AGENTS.md` still governs.
     Again is the default. Install Anyway installs only the release it asked about, that once.
   - The connector host is never installed without its proof, because its install script would run unchecked with the
     Marfa's one-time link.
+- **Making the connector host can ask the owner to confirm it's them,** through the page's session, once. When they do
+  not, the Marfa makes no host and nothing is installed. A quit does not wait for the sign-in, but it waits a short time
+  for a host the Marfa is already making, so the Marfa can forget it.
 - **Marfa updates through the server's own update,** offered only when the Marfa open in the window is this Mac's.
 - **Removing the Marfa open in the window closes it first.**
 - **A connector host just installed is not running yet,** because its script returns before the service first runs.

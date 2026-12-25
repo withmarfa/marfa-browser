@@ -48,8 +48,8 @@ sheet or the app ends. The root `AGENTS.md` still governs.
 
 ## Quit
 
-- **A quit is never refused without a word.** A SwiftUI alert, confirmation dialog or sheet with more than one button
-  refuses a quit silently. Give every alert and confirmation dialog a quit can meet
+- **A quit is never refused without a word.** A SwiftUI sheet, and an alert or confirmation dialog with more than one
+  button, refuses a quit silently. Give every alert and confirmation dialog a quit can meet
   `.dialogPreventsAppTermination(false)`, and every sheet's content `.presentationPreventsAppTermination(false)`.
 - **A quit ends such a dialog without running a button,** as a dismissal does. On a name, tag or change-type sheet that
   is not the person's dismissal, so the quit saves what the sheet holds first (`quitEndsSheet()`).

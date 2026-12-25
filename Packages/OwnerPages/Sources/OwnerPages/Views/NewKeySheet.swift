@@ -23,6 +23,8 @@ struct NewKeySheet: View {
             }
         }
         .interactiveDismissDisabled()
+        // The value shows only once, so a quit does not take it away.
+        .presentationPreventsAppTermination(shown != nil)
         .onDisappear { shown = nil }
     }
 

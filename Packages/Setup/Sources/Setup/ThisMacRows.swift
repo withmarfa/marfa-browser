@@ -232,6 +232,12 @@ struct ThisMacRows {
                 end: .buttons([
                     RowButton(action: .declineInstall), RowButton(action: .tryAgain, isEnabled: context.control != nil),
                 ]))
+        case .unconfirmed(let why):
+            return ProgramRow(
+                name: name, line: RowLine(words: Words.hostUnconfirmed(why).string, needsYou: true),
+                end: .buttons([
+                    RowButton(action: .declineInstall), RowButton(action: .tryAgain, isEnabled: context.control != nil),
+                ]))
         case .proofFailed:
             return ProgramRow(
                 name: name, line: RowLine(words: Words.hostProofFailed(context.appName), needsYou: true),

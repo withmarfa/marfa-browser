@@ -17,6 +17,13 @@ The root `AGENTS.md` still governs. Each script says what it does and takes at i
   when Home takes more than 1 second to draw its first row, or when the app uses 2% of a core or more while nothing
   changes. `MARFA_API_URL` and `MARFA_API_KEY` name a throwaway Marfa. It opens the app's window behind the others.
 
+## Tests that fail only in CI
+
+- **Run a package's built tests on the efficiency cores with other work beside them.** It finds in minutes what GitHub's
+  Mac runner finds. Start a few `taskpolicy -b yes >/dev/null &`, then run
+  `taskpolicy -b swift test --skip-build --disable-keychain --package-path Packages/BrowserCore`. Stop each `yes` by its
+  own PID, never by name.
+
 ## Live tests
 
 - **Use a disposable Marfa, never a person's.** The tests need a key with every owner permission, and some delete items

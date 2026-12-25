@@ -1596,6 +1596,17 @@
         }
       }
     },
+    "host.confirmationNeeded" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not installed. Your Marfa still needs you to confirm it’s you."
+          }
+        }
+      }
+    },
     "host.dailyUpdates" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1629,6 +1640,17 @@
         }
       }
     },
+    "host.keySignIn" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not installed. This needs the app you signed in with, not a key. Sign in again to install it."
+          }
+        }
+      }
+    },
     "host.linkRefused" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1658,6 +1680,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Linked to %@."
+          }
+        }
+      }
+    },
+    "host.makeUnknown" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your Marfa didn’t say whether it made a host for this Mac. If Hosts lists one that isn’t linked, remove it."
           }
         }
       }
@@ -1702,6 +1735,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Connector host %@"
+          }
+        }
+      }
+    },
+    "host.notConfirmed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not installed, because you didn’t confirm it’s you."
           }
         }
       }
@@ -2124,6 +2168,17 @@
         }
       }
     },
+    "pluginHost.confirmationNeeded" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The connector host wasn’t installed. Your Marfa still needs you to confirm it’s you."
+          }
+        }
+      }
+    },
     "pluginHost.failed" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2135,6 +2190,17 @@
         }
       }
     },
+    "pluginHost.keySignIn" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The connector host wasn’t installed. This needs the app you signed in with, not a key. Sign in again to install it."
+          }
+        }
+      }
+    },
     "pluginHost.needsYou" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2142,6 +2208,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The connector host on this Mac needs you. See This Mac."
+          }
+        }
+      }
+    },
+    "pluginHost.notConfirmed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The connector host wasn’t installed, because you didn’t confirm it’s you."
           }
         }
       }
@@ -2186,6 +2263,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The connector host wasn’t installed, because the proof of who made it couldn’t be downloaded. Trying again usually works."
+          }
+        }
+      }
+    },
+    "problem.anotherMarfa" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A different Marfa answers at this address. Nothing was changed."
           }
         }
       }

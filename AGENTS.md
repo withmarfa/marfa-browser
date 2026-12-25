@@ -14,7 +14,7 @@ Before you change an area, open its nested file. A tool that starts at the root 
 | A screen, token, part, word or render test | `Packages/BrowserDesign/AGENTS.md` |
 | Lists, the palette, deletes, sheets, commands or an item's window | `Packages/BrowserShell/AGENTS.md` |
 | Tagging, releasing or a release workflow | `Scripts/release/AGENTS.md` |
-| Live tests, measuring the app, or building against an unreleased marfa-swift | `Scripts/AGENTS.md` |
+| Live tests, a test that fails only in CI, measuring the app, or building against an unreleased marfa-swift | `Scripts/AGENTS.md` |
 
 ## Build and test
 

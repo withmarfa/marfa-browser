@@ -58,6 +58,7 @@ extension View {
                 set: { if !$0 { account.cancelRenaming() } })
         ) {
             RenameSheet(account: account)
+                .presentationPreventsAppTermination(false)
         }
     }
 }

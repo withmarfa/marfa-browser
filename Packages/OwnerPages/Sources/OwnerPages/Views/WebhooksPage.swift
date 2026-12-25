@@ -63,6 +63,7 @@ struct WebhooksPage: View {
         } message: { _ in
             Text(Words.webhooksDeleteMessage.string)
         }
+        .dialogPreventsAppTermination(false)
         .alert(
             Words.webhooksReplaceTitle.string,
             isPresented: Binding(get: { replacing != nil }, set: { if !$0 { replacing = nil } }),
@@ -77,6 +78,7 @@ struct WebhooksPage: View {
         } message: { _ in
             Text(Words.webhooksReplaceMessage.string)
         }
+        .dialogPreventsAppTermination(false)
     }
 
     private var head: some View {
