@@ -39,7 +39,7 @@ final class OverviewModel {
     private(set) var update: UpdateStatus?
     private(set) var usage: StorageUsage?
     private(set) var attention: [AttentionItem] = []
-    /// Why one part of the page could not be read, so the rest of the page still shows.
+    /// Why one part of the page could not be read, or an update not started, so the rest of the page still shows.
     private(set) var failures: [OverviewRead: OwnerFailure] = [:]
     private let context: OwnerContext
     private let dismissals: any AttentionDismissals
