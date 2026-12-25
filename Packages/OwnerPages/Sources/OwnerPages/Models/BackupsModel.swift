@@ -141,12 +141,8 @@ final class BackupsModel {
             try await server.exportArchive(to: file, filter: ArchiveFilter(state: .any), timeout: Self.archiveTimeout)
         }) {
         case .success(let made):
-            switch made.files {
-            case .complete, .noFileList: exported = (made.savedAt, made.byteCount)
-            case .lacking(let missing):
-                keptApart = ArchiveKeptApart(wanted: file, keptAt: made.savedAt, missing: missing.count)
-            case .unreadable: keptApart = ArchiveKeptApart(wanted: file, keptAt: made.savedAt, missing: nil)
-            }
+            keptApart = ArchiveKeptApart(made.files, wanted: file, keptAt: made.savedAt)
+            if keptApart == nil { exported = (made.savedAt, made.byteCount) }
         case .failure(let failure): fail(failure, in: .exporting)
         }
     }
@@ -189,6 +185,17 @@ struct ArchiveKeptApart: Equatable {
     let keptAt: URL
     /// How many files it lacks, or `nil` when that could not be read.
     let missing: Int?
+
+    /// `nil` for an export the package saved where the owner chose.
+    init?(_ files: ArchiveFileCheck, wanted: URL, keptAt: URL) {
+        switch files {
+        case .complete, .noFileList: return nil
+        case .lacking(let files): missing = files.count
+        case .unreadable: missing = nil
+        }
+        self.wanted = wanted
+        self.keptAt = keptAt
+    }
 }
 
 /// Where backups go, as far as the page knows: set, nowhere, or not known because the settings are not read.
