@@ -19,8 +19,6 @@ import SwiftUI
     private(set) var approvals: [BridgePlugin: Date] = [:]
     /// Whether removing the bridge asked macOS to forget its permissions, so the person checks Full Disk Access.
     private(set) var removedPermissions = false
-    /// The port the Marfa this Mac's connector host is linked to wasn't told of after it changed, or `nil`.
-    private(set) var portNotTold: Int?
     private var answers: [BridgePlugin: ThisMacBridgeAnswer] = [:]
     private var approving: [BridgePlugin: ThisMacBridgeApproval] = [:]
     private var service: BridgeServiceState?
@@ -246,54 +244,26 @@ import SwiftUI
         }
     }
 
-    /// Moves the bridge to `port`, then tells the open Marfa, through `control`, once the bridge has moved.
+    /// Moves the bridge to `port`.
     ///
-    /// - Parameter hostID: This Mac's connector host in the open Marfa, or `nil` when it has none here.
-    func changePort(_ port: Int, telling control: (any MarfaControl)?, onHost hostID: String?) async {
-        guard await work({ carrier throws(BridgeFailure) in try await carrier.setPort(port) }) else { return }
-        await tellPort(port, to: control, onHost: hostID)
+    /// The connector host reads it from the bridge's settings.
+    func changePort(_ port: Int) async {
+        await work { carrier throws(BridgeFailure) in try await carrier.setPort(port) }
     }
 
-    /// Tells the open Marfa the bridge's port again, for each approved plugin whose connector runs on `hostID`, this
-    /// Mac's connector host; plugins on another Mac's host reach that Mac's bridge.
-    ///
-    /// `hostID` is `nil` while the host isn't linked to the open Marfa, so the Marfa it is linked to isn't told.
-    func tellPort(_ port: Int, to control: (any MarfaControl)?, onHost hostID: String?) async {
-        portNotTold = nil
-        guard !approvedPlugins.isEmpty else { return }
-        guard let control, let hostID else {
-            portNotTold = port
-            return
-        }
-        for plugin in approvedPlugins {
-            do {
-                guard try await control.connectorHost(ofPlugin: plugin.rawValue) == hostID else { continue }
-                try await control.changeConnectorSettings(
-                    [BridgePlugin.portSetting: .number(port)], ofPlugin: plugin.rawValue)
-            } catch let error where !error.isNotFound {
-                portNotTold = port
-            } catch {}
-        }
-    }
-
-    /// Does `act` unless other work on the bridge is under way, then reads the bridge again; answers whether `act`
-    /// ran and succeeded.
-    @discardableResult private func work(_ act: (any BridgeCarrying) async throws(BridgeFailure) -> Void) async -> Bool
-    {
-        guard let carrier, !working else { return false }
+    /// Does `act` unless other work on the bridge is under way, then reads the bridge again.
+    private func work(_ act: (any BridgeCarrying) async throws(BridgeFailure) -> Void) async {
+        guard let carrier, !working else { return }
         working = true
         problem = nil
         state = Self.state(service: service, reading: reading, working: true)
-        var succeeded = true
         do {
             try await act(carrier)
         } catch {
             problem = words(error)
-            succeeded = false
         }
         working = false
         await settle(carrier)
-        return succeeded
     }
 
     // MARK: Permissions
@@ -353,15 +323,13 @@ import SwiftUI
 
     // MARK: Approving
 
-    public func approve(_ plugin: String, storingWith store: @escaping @MainActor (String, Int) async -> String?) async
-    {
+    public func approve(_ plugin: String, storingWith store: @escaping @MainActor (String) async -> String?) async {
         guard let carrier, let served = BridgePlugin(rawValue: plugin), approving[served] != .approving else { return }
-        let port = port
         approving[served] = .approving
         problem = nil
         do {
             try await carrier.approve(served) { key in
-                if let reason = await store(key, port) { throw NotStored(reason: reason) }
+                if let reason = await store(key) { throw NotStored(reason: reason) }
             }
             approving[served] = nil
             // Recorded now: a read that starts during the settle below makes the settle drop what it read.
@@ -419,8 +387,8 @@ import SwiftUI
             if app == .music { grants[.signedIn] = reading.musicSignedIn.map { $0 ? .on : .off } ?? .unknown }
         }
         return ThisMacBridgeStanding(
-            app: app.displayName, keySetting: BridgePlugin.keySetting, portSetting: BridgePlugin.portSetting,
-            defaultPort: BridgeProtocol.defaultPort, readOnlySetting: served.readOnlySetting, readNeeds: readNeeds,
+            app: app.displayName, keySetting: BridgePlugin.keySetting, readOnlySetting: served.readOnlySetting,
+            readNeeds: readNeeds,
             changeNeeds: app.changeNeeds.map(Self.grant), grants: grants,
             approval: approving[served] ?? approvals[served].map { .approved($0) } ?? .notApproved,
             holdsKey: approvals[served] != nil, answer: answers[served])

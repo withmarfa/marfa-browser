@@ -155,32 +155,32 @@ struct PluginBridgeTests {
         return connector
     }
 
-    private func store(_ connector: ConnectorModel, port: Int) async -> String? {
-        await connector.storeBridgeKey(
-            "made-by-the-bridge", port: port, keySetting: "apple_bridge_key", portSetting: "apple_bridge_port",
-            defaultPort: 47219)
+    private func store(_ connector: ConnectorModel) async -> String? {
+        await connector.storeBridgeKey("made-by-the-bridge", keySetting: "apple_bridge_key")
     }
 
-    @Test func approvingStoresTheKeyAndOnlyADifferentPortInOneWriteAndKeepsNeither() async throws {
+    /// A plugin of an older release declares a port setting, which stays the owner's to set.
+    @Test(arguments: [false, true])
+    func approvingStoresTheKeyAloneAndKeepsIt(declaresPort: Bool) async throws {
+        let port: Int? = declaresPort ? 47300 : nil
         let scripted = try await ScriptedMarfa.start { request in
             switch (request.method, request.path) {
             case ("GET", "/plugins/apple-reminders/connector"): .ok(F.control("apple-reminders", paused: false))
-            case ("GET", "/plugins/apple-reminders/connector/settings"): .ok(F.remindersSettings(keySet: false))
-            case ("PATCH", "/plugins/apple-reminders/connector/settings"): .ok(F.remindersSettings(keySet: true))
+            case ("GET", "/plugins/apple-reminders/connector/settings"):
+                .ok(F.remindersSettings(keySet: false, port: port))
+            case ("PATCH", "/plugins/apple-reminders/connector/settings"):
+                .ok(F.remindersSettings(keySet: true, port: port))
             default: .refusal(404, "not_found")
             }
         }
         defer { scripted.stop() }
         let connector = try await reminders(scripted)
 
-        #expect(await store(connector, port: 47219) == nil)
-        #expect(await store(connector, port: 47300) == nil)
+        #expect(await store(connector) == nil)
 
         let sent = scripted.writes.compactMap(\.json)
-        #expect(sent.count == 2)
+        #expect(sent.map { Array($0.keys) } == [["apple_bridge_key"]])
         #expect(sent.first?["apple_bridge_key"] as? String == "made-by-the-bridge")
-        #expect(sent.first?.keys.contains("apple_bridge_port") == false)
-        #expect(sent.last?["apple_bridge_port"] as? Int == 47300)
         #expect(connector.settings?.settings.first { $0.name == "apple_bridge_key" }?.state == .secret(.set))
         var held = ""
         dump(connector, to: &held)
@@ -202,7 +202,7 @@ struct PluginBridgeTests {
         defer { scripted.stop() }
         let connector = try await reminders(scripted)
 
-        let refusal = try #require(await store(connector, port: 47219))
+        let refusal = try #require(await store(connector))
         #expect(!refusal.contains("made-by-the-bridge"))
 
         #expect(await connector.clearSecret("apple_bridge_key"))
@@ -214,7 +214,7 @@ struct PluginBridgeTests {
         defer { scripted.stop() }
         let connector = try await reminders(scripted, grants: FixedGrants([]))
 
-        #expect(await store(connector, port: 47219) != nil)
+        #expect(await store(connector) != nil)
         #expect(await !connector.clearSecret("apple_bridge_key"))
         #expect(scripted.writes.isEmpty)
     }
@@ -223,7 +223,7 @@ struct PluginBridgeTests {
 extension ThisMacBridgeStanding {
     fileprivate func answering(_ answer: ThisMacBridgeAnswer) -> Self {
         ThisMacBridgeStanding(
-            app: app, keySetting: keySetting, portSetting: portSetting, defaultPort: defaultPort,
+            app: app, keySetting: keySetting,
             readOnlySetting: readOnlySetting, readNeeds: readNeeds, changeNeeds: changeNeeds, grants: grants,
             approval: approval, holdsKey: holdsKey, answer: answer)
     }

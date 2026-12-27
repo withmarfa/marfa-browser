@@ -52,5 +52,5 @@ bridge. The root `AGENTS.md` still governs.
 - **Revoke in the bridge first,** then ask the Marfa to remove the key, and say so when the Marfa keeps it.
 - **This Mac's Revoke leaves the key in the open Marfa** when the host is linked to another Marfa or another host runs
   the plugin. Removing a plugin revokes it in the bridge only when the open Marfa holds its key.
-- **A port change tells the Marfa only once the bridge has moved,** and only for the approved plugins this Mac's host
-  runs. When the Marfa could not be told, the port row says so.
+- **The port is the bridge's own setting.** A port change sends the Marfa nothing: the connector host reads the port
+  from the bridge's settings.

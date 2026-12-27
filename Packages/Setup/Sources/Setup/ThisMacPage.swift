@@ -157,12 +157,6 @@ struct ThisMacContent: View {
     @Binding var question: ThisMacPage.Question?
     @Environment(\.webAuthenticationSession) private var session
 
-    /// This Mac's connector host, while it is linked to the open Marfa.
-    private var linkedHostID: String? {
-        guard case .linked(let id) = ThisMacPage.hostState(programs, open: context.control) else { return nil }
-        return id
-    }
-
     var body: some View {
         let rows = ThisMacRows(programs: programs, context: context)
         PageContainer(.yourMarfa, spacing: Spacing.section) {
@@ -213,7 +207,7 @@ struct ThisMacContent: View {
                 }
             }
             if let bridge, bridge.isShown {
-                BridgeSection(bridge: bridge, control: context.control, hostID: linkedHostID, question: $question)
+                BridgeSection(bridge: bridge, question: $question)
                     .transition(.opacity)
             }
         }

@@ -25,9 +25,9 @@ final class FakeBridge: ThisMacAppleBridge {
 
     func restart() async {}
 
-    func approve(_ plugin: String, storingWith store: @escaping @MainActor (String, Int) async -> String?) async {
-        guard let port = state.port, let standing = standings[plugin] else { return }
-        let refusal = await store("made-by-the-bridge", port)
+    func approve(_ plugin: String, storingWith store: @escaping @MainActor (String) async -> String?) async {
+        guard state.port != nil, let standing = standings[plugin] else { return }
+        let refusal = await store("made-by-the-bridge")
         standings[plugin] = standing.with(approval: refusal.map { .notStored($0) } ?? .approved(.now))
     }
 
@@ -55,14 +55,14 @@ extension ThisMacBridgeStanding {
         answer: ThisMacBridgeAnswer? = .available(changesWait: false)
     ) -> Self {
         ThisMacBridgeStanding(
-            app: "Reminders", keySetting: "apple_bridge_key", portSetting: "apple_bridge_port", defaultPort: 47219,
+            app: "Reminders", keySetting: "apple_bridge_key",
             readOnlySetting: "apple_reminders_read_only", readNeeds: [.fullDiskAccess], changeNeeds: [.appAccess],
             grants: grants, approval: approval, holdsKey: holdsKey ?? Self.holdsKey(approval), answer: answer)
     }
 
     func with(approval: ThisMacBridgeApproval, holdsKey: Bool? = nil) -> Self {
         ThisMacBridgeStanding(
-            app: app, keySetting: keySetting, portSetting: portSetting, defaultPort: defaultPort,
+            app: app, keySetting: keySetting,
             readOnlySetting: readOnlySetting, readNeeds: readNeeds, changeNeeds: changeNeeds, grants: grants,
             approval: approval, holdsKey: holdsKey ?? Self.holdsKey(approval), answer: answer)
     }

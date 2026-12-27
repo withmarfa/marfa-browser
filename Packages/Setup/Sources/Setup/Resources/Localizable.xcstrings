@@ -353,28 +353,6 @@
         }
       }
     },
-    "bridge.portNotTold" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The bridge uses port %@, but your Marfa wasn’t told. Its Apple plugins can’t reach the bridge until it is."
-          }
-        }
-      }
-    },
-    "bridge.portNotToldElsewhere" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The bridge uses port %@, but the Marfa this Mac’s connector host is linked to wasn’t told. Its Apple plugins can’t reach the bridge until it is."
-          }
-        }
-      }
-    },
     "bridge.removed" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -502,7 +480,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Use a port from 1024 to 65535 that no other program uses. The bridge restarts, and each Apple plugin on this Mac is told the new port."
+            "value" : "Use a port from 1024 to 65535 that no other program uses. The bridge restarts on the new port."
           }
         }
       }

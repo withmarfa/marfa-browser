@@ -36,8 +36,7 @@ public protocol ThisMacAppleBridge: AnyObject, Observable {
     /// `store` answers why the Marfa didn't store the key otherwise; the key is then thrown away and the plugin's old
     /// key, if any, keeps working. The key is never kept by the app.
     func approve(
-        _ plugin: String, storingWith store: @escaping @MainActor (_ key: String, _ port: Int) async -> String?)
-        async
+        _ plugin: String, storingWith store: @escaping @MainActor (_ key: String) async -> String?) async
 
     /// Revokes `plugin` on this Mac's bridge first, then has `clear` remove its key from the Marfa, which answers
     /// whether it did.
@@ -94,10 +93,6 @@ public struct ThisMacBridgeStanding: Hashable, Sendable {
     public let app: String
     /// The plugin's secret setting that holds its key, which its page leaves out of Settings.
     public let keySetting: String
-    /// The plugin's setting that holds the bridge's port, which its page leaves out of Settings.
-    public let portSetting: String
-    /// The port the plugin's connector uses while its port setting is empty.
-    public let defaultPort: Int
     /// The plugin's own setting that keeps it read only, or `nil` when it only reads.
     public let readOnlySetting: String?
     /// What the bridge needs to read the app, in the order they are set up.
@@ -113,15 +108,12 @@ public struct ThisMacBridgeStanding: Hashable, Sendable {
     public let answer: ThisMacBridgeAnswer?
 
     public init(
-        app: String, keySetting: String, portSetting: String, defaultPort: Int, readOnlySetting: String?,
-        readNeeds: [ThisMacBridgeGrant], changeNeeds: [ThisMacBridgeGrant],
-        grants: [ThisMacBridgeGrant: ThisMacGrantState], approval: ThisMacBridgeApproval, holdsKey: Bool,
-        answer: ThisMacBridgeAnswer?
+        app: String, keySetting: String, readOnlySetting: String?, readNeeds: [ThisMacBridgeGrant],
+        changeNeeds: [ThisMacBridgeGrant], grants: [ThisMacBridgeGrant: ThisMacGrantState],
+        approval: ThisMacBridgeApproval, holdsKey: Bool, answer: ThisMacBridgeAnswer?
     ) {
         self.app = app
         self.keySetting = keySetting
-        self.portSetting = portSetting
-        self.defaultPort = defaultPort
         self.readOnlySetting = readOnlySetting
         self.readNeeds = readNeeds
         self.changeNeeds = changeNeeds
@@ -132,7 +124,7 @@ public struct ThisMacBridgeStanding: Hashable, Sendable {
     }
 
     /// The settings the bridge fills, which a plugin's page leaves out of Settings.
-    public var filledSettings: Set<String> { [keySetting, portSetting] }
+    public var filledSettings: Set<String> { [keySetting] }
 
     /// The first read need that is off, or `nil`.
     ///

@@ -195,20 +195,19 @@ func reading(
         #expect(carrier.calls == ["ask refresh"])
     }
 
-    @Test func approvingStoresTheKeyAndThePortOnce() async {
+    @Test func approvingStoresTheKeyOnce() async {
         let carrier = FakeCarrier {
             $0.service = .on
             $0.reading = reading()
         }
         let bridge = bridge(carrier)
         await bridge.read()
-        var stored: [(String, Int)] = []
-        await bridge.approve("apple-reminders") { key, port in
-            stored.append((key, port))
+        var stored: [String] = []
+        await bridge.approve("apple-reminders") { key in
+            stored.append(key)
             return nil
         }
-        #expect(stored.map(\.0) == ["key-of-apple-reminders"])
-        #expect(stored.map(\.1) == [47219])
+        #expect(stored == ["key-of-apple-reminders"])
         #expect(bridge.standing(of: "apple-reminders")?.approval == .approved(Date(timeIntervalSince1970: 0)))
     }
 
@@ -221,7 +220,7 @@ func reading(
         await bridge.read()
         let settling = Gate()
         carrier.set { $0.holdNextService = settling }
-        let approving = Task { await bridge.approve("apple-reminders") { _, _ in nil } }
+        let approving = Task { await bridge.approve("apple-reminders") { _ in nil } }
         try await reach { settling.arrivals == 1 }
         let held = Gate()
         carrier.set { $0.holdNextService = held }
@@ -238,7 +237,7 @@ func reading(
     @Test func aRefusedStoreKeepsTheOldApproval() async {
         let carrier = FakeCarrier()
         let bridge = bridge(carrier)
-        await bridge.approve("apple-reminders") { _, _ in "You can’t change this plugin’s settings." }
+        await bridge.approve("apple-reminders") { _ in "You can’t change this plugin’s settings." }
         #expect(carrier.state.withLock(\.approvals).isEmpty)
         #expect(
             bridge.standing(of: "apple-reminders")?.approval == .notStored("You can’t change this plugin’s settings."))
@@ -273,59 +272,13 @@ func reading(
         #expect(bridge.problem == Words.bridgeProblem("plugins.json isn’t valid"))
     }
 
-    @Test func aPortChangeTellsOnlyTheApprovedPluginsThisMacsHostRuns() async {
-        let carrier = FakeCarrier {
-            $0.approvals = [
-                .appleReminders: Date(timeIntervalSince1970: 0), .appleNotes: Date(timeIntervalSince1970: 0),
-                .appleMusic: Date(timeIntervalSince1970: 0),
-            ]
-        }
-        let bridge = bridge(carrier)
-        await bridge.read()
-        let control = FakeControl()
-        control.set { $0.hosts = ["apple-reminders": "host-1", "apple-notes": "host-2"] }
-        await bridge.changePort(47300, telling: control, onHost: "host-1")
-        #expect(
-            control.state.withLock(\.settingsChanged) == [
-                "apple-reminders": [[BridgePlugin.portSetting: .number(47300)]]
-            ])
-        #expect(bridge.portNotTold == nil)
-
-        control.set { $0.settingsFailure = ControlFailure(reason: "no such plugin", isNotFound: true) }
-        await bridge.tellPort(47300, to: control, onHost: "host-1")
-        #expect(bridge.portNotTold == nil)
-
-        control.set { $0.settingsFailure = ControlFailure(reason: "The Marfa isn’t answering.") }
-        await bridge.tellPort(47300, to: control, onHost: "host-1")
-        #expect(bridge.portNotTold == 47300)
-
-        control.set {
-            $0.settingsFailure = nil
-            $0.hostFailure = ControlFailure(reason: "The Marfa isn’t answering.")
-        }
-        await bridge.tellPort(47300, to: control, onHost: "host-1")
-        #expect(bridge.portNotTold == 47300)
-
-        control.set { $0.hostFailure = nil }
-        await bridge.tellPort(47300, to: control, onHost: "host-1")
-        #expect(bridge.portNotTold == nil)
-    }
-
-    @Test func aPortChangeTheHostsMarfaCannotBeToldOfSaysSo() async {
+    @Test func aPortChangeMovesOnlyTheBridge() async {
         let carrier = FakeCarrier { $0.approvals = [.appleReminders: Date(timeIntervalSince1970: 0)] }
         let bridge = bridge(carrier)
         await bridge.read()
-        await bridge.changePort(47300, telling: FakeControl(), onHost: nil)
-        #expect(bridge.portNotTold == 47300)
-        await bridge.tellPort(47300, to: FakeControl(), onHost: "host-1")
-        #expect(bridge.portNotTold == nil)
-        await bridge.tellPort(47300, to: nil, onHost: nil)
-        #expect(bridge.portNotTold == 47300)
-
-        carrier.set { $0.approvals = [:] }
-        await bridge.read()
-        await bridge.tellPort(47300, to: nil, onHost: nil)
-        #expect(bridge.portNotTold == nil)
+        await bridge.changePort(47300)
+        #expect(carrier.calls == ["setPort 47300"])
+        #expect(bridge.problem == nil)
     }
 
     @Test(.timeLimit(.minutes(1))) func revokingDuringAnApproveWaitsForItOffTheMainActor() async throws {
@@ -336,7 +289,7 @@ func reading(
         let bridge = bridge(carrier)
         await bridge.read()
         let stored = Gate()
-        let approving = Task { await bridge.approve("apple-reminders") { _, _ in await stored.wait() ? nil : "" } }
+        let approving = Task { await bridge.approve("apple-reminders") { _ in await stored.wait() ? nil : "" } }
         try await reach { stored.arrivals == 1 }
         #expect(!bridge.canRevoke(.appleReminders))
         let revoking = Task { await bridge.revoke("apple-reminders") { true } }
@@ -350,7 +303,7 @@ func reading(
         #expect(bridge.canRevoke(.appleReminders))
     }
 
-    @Test(.timeLimit(.minutes(1))) func aPortChangeWhileTheBridgeIsBusyTellsTheMarfaNothing() async throws {
+    @Test(.timeLimit(.minutes(1))) func aPortChangeWhileTheBridgeIsBusyDoesNothing() async throws {
         let carrier = FakeCarrier { $0.approvals = [.appleReminders: Date(timeIntervalSince1970: 0)] }
         let turningOn = Gate()
         carrier.set { $0.gates["turnOn"] = turningOn }
@@ -358,12 +311,10 @@ func reading(
         await bridge.read()
         let starting = Task { await bridge.turnOn() }
         try await reach { turningOn.arrivals == 1 }
-        let control = FakeControl()
-        await bridge.changePort(47300, telling: control, onHost: "host-1")
+        await bridge.changePort(47300)
         turningOn.open()
         await starting.value
         #expect(!carrier.calls.contains("setPort 47300"))
-        #expect(control.state.withLock(\.settingsChanged).isEmpty)
     }
 
     @Test(.timeLimit(.minutes(1))) func aReadDuringTheLaunchUpdateShowsTheBridgeStarting() async throws {
