@@ -343,7 +343,7 @@ public final class OwnerSurface {
     /// when a host runs it, so the new key is used at once rather than at the next run.
     func approveOnBridge(
         _ plugin: Plugin, connector: ConnectorModel,
-        storingWith store: @escaping @MainActor (String, Int) async -> String?
+        storingWith store: @escaping @MainActor (String) async -> String?
     ) async {
         await bridge.approve(plugin.name, storingWith: store)
         guard plugin.connectorHost != nil, case .approved? = bridge.standing(of: plugin.name)?.approval,

@@ -28,8 +28,7 @@ struct ConnectorSettingOrderTests {
                 await connector.saveSettings()
             case .secret: await connector.sendSecret("token", text: value)
             case .bridgeKey:
-                _ = await connector.storeBridgeKey(
-                    value, port: 9, keySetting: "token", portSetting: "limit", defaultPort: 50)
+                _ = await connector.storeBridgeKey(value, keySetting: "token")
             case .clearSecret: _ = await connector.clearSecret("token")
             case .quit:
                 connector.draft.values["limit"] = value

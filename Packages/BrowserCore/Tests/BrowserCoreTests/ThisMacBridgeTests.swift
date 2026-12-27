@@ -17,7 +17,7 @@ struct ThisMacBridgeTests {
     @Test func theFirstReadNeedOffIsTheOneToSetUpAndANeedNotKnownIsNotOff() {
         let standing = { (grants: [ThisMacBridgeGrant: ThisMacGrantState]) in
             ThisMacBridgeStanding(
-                app: "Reminders", keySetting: "key", portSetting: "port", defaultPort: 47219, readOnlySetting: nil,
+                app: "Reminders", keySetting: "key", readOnlySetting: nil,
                 readNeeds: [.fullDiskAccess, .appAccess], changeNeeds: [.appControl], grants: grants,
                 approval: .notApproved, holdsKey: false, answer: nil)
         }

@@ -577,32 +577,15 @@ final class ConnectorModel: OwnerDraftHolding {
 
     // MARK: The Apple bridge's key
 
-    /// Stores the key the Apple bridge made for the plugin in its secret `keySetting`, and the bridge's `port` in
-    /// `portSetting` when the connector would use another, in one change, so a refused store changes neither.
+    /// Stores the key the Apple bridge made for the plugin in its secret `keySetting`.
     ///
     /// The key is sent once and not kept, whatever the Marfa answers, and no draft or refusal on the page names it.
     /// Answers why the Marfa didn't store it, or `nil` once it did.
-    func storeBridgeKey(_ key: String, port: Int, keySetting: String, portSetting: String, defaultPort: Int) async
-        -> String?
-    {
+    func storeBridgeKey(_ key: String, keySetting: String) async -> String? {
         guard canManage else {
             return OwnerFailure.notPermitted(InstancePermission.connectorsManage.rawValue).message(keepingDraft: false)
         }
-        var changes = [keySetting: ConnectorSettingChange.secret(key)]
-        if Self.port(in: settings, portSetting, defaultPort: defaultPort) != port {
-            changes[portSetting] = .number(port)
-        }
-        return await changeSettings(changes)?.failure.message(keepingDraft: false)
-    }
-
-    /// The port the connector uses, from its setting `name`, or `nil` while its settings aren't read.
-    static func port(in settings: ConnectorSettings?, _ name: String, defaultPort: Int) -> Int? {
-        guard let settings else { return nil }
-        guard
-            case .plain(let value, let defaultValue, let isSet)? = settings.settings.first(where: { $0.name == name })?
-                .state
-        else { return defaultPort }
-        return (isSet ? value : defaultValue)?.number.map { Int($0) } ?? defaultPort
+        return await changeSettings([keySetting: .secret(key)])?.failure.message(keepingDraft: false)
     }
 
     /// Removes the secret `name` from the Marfa, and answers whether it did.

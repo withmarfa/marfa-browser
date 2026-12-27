@@ -171,12 +171,9 @@ struct AppleBridgeSection: View {
         surface.navigation.go(to: .yourMarfa(.thisMac))
     }
 
-    /// Stores the key the bridge made in the Marfa, and the bridge's port when the plugin's differs, then forgets both.
-    private func storeKey(_ key: String, port: Int) async -> String? {
-        let standing = facts.standing
-        return await connector.storeBridgeKey(
-            key, port: port, keySetting: standing.keySetting, portSetting: standing.portSetting,
-            defaultPort: standing.defaultPort)
+    /// Stores the key the bridge made in the Marfa, then forgets it.
+    private func storeKey(_ key: String) async -> String? {
+        await connector.storeBridgeKey(key, keySetting: facts.standing.keySetting)
     }
 
     private func clearKey() async -> Bool {

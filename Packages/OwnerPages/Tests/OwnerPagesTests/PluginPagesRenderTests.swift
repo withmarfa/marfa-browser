@@ -286,8 +286,6 @@ private final class RemindersPath: Sendable {
                 {"plugin":"apple-reminders","missing":\(now.keySet ? "[]" : "[\"apple_bridge_key\"]"),"settings":[
                  {"name":"apple_bridge_key","label":"Apple bridge key","kind":"text","required":true,"secret":true,\
                 "set":\(now.keySet),"value":null,"default":null},
-                 {"name":"apple_bridge_port","label":"Apple bridge port","kind":"number","required":false,\
-                "secret":false,"set":false,"value":null,"default":47219},
                  {"name":"apple_reminders_read_only","label":"Keep Reminders read only","kind":"boolean",\
                 "required":false,"secret":false,"set":false,"value":null,"default":false},
                  {"name":"apple_reminders_new_list","label":"List for new reminders, by id or exact name",\

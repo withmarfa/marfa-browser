@@ -10,9 +10,6 @@ import SwiftUI
 /// It shows while the bridge is on or has approved a plugin.
 struct BridgeSection: View {
     let bridge: AppleBridge
-    let control: (any MarfaControl)?
-    /// This Mac's connector host in the open Marfa, or `nil` when it has none linked here.
-    let hostID: String?
     @Binding var question: ThisMacPage.Question?
     @State private var changingPort = false
 
@@ -38,7 +35,7 @@ struct BridgeSection: View {
         .sheet(isPresented: $changingPort) {
             PortSheet(port: bridge.port) { port in
                 changingPort = false
-                Task { await bridge.changePort(port, telling: control, onHost: hostID) }
+                Task { await bridge.changePort(port) }
             } cancel: {
                 changingPort = false
             }
@@ -137,22 +134,10 @@ struct BridgeSection: View {
     private var portRow: some View {
         let inUse = if case .portInUse = bridge.state { true } else { false }
         return SurfaceRow(Text(verbatim: Words.bridgePort.string)) {
-            if let port = bridge.portNotTold {
-                let words = hostID == nil ? Words.bridgePortNotToldElsewhere(port) : Words.bridgePortNotTold(port)
-                RowStatus(Text(verbatim: words), tone: .needsYou, says: true)
-            } else {
-                RowDetail(Text(verbatim: Words.bridgePortDetail.string))
-            }
+            RowDetail(Text(verbatim: Words.bridgePortDetail.string))
         } trailing: {
             HStack(spacing: Spacing.step8) {
                 RowDetail(Text(verbatim: String(bridge.port)))
-                if let port = bridge.portNotTold, hostID != nil {
-                    CommandButton(.standard, isSmall: true) {
-                        Task { await bridge.tellPort(port, to: control, onHost: hostID) }
-                    } label: {
-                        Text(verbatim: Words.actionTryAgain.string)
-                    }
-                }
                 CommandButton(inUse ? .main : .standard, isSmall: true) {
                     changingPort = true
                 } label: {

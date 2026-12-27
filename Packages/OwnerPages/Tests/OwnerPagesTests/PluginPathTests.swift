@@ -274,9 +274,8 @@ struct PluginPathTests {
     }
 
     @Test func theAdviceToSetASettingThePageFillsIsLeftOutAndAnyOtherIsKept() {
-        let filled: Set = ["apple_bridge_key", "apple_bridge_port"]
+        let filled: Set = ["apple_bridge_key"]
         let key = "`marfa plugins secret apple-reminders apple_bridge_key`"
-        let port = "`marfa plugins settings apple-reminders --set apple_bridge_port=<value>`"
         let lists = "`marfa plugins settings apple-reminders --set lists=<value>`"
         let cannotRun = "the connector cannot run with its settings: "
 
@@ -288,13 +287,11 @@ struct PluginPathTests {
                 + "(apple_bridge_key).")
         #expect(
             Words.reported(
-                cannotRun + "required settings are not set: Apple bridge key (apple_bridge_key), Apple bridge port "
-                    + "(apple_bridge_port). Set them with \(key), \(port); a setting holds a value the connector "
-                    + "cannot use: Lists (lists) is not text",
+                cannotRun + "required settings are not set: Apple bridge key (apple_bridge_key). Set it with \(key); "
+                    + "a setting holds a value the connector cannot use: Lists (lists) is not text",
                 filled: filled)
                 == "The connector cannot run with its settings: required settings are not set: Apple bridge key "
-                + "(apple_bridge_key), Apple bridge port (apple_bridge_port); a setting holds a value the connector "
-                + "cannot use: Lists (lists) is not text.")
+                + "(apple_bridge_key); a setting holds a value the connector cannot use: Lists (lists) is not text.")
         #expect(
             Words.reported(
                 "Marfa holds a value it cannot open for Apple bridge key (apple_bridge_key), as after a restore onto "
@@ -508,11 +505,11 @@ struct PluginPathTests {
 
         await surface.approveOnBridge(
             try #require(surface.models.plugins.installed.first), connector: connector,
-            storingWith: { _, _ in "refused" })
+            storingWith: { _ in "refused" })
         #expect(runs() == 0)
 
         await surface.approveOnBridge(
-            try #require(surface.models.plugins.installed.first), connector: connector, storingWith: { _, _ in nil })
+            try #require(surface.models.plugins.installed.first), connector: connector, storingWith: { _ in nil })
         #expect(runs() == 1)
 
         host.withLock { $0 = nil }
@@ -520,7 +517,7 @@ struct PluginPathTests {
         bridge.standings = ["apple-reminders": .reminders()]
         await connector.reload()
         await surface.approveOnBridge(
-            try #require(surface.models.plugins.installed.first), connector: connector, storingWith: { _, _ in nil })
+            try #require(surface.models.plugins.installed.first), connector: connector, storingWith: { _ in nil })
         #expect(runs() == 1)
     }
 
