@@ -44,8 +44,9 @@ struct WaveformLevelsTests {
         #expect(await WaveformLevels.read(notSound) == nil)
     }
 
-    /// A 440 Hz tone at 8,000 samples a second, loud for the first half and quiet for the second.
-    static func tone(seconds: Int, loudFirstHalf: Bool) -> Data {
+    /// A 440 Hz tone at 8,000 samples a second, loud for the first half and quiet for the second,
+    /// or all zero samples when `silent`, for tests that play it.
+    static func tone(seconds: Int, loudFirstHalf: Bool, silent: Bool = false) -> Data {
         let rate = 8000
         let count = seconds * rate
         var data = Data("RIFF".utf8)
@@ -63,7 +64,7 @@ struct WaveformLevelsTests {
         data.append(Data("data".utf8))
         put(UInt32(count * 2))
         for index in 0..<count {
-            let gain = loudFirstHalf && index < count / 2 ? 0.9 : 0.05
+            let gain = silent ? 0 : loudFirstHalf && index < count / 2 ? 0.9 : 0.05
             let value = Int16(sin(Double(index) * 2 * .pi * 440 / Double(rate)) * gain * 32_000)
             put16(UInt16(bitPattern: value))
         }

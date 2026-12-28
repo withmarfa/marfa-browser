@@ -11,7 +11,7 @@ struct PlaybackTests {
         let folder = FileManager.default.temporaryDirectory.appending(path: "playback-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let url = folder.appending(path: "tone.wav")
-        try WaveformLevelsTests.tone(seconds: seconds, loudFirstHalf: true).write(to: url)
+        try WaveformLevelsTests.tone(seconds: seconds, loudFirstHalf: false, silent: true).write(to: url)
         return (url, folder)
     }
 
