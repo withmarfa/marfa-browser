@@ -11,7 +11,7 @@ struct PlaybackTests {
         let folder = FileManager.default.temporaryDirectory.appending(path: "playback-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let url = folder.appending(path: "tone.wav")
-        try WaveformLevelsTests.tone(seconds: seconds, loudFirstHalf: true).write(to: url)
+        try WaveformLevelsTests.tone(seconds: seconds, loudFirstHalf: false, silent: true).write(to: url)
         return (url, folder)
     }
 
@@ -19,6 +19,7 @@ struct PlaybackTests {
         let (url, folder) = try sound()
         defer { try? FileManager.default.removeItem(at: folder) }
         let playback = Playback(url: url)
+        playback.player.isMuted = true
         #expect(!playback.isPlaying)
 
         playback.toggle()
@@ -42,6 +43,7 @@ struct PlaybackTests {
         let (url, folder) = try sound(seconds: 1)
         defer { try? FileManager.default.removeItem(at: folder) }
         let playback = Playback(url: url)
+        playback.player.isMuted = true
         try await reach { playback.duration > 0 }
         let nearEnd = playback.duration - 0.2
         playback.seek(to: nearEnd)
@@ -58,6 +60,7 @@ struct PlaybackTests {
         let (url, folder) = try sound()
         defer { try? FileManager.default.removeItem(at: folder) }
         let playback = Playback(url: url)
+        playback.player.isMuted = true
         playback.setSpeed(1.5)
         playback.toggle()
         try await reach { playback.isPlaying }
