@@ -457,3 +457,25 @@ struct PartsListingTests {
         #expect(plain.error == nil)
     }
 }
+
+/// A list whose filter counts from today, read from a real copy: the fake copy refuses every filter.
+@MainActor
+struct RelativeDateListingTests {
+    @Test func aFilterThatNamesTodayListsWhatIsDueToday() async throws {
+        let store = FileManager.default.temporaryDirectory.appending(path: "dates-listing-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: store) }
+        let copy = try await WorkingCopy.open(store: store)
+        func task(due date: Date) async throws -> String {
+            let properties: JSONObject = ["title": "Pay rent", "due_at": .string(ItemDate.day(date))]
+            return try #require(try await copy.items.create(Draft(type: "core.task", properties: properties)).itemId)
+        }
+        let due = try await task(due: .now)
+        _ = try await task(due: .now + 10 * 86_400)
+        // Yesterday is asked for too, so a midnight during the test changes no answer.
+        let listing = MarfaData(copy: copy, keeper: RecordingKeeper(copy: copy)).listing(
+            for: ItemQuery(filters: ListFilters(filter: "properties.due_at in [today, today-1]")))
+        #expect(await eventually { !listing.isLoading && listing.total == 1 })
+        #expect(listing.id(at: 0) == due)
+        #expect(listing.error == nil)
+    }
+}
