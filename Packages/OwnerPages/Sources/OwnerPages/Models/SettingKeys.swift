@@ -33,7 +33,6 @@ enum SettingKeys {
         case "enrichment_ocr_enabled": .bool(.enrichmentOcrEnabled)
         case "error_reporting_enabled": .bool(.errorReportingEnabled)
         case "heartbeat_enabled": .bool(.heartbeatEnabled)
-        case "mcp_fetch_enabled": .bool(.mcpFetchEnabled)
         case "object_store_path_style": .bool(.objectStorePathStyle)
         case "rate_limit_enabled": .bool(.rateLimitEnabled)
         case "telemetry_enabled": .bool(.telemetryEnabled)
@@ -61,8 +60,6 @@ enum SettingKeys {
         case "inbound_retained_deliveries": .int(.inboundRetainedDeliveries)
         case "max_bulk_request_bytes": .int(.maxBulkRequestBytes)
         case "max_request_bytes": .int(.maxRequestBytes)
-        case "mcp_fetch_max_bytes": .int(.mcpFetchMaxBytes)
-        case "mcp_fetch_timeout_seconds": .int(.mcpFetchTimeoutSeconds)
         case "rate_limit_inbound_requests": .int(.rateLimitInboundRequests)
         case "rate_limit_keys_requests": .int(.rateLimitKeysRequests)
         case "rate_limit_requests": .int(.rateLimitRequests)
@@ -136,7 +133,7 @@ enum SettingKeys {
     ]
 
     private static let access: Set<String> = [
-        "sign_in_address", "allow_private_addresses", "addresses", "cors_origins", "mcp_fetch_enabled",
-        "mcp_fetch_max_bytes", "mcp_fetch_timeout_seconds",
+        "sign_in_address", "allow_private_addresses", "addresses", "cors_origins", "file_fetch_enabled",
+        "file_fetch_max_bytes", "file_fetch_timeout_seconds",
     ]
 }
