@@ -196,8 +196,8 @@ final class PagedReads<Page: ReadPage> {
                 let page = try await self.read(reader, itemID, next, Self.pageSize)
                 read += page.elements
                 last = page
-                next = page.elements.isEmpty ? nil : page.next
-            } while read.count < wanted && next != nil
+                next = page.next
+            } while next != nil && (read.isEmpty || read.count < wanted)
             guard !Task.isCancelled, self.itemID == itemID else { return }
             elements = read
             latest = last
