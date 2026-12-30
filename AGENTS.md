@@ -1,4 +1,4 @@
-# AGENTS.md
+# Marfa Browser
 
 Marfa Browser is a Mac app for browsing, reading, editing and looking after one person's [Marfa](https://marfa.so). It
 is built only on the [marfa-swift](https://github.com/withmarfa/marfa-swift) package: the package owns the connection,
@@ -39,38 +39,6 @@ swift test --disable-keychain --package-path Packages/BrowserCore --filter QuitD
 - **Do not launch the app from an agent session:** it opens a window.
 - **The dead code check sees only what a Debug build compiles.** Mark a declaration that only a Release build uses with
   `// periphery:ignore - <why>`. A `public` declaration that only tests use counts as dead: make it `internal`.
-- **Compare text byte for byte with `sameBytes`** (a test target's `ByteText.swift`), never `String ==`, which counts a
-  composed and a decomposed "é" as equal.
-- **Wait in a test with `TestSupport`'s `eventually`, `reach` or `settle`,** never a fixed delay. Take scratch settings
-  from `ScratchDefaults.make(_:)`, never `UserDefaults.standard`.
-- **Send a test's key presses to `TestSupport`'s `KeyWindow`,** which plays no alert sound and fails the test when
-  nothing takes a key it did not expect to go untaken.
-- **Put a time limit through `expectWithinSpeedLimit`,** which holds only when `BROWSER_SPEED_LIMITS` is set; CI never
-  sets it.
-
-## Code Review Rules
-
-A violation is a defect, not a preference.
-
-- **A change loses a person's text:** a field that does not register with `UnsavedText`, a save that discards its text
-  on failure, a quit or sign-out that does not flush first, or a close that does not save and tell the person.
-- **A change rewrites Markdown bytes it was not asked to edit.**
-- **A change reads a whole list,** or counts or filters one in memory.
-- **A change adds a singleton, a global store, a sync driver of its own or a second path to the server.**
-- **A Debug build reaches the login keychain, an updater, a provisioning profile or the person's own installed
-  programs.**
-- **The sign-in asks for more than the owner's access,** or the app claims a URL scheme other than its bundle identifier
-  and `marfa`. The build checks see that those two are claimed, not that no other is.
-- **A secret, key, team identifier or keychain access group is committed,** or a release script prints a value.
-- **The app target holds logic a test could run.** Put it in a package.
-- **A package depends on the app or on another feature package,** or an area edits another's file.
-- **A view invents a look,** writes a color, a covered number or words into itself, or draws a control the system has.
-- **A guidance file or the README goes stale,** or a change a reader of the docs would notice is not raised as an issue
-  on withmarfa/docs in the same work.
-
-CI also fails, and says what to do, on a disallowed dependency, `#available`, `try!`, a force unwrap, a warning, a
-target without the Swift settings below, dead code, an inexact pin, an unpinned action and a guidance file over its
-size.
 
 ## Layout and ownership
 
@@ -84,8 +52,6 @@ Each area is one local Swift package under `Packages/`, so work on two areas nev
   server.
 - **`TestSupport` and `LiveScreens` are for tests only.** No product target uses them.
 - **`OwnerPages` is Your Marfa,** the pages for looking after the owner's Marfa; its This Mac page is in `Setup`.
-- **Tests build from the workspace's `MarfaBrowser Tests` scheme;** run and archive the project's `MarfaBrowser` scheme.
-  Add a new package or test target to the workspace and to that test scheme, or CI does not run it.
 
 ## Data rules
 
@@ -127,10 +93,7 @@ These protect a person's text. Every change is held to them.
 - **A Debug build is a separate app to macOS,** with its own bundle identifier, name, settings, local copies and URL
   scheme. Read the bundle identifier or display name from `Bundle.main`, never a literal.
 - **The bundle is `Marfa Browser.app` in both configurations,** so quote every path to it.
-- **The version is a git tag;** `MARKETING_VERSION` stays `0.0.0`.
 - **Dependencies are pinned exactly, everywhere they are named:** marfa-swift, apple-bridge and Sparkle.
-- **Comments say only what the code cannot.** Public documentation follows the Google developer documentation style
-  guide, in American English.
 
 ## Design
 
@@ -150,16 +113,76 @@ These protect a person's text. Every change is held to them.
   `CommandCatalog` in `AppRoot`.
 - **A word:** add it to the package's `Localizable.xcstrings` and `Words` together.
 
-## CI, pull requests and releasing
+## Tests
 
+- **Compare text byte for byte with `sameBytes`** (a test target's `ByteText.swift`), never `String ==`, which counts a
+  composed and a decomposed "é" as equal.
+- **Wait in a test with `TestSupport`'s `eventually`, `reach` or `settle`,** never a fixed delay. Take scratch settings
+  from `ScratchDefaults.make(_:)`, never `UserDefaults.standard`.
+- **Send a test's key presses to `TestSupport`'s `KeyWindow`,** which plays no alert sound and fails the test when
+  nothing takes a key it did not expect to go untaken.
+- **Put a time limit through `expectWithinSpeedLimit`,** which holds only when `BROWSER_SPEED_LIMITS` is set; CI never
+  sets it.
+- **Tests build from the workspace's `MarfaBrowser Tests` scheme;** run and archive the project's `MarfaBrowser` scheme.
+  Add a new package or test target to the workspace and to that test scheme, or CI does not run it.
+
+## Working here
+
+- **Read Code Review Rules, at the end of this file, before you build.** A finished change is held to them.
+- **Write American English** in code, comments, commits and prose.
+- **Comments say only what the code cannot.** Public documentation follows the Google developer documentation style
+  guide.
+- **Commit no personal details of any machine or person:** no absolute paths, hostnames, account names or credentials.
+
+## Getting work to `main`
+
+- **Make worktrees in `.claude/worktrees/`:** `git worktree add .claude/worktrees/<name> -b <branch> origin/main`.
 - **Work reaches `main` only by a squash-merged pull request.** The title is a scoped Conventional Commit, and release
   notes are written from the `feat`, `fix` and `perf` titles, so say what a person notices.
-- **The required checks are `Full CI` and `Pull request description`.** The description fills `Summary`, `Changes` and
-  `Testing`, and keeps `Notes for reviewers` and `Checklist`.
-- **A draft runs no macOS job** and reports `Draft CI`, so `Full CI` stays expected until the pull request is ready.
+- **Open a pull request as a draft.** The description fills `Summary`, `Changes` and `Testing`, and keeps
+  `Notes for reviewers` and `Checklist`, with every box ticked honestly. A draft runs no macOS job and reports
+  `Draft CI`, so `Full CI` stays expected until the pull request is ready.
+- **A session merges its own pull request** once the review its risk calls for is done, with that depth stated on the
+  pull request. The required checks are `Full CI` and `Pull request description`:
+  `gh pr merge <n> --squash --auto --delete-branch` merges once they pass.
+- **Update a branch only for a conflict or for something on `main` it needs.** A clean update of a head that already
+  passed `Full CI` does not need a second run: cancel it, check that `git diff origin/main...HEAD` shows the same change
+  as before, and merge with `--admin` in place of `--auto`.
+- **When `main` is red, fix it first,** in one small pull request, because it fails the checks of every open one. A fix
+  that changes only tests merges with `--admin` once its local quick checks pass.
+- **After the merge, remove the worktree and delete its branch** with `git branch -D`, because git sees a squash-merged
+  branch as unmerged. If git refuses a removal, report it rather than forcing it.
 - **A run that Dependabot starts is held,** and `Full CI` stays expected. Run it with `gh pr ready --undo <n>` and then
   `gh pr ready <n>`, or push a commit; a rerun stays held, and closing the pull request makes Dependabot drop the
   update.
 - **Pin every action by commit SHA.** Only `pr-description.yml` runs on an edited description.
+
+## Releasing
+
+- **The version is a git tag;** `MARKETING_VERSION` stays `0.0.0`.
 - **Before you tag, read `Scripts/release/AGENTS.md`.** Sparkle never downgrades: withdraw a bad release, then fix it
   with a higher version.
+
+## Code Review Rules
+
+A violation is a defect, not a preference. A finding says how it fails: the input, state or step, and what goes wrong.
+
+- **A change loses a person's text:** a field that does not register with `UnsavedText`, a save that discards its text
+  on failure, a quit or sign-out that does not flush first, or a close that does not save and tell the person.
+- **A change rewrites Markdown bytes it was not asked to edit.**
+- **A change reads a whole list,** or counts or filters one in memory.
+- **A change adds a singleton, a global store, a sync driver of its own or a second path to the server.**
+- **A Debug build reaches the login keychain, an updater, a provisioning profile or the person's own installed
+  programs.**
+- **The sign-in asks for more than the owner's access,** or the app claims a URL scheme other than its bundle identifier
+  and `marfa`. The build checks see that those two are claimed, not that no other is.
+- **A secret, key, team identifier or keychain access group is committed,** or a release script prints a value.
+- **The app target holds logic a test could run.** Put it in a package.
+- **A package depends on the app or on another feature package,** or an area edits another's file.
+- **A view invents a look,** writes a color, a covered number or words into itself, or draws a control the system has.
+- **A guidance file or the README goes stale,** or a change a reader of the docs would notice is not raised as an issue
+  on withmarfa/docs in the same work.
+
+CI also fails, and says what to do, on a disallowed dependency, `#available`, `try!`, a force unwrap, a warning, a
+target without the Swift settings in Rules for the code, dead code, an inexact pin, an unpinned action and a guidance
+file over its size.
