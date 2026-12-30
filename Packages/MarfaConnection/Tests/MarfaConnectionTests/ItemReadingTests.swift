@@ -415,24 +415,35 @@ struct TranscriptReadTests {
         let rig = try Rig(items: [ReadFixtures.file("rec", title: "Call", mime: "audio/mpeg")])
         #expect(try await rig.backend.transcriptItem(of: "rec") == nil)
     }
+}
 
+@MainActor
+struct LinksRefusedTests {
     @Test func aTranscriptAskedForWhileTheCopyRefusesItsLinksIsFoundAfter() async throws {
         let marfa = try await CardCopy()
         let backend = try marfa.backend()
         let recording = try await marfa.make("core.note", "Call")
         let transcript = try await marfa.make("core.note", "Call.vtt", properties: ["mime_type": "text/vtt"])
         _ = try await marfa.copy.edges.create(from: transcript, to: recording, type: "derived-from")
-        try marfa.refuse(.links)
-        var hasAnswered = false
-        let finding = Task {
-            defer { hasAnswered = true }
-            return try await backend.transcriptItem(of: recording)
-        }
-        #expect(!(await eventually(timeout: .milliseconds(200)) { hasAnswered }))
+        let found = try await marfa.askedWhileLinksAreRefused { try await backend.transcriptItem(of: recording) }
+        #expect(found == transcript)
+        await marfa.close()
+    }
 
-        try marfa.refuse(.nothing)
-        try await marfa.link(recording, to: marfa.make(RowDetails.collectionType, "Trip"))
-        #expect(try await finding.value == transcript)
+    @Test func aPictureInTheTextAskedForWhileTheCopyRefusesItsLinksIsFoundAfter() async throws {
+        let marfa = try await CardCopy()
+        let png = Data([1, 2, 3])
+        let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).png")
+        try png.write(to: file)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let name = file.lastPathComponent
+        let note = try await marfa.make("core.note", "Note", properties: ["body": .string("![](\(name))")])
+        _ = try await marfa.copy.items.attach(to: note, file: file, Attachment(mimeType: "image/png"))
+        let document = MarfaDocument(
+            id: note, copy: marfa.copy, keeper: RecordingKeeper(copy: marfa.copy), patience: .seconds(5))
+
+        let picture = try await marfa.askedWhileLinksAreRefused { await document.picture(at: name) }
+        #expect(picture == PictureBytes(data: png, mimeType: "image/png"))
         await marfa.close()
     }
 }

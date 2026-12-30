@@ -69,7 +69,7 @@ extension MarfaShellBackend {
         return stream
     }
 
-    static func changesEdges(_ reread: Reread) -> Bool {
+    nonisolated static func changesEdges(_ reread: Reread) -> Bool {
         switch reread {
         case .everything: true
         case .parts(let parts): !parts.rows.edges.isEmpty || !parts.rows.removedEdges.isEmpty
@@ -92,5 +92,18 @@ extension MarfaShellBackend {
             types: nil, states: list.allStates ? nil : list.states ?? [.active], tier: list.tier,
             occurredAfter: list.occurredAfter, occurredBefore: list.occurredBefore, source: list.source,
             updatedAfter: list.updatedAfter, updatedBefore: list.updatedBefore, filter: filter, beneath: list.beneath)
+    }
+}
+
+extension WorkingCopy {
+    /// What `read` gives once the copy answers for its links, which it refuses while it downloads everything again.
+    func withLinks<Value: Sendable>(_ read: (WorkingCopy) async throws -> Value) async throws -> Value {
+        // The first update comes at once, and a copy that downloads sends one as its links can be read again.
+        for await update in updates() where MarfaShellBackend.changesEdges(update.reread) {
+            do {
+                return try await read(self)
+            } catch let error as MarfaError where error.isHydrationNeeded {}
+        }
+        throw CancellationError()
     }
 }

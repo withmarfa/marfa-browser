@@ -104,6 +104,22 @@ final class CardCopy {
         if refusal == .links { _ = try write("INSERT INTO meta VALUES ('refill', 'reset')") }
     }
 
+    /// What `read` answers when it is asked while the copy refuses its links, which is only once they can be read.
+    func askedWhileLinksAreRefused<Value: Sendable>(
+        _ read: @escaping @MainActor () async throws -> Value
+    ) async throws -> Value {
+        try refuse(.links)
+        var hasAnswered = false
+        let reading = Task {
+            defer { hasAnswered = true }
+            return try await read()
+        }
+        #expect(!(await eventually(timeout: .milliseconds(200)) { hasAnswered }))
+        try refuse(.nothing)
+        try await link(make("core.note", "Note"), to: make(RowDetails.collectionType, "Trip"))
+        return try await reading.value
+    }
+
     /// Writes `sql` into the store, and returns how many rows it changed.
     private func write(_ sql: String) throws -> Int32 {
         var database: OpaquePointer?

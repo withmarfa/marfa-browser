@@ -138,17 +138,8 @@ extension MarfaShellBackend {
     }
 
     public func transcriptItem(of recordingID: String) async throws -> String? {
-        // The first signal comes at once, and a copy that downloads sends one as its links can be read again.
-        for await _ in edgeChanges() {
-            do {
-                return try await heldTranscript(of: recordingID)
-            } catch let error as MarfaError where error.isHydrationNeeded {}
-        }
-        throw CancellationError()
-    }
-
-    private func heldTranscript(of recordingID: String) async throws -> String? {
-        let candidates = try await copy.edges.to(recordingID, types: [Edge.derivedFrom]).edges.map(\.fromId)
+        let candidates = try await copy.withLinks { try await $0.edges.to(recordingID, types: [Edge.derivedFrom]) }
+            .edges.map(\.fromId)
         guard !candidates.isEmpty else { return nil }
         let items = try await copy.items.get(candidates).rows
         return items.first { item in
