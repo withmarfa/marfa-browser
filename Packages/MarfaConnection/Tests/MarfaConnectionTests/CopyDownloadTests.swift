@@ -90,10 +90,16 @@ struct CopyDownloadTests {
     @Test(arguments: [
         (MarfaError.network(message: "core"), DownloadAgain.failed(Words.downloadCantReach.string)),
         (.unauthorized(code: "invalid_key", message: "core", server: nil), .failed(Words.downloadSignInRefused.string)),
-        (.copyExpired(reason: "credential_ended", message: "core", server: nil), .failed(Words.downloadSignInRefused.string)),
+        (
+            .copyExpired(reason: "credential_ended", message: "core", server: nil),
+            .failed(Words.downloadSignInRefused.string)
+        ),
         (.copyExpired(reason: "cursor_expired", message: "core", server: nil), .startsOver),
         (.storageFull(message: "core"), .failed(Words.downloadStorageFull.string)),
-        (.rateLimited(code: "slow", message: "core", retryAfterSeconds: 1, server: nil), .failed(Words.downloadStopped.string)),
+        (
+            .rateLimited(code: "slow", message: "core", retryAfterSeconds: 1, server: nil),
+            .failed(Words.downloadStopped.string)
+        ),
     ])
     func aRefusalSaysWhatToDo(refusal: MarfaError, download state: DownloadAgain) async throws {
         let download = HeldDownload(refusal: refusal)
@@ -120,7 +126,8 @@ struct CopyDownloadTests {
         connection.downloadAgain(registering: text)
         try await reach { connection.download != .running }
 
-        fake.sendUpdate(CopyUpdate(reread: .everything, connection: .connecting, fill: FillProgress(listed: 1, expected: nil)))
+        let fill = FillProgress(listed: 1, expected: nil)
+        fake.sendUpdate(CopyUpdate(reread: .everything, connection: .connecting, fill: fill))
         #expect(await eventually { connection.download == filling })
         fake.sendUpdate(CopyUpdate(reread: .everything, connection: .following))
         #expect(await eventually { connection.download == .idle })

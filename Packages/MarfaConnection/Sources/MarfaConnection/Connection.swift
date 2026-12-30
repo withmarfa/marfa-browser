@@ -100,7 +100,7 @@ public final class Connection {
     /// Whether a sign-out is under way.
     public private(set) var isSigningOut = false
     /// How the download ``downloadAgain(registering:)`` started stands.
-    public var download: DownloadAgain { copyDownload.state }
+    var download: DownloadAgain { copyDownload.state }
     /// Whether the connection signs in with a key rather than through the browser.
     public var usesKey: Bool {
         if case .key = method { true } else { false }
@@ -418,7 +418,7 @@ public final class Connection {
     /// how it stands.
     ///
     /// - Parameter text: Where the download is registered as work, so a quit cancels it first.
-    public func downloadAgain(registering text: UnsavedText) {
+    func downloadAgain(registering text: UnsavedText) {
         guard case .open(_, let driver) = state, !isAllowingMore, !isSigningOut else { return }
         copyDownload.start(of: driver.copy, registering: text) { [services] in
             try await services.downloadAgain(driver)
@@ -427,7 +427,7 @@ public final class Connection {
 
     /// Cancels the download and waits for it to end, as everything that closes the copy or changes its sign-in does
     /// first: the driver waits for a download to end.
-    public func cancelDownload() async {
+    func cancelDownload() async {
         await copyDownload.cancel()
     }
 

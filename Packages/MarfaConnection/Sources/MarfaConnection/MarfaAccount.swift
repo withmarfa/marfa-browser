@@ -202,8 +202,10 @@ public final class MarfaAccount: AccountControl {
         }
     }
 
-    /// How the copy's connection stands for the account, read from ``ownerConnection(_:lastCaughtUp:)``, so the account and
-    /// the pages agree. A copy that downloads connects again to do it, and its Marfa stays reachable.
+    /// How the copy's connection stands for the account.
+    ///
+    /// Read from ``ownerConnection(_:lastCaughtUp:)``, so the account and the pages agree. A copy that downloads connects
+    /// again to do it, and its Marfa stays reachable.
     static func reach(_ connection: CopyConnection, isDownloading: Bool = false) -> AccountReach {
         if isDownloading, connection == .connecting { return .reachable }
         return switch ownerConnection(connection, lastCaughtUp: nil) {

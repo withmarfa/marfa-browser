@@ -157,8 +157,10 @@ struct AccountPane: View {
                 isError: downloadFailed(account)
             ) {
                 HStack(spacing: Spacing.step8) {
-                    if account.download == .running {
+                    if account.download == .running || account.fill != nil {
                         Spinner(label: Words.downloading.string)
+                    }
+                    if account.download == .running {
                         SettingsButton(Words.cancel.string) { Task { await model.cancelDownload() } }
                     } else {
                         SettingsButton(Words.download.string) { model.downloadAgain() }
