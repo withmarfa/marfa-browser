@@ -1,3 +1,4 @@
+import BrowserCore
 import Foundation
 import Marfa
 import MarfaTesting
@@ -96,6 +97,33 @@ struct WorkingCopyLinksTests {
         let links = Self.links([Self.item("one", "Plan"), Self.item("two", "Plan"), Self.item("a", "Notes")])
         let answer = await links.answer(for: AuthoredLink(raw: "[[Plan]]", target: "Plan"), in: "a")
         #expect(answer == .choices([LinkedItem(id: "one", title: "Plan"), LinkedItem(id: "two", title: "Plan")]))
+    }
+
+    /// The fake's core refuses every question about links here, as the core does while the copy downloads everything
+    /// again.
+    @MainActor
+    @Test func aLinkByIDOpensWhileTheCopyRefusesItsLinksAndAnotherSaysItCannot() async throws {
+        let id = ItemID.make()
+        let absent = ItemID.make()
+        let fake = WorkingCopy.fake(items: [Self.item(id, "Plan"), Self.item("a", "Notes")], itemTypes: [Self.note])
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let navigation = NavigationHub()
+        let model = EditorModel(
+            folder: try #require(ItemEditor.pageFolder),
+            document: FakeDocument(ItemText(id: "a", title: "Notes", body: "", version: 1)),
+            unsavedText: UnsavedText(), links: WorkingCopyLinks(copy: fake.copy), navigation: navigation,
+            rescue: scratch.rescue, preferences: try untouchedPreferences())
+
+        for name in ["Plan", absent] {
+            await model.follow(AuthoredLink(raw: "[[\(name)]]", target: name), in: "a")
+            #expect(model.linkNote == Words.linkCantOpen.string)
+            #expect(navigation.takeOpenRequest() == nil)
+        }
+
+        await model.follow(AuthoredLink(raw: "[[\(id)|Label]]", target: id), in: "a")
+        #expect(model.linkNote == nil)
+        #expect(navigation.takeOpenRequest()?.itemID == id)
     }
 
     @Test func titlesOfferedAfterTheBracketsLeaveOutTheItemItselfAndNamesTheCoreWouldNotBind() async {

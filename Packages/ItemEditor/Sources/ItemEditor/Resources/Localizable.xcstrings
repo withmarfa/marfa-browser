@@ -496,6 +496,17 @@
         }
       }
     },
+    "link.cantOpen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That link can’t be opened right now. Try again in a moment."
+          }
+        }
+      }
+    },
     "link.noItem" : {
       "extractionState" : "manual",
       "localizations" : {

@@ -38,6 +38,7 @@ enum Words: String, CaseIterable, Sendable {
     case barShow = "bar.show"
     case barParagraphStyle = "bar.paragraphStyle"
     case linkAddress = "link.address"
+    case linkCantOpen = "link.cantOpen"
     case linkNotAnAddress = "link.notAnAddress"
     case emptyNotHereTitle = "empty.notHereTitle"
     case emptyNotHereDetail = "empty.notHereDetail"

@@ -41,21 +41,31 @@ public struct WorkingCopyLinks: ItemLinkSource {
         // The core reads each link where it stands, since inside a table cell `[[Plan\|Label]]` names `Plan`, and
         // outside one the backslash is text. What the page made of the target is not used.
         var parsed: [String: [LinkParts]] = [:]
-        let targets = links.map { link -> String? in
+        let read = links.map { link -> LinkParts? in
             let parts = parsed[link.context] ?? linkParts(in: link.context)
             parsed[link.context] = parts
-            return parts.first { $0.text == link.raw }?.target
+            return parts.first { $0.text == link.raw }
         }
-        let asked = Array(Set(targets.compactMap { $0 }))
+        let asked = Array(Set(read.compactMap(\.?.target)))
         guard !asked.isEmpty,
             let candidates = try? await copy.items.linkCandidates(of: asked, in: itemID),
             candidates.count == asked.count
-        else { return links.map { _ in .choices([]) } }
+        else {
+            // The core binds an ID to no other item, so a link by ID is answered while the copy downloads everything
+            // again, when the core refuses to say what a link names.
+            var answers: [LinkAnswer] = []
+            for link in read {
+                var item: LinkedItem?
+                if let id = link?.name.text, ItemID.isValid(id) { item = await linkedItem(id) }
+                answers.append(item.map { .item($0) } ?? .choices([]))
+            }
+            return answers
+        }
         let byTarget = Dictionary(zip(asked, candidates), uniquingKeysWith: { first, _ in first })
         var held: [String: LinkedItem?] = [:]
         var answers: [LinkAnswer] = []
-        for target in targets {
-            guard let target, let answer = byTarget[target] else {
+        for link in read {
+            guard let link, let answer = byTarget[link.target] else {
                 answers.append(.choices([]))
                 continue
             }
@@ -66,11 +76,7 @@ public struct WorkingCopyLinks: ItemLinkSource {
             }
             var items: [LinkedItem] = []
             for id in ids {
-                if held[id] == nil {
-                    let item = try? await copy.items.get(id)
-                    held[id] = .some(
-                        item.flatMap { $0.trashedAt == nil ? LinkedItem(id: id, title: $0.title ?? "") : nil })
-                }
+                if held[id] == nil { held[id] = .some(await linkedItem(id)) }
                 if let item = held[id] ?? nil { items.append(item) }
             }
             switch items.count {
@@ -80,6 +86,12 @@ public struct WorkingCopyLinks: ItemLinkSource {
             }
         }
         return answers
+    }
+
+    /// The item `id`, unless it is in the Bin or the copy cannot read it.
+    private func linkedItem(_ id: String) async -> LinkedItem? {
+        guard let item = try? await copy.items.get(id), item.trashedAt == nil else { return nil }
+        return LinkedItem(id: id, title: item.title ?? "")
     }
 
     /// Whether `[[title]]` is one link the core reads with exactly that name, so a suggestion survives as written.

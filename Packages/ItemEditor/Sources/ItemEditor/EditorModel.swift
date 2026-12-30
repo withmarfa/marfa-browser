@@ -267,8 +267,10 @@ final class EditorModel {
         switch await links.answer(for: link, in: item) {
         case .item(let target):
             navigation.open(target.id)
-        case .choices(let items):
-            if items.count > 1 { linkChoices = items }
+        case .choices(let items) where items.count > 1:
+            linkChoices = items
+        case .choices:
+            linkNote = Words.linkCantOpen.string
         case .missing:
             linkNote = Words.noItemCalled(link.target)
         }
