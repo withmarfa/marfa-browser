@@ -22,6 +22,18 @@ private final class HeldDownload {
         self.refusal = refusal
     }
 
+    /// One refused at once.
+    static func refused(_ refusal: MarfaError) -> HeldDownload {
+        let download = HeldDownload(refusal: refusal)
+        download.gate.open()
+        return download
+    }
+
+    /// One refused at once, because only a fill that empties the copy first will do.
+    static func refusedInPlace() -> HeldDownload {
+        refused(.copyExpired(reason: "cursor_expired", message: "core", server: nil))
+    }
+
     func run() async throws {
         isRunning = true
         defer { isRunning = false }
@@ -45,7 +57,8 @@ struct CopyDownloadTests {
     private func signIn() throws -> Credential { try keychain.signIn(to: Self.address, service: Self.service) }
 
     private func open(
-        _ download: HeldDownload, describe: (@Sendable () async throws -> InstanceDescription)? = nil,
+        _ download: HeldDownload, startOver: HeldDownload = HeldDownload(),
+        describe: (@Sendable () async throws -> InstanceDescription)? = nil,
         useServer: @escaping @Sendable () async -> Void = {}
     ) async throws -> Connection {
         _ = try signIn()
@@ -58,7 +71,8 @@ struct CopyDownloadTests {
             services: Connection.Services(
                 describe: { _ in try await describe?() ?? Self.description(Self.instance) },
                 openCopy: { _, _ in copy }, setBudget: { _, _ in }, endSignIn: { _ in .endedAtServer },
-                useServer: { _, _ in await useServer() }, downloadAgain: { _ in try await download.run() }))
+                useServer: { _, _ in await useServer() }, downloadAgain: { _ in try await download.run() },
+                startOver: { _ in try await startOver.run() }))
         await connection.open()
         return connection
     }
@@ -87,24 +101,26 @@ struct CopyDownloadTests {
         await connection.close()
     }
 
-    @Test(arguments: [
-        (MarfaError.network(message: "core"), DownloadAgain.failed(Words.downloadCantReach.string)),
+    private nonisolated static let refusals: [(MarfaError, DownloadAgain)] = [
+        (.network(message: "core"), .failed(Words.downloadCantReach.string)),
         (.unauthorized(code: "invalid_key", message: "core", server: nil), .failed(Words.downloadSignInRefused.string)),
         (
             .copyExpired(reason: "credential_ended", message: "core", server: nil),
             .failed(Words.downloadSignInRefused.string)
         ),
-        (.copyExpired(reason: "cursor_expired", message: "core", server: nil), .startsOver),
         (.storageFull(message: "core"), .failed(Words.downloadStorageFull.string)),
         (
             .rateLimited(code: "slow", message: "core", retryAfterSeconds: 1, server: nil),
             .failed(Words.downloadStopped.string)
         ),
-    ])
-    func aRefusalSaysWhatToDo(refusal: MarfaError, download state: DownloadAgain) async throws {
-        let download = HeldDownload(refusal: refusal)
-        download.gate.open()
-        let connection = try await open(download)
+        (.copyExpired(reason: "cursor_expired", message: "core", server: nil), .failed(Words.downloadStopped.string)),
+    ]
+
+    @Test(arguments: refusals, [false, true])
+    func aRefusalSaysWhatToDo(refused: (MarfaError, DownloadAgain), startsOver: Bool) async throws {
+        let (refusal, state) = refused
+        let download = startsOver ? HeldDownload.refusedInPlace() : .refused(refusal)
+        let connection = try await open(download, startOver: .refused(refusal))
         connection.downloadAgain(registering: text)
 
         #expect(await eventually { connection.download == state })
@@ -113,23 +129,28 @@ struct CopyDownloadTests {
         #expect(connection.download == .idle)
     }
 
-    /// The driver goes on by itself after a refusal: the words for one go as it does, and the row says that everything
-    /// is downloaded from the start until that ends.
-    @Test(arguments: [
-        (MarfaError.network(message: "core"), DownloadAgain.idle),
-        (.copyExpired(reason: "cursor_expired", message: "core", server: nil), .startsOver),
-    ])
-    func whatARefusalSaysGoesOnceTheCopyFillsByItself(refusal: MarfaError, filling: DownloadAgain) async throws {
-        let download = HeldDownload(refusal: refusal)
-        download.gate.open()
-        let connection = try await open(download)
+    @Test func aCopyThatHasToBeEmptiedIsDownloadedFromTheStartAtOnce() async throws {
+        let startOver = HeldDownload()
+        let connection = try await open(.refusedInPlace(), startOver: startOver)
+        try await start(startOver, on: connection)
+        #expect(connection.download == .startsOver)
+        #expect(text.hasWork)
+
+        connection.downloadAgain(registering: text)
+        startOver.gate.open()
+        #expect(await eventually { connection.download == .idle })
+        #expect(startOver.gate.arrivals == 1)
+        #expect(!text.hasWork)
+        await connection.close()
+    }
+
+    @Test func whatARefusalSaysGoesOnceTheCopyFillsByItself() async throws {
+        let connection = try await open(.refused(.network(message: "core")))
         connection.downloadAgain(registering: text)
         try await reach { connection.download != .running }
 
         let fill = FillProgress(listed: 1, expected: nil)
         fake.sendUpdate(CopyUpdate(reread: .everything, connection: .connecting, fill: fill))
-        #expect(await eventually { connection.download == filling })
-        fake.sendUpdate(CopyUpdate(reread: .everything, connection: .following))
         #expect(await eventually { connection.download == .idle })
         await connection.close()
     }
@@ -138,10 +159,10 @@ struct CopyDownloadTests {
         case cancel, close, signOut, quit
     }
 
-    @Test(arguments: Ending.allCases)
-    func whatWaitsForADownloadCancelsItFirst(ending: Ending) async throws {
+    @Test(arguments: Ending.allCases, [false, true])
+    func whatWaitsForADownloadCancelsItFirst(ending: Ending, startsOver: Bool) async throws {
         let download = HeldDownload()
-        let connection = try await open(download)
+        let connection = try await open(startsOver ? .refusedInPlace() : download, startOver: download)
         try await start(download, on: connection)
         var runningAsTextSaved: Bool?
         _ = text.register("Note") {

@@ -220,7 +220,7 @@ public final class AccountPaneModel {
     /// Whether everything can be downloaded again now: a fill the copy started is as good as another.
     var canDownloadAgain: Bool {
         guard let account, canReachMarfa else { return false }
-        return account.download != .running && !account.isFilling && !account.isAllowingMore && !account.isSigningOut
+        return !account.download.isUnderWay && !account.isFilling && !account.isAllowingMore && !account.isSigningOut
     }
 
     /// Starts downloading everything the copy holds again, which goes on when the settings close.

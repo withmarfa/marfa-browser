@@ -46,6 +46,8 @@ public final class Connection {
         public var useServer: @Sendable (CopyDriver, Server) async throws -> Void
         /// Downloads everything the open copy holds again.
         public var downloadAgain: @Sendable (CopyDriver) async throws -> Void
+        /// Empties the open copy and downloads everything from the start, which keeps every change not sent.
+        public var startOver: @Sendable (CopyDriver) async throws -> Void
 
         public init(
             describe: @escaping @Sendable (Server) async throws -> InstanceDescription,
@@ -55,7 +57,8 @@ public final class Connection {
             },
             endSignIn: @escaping @Sendable (Authorization) async throws -> SignOutOutcome = { try await $0.signOut() },
             useServer: @escaping @Sendable (CopyDriver, Server) async throws -> Void = { try await $0.use($1) },
-            downloadAgain: @escaping @Sendable (CopyDriver) async throws -> Void = { try await $0.downloadAgain() }
+            downloadAgain: @escaping @Sendable (CopyDriver) async throws -> Void = { try await $0.downloadAgain() },
+            startOver: @escaping @Sendable (CopyDriver) async throws -> Void = { try await $0.hydrate($0.hydration) }
         ) {
             self.describe = describe
             self.openCopy = openCopy
@@ -63,6 +66,7 @@ public final class Connection {
             self.endSignIn = endSignIn
             self.useServer = useServer
             self.downloadAgain = downloadAgain
+            self.startOver = startOver
         }
 
         public static let live = Services(
@@ -420,9 +424,10 @@ public final class Connection {
     /// - Parameter text: Where the download is registered as work, so a quit cancels it first.
     func downloadAgain(registering text: UnsavedText) {
         guard case .open(_, let driver) = state, !isAllowingMore, !isSigningOut else { return }
-        copyDownload.start(of: driver.copy, registering: text) { [services] in
-            try await services.downloadAgain(driver)
-        }
+        copyDownload.start(
+            of: driver.copy, registering: text,
+            download: { [services] in try await services.downloadAgain(driver) },
+            startOver: { [services] in try await services.startOver(driver) })
     }
 
     /// Cancels the download and waits for it to end, as everything that closes the copy or changes its sign-in does

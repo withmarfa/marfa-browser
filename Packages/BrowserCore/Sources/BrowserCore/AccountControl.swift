@@ -110,10 +110,12 @@ public struct AccountState: Sendable, Hashable {
 public enum DownloadAgain: Sendable, Hashable {
     case idle
     case running
-    /// The copy has to be emptied and downloaded from the start, which it does by itself.
+    /// The copy has to be emptied first, and is being downloaded from the start.
     case startsOver
     /// It stopped, for this reason.
     case failed(String)
+
+    public var isUnderWay: Bool { self == .running || self == .startsOver }
 }
 
 /// Whether the Marfa can be reached now.

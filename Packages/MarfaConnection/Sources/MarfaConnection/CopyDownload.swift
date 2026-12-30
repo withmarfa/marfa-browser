@@ -16,13 +16,15 @@ final class CopyDownload {
         task?.cancel()
     }
 
-    /// Runs `download`, which fills `copy`, unless one runs.
+    /// Runs `download`, which fills `copy` in place, unless one is under way, and `startOver` when only a fill that
+    /// empties the copy first will do.
     ///
-    /// While it runs it is work a quit waits for, and that wait cancels it.
+    /// Until both have ended they are work a quit waits for, and that wait cancels them.
     func start(
-        of copy: WorkingCopy, registering text: UnsavedText, download: @escaping @Sendable () async throws -> Void
+        of copy: WorkingCopy, registering text: UnsavedText, download: @escaping @Sendable () async throws -> Void,
+        startOver: @escaping @Sendable () async throws -> Void
     ) {
-        guard state != .running else { return }
+        guard !state.isUnderWay else { return }
         task?.cancel()
         state = .running
         let work = text.registerWork(Words.downloadWork.string, outOfTime: Words.downloadOutOfTime.string) {
@@ -33,7 +35,12 @@ final class CopyDownload {
         task = Task { [weak self] in
             var ended = DownloadAgain.idle
             do {
-                try await download()
+                do {
+                    try await download()
+                } catch let error as MarfaError where error.isHydrationNeeded && !error.isKeyRefusal {
+                    self?.state = .startsOver
+                    try await startOver()
+                }
             } catch {
                 ended = Self.state(after: error)
             }
@@ -42,14 +49,10 @@ final class CopyDownload {
             self?.state = ended
             guard ended != .idle else { return }
             // The driver goes on by itself after a refusal, so what the state says is over once it does.
-            var hasBegun = false
-            for await update in copy.updates() {
-                guard let self, !Task.isCancelled else { return }
-                if update.fill != nil { hasBegun = true }
-                if hasBegun, update.fill == nil || ended != .startsOver {
-                    state = .idle
-                    return
-                }
+            for await update in copy.updates() where update.fill != nil {
+                guard !Task.isCancelled else { return }
+                self?.state = .idle
+                return
             }
         }
     }
@@ -71,12 +74,11 @@ final class CopyDownload {
         }
         // A refused sign-in can also need the copy filled again, and only signing in helps then.
         if error.isKeyRefusal { return .failed(Words.downloadSignInRefused.string) }
-        if error.isHydrationNeeded { return .startsOver }
         if error.isOffline { return .failed(Words.downloadCantReach.string) }
         return switch error {
         case .canceled: .idle
         case .storageFull: .failed(Words.downloadStorageFull.string)
-        case _ where error.isTransient: .failed(Words.downloadStopped.string)
+        case _ where error.isTransient || error.isHydrationNeeded: .failed(Words.downloadStopped.string)
         default: .failed(Connection.reason(for: error))
         }
     }

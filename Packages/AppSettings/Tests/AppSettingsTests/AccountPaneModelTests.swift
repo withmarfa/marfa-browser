@@ -385,6 +385,7 @@ struct AccountExportTests {
         AccountState(host: "mira.marfa.so", reach: .unreachable),
         AccountState(host: "mira.marfa.so", reach: .signInRefused),
         AccountState(host: "mira.marfa.so", reach: .reachable, isFilling: true),
+        AccountState(host: "mira.marfa.so", reach: .reachable, download: .startsOver),
         AccountState(host: "mira.marfa.so", reach: .reachable, isAllowingMore: true),
         AccountState(host: "mira.marfa.so", reach: .reachable, isSigningOut: true),
     ])

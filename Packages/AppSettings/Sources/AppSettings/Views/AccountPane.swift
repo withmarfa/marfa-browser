@@ -157,7 +157,7 @@ struct AccountPane: View {
                 isError: downloadFailed(account)
             ) {
                 HStack(spacing: Spacing.step8) {
-                    if account.download == .running || account.fill != nil {
+                    if account.download.isUnderWay || account.fill != nil {
                         Spinner(label: Words.downloading.string)
                     }
                     // No Cancel: the package finishes a canceled download by itself, so it would soon run again.

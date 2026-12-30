@@ -83,7 +83,7 @@ public final class MarfaAccount: AccountControl {
         let known = asked?.address == address ? asked : nil
         let sync = sync()
         let counts = sync?.counts ?? .none
-        let isDownloading = connection.download == .running || sync?.fill != nil
+        let isDownloading = connection.download.isUnderWay || sync?.fill != nil
         return AccountState(
             host: address.host() ?? address.absoluteString, username: known?.username, version: connection.version,
             reach: sync.map { Self.reach($0.connection, isDownloading: isDownloading) } ?? .connecting,
