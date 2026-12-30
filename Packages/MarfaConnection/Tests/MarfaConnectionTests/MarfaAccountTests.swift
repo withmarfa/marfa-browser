@@ -142,6 +142,26 @@ struct MarfaAccountTests {
         #expect(!MarfaAccount.isFilling(.offline(MarfaError.closed(message: "gone")), fill: nil))
     }
 
+    /// A copy that fills has its Marfa's answer, so nothing says the Marfa can't be reached meanwhile.
+    @Test func aCopyThatFillsReachesItsMarfaAndSaysHowFarItIs() async throws {
+        let connection = await openConnection()
+        let fake = WorkingCopy.fake()
+        let sync = SyncStatus(copy: fake.copy, keeper: RecordingKeeper(copy: fake.copy))
+        let account = MarfaAccount(
+            connection: { connection }, sync: { sync }, signOut: {}, unsavedText: UnsavedText(), calls: Self.unreached)
+
+        fake.sendUpdate(
+            CopyUpdate(
+                reread: .everything, connection: .connecting, fill: FillProgress(listed: 1_200, expected: 4_800)))
+        try await reach { account.account?.fill != nil }
+
+        let state = try #require(account.account)
+        #expect(state.fill == CatchUp(have: 1_200, expected: 4_800))
+        #expect(state.isFilling)
+        #expect(state.reach == .reachable)
+        await connection.close()
+    }
+
     @Test func aSignInThatLacksItemAccessCountsOnlyPermissionsAndStillOffersMore() async throws {
         let keychain = MemoryKeychain()
         let loopback = URL(string: "http://127.0.0.1:9")!
@@ -294,29 +314,16 @@ struct MarfaAccountTests {
         #expect(MarfaAccount.ownerConnection(connection, lastCaughtUp: caughtUp) == owner)
     }
 
-    private func cache(held: UInt64?, attachments: UInt64?, partial: UInt64 = 0) -> FileCache {
-        FileCache(
-            setting: .default, budget: nil, held: held, heldUnreadable: nil, volumeUnreadable: false,
-            backupMarkFailure: nil,
-            attachments: attachments.map {
-                KeptAttachments(
-                    held: 1, heldBytes: $0, partialBytes: partial, notHeld: 0, notHeldBytes: 0, notHeldByReason: [])
-            })
-    }
-
-    @Test func openedFilesAreWhatTheCacheHoldsBeyondAttachments() {
-        let sizes = MarfaAccount.sizes(of: cache(held: 5_000, attachments: 1_200, partial: 300))
-        #expect(sizes.attachments == 1_200)
-        #expect(sizes.opened == 3_500)
-    }
-
-    @Test func openedFilesAreNeverBelowNothing() {
-        let sizes = MarfaAccount.sizes(of: cache(held: 1_000, attachments: 1_200))
-        #expect(sizes.opened == 0)
-    }
-
-    @Test func aCacheThatDoesNotKnowItsAttachmentsIsUnmeasured() {
-        #expect(MarfaAccount.sizes(of: cache(held: 5_000, attachments: nil)) == .unmeasured)
+    /// Clear removes nothing while a file waits to be sent, though the cache holds it, and what it would remove is
+    /// unknown while the queue can't be read.
+    @Test(arguments: [(UInt64?(0), Int64?(0)), (3_500, 3_500), (nil, nil)])
+    func openedFilesAreWhatClearRemoves(removable: UInt64?, opened: Int64?) {
+        let cache = FileCache(
+            setting: .default, budget: nil, held: 5_000, heldUnreadable: nil, removable: removable,
+            volumeUnreadable: false, backupMarkFailure: nil,
+            attachments: KeptAttachments(
+                held: 1, heldBytes: 1_200, partialBytes: 300, notHeld: 0, notHeldBytes: 0, notHeldByReason: []))
+        #expect(MarfaAccount.sizes(of: cache) == FileSizes(attachments: 1_200, opened: opened))
     }
 }
 

@@ -408,6 +408,72 @@
         }
       }
     },
+    "download.cantReach": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your Marfa can’t be reached. Check your connection, then try again."
+          }
+        }
+      }
+    },
+    "download.outOfTime": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It’s still stopping. If you quit, it finishes the next time the app opens."
+          }
+        }
+      }
+    },
+    "download.signInRefused": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your Marfa refused the sign-in. Sign in again, then try again."
+          }
+        }
+      }
+    },
+    "download.stopped": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The download stopped before it finished. Try again in a moment."
+          }
+        }
+      }
+    },
+    "download.storageFull": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This Mac is out of space. Free up some space, then try again."
+          }
+        }
+      }
+    },
+    "download.work": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Downloading this Mac’s copy"
+          }
+        }
+      }
+    },
     "file.name": {
       "extractionState": "manual",
       "localizations": {

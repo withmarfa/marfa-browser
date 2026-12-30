@@ -1,0 +1,195 @@
+import BrowserCore
+import Foundation
+import Marfa
+import MarfaTesting
+import Synchronization
+import TestSupport
+import Testing
+
+@testable import MarfaConnection
+
+/// A download that ends when the test lets it, or when its task is canceled, as the package's does.
+///
+/// The package's own tests cover what a download does to the copy and that every change not sent outlives it, a cancel
+/// of it and a sign-out after one: the in-memory copy can't be filled again.
+@MainActor
+private final class HeldDownload {
+    let gate = Gate()
+    private(set) var isRunning = false
+    private let refusal: MarfaError?
+
+    init(refusal: MarfaError? = nil) {
+        self.refusal = refusal
+    }
+
+    func run() async throws {
+        isRunning = true
+        defer { isRunning = false }
+        guard await gate.wait() else { throw MarfaError.canceled(message: "The task was canceled.") }
+        if let refusal { throw refusal }
+    }
+}
+
+@MainActor
+struct CopyDownloadTests {
+    private nonisolated static let instance = "0b8a1c2e-5d3f-4a6b-9c7d-1e2f3a4b5c6d"
+    private static let address = URL(string: "http://127.0.0.1:9")!
+    private static let service = "com.example.download"
+
+    private let keychain = MemoryKeychain()
+    private let stores = StoreLocation(
+        root: FileManager.default.temporaryDirectory.appending(path: "download-tests-\(UUID().uuidString)"))
+    private let fake = WorkingCopy.fake()
+    private let text = UnsavedText()
+
+    private func signIn() throws -> Credential { try keychain.signIn(to: Self.address, service: Self.service) }
+
+    private func open(
+        _ download: HeldDownload, describe: (@Sendable () async throws -> InstanceDescription)? = nil,
+        useServer: @escaping @Sendable () async -> Void = {}
+    ) async throws -> Connection {
+        _ = try signIn()
+        let client = Authorization.Client.owner(
+            name: "Test", redirect: AppKeychain.redirect(bundleIdentifier: Self.service))
+        let copy = fake.copy
+        let connection = Connection(
+            address: Self.address, method: .browser(client, keychain: keychain.keychain, service: Self.service),
+            stores: stores,
+            services: Connection.Services(
+                describe: { _ in try await describe?() ?? Self.description(Self.instance) },
+                openCopy: { _, _ in copy }, setBudget: { _, _ in }, endSignIn: { _ in .endedAtServer },
+                useServer: { _, _ in await useServer() }, downloadAgain: { _ in try await download.run() }))
+        await connection.open()
+        return connection
+    }
+
+    private nonisolated static func description(_ instance: String) -> InstanceDescription {
+        InstanceDescription(name: "Home", version: "0.0.1", instanceId: instance, contract: 1, features: [])
+    }
+
+    private func start(_ download: HeldDownload, on connection: Connection) async throws {
+        connection.downloadAgain(registering: text)
+        try await reach { download.isRunning }
+    }
+
+    @Test func asksWhileADownloadRunsShareIt() async throws {
+        let download = HeldDownload()
+        let connection = try await open(download)
+        try await start(download, on: connection)
+
+        connection.downloadAgain(registering: text)
+        #expect(connection.download == .running)
+        download.gate.open()
+
+        #expect(await eventually { connection.download == .idle })
+        #expect(download.gate.arrivals == 1)
+        #expect(!text.hasWork)
+        await connection.close()
+    }
+
+    @Test(arguments: [
+        (MarfaError.network(message: "core"), DownloadAgain.failed(Words.downloadCantReach.string)),
+        (.unauthorized(code: "invalid_key", message: "core", server: nil), .failed(Words.downloadSignInRefused.string)),
+        (.copyExpired(reason: "credential_ended", message: "core", server: nil), .failed(Words.downloadSignInRefused.string)),
+        (.copyExpired(reason: "cursor_expired", message: "core", server: nil), .startsOver),
+        (.storageFull(message: "core"), .failed(Words.downloadStorageFull.string)),
+        (.rateLimited(code: "slow", message: "core", retryAfterSeconds: 1, server: nil), .failed(Words.downloadStopped.string)),
+    ])
+    func aRefusalSaysWhatToDo(refusal: MarfaError, download state: DownloadAgain) async throws {
+        let download = HeldDownload(refusal: refusal)
+        download.gate.open()
+        let connection = try await open(download)
+        connection.downloadAgain(registering: text)
+
+        #expect(await eventually { connection.download == state })
+        #expect(!text.hasWork)
+        await connection.close()
+        #expect(connection.download == .idle)
+    }
+
+    /// The driver goes on by itself after a refusal: the words for one go as it does, and the row says that everything
+    /// is downloaded from the start until that ends.
+    @Test(arguments: [
+        (MarfaError.network(message: "core"), DownloadAgain.idle),
+        (.copyExpired(reason: "cursor_expired", message: "core", server: nil), .startsOver),
+    ])
+    func whatARefusalSaysGoesOnceTheCopyFillsByItself(refusal: MarfaError, filling: DownloadAgain) async throws {
+        let download = HeldDownload(refusal: refusal)
+        download.gate.open()
+        let connection = try await open(download)
+        connection.downloadAgain(registering: text)
+        try await reach { connection.download != .running }
+
+        fake.sendUpdate(CopyUpdate(reread: .everything, connection: .connecting, fill: FillProgress(listed: 1, expected: nil)))
+        #expect(await eventually { connection.download == filling })
+        fake.sendUpdate(CopyUpdate(reread: .everything, connection: .following))
+        #expect(await eventually { connection.download == .idle })
+        await connection.close()
+    }
+
+    enum Ending: CaseIterable, Sendable {
+        case cancel, close, signOut, quit
+    }
+
+    @Test(arguments: Ending.allCases)
+    func whatWaitsForADownloadCancelsItFirst(ending: Ending) async throws {
+        let download = HeldDownload()
+        let connection = try await open(download)
+        try await start(download, on: connection)
+        var runningAsTextSaved: Bool?
+        _ = text.register("Note") {
+            runningAsTextSaved = download.isRunning
+            return .kept
+        }
+
+        switch ending {
+        case .cancel: await connection.cancelDownload()
+        case .close: await connection.close()
+        case .signOut:
+            _ = await connection.signOut(flushing: text) { _ in .signOut }
+            #expect(runningAsTextSaved == false)
+        case .quit: #expect(await text.finishWork().isEmpty)
+        }
+
+        #expect(!download.isRunning)
+        #expect(connection.download == .idle)
+        #expect(!text.hasWork)
+        await connection.close()
+    }
+
+    @Test func aNewSignInCancelsTheDownloadBeforeTheCopyTakesIt() async throws {
+        let download = HeldDownload()
+        let runningAsTaken = Mutex<Bool?>(nil)
+        let connection = try await open(
+            download,
+            useServer: {
+                let isRunning = await download.isRunning
+                runningAsTaken.withLock { $0 = isRunning }
+            })
+        try await start(download, on: connection)
+
+        try await connection.allowMore(flushing: text) { _ in try signIn() }
+
+        #expect(runningAsTaken.withLock { $0 } == false)
+        await connection.close()
+    }
+
+    @Test func aDifferentMarfaAtTheAddressCancelsTheDownload() async throws {
+        try stores.remember(.init(id: Self.instance, name: "Home"), at: Self.address)
+        let download = HeldDownload()
+        let answers = Gate()
+        let connection = try await open(
+            download,
+            describe: {
+                await answers.wait()
+                return Self.description("4c1d2e3f-5a6b-4c7d-8e9f-0a1b2c3d4e5f")
+            })
+        try await start(download, on: connection)
+
+        answers.open()
+        await connection.settled()
+
+        #expect(connection.opened == nil)
+        #expect(!download.isRunning)
+    }
+}
