@@ -1,5 +1,5 @@
 {
-  "originHash" : "a7cba95249520467b0ca22cebf95e016b463e71e2880680469e42e62f8c759ad",
+  "originHash" : "8e711ce31678c21f2c0b402cf19d90036030d53682f5ae266212f05199cb2841",
   "pins" : [
     {
       "identity" : "apple-bridge",
@@ -42,8 +42,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/sparkle-project/Sparkle",
       "state" : {
-        "revision" : "7653e0fd5fedeac1951de8059ca891396f8b808c",
-        "version" : "2.11.1"
+        "revision" : "436ee087635f9632a2337e3f8ad0d91a6daeff65",
+        "version" : "2.11.2"
       }
     },
     {
