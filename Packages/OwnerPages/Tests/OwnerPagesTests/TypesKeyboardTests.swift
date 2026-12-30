@@ -130,9 +130,3 @@ struct TypesKeyboardTests {
         #expect(!page.shows("File"))
     }
 }
-
-/// A window that is never shown but takes the keyboard, as the person's front window does.
-final class KeyWindow: NSWindow {
-    override var isKeyWindow: Bool { true }
-    override var canBecomeKey: Bool { true }
-}

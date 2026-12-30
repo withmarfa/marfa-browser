@@ -71,7 +71,7 @@ import Testing
         app.setValue(true, forKey: "accessibilityEnabled")
         host = NSHostingView(rootView: AnyView(view.interfaceTextSize(textSize)))
         host.frame = NSRect(origin: .zero, size: size ?? host.fittingSize)
-        window = NSWindow(contentRect: host.frame, styleMask: [.titled], backing: .buffered, defer: false)
+        window = KeyWindow(contentRect: host.frame, styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.contentView = host
     }
