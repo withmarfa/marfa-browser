@@ -83,6 +83,10 @@ struct ItemPanelContents: View {
             PanelSection(DesignWords.links, count: isCounted ? count : nil) {
                 PanelLinks(groups, onOpen: openItem)
             }
+        } else if detail.linksAreUnread {
+            PanelSection(DesignWords.links) {
+                LoadingSpinner(Text(verbatim: Words.reading.string))
+            }
         }
     }
 
