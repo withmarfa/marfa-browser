@@ -160,14 +160,14 @@ struct AccountModelTests {
         let account = AccountModel(
             context: OwnerContext(
                 server: try scripted.server(), grants: UnknownGrants(), instanceID: instance,
-                allowMore: { await asked.add($0) }))
+                clientID: "browser", allowMore: { await asked.add($0) }))
         await account.reload()
 
         #expect(account.load.failure?.offersSignIn == true)
         #expect(await asked.all.isEmpty)
 
         await account.remove(passkey: "p-1")
-        #expect(await asked.all == [[.signInsManage]])
+        #expect(await asked.all == [.notPermitted("sign_ins.manage")])
     }
 
     @Test func anotherSignInsChangeToAFieldTheOwnerLeftAloneIsNotReverted() async throws {
@@ -211,8 +211,8 @@ struct AccountModelTests {
 }
 
 private actor Asked {
-    private(set) var all: [Set<InstancePermission>] = []
-    func add(_ permissions: Set<InstancePermission>) { all.append(permissions) }
+    private(set) var all: [OwnerFailure] = []
+    func add(_ refusal: OwnerFailure) { all.append(refusal) }
 }
 
 /// A sign-in as the Marfa lists it.

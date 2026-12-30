@@ -41,7 +41,7 @@ struct KeysPage: View {
             }
         }
         .sheet(isPresented: $creating) {
-            NewKeySheet(keys: keys, types: surface.models.types.rows)
+            NewKeySheet(surface: surface)
                 .interactiveDismissDisabled()
         }
         .sheet(item: $sheet) { sheet in

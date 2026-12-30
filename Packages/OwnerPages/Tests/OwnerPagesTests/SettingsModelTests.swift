@@ -256,7 +256,7 @@ struct SettingsModelTests {
         let settings = SettingsModel(
             context: OwnerContext(
                 server: try scripted.server(), grants: UnknownGrants(), instanceID: instance,
-                allowMore: { _ in await asking.wait() }))
+                clientID: "browser", allowMore: { _ in await asking.wait() }))
         await settings.reload()
         return (scripted, settings)
     }

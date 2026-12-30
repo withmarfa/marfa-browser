@@ -259,7 +259,7 @@ struct TypesModelTests {
         let model = TypesModel(
             context: OwnerContext(
                 server: try scripted.server(), grants: UnknownGrants(), instanceID: instance,
-                allowMore: { _ in asked.withLock { $0 += 1 } },
+                clientID: "browser", allowMore: { _ in asked.withLock { $0 += 1 } },
                 confirm: { _ throws(MarfaError) in confirmed.withLock { $0 += 1 } }),
             source: types)
         await model.reload()

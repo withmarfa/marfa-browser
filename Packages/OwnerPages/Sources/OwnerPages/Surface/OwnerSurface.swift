@@ -56,13 +56,13 @@ enum PluginsPlace: Hashable, Sendable {
     case plugin(String)
 }
 
-/// The permissions a page asked for that the owner has not yet allowed.
+/// The last refused action that a new sign-in could allow, until the owner has tried one.
 @MainActor @Observable
 final class PermissionAsks {
-    private(set) var permissions: Set<InstancePermission> = []
+    private(set) var refusal: OwnerFailure?
 
-    func ask(_ asked: Set<InstancePermission>) { permissions.formUnion(asked) }
-    func clear() { permissions = [] }
+    func ask(_ refusal: OwnerFailure) { self.refusal = refusal }
+    func clear() { refusal = nil }
 }
 
 /// The Your Marfa pages of one open Marfa: their models, and the page each section shows.
@@ -167,7 +167,7 @@ public final class OwnerSurface {
         models = OwnerModels(
             context: OwnerContext(
                 lease: lease, instanceID: instanceID,
-                allowMore: { permissions in asks.ask(permissions) }, unsaved: unsaved),
+                allowMore: { refusal in asks.ask(refusal) }, unsaved: unsaved),
             sources: OwnerSources(
                 types: MarfaTypes(read: types, readHeld: heldTypes), counts: CopyCounts(read: typeCounts),
                 tags: CopyTags(read: tags), titles: itemTitles.map(CopyTitles.init(read:)), plugins: plugins,

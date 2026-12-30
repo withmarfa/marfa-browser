@@ -684,6 +684,20 @@ enum Words: String, CaseIterable, Sendable {
     case accessNone = "access.none"
     case accessFull = "access.full"
 
+    // MARK: access, as the page where the owner allows an app words it
+    case accessItems = "access.items"
+    case accessCustomTypes = "access.customTypes"
+    case accessBuiltInTypes = "access.builtInTypes"
+    case accessSharedTypes = "access.sharedTypes"
+    case accessAppsData = "access.appsData"
+    case accessLinks = "access.links"
+    case accessItemDetails = "access.itemDetails"
+    case accessDefinitions = "access.definitions"
+    case accessDataTypes = "access.dataTypes"
+    case accessRelationshipTypes = "access.relationshipTypes"
+    case accessEmail = "access.email"
+    case accessAvatar = "access.avatar"
+
     // MARK: you
     case youProfile = "you.profile"
     case youName = "you.name"

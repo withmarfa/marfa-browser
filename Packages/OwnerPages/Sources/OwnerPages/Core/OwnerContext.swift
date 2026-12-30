@@ -39,10 +39,8 @@ struct OwnerContext {
     ///
     /// It tells this app's own grant and the webhooks it made from other apps' and keys'.
     var clientID: String? { lease.clientID }
-    /// Asks the owner to sign in again and allow `permissions`.
-    ///
-    /// It answers when the owner has decided.
-    let allowMore: @MainActor (Set<InstancePermission>) async -> Void
+    /// Offers the owner a new sign-in, which can give what a refused call lacked.
+    let allowMore: @MainActor (OwnerFailure) async -> Void
     /// The app's list of text fields to save before it quits, closes a window or signs out.
     let unsaved: UnsavedText?
     /// How the owner confirms it is them, where the app lent its own way; otherwise the sheet the page passes.
@@ -53,7 +51,7 @@ struct OwnerContext {
     ///   has no sign-in to confirm and is refused.
     init(
         server: Server, grants: any OwnerGrants, instanceID: String? = nil, clientID: String? = nil,
-        allowMore: @escaping @MainActor (Set<InstancePermission>) async -> Void = { _ in },
+        allowMore: @escaping @MainActor (OwnerFailure) async -> Void = { _ in },
         unsaved: UnsavedText? = nil,
         confirm: (@MainActor (UInt64) async throws(MarfaError) -> Void)? = nil
     ) {
@@ -64,7 +62,7 @@ struct OwnerContext {
 
     init(
         lease: OwnerLease, instanceID: String? = nil,
-        allowMore: @escaping @MainActor (Set<InstancePermission>) async -> Void = { _ in },
+        allowMore: @escaping @MainActor (OwnerFailure) async -> Void = { _ in },
         unsaved: UnsavedText? = nil,
         confirm: (@MainActor (UInt64) async throws(MarfaError) -> Void)? = nil
     ) {
@@ -166,27 +164,30 @@ struct OwnerContext {
         .timedOut, .dataNotAllowed, .internationalRoamingOff,
     ]
 
-    /// Tells a missing permission that signing in again could give from one it could not: a permission the sign-in
-    /// already holds, or a scope that is no owner permission when the sign-in is known to hold every scope an owner
-    /// sign-in asks for.
+    /// Tells what signing in again could give from what it could not: a permission the sign-in already holds, or an
+    /// access scope that nothing it lacks of what an owner's app asks for would cover.
     ///
     /// A scope such as `common.ticket:write` comes from an owner scope such as `content:write`, which the owner may have
     /// left out, so while that is not known to be held, signing in again may give it.
     func classified(_ failure: OwnerFailure) -> OwnerFailure {
-        guard case .notPermitted(let name?) = failure else { return failure }
-        if let permission = InstancePermission(rawValue: name) {
-            return grants.grants(permission) == true ? .notCuredBySignIn(name) : failure
-        }
-        let holdsOwnerScopes = OwnerAccess.scopes.allSatisfy { grants.holds(scope: $0) == true }
-        return holdsOwnerScopes ? .notCuredBySignIn(name) : failure
+        guard case .notPermitted(let name?, let access) = failure else { return failure }
+        let isCurable =
+            if let permission = InstancePermission(rawValue: name) {
+                grants.grants(permission) != true
+            } else {
+                OwnerAccess.scopes.contains {
+                    grants.holds(scope: $0) != true && OwnerAccess.scope($0, covers: name)
+                }
+            }
+        return isCurable ? failure : .notCuredBySignIn(name, access: access)
     }
 
     /// Asks the owner for what a refused call lacked.
     ///
-    /// Only an action the owner took asks. A page that is only reading says what is missing and lets them choose.
+    /// Only an action the owner took asks. A page that is only reading says what is missing and lets them choose. A key
+    /// has no sign-in to make again, so it is never offered one.
     func askForMore(_ failure: OwnerFailure) async {
-        guard case .notPermitted(let name) = failure else { return }
-        let asked = name.flatMap(InstancePermission.init(rawValue:)).map { Set([$0]) } ?? []
-        await allowMore(asked)
+        guard clientID != nil, case .notPermitted(_?, _) = failure else { return }
+        await allowMore(failure)
     }
 }

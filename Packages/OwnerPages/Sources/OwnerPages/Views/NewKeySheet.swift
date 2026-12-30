@@ -1,3 +1,4 @@
+import AuthenticationServices
 import BrowserDesign
 import MarfaAPI
 import SwiftUI
@@ -7,12 +8,14 @@ import SwiftUI
 /// The value lives only in this sheet's state while it shows, and goes nowhere but the pasteboard on Copy. The sheet
 /// closes only by its own buttons, so the value is not lost to a stray click.
 struct NewKeySheet: View {
-    let keys: KeysModel
-    let types: [TypeRow]
+    let surface: OwnerSurface
     @State private var shown: ShownKeyValue?
     @State private var creating = false
     @FocusState private var labelFocused: Bool
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.webAuthenticationSession) private var session
+
+    private var keys: KeysModel { surface.models.keys }
 
     var body: some View {
         Group {
@@ -58,7 +61,7 @@ struct NewKeySheet: View {
                 SurfaceRow(Text(Words.keysItemTypes.string), detail: Text(Words.keysItemTypesDetail.string)) {
                     PopUp(Text(Words.keysItemTypes.string), selection: $keys.choices.itemType) {
                         Text(Words.keysAllTypes.string).tag(String?.none)
-                        ForEach(types, id: \.id) { type in
+                        ForEach(surface.models.types.rows, id: \.id) { type in
                             Text(verbatim: type.title).tag(String?.some(type.id))
                         }
                     }
@@ -91,6 +94,9 @@ struct NewKeySheet: View {
             }
             if keys.problemRow == nil, let problem = keys.problem {
                 RowDetail(Text(verbatim: problem.message(keepingDraft: true)), tone: .needsYou)
+                if surface.asks.refusal == problem {
+                    CommandButton(.standard, action: signInAgain) { Text(Words.actionSignInAgain.string) }
+                }
             }
         } foot: {
             // While the key is being made, neither Cancel nor Esc closes the sheet, so its value always reaches it.
@@ -117,6 +123,15 @@ struct NewKeySheet: View {
         guard !creating else { return }
         keys.discardChoices()
         dismiss()
+    }
+
+    /// Signs in again over the sheet, which keeps its choices, so the owner can then make the same key.
+    private func signInAgain() {
+        Task {
+            let grants = surface.grants
+            await surface.signInAgain(using: session)
+            if surface.grants != grants { keys.forgetProblem() }
+        }
     }
 
     private func create() {

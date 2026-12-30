@@ -218,8 +218,11 @@ final class KeysModel: OwnerDraftHolding {
     /// Lets the sheet's choices go.
     func discardChoices() {
         choices = NewKeyChoices()
-        problem = nil
+        forgetProblem()
     }
+
+    /// Lets the last refusal go, as when the owner has since allowed more.
+    func forgetProblem() { problem = nil }
 
     /// Who made the key: the owner, or the app named by `clientName`.
     func maker(of key: APIKey, clientName: (String) -> String?) -> String? {
@@ -342,7 +345,7 @@ final class KeysModel: OwnerDraftHolding {
     private static func isWidening(_ failure: OwnerFailure) -> Bool {
         switch failure {
         case .notCuredBySignIn: true
-        case .notPermitted(let scope?):
+        case .notPermitted(let scope?, _):
             scope != InstancePermission.keysManage.rawValue && scope != InstancePermission.keysMint.rawValue
         default: false
         }

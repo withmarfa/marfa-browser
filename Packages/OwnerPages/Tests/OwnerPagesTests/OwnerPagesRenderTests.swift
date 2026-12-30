@@ -374,6 +374,10 @@ private let renderRestoreReport =
             case "/owner/passkeys": .ok(renderPasskeys)
             case "/owner/sign-ins": .ok(renderSignIns)
             case "/keys/current": .ok(renderOwnKey)
+            case "/keys" where request.method == "POST":
+                .refusal(
+                    403, "forbidden", "needs more",
+                    details: #"{"grant":{"kind":"extension","name":"app.cursor","level":"write"}}"#)
             case "/keys": .ok(renderKeys)
             case "/grants": .ok(renderGrants)
             case "/app-vendors/app.claude/data": .ok(renderAppData)
@@ -393,9 +397,14 @@ private let renderRestoreReport =
         try draw(live.pane(for: .apps), "Y7-Apps", folder, name, colorScheme)
         try draw(live.pane(for: .keys), "K20-Keys", folder, name, colorScheme)
 
-        let keys = live.models.keys
         try draw(
-            AnyView(NewKeySheet(keys: keys, types: [])), "K20-New-Key", folder, name, colorScheme, size: Self.sheet)
+            AnyView(NewKeySheet(surface: live)), "K20-New-Key", folder, name, colorScheme, size: Self.sheet)
+        let refused = try surface(
+            answering, held: Set(InstancePermission.allCases), state: .connected, clientID: "browser")
+        refused.models.keys.choices.label = "Reading list"
+        #expect(await refused.models.keys.create() == nil)
+        try draw(
+            AnyView(NewKeySheet(surface: refused)), "K20-New-Key-Refused", folder, name, colorScheme, size: Self.sheet)
         let shown = ShownKeyValue(keyID: "k-9", value: "mk_example_0000000000000000000000000000000000000000")
         try draw(
             AnyView(ShownKeySheet(shown: shown, done: {})), "K20-New-Key-Created", folder, name, colorScheme,

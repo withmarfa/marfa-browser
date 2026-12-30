@@ -1,8 +1,11 @@
+import AuthenticationServices
 import BrowserCore
 import Foundation
 import Marfa
 import MarfaAPI
 import Observation
+import SwiftUI
+import Synchronization
 import Testing
 
 @testable import OwnerPages
@@ -12,6 +15,13 @@ private let usageBody =
     "{\"blobs\":{\"count\":0,\"total_bytes\":0,\"by_kind\":{\"image\":{\"count\":0,\"total_bytes\":0},"
     + "\"pdf\":{\"count\":0,\"total_bytes\":0},\"audio_video\":{\"count\":0,\"total_bytes\":0},"
     + "\"other\":{\"count\":0,\"total_bytes\":0}}},\"storage\":{}}"
+
+private let madeKey = """
+    {"id":"k-1","key":"mk_1","label":"Reader","source":"reader","sources":["reader"],"permissions":[],
+     "oauth_client_id":null,"default_tier":"library","type_permissions":{},"extension_permissions":{},
+     "edge_permissions":{},"metadata_permissions":{},"profile_permissions":{},"enforcement_override":null,
+     "created_at":"2026-12-01T10:00:00.000Z","expires_at":null,"last_used_at":null}
+    """
 
 /// A copy that is following its Marfa.
 @MainActor @Observable
@@ -59,6 +69,45 @@ struct OwnerPageRenewTests {
 
         #expect(files.load == .loaded)
         #expect(OwnerPageShows.of(access: access, load: files.load, hasContent: files.stores != nil) == .content)
+    }
+
+    @Test func aRefusedKeyIsOfferedASignInOnceForEachTryAndIsMadeOnceTheOwnerAllowsIt() async throws {
+        let allowed = Mutex(false)
+        let scripted = try await ScriptedMarfa.start { _ in
+            allowed.withLock { $0 }
+                ? .ok(madeKey)
+                : .refusal(
+                    403, "forbidden", "needs more",
+                    details: #"{"grant":{"kind":"extension","name":"app.cursor","level":"write"}}"#)
+        }
+        defer { scripted.stop() }
+        let server = try scripted.server()
+        let permissions = Set(OwnerAccess.permissions)
+        let every = Set(OwnerAccess.scopes)
+        let surface = OwnerSurface(
+            server: server, held: permissions, scopes: every.subtracting(["extension.*:write"]), instanceID: nil,
+            clientID: "browser", instanceHost: "marfa.test", unsaved: nil, navigation: NavigationHub(),
+            sync: FollowingSync(), types: { [] }, heldTypes: { [] }, typeCounts: { _ in [:] },
+            tags: { TagReading(tags: [], completeness: .complete) },
+            itemTitles: { _ in [:] }, folders: NoFolders(), thisMacHost: FakeThisMacHost(), bridge: FakeBridge(),
+            signOut: {}, signInAgain: { _ in })
+        let keys = surface.models.keys
+        let session = EnvironmentValues().webAuthenticationSession
+        keys.choices.label = "Reader"
+
+        for _ in 1...2 {
+            #expect(await keys.create() == nil)
+            #expect(surface.asks.refusal == keys.problem)
+            // The owner turns the access down, so the reason stays and the offer goes until they try again.
+            await surface.signInAgain(using: session)
+            #expect(surface.asks.refusal == nil)
+            #expect(keys.problem != nil)
+        }
+
+        allowed.withLock { $0 = true }
+        surface.renew(server: server, held: permissions, scopes: every, clientID: "browser")
+        #expect(await keys.create() != nil)
+        #expect(surface.asks.refusal == nil)
     }
 }
 
