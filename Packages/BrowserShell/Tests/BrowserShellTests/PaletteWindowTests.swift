@@ -153,9 +153,3 @@ extension RealWindowTests {
         }
     }
 }
-
-/// A window that counts as key without being shown, as the window a person types in is.
-private final class KeyWindow: NSWindow {
-    override var isKeyWindow: Bool { true }
-    override var canBecomeKey: Bool { true }
-}

@@ -458,8 +458,10 @@ extension RealWindowTests {
             let (rig, window) = try await open(.list)
             defer { window.close() }
 
-            window.press(ListWindow.Key.right)
-            window.press(ListWindow.Key.left)
+            window.window.leavingUntaken(2) {
+                window.press(ListWindow.Key.right)
+                window.press(ListWindow.Key.left)
+            }
             try await window.settle()
             #expect(selected(rig) == 0)
             window.press(ListWindow.Key.down)

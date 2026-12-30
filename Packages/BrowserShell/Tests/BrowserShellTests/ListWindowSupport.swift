@@ -7,23 +7,17 @@ import Testing
 
 @testable import BrowserShell
 
-/// A window that counts as key without being shown, as the window a person types in is.
-final class ListKeyWindow: NSWindow {
-    override var isKeyWindow: Bool { true }
-    override var canBecomeKey: Bool { true }
-}
-
 /// A browser window made and never shown, driven as AppKit drives one: each event follows one display pass.
 @MainActor
 struct ListWindow {
-    let window: NSWindow
+    let window: KeyWindow
 
     init(
         _ rig: Rig, size: NSSize = NSSize(width: 1440, height: 900), bar: WindowBar = .standard,
         homeAttention: @escaping @MainActor () -> AnyView = { AnyView(EmptyView()) },
         alongside: AnyView = AnyView(EmptyView()), textSize: CGFloat = TextStyle.baseSize
     ) {
-        let window = ListKeyWindow(
+        let window = KeyWindow(
             contentRect: NSRect(origin: .zero, size: size),
             styleMask: [.titled, .closable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false

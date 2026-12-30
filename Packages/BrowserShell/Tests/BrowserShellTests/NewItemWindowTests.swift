@@ -26,7 +26,7 @@ extension RealWindowTests {
             return rig
         }
 
-        private func makeWindow(_ rig: Rig) -> NSWindow {
+        private func makeWindow(_ rig: Rig) -> KeyWindow {
             let window = KeyWindow(
                 contentRect: NSRect(x: 0, y: 0, width: 1440, height: 900),
                 styleMask: [.titled, .closable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
@@ -236,7 +236,7 @@ extension RealWindowTests {
             press("\r", .command, code: 36, in: window)
             try await reach { page.isAdding }
             try await settle(window)
-            type("s", in: window)
+            window.leavingUntaken(1) { type("s", in: window) }
             #expect(page.title == "Fern")
             #expect(fieldText(in: window) ?? "Fern" == "Fern", "The title takes no key while Add runs.")
 
@@ -245,7 +245,7 @@ extension RealWindowTests {
             try await reach { page.made != nil }
             try await settle(window)
             #expect(rig.model.sheets.newItem === page)
-            type("s", in: window)
+            window.leavingUntaken(1) { type("s", in: window) }
             #expect(page.title == "Fern")
             #expect(fieldText(in: window) ?? "Fern" == "Fern", "The title takes no key while the page waits.")
             #expect(rig.backend.made.first?.title == "Fern")
@@ -283,10 +283,4 @@ extension RealWindowTests {
             return (responder as? NSTextField)?.stringValue
         }
     }
-}
-
-/// A window that counts as key without being shown, as the window a person types in is.
-private final class KeyWindow: NSWindow {
-    override var isKeyWindow: Bool { true }
-    override var canBecomeKey: Bool { true }
 }

@@ -77,8 +77,3 @@ import Testing
         #expect(flow.step == .thisMac)
     }
 }
-
-private final class KeyWindow: NSWindow {
-    override var isKeyWindow: Bool { true }
-    override var canBecomeKey: Bool { true }
-}

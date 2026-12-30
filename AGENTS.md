@@ -43,6 +43,8 @@ swift test --disable-keychain --package-path Packages/BrowserCore --filter QuitD
   composed and a decomposed "é" as equal.
 - **Wait in a test with `TestSupport`'s `eventually`, `reach` or `settle`,** never a fixed delay. Take scratch settings
   from `ScratchDefaults.make(_:)`, never `UserDefaults.standard`.
+- **Send a test's key presses to `TestSupport`'s `KeyWindow`,** which plays no alert sound and fails the test when
+  nothing takes a key it did not expect to go untaken.
 - **Put a time limit through `expectWithinSpeedLimit`,** which holds only when `BROWSER_SPEED_LIMITS` is set; CI never
   sets it.
 

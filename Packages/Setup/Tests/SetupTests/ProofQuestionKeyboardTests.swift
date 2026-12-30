@@ -65,8 +65,3 @@ import Testing
         #expect(installer.installCount == 1)
     }
 }
-
-private final class KeyWindow: NSWindow {
-    override var isKeyWindow: Bool { true }
-    override var canBecomeKey: Bool { true }
-}

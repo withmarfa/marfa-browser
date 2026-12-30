@@ -40,7 +40,7 @@ import Testing
     }
 
     private func makeWindow(log: Log) -> NSWindow {
-        let window = NSWindow(
+        let window = KeyWindow(
             contentRect: NSRect(x: 0, y: 0, width: 900, height: 500), styleMask: [.titled], backing: .buffered,
             defer: false)
         window.isReleasedWhenClosed = false

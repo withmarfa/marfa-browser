@@ -12,7 +12,7 @@ extension RealWindowTests {
     /// first pass, so nothing typed straight after the shortcut is lost.
     @MainActor @Suite(.serialized) struct AnywherePanelWindowTests {
         private func makeWindow(_ panel: AnywherePanel) -> NSWindow {
-            let window = PanelKeyWindow(
+            let window = KeyWindow(
                 contentRect: NSRect(x: 0, y: 0, width: 900, height: 700), styleMask: [.borderless], backing: .buffered,
                 defer: false)
             window.isReleasedWhenClosed = false
@@ -61,9 +61,4 @@ extension RealWindowTests {
 private final class SilentHost: FloatingPanelHosting {
     func show(_ root: AnyView, escape: @escaping @MainActor () -> Void, leave: @escaping @MainActor () -> Void) {}
     func close(returningKeyboard: Bool) {}
-}
-
-private final class PanelKeyWindow: NSWindow {
-    override var isKeyWindow: Bool { true }
-    override var canBecomeKey: Bool { true }
 }
