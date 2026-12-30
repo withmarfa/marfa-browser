@@ -21,19 +21,31 @@ final class LiveListing: ItemListing {
     private var failure: DataError?
     private let copy: WorkingCopy
     private let details: RowDetails
+    private let isFilling: @MainActor () -> Bool
 
-    init(copy: WorkingCopy, place: Place, query: ItemQuery, details: RowDetails) {
+    /// - Parameter isFilling: Whether the copy is filling from its Marfa, or waits to.
+    init(
+        copy: WorkingCopy, place: Place, query: ItemQuery, details: RowDetails,
+        isFilling: @escaping @MainActor () -> Bool = { false }
+    ) {
         self.copy = copy
         self.place = place
         self.query = query
         self.details = details
+        self.isFilling = isFilling
         configure()
     }
 
     var count: Int { list?.count ?? 0 }
     var completeness: Completeness { list?.completeness ?? .partial }
     var isLoading: Bool { list?.isLoading ?? false }
-    var error: (any Error)? { failure ?? list?.error.map(DataError.shown) }
+    /// Why the list cannot be read, except that a copy that fills has nothing to say: it answers again when the fill
+    /// ends, and the rows read before stay until then.
+    var error: (any Error)? {
+        if let failure { return failure }
+        let error = list?.error.map(DataError.shown)
+        return error as? DataError == .notHereYet && isFilling() ? nil : error
+    }
     var connection: CopyConnection { list?.connection ?? .connecting }
 
     func id(at index: Int) -> String? {

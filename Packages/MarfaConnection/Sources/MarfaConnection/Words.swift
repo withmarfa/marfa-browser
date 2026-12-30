@@ -47,6 +47,15 @@ enum Words: String, CaseIterable, Sendable {
     case deleteStopped = "delete.stopped"
     case deleteWaiting = "delete.waiting"
 
+    // MARK: download
+    case downloadCantReach = "download.cantReach"
+    case downloadNotAllowed = "download.notAllowed"
+    case downloadOutOfTime = "download.outOfTime"
+    case downloadSignInRefused = "download.signInRefused"
+    case downloadStopped = "download.stopped"
+    case downloadStorageFull = "download.storageFull"
+    case downloadWork = "download.work"
+
     // MARK: file
     case fileName = "file.name"
 

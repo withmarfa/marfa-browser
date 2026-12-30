@@ -60,7 +60,7 @@ public final class MarfaData: ItemListingSource {
             switch try PlaceReading.reading(of: place, narrowedBy: query.filters) {
             case .items(let filters) where Self.needsServerFallback(filters.filter):
                 return CopyOrServerListing(
-                    first: LiveListing(copy: copy, place: place, query: query, details: details),
+                    first: live(place, query),
                     fallback: { [copy, details, server] query in
                         PagedListing(copy: copy, query: query, details: details, following: .items) {
                             query, cursor in
@@ -72,7 +72,7 @@ public final class MarfaData: ItemListingSource {
                         }
                     })
             case .items, .none:
-                return LiveListing(copy: copy, place: place, query: query, details: details)
+                return live(place, query)
             case .bin:
                 return PagedListing(
                     copy: copy, query: query, details: details, following: .bin,
@@ -85,8 +85,14 @@ public final class MarfaData: ItemListingSource {
         } catch {
             // Only a collection's narrowing can fail, and a collection is read as items: the live listing says why, and
             // reads again when the narrowing changes.
-            return LiveListing(copy: copy, place: place, query: query, details: details)
+            return live(place, query)
         }
+    }
+
+    private func live(_ place: Place, _ query: ItemQuery) -> LiveListing {
+        LiveListing(
+            copy: copy, place: place, query: query, details: details,
+            isFilling: { [sync] in MarfaAccount.isFilling(sync.connection, fill: sync.fill) })
     }
 
     /// How many items one page read from the Marfa holds.

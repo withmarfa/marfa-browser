@@ -36,9 +36,7 @@ public final class MarfaChanges: ChangeReading {
     public var counts: ChangeCounts { ChangeCounts(unsent: sync.counts.unsent, refused: sync.counts.stuck) }
 
     public var catchUp: CatchUp? {
-        sync.fill.map {
-            CatchUp(have: Int(clamping: $0.listed), expected: $0.expected.map { Int(clamping: $0) })
-        }
+        sync.fill.map(CatchUp.init)
     }
 
     public var lastCaughtUp: Date? { sync.lastCaughtUp }
@@ -329,5 +327,11 @@ enum HeldReasons {
         case .recordUnread: return Words.saveBlockedRecordUnread.string
         case .serverRestored: return Words.saveBlockedServerRestored.string
         }
+    }
+}
+
+extension CatchUp {
+    init(_ fill: FillProgress) {
+        self.init(have: Int(clamping: fill.listed), expected: fill.expected.map { Int(clamping: $0) })
     }
 }

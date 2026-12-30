@@ -217,6 +217,9 @@ import enum Marfa.ItemState
         Case(
             name: "conflicted-copy-original-gone", type: "core.note",
             detail: ItemDetail(conflictedCopyOf: .notOnThisMac)),
+        Case(
+            name: "links-unread", type: "core.note", panel: true,
+            detail: ItemDetail(tags: ["trip"], linksAreUnread: true)),
         Case(name: "N11b-archived-item", type: "core.note", archived: true),
     ]
 

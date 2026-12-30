@@ -65,6 +65,13 @@ final class FakeAccount: AccountControl {
         return freed
     }
 
+    private(set) var downloadsStarted = 0
+
+    func downloadAgain() {
+        downloadsStarted += 1
+        account?.download = .running
+    }
+
     func signOut() async { signedOut += 1 }
 
     func allowMore(using session: WebAuthenticationSession) async throws(AccountFailure) {}
@@ -359,6 +366,41 @@ struct AccountExportTests {
         #expect(model.export == .failed("The Marfa stopped answering."))
     }
 
+    /// The download belongs to the account, so a second window's model shows it running and starts no other.
+    @Test func aDownloadOutlivesTheSettingsThatStartedItAndStartsOnce() async throws {
+        let fake = FakeAccount()
+        let defaults = try ScratchDefaults.make("AppSettingsTests")
+        AccountPaneModel(control: fake, instanceID: { "a" }, defaults: defaults).downloadAgain()
+        let again = AccountPaneModel(control: fake, instanceID: { "a" }, defaults: defaults)
+
+        #expect(again.account?.download == .running)
+        again.downloadAgain()
+        #expect(fake.downloadsStarted == 1)
+
+        fake.account?.download = .idle
+        #expect(again.canDownloadAgain)
+    }
+
+    @Test(arguments: [
+        AccountState(host: "mira.marfa.so", reach: .unreachable),
+        AccountState(host: "mira.marfa.so", reach: .signInRefused),
+        AccountState(host: "mira.marfa.so", reach: .reachable, isFilling: true),
+        AccountState(host: "mira.marfa.so", reach: .reachable, download: .startsOver),
+        AccountState(host: "mira.marfa.so", reach: .reachable, isAllowingMore: true),
+        AccountState(host: "mira.marfa.so", reach: .reachable, isSigningOut: true),
+    ])
+    func aDownloadStartsOnlyWhenTheMarfaAnswersAndNothingElseIsUnderWay(account: AccountState) throws {
+        let fake = FakeAccount()
+        fake.account = account
+        let model = AccountPaneModel(
+            control: fake, instanceID: { "a" }, defaults: try ScratchDefaults.make("AppSettingsTests"))
+
+        model.downloadAgain()
+
+        #expect(!model.canDownloadAgain)
+        #expect(fake.downloadsStarted == 0)
+    }
+
     @Test func anExportWaitsForTheMarfaToBeReachable() async throws {
         let fake = FakeAccount()
         fake.account?.reach = .unreachable
@@ -379,7 +421,7 @@ struct AccountExportTests {
         let model = AccountPaneModel(
             control: fake, instanceID: { "a" }, defaults: try ScratchDefaults.make("AppSettingsTests"))
 
-        #expect(model.exportUnavailable == Words.whenSignInAccepted.string)
+        #expect(model.marfaUnavailable == Words.whenSignInAccepted.string)
         model.startExport(to: destination)
         #expect(model.export == .failed(Words.whenSignInAccepted.string))
         #expect(fake.exportedTo.isEmpty)

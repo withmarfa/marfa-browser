@@ -8,9 +8,9 @@ import SwiftUI
 
 /// Answers the Account settings from the connection, the open copy and its Marfa.
 ///
-/// Every value comes from the package: the address and the release from the connection, the reach, the fill and the
-/// unsent count from the copy's sync, the sizes from the copy's file cache, and the username and a key's permissions from the
-/// Marfa. An export is the Marfa's own archive, which the package writes.
+/// Every value comes from the package: the address, the release and the download from the connection, the reach, the
+/// fill and the unsent count from the copy's sync, the sizes from the copy's file cache, and the username and a key's
+/// permissions from the Marfa. An export is the Marfa's own archive, which the package writes.
 @MainActor
 @Observable
 public final class MarfaAccount: AccountControl {
@@ -83,12 +83,14 @@ public final class MarfaAccount: AccountControl {
         let known = asked?.address == address ? asked : nil
         let sync = sync()
         let counts = sync?.counts ?? .none
+        let isDownloading = connection.download.isUnderWay || sync?.fill != nil
         return AccountState(
             host: address.host() ?? address.absoluteString, username: known?.username, version: connection.version,
-            reach: sync.map { Self.reach($0.connection) } ?? .connecting,
+            reach: sync.map { Self.reach($0.connection, isDownloading: isDownloading) } ?? .connecting,
             permissions: permissions(of: connection, keyHolds: known?.keyHolds),
             unsent: counts.unsent + counts.stuck, stuck: counts.stuck,
             isFilling: sync.map { Self.isFilling($0.connection, fill: $0.fill) } ?? false,
+            fill: sync?.fill.map(CatchUp.init), download: connection.download,
             isAllowingMore: connection.isAllowingMore, isSigningOut: connection.isSigningOut)
     }
 
@@ -138,6 +140,10 @@ public final class MarfaAccount: AccountControl {
         } catch {
             throw AccountFailure(reason: Connection.reason(for: error))
         }
+    }
+
+    public func downloadAgain() {
+        connection()?.downloadAgain(registering: unsavedText)
     }
 
     public func signOut() async {
@@ -192,10 +198,13 @@ public final class MarfaAccount: AccountControl {
         }
     }
 
-    /// How the copy's connection stands for the account, read from ``ownerConnection(_:lastCaughtUp:)``, so the account and
-    /// the pages agree.
-    static func reach(_ connection: CopyConnection) -> AccountReach {
-        switch ownerConnection(connection, lastCaughtUp: nil) {
+    /// How the copy's connection stands for the account.
+    ///
+    /// Read from ``ownerConnection(_:lastCaughtUp:)``, so the account and the pages agree. A copy that downloads connects
+    /// again to do it, and its Marfa stays reachable.
+    static func reach(_ connection: CopyConnection, isDownloading: Bool = false) -> AccountReach {
+        if isDownloading, connection == .connecting { return .reachable }
+        return switch ownerConnection(connection, lastCaughtUp: nil) {
         case .connected: .reachable
         case .opening: .connecting
         case .signedOut: .signInRefused
@@ -211,18 +220,11 @@ public final class MarfaAccount: AccountControl {
         return false
     }
 
-    /// The attachments and the opened files in `cache`.
-    ///
-    /// The cache's `held` counts every file it keeps, attachments and part-fetched files among them, so the opened
-    /// files are what is left once those are taken away. Files waiting to be sent are still among them.
+    /// The attachments in `cache`, and the opened files that ``clearOpenedFiles()`` would remove now.
     static func sizes(of cache: FileCache) -> FileSizes {
-        guard let attachments = cache.attachments else {
-            return FileSizes(attachments: nil, opened: nil)
-        }
-        let kept = attachments.heldBytes + attachments.partialBytes
-        let opened = cache.held.map { $0 > kept ? $0 - kept : 0 }
-        return FileSizes(
-            attachments: Int64(clamping: attachments.heldBytes), opened: opened.map { Int64(clamping: $0) })
+        FileSizes(
+            attachments: cache.attachments.map { Int64(clamping: $0.heldBytes) },
+            opened: cache.removable.map { Int64(clamping: $0) })
     }
 
     private func permissions(of connection: Connection, keyHolds: Set<String>?) -> AccountPermissions? {

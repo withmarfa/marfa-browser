@@ -33,6 +33,12 @@ public protocol AccountControl: AnyObject, Observable {
     /// Attachments kept for offline use, files waiting to be sent and files part fetched all stay.
     func clearOpenedFiles() async throws(AccountFailure) -> Int64
 
+    /// Starts downloading everything the copy holds from its Marfa again, unless a download runs.
+    ///
+    /// It goes on when the view that asked goes, and ``AccountState/download`` says how it stands. A sign-out, a quit
+    /// and a new sign-in cancel it first.
+    func downloadAgain()
+
     /// Signs out as the app's own Sign Out does, asking first about changes the Marfa has not taken.
     func signOut() async
 
@@ -71,6 +77,10 @@ public struct AccountState: Sendable, Hashable {
     public var stuck: Int
     /// Whether the copy is filling from its Marfa, so the sizes of its files are not known until the fill ends.
     public var isFilling: Bool
+    /// How far the fill has come, or `nil` while none has started.
+    public var fill: CatchUp?
+    /// How the download the person asked for stands.
+    public var download: DownloadAgain
     /// Whether Allow More is under way, so Sign Out is refused.
     public var isAllowingMore: Bool
     /// Whether a sign-out is under way, so Allow More does nothing.
@@ -79,7 +89,7 @@ public struct AccountState: Sendable, Hashable {
     public init(
         host: String, username: String? = nil, version: String? = nil, reach: AccountReach,
         permissions: AccountPermissions? = nil, unsent: Int = 0, stuck: Int = 0, isFilling: Bool = false,
-        isAllowingMore: Bool = false, isSigningOut: Bool = false
+        fill: CatchUp? = nil, download: DownloadAgain = .idle, isAllowingMore: Bool = false, isSigningOut: Bool = false
     ) {
         self.host = host
         self.username = username
@@ -89,16 +99,30 @@ public struct AccountState: Sendable, Hashable {
         self.unsent = unsent
         self.stuck = stuck
         self.isFilling = isFilling
+        self.fill = fill
+        self.download = download
         self.isAllowingMore = isAllowingMore
         self.isSigningOut = isSigningOut
     }
+}
+
+/// How a download of everything the copy holds stands.
+public enum DownloadAgain: Sendable, Hashable {
+    case idle
+    case running
+    /// The copy has to be emptied first, and is being downloaded from the start.
+    case startsOver
+    /// It stopped, for this reason.
+    case failed(String)
+
+    public var isUnderWay: Bool { self == .running || self == .startsOver }
 }
 
 /// Whether the Marfa can be reached now.
 public enum AccountReach: Sendable, Hashable {
     /// The copy follows its Marfa.
     case reachable
-    /// The copy is asking its Marfa, or filling from it.
+    /// The copy is asking its Marfa, which has not answered yet.
     case connecting
     /// The Marfa cannot be reached.
     case unreachable

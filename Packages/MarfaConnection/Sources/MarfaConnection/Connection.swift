@@ -44,6 +44,10 @@ public final class Connection {
         public var endSignIn: @Sendable (Authorization) async throws -> SignOutOutcome
         /// Gives the open copy's driver a new sign-in.
         public var useServer: @Sendable (CopyDriver, Server) async throws -> Void
+        /// Downloads everything the open copy holds again.
+        public var downloadAgain: @Sendable (CopyDriver) async throws -> Void
+        /// Empties the open copy and downloads everything from the start, which keeps every change not sent.
+        public var startOver: @Sendable (CopyDriver) async throws -> Void
 
         public init(
             describe: @escaping @Sendable (Server) async throws -> InstanceDescription,
@@ -52,13 +56,17 @@ public final class Connection {
                 _ = try await copy.blobs.setBudget(budget)
             },
             endSignIn: @escaping @Sendable (Authorization) async throws -> SignOutOutcome = { try await $0.signOut() },
-            useServer: @escaping @Sendable (CopyDriver, Server) async throws -> Void = { try await $0.use($1) }
+            useServer: @escaping @Sendable (CopyDriver, Server) async throws -> Void = { try await $0.use($1) },
+            downloadAgain: @escaping @Sendable (CopyDriver) async throws -> Void = { try await $0.downloadAgain() },
+            startOver: @escaping @Sendable (CopyDriver) async throws -> Void = { try await $0.hydrate($0.hydration) }
         ) {
             self.describe = describe
             self.openCopy = openCopy
             self.setBudget = setBudget
             self.endSignIn = endSignIn
             self.useServer = useServer
+            self.downloadAgain = downloadAgain
+            self.startOver = startOver
         }
 
         public static let live = Services(
@@ -95,6 +103,8 @@ public final class Connection {
     public private(set) var isAllowingMore = false
     /// Whether a sign-out is under way.
     public private(set) var isSigningOut = false
+    /// How the download ``downloadAgain(registering:)`` started stands.
+    var download: DownloadAgain { copyDownload.state }
     /// Whether the connection signs in with a key rather than through the browser.
     public var usesKey: Bool {
         if case .key = method { true } else { false }
@@ -107,6 +117,7 @@ public final class Connection {
     private var fileCacheLimit: FileCacheLimit?
     private var kept: Authorization?
     private var verifying: Task<Void, Never>?
+    private let copyDownload = CopyDownload()
 
     /// - Parameter fileCacheLimit: How much the copy's cache of fetched files may hold. `nil` leaves the budget the copy
     ///   has.
@@ -252,6 +263,8 @@ public final class Connection {
         let server = try Server(url: address, credential: credential)
         // No one reads this report, so it tells no field that the person has heard of its text.
         _ = await text.flushAll(reportShown: false)
+        // The copy takes a new sign-in only once a download has ended, and refuses every write until then.
+        await cancelDownload()
         do {
             try await services.useServer(driver, server)
         } catch {
@@ -293,6 +306,7 @@ public final class Connection {
         guard !isAllowingMore else { return .stayedSignedIn(.failed(Words.signOutAllowingMore.string)) }
         isSigningOut = true
         defer { isSigningOut = false }
+        await cancelDownload()
         guard case .open(let instance, let driver) = state else {
             let report = await text.flushAll(reportShown: true)
             guard report.canProceed else { return .stayedSignedIn(.textNotKept(report)) }
@@ -401,6 +415,27 @@ public final class Connection {
         if let reason { state = .failed(reason) } else { state = .idle }
     }
 
+    /// Starts downloading everything the open copy holds again, unless a download runs, a sign-in or a sign-out is under
+    /// way, or no copy is open.
+    ///
+    /// The package keeps every change not sent, also when the download is canceled or the app quits. ``download`` says
+    /// how it stands.
+    ///
+    /// - Parameter text: Where the download is registered as work, so a quit cancels it first.
+    func downloadAgain(registering text: UnsavedText) {
+        guard case .open(_, let driver) = state, !isAllowingMore, !isSigningOut else { return }
+        copyDownload.start(
+            of: driver.copy, registering: text,
+            download: { [services] in try await services.downloadAgain(driver) },
+            startOver: { [services] in try await services.startOver(driver) })
+    }
+
+    /// Cancels the download and waits for it to end, as everything that closes the copy or changes its sign-in does
+    /// first: the driver waits for a download to end.
+    func cancelDownload() async {
+        await copyDownload.cancel()
+    }
+
     /// Sets how much the copy's cache of fetched files may hold: on the open copy now, which trims it at once, and each
     /// time the copy opens. `nil` leaves the budget the copy has.
     ///
@@ -466,6 +501,7 @@ public final class Connection {
         verifying?.cancel()
         verifying = nil
         server = nil
+        await cancelDownload()
         if case .open(_, let driver) = state { await driver.close() }
     }
 
@@ -557,6 +593,7 @@ public final class Connection {
             version = nil
             let host = address.host() ?? address.absoluteString
             state = .failed(Words.connectionDifferentMarfa(host))
+            await cancelDownload()
             await driver.close()
             return
         }

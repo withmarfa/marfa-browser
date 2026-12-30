@@ -8,8 +8,8 @@ import UniformTypeIdentifiers
 struct ItemPageContext {
     let panes: PaneProviders
     let files: any ItemFileAccess
-    /// Reads what the page shows beyond the item's row.
-    let reader: any ItemReading
+    /// Reads what the page shows beyond the item's row, and says when the links it shows may have changed.
+    let reader: any ItemReading & ItemCounting
     /// Names the fields an item's title and text are held in, for the text of an item opened in the Bin.
     let forms: any ItemMaking
     let types: TypeNames

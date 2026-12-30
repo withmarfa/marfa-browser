@@ -608,8 +608,9 @@ final class RowDetails {
     /// Reads a table's first rows, a conversation's last messages, a collection's first member or the cover an album
     /// lends for each card.
     ///
-    /// A card whose read fails shows what it would without it, and is not read again until its item or its rows
-    /// change.
+    /// A card whose rows cannot be read shows what it would without them. One whose links cannot be read, as while the
+    /// copy downloads again, keeps the member or the cover it shows. Neither is read again until its item or its rows
+    /// change, or everything is read again.
     private func readMore(_ wanted: [(id: String, more: MoreToRead)]) async {
         let generation = moreGeneration
         changedWhileReadingMore = []
@@ -618,6 +619,7 @@ final class RowDetails {
         var rows: [String: CardRows] = [:]
         var members: [String: Item] = [:]
         var covers: [String: (cover: CardCover, from: Set<String>)] = [:]
+        var unanswered: Set<String> = []
         var conversations: [(id: String, newestFirst: [TableRow])] = []
         for entry in wanted {
             guard let item = held[entry.id] else { continue }
@@ -632,9 +634,9 @@ final class RowDetails {
                     conversations.append((item.id, page.value.rows))
                 }
             case .member:
-                members[item.id] = await firstMember(of: item.id)
+                do { members[item.id] = try await firstMember(of: item.id) } catch { unanswered.insert(item.id) }
             case .cover:
-                covers[item.id] = await cover(of: item.id)
+                do { covers[item.id] = try await cover(of: item.id) } catch { unanswered.insert(item.id) }
             }
         }
         let messages = await Self.messages(of: conversations.map(\.newestFirst))
@@ -654,8 +656,10 @@ final class RowDetails {
             switch entry.more {
             case .table, .messages: kept[entry.id]?.card.rows = rows[entry.id]
             case .member:
-                kept[entry.id]?.member = members[entry.id]
+                if !unanswered.contains(entry.id) { kept[entry.id]?.member = members[entry.id] }
                 kept[entry.id]?.memberRead = true
+            case .cover where unanswered.contains(entry.id):
+                if kept[entry.id]?.card.cover == .unread { kept[entry.id]?.card.cover = CardCover.none }
             case .cover:
                 kept[entry.id]?.card.cover = covers[entry.id]?.cover ?? CardCover.none
                 kept[entry.id]?.coverFrom = covers[entry.id]?.from ?? []
@@ -740,17 +744,15 @@ final class RowDetails {
     /// The copy answers that query by walking its items from the newest made until one is a member, which costs as
     /// much as the copy is large. So the query also asks for items made no later than the newest linked item in a
     /// state the page lists, which the first member is, and the walk starts there.
-    private func firstMember(of id: String) async -> Item? {
+    private func firstMember(of id: String) async throws -> Item? {
         guard let page = ItemQuery.collectionPage(id), let members = page.filters.filter else { return nil }
         let listed = page.filters.states ?? [.active]
         var newest: String?
         var cursor: String?
         repeat {
-            guard
-                let links = try? await copy.edges.to(
-                    id, types: [MarfaShellBackend.inCollection], limit: Self.memberLinks, after: cursor),
-                let linked = try? await copy.items.get(links.edges.map(\.fromId)).rows
-            else { return nil }
+            let links = try await copy.edges.to(
+                id, types: [MarfaShellBackend.inCollection], limit: Self.memberLinks, after: cursor)
+            let linked = try await copy.items.get(links.edges.map(\.fromId)).rows
             for item in linked where listed.contains(item.state) && newest.map({ item.createdAt > $0 }) ?? true {
                 newest = item.createdAt
             }
@@ -763,21 +765,19 @@ final class RowDetails {
         var filters = page.filters
         filters.filter = filter
         filters.limit = 1
-        return try? await copy.items.list(filters, sort: page.sort).rows.first
+        return try await copy.items.list(filters, sort: page.sort).rows.first
     }
 
     /// The album that lends `id` its cover, and every item the links read lead to up to it.
     ///
     /// The album is the first, in the order the item's links to collections were made, that is an album or a type
     /// beneath one, is outside the Bin and has a picture. A change to any item named can change it.
-    func cover(of id: String) async -> (cover: CardCover, from: Set<String>) {
+    func cover(of id: String) async throws -> (cover: CardCover, from: Set<String>) {
         var from: Set<String> = []
         var cursor: String?
         repeat {
-            guard
-                let page = try? await copy.edges.from(
-                    id, types: [MarfaShellBackend.inCollection], limit: Self.coverLinks, after: cursor)
-            else { return (.none, from) }
+            let page = try await copy.edges.from(
+                id, types: [MarfaShellBackend.inCollection], limit: Self.coverLinks, after: cursor)
             let targets = page.edges.map(\.toId).filter { $0 != id }
             let found = (try? await copy.items.get(targets).rows) ?? []
             let held = Dictionary(found.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })

@@ -91,6 +91,9 @@ public struct ItemDetail: Hashable, Sendable {
     /// The properties the read asked for that the item holds, and no others.
     public var properties: JSONObject
     public var links: [LinkGroup]
+    /// Whether the links could not be read, as while the copy downloads everything again: `links` and
+    /// `conflictedCopyOf` then say nothing, and a read after ``ItemCounting/edgeChanges()`` says something may.
+    public var linksAreUnread: Bool
     /// The headings of the item's text, in order.
     public var headings: [MarkdownHeading]
     /// The version of the item these were read at, which a change to one of its properties is written at.
@@ -100,13 +103,14 @@ public struct ItemDetail: Hashable, Sendable {
 
     public init(
         tags: [String] = [], properties: JSONObject = [:], links: [LinkGroup] = [], headings: [MarkdownHeading] = [],
-        version: Int64 = 0, conflictedCopyOf: ConflictedCopyOriginal? = nil
+        version: Int64 = 0, conflictedCopyOf: ConflictedCopyOriginal? = nil, linksAreUnread: Bool = false
     ) {
         self.version = version
         self.conflictedCopyOf = conflictedCopyOf
         self.tags = tags
         self.properties = properties
         self.links = links
+        self.linksAreUnread = linksAreUnread
         self.headings = headings
     }
 
@@ -184,7 +188,8 @@ public protocol ItemReading: AnyObject, Sendable {
     /// The tags of each item in `itemIDs` the copy holds, the favourite tag included, read together in one read.
     func tags(of itemIDs: [String]) async throws -> [String: [String]]
     /// The ID of the item that holds a recording's transcript (a `text/vtt` file with a `derived-from` edge to the
-    /// recording), or `nil` where it has none. The caller reads the file through ``ItemFileAccess``.
+    /// recording), or `nil` where it has none. The caller reads the file through ``ItemFileAccess``. While the copy
+    /// downloads everything again it waits for the links to be read.
     func transcriptItem(of recordingID: String) async throws -> String?
     /// A page of the messages of a conversation, at most `limit`, after the `next` of the page before.
     func messages(of conversationID: String, after cursor: String?, limit: Int) async throws -> MessagePage

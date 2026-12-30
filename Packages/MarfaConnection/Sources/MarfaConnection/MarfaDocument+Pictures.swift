@@ -57,7 +57,7 @@ extension MarfaDocument: PictureAttaching {
     private func pictureID(at reference: String) async -> String? {
         if let id = pictures.id(for: reference) { return id }
         let name = Self.name(at: reference)
-        guard let embeds = try? await copy.items.links(in: id).embeds else { return nil }
+        guard let embeds = try? await copy.withLinks({ try await $0.items.links(in: id) }).embeds else { return nil }
         for embed in embeds where embed.name == name || embed.name == reference {
             if case .item(let id) = embed.target { return id }
         }

@@ -116,7 +116,7 @@ public struct ChangeCounts: Hashable, Sendable {
     public var isNone: Bool { unsent == 0 && refused == 0 }
 }
 
-/// How far the first fill of the copy has come.
+/// How far a fill of the copy has come.
 public struct CatchUp: Hashable, Sendable {
     /// The items listed so far.
     public var have: Int

@@ -2,6 +2,7 @@ import BrowserCore
 import Foundation
 import Marfa
 import MarfaTesting
+import TestSupport
 import Testing
 
 @testable import MarfaConnection
@@ -375,6 +376,23 @@ struct ItemDetailTests {
         rig.reads.linksFail = true
         #expect(try await rig.backend.detail(of: "a", properties: [])?.tags == ["x"])
     }
+
+    @Test func aCopyThatRefusesItsLinksStillGivesTheRestAndSaysTheyAreUnread() async throws {
+        let marfa = try await CardCopy()
+        let backend = try marfa.backend()
+        let note = try await marfa.make("core.note", "Note")
+        try await marfa.link(note, to: marfa.make(RowDetails.collectionType, "Trip"))
+        #expect(try await backend.detail(of: note, properties: [])?.links.map(\.kind) == [.inCollection])
+
+        try marfa.refuse(.links)
+        let refused = try #require(await backend.detail(of: note, properties: ["title"]))
+        #expect(refused.properties["title"] == "Note")
+        #expect(refused.linksAreUnread)
+
+        try marfa.refuse(.nothing)
+        #expect(try await backend.detail(of: note, properties: [])?.linksAreUnread == false)
+        await marfa.close()
+    }
 }
 
 @MainActor
@@ -396,6 +414,56 @@ struct TranscriptReadTests {
     @Test func aRecordingWithNoTranscriptHasNone() async throws {
         let rig = try Rig(items: [ReadFixtures.file("rec", title: "Call", mime: "audio/mpeg")])
         #expect(try await rig.backend.transcriptItem(of: "rec") == nil)
+    }
+}
+
+@MainActor
+struct LinksRefusedTests {
+    @Test func aTranscriptAskedForWhileTheCopyRefusesItsLinksIsFoundAfter() async throws {
+        let marfa = try await CardCopy()
+        let backend = try marfa.backend()
+        let recording = try await marfa.make("core.note", "Call")
+        let transcript = try await marfa.make("core.note", "Call.vtt", properties: ["mime_type": "text/vtt"])
+        _ = try await marfa.copy.edges.create(from: transcript, to: recording, type: "derived-from")
+        let found = try await marfa.askedWhileLinksAreRefused { try await backend.transcriptItem(of: recording) }
+        #expect(found == transcript)
+        await marfa.close()
+    }
+
+    @Test func aPictureInTheTextAskedForWhileTheCopyRefusesItsLinksIsFoundAfter() async throws {
+        let marfa = try await CardCopy()
+        let png = Data([1, 2, 3])
+        let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).png")
+        try png.write(to: file)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let name = file.lastPathComponent
+        let note = try await marfa.make("core.note", "Note", properties: ["body": .string("![](\(name))")])
+        _ = try await marfa.copy.items.attach(to: note, file: file, Attachment(mimeType: "image/png"))
+        let document = MarfaDocument(
+            id: note, copy: marfa.copy, keeper: RecordingKeeper(copy: marfa.copy), patience: .seconds(5))
+
+        let picture = try await marfa.askedWhileLinksAreRefused { await document.picture(at: name) }
+        #expect(picture == PictureBytes(data: png, mimeType: "image/png"))
+        await marfa.close()
+    }
+
+    @Test func aPictureLookedForNoMoreIsNotWaitedForWhileTheCopyRefusesItsLinks() async throws {
+        let marfa = try await CardCopy()
+        let note = try await marfa.make("core.note", "Note", properties: ["body": .string("![](a.png)")])
+        try marfa.refuse(.links)
+        let document = MarfaDocument(
+            id: note, copy: marfa.copy, keeper: RecordingKeeper(copy: marfa.copy), patience: .seconds(5))
+        var hasEnded = false
+        let looking = Task {
+            _ = await document.picture(at: "a.png")
+            hasEnded = true
+        }
+        #expect(!(await eventually(timeout: .milliseconds(200)) { hasEnded }))
+
+        looking.cancel()
+
+        #expect(await eventually { hasEnded })
+        await marfa.close()
     }
 }
 

@@ -115,11 +115,11 @@ public final class AccountPaneModel {
     /// The Marfa signed in to, or `nil` while none is open.
     public var account: AccountState? { control.account }
 
-    /// Whether the Marfa can be reached, so an export can run.
+    /// Whether the Marfa can be reached, so an export or a download can run.
     var canReachMarfa: Bool { account?.reach == .reachable }
 
-    /// Why an export can't run now, or `nil` when it can.
-    var exportUnavailable: String? {
+    /// Why an export or a download can't run now, or `nil` when it can.
+    var marfaUnavailable: String? {
         switch account?.reach {
         case .reachable: nil
         case .signInRefused: Words.whenSignInAccepted.string
@@ -215,6 +215,20 @@ public final class AccountPaneModel {
         await measureCopy()
     }
 
+    // MARK: Download again
+
+    /// Whether everything can be downloaded again now: a fill the copy started is as good as another.
+    var canDownloadAgain: Bool {
+        guard let account, canReachMarfa else { return false }
+        return !account.download.isUnderWay && !account.isFilling && !account.isAllowingMore && !account.isSigningOut
+    }
+
+    /// Starts downloading everything the copy holds again, which goes on when the settings close.
+    func downloadAgain() {
+        guard canDownloadAgain else { return }
+        control.downloadAgain()
+    }
+
     // MARK: Export
 
     /// Exports everything to `destination`, which the person chose.
@@ -223,7 +237,7 @@ public final class AccountPaneModel {
     /// fails at once and says why.
     func startExport(to destination: URL) {
         guard export != .running, export != .waiting else { return }
-        if let reason = exportUnavailable {
+        if let reason = marfaUnavailable {
             export = .failed(reason)
             return
         }

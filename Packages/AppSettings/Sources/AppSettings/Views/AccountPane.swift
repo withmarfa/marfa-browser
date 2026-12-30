@@ -16,7 +16,7 @@ struct AccountPane: View {
             if let account = model.account {
                 marfa(account)
                 files
-                copy
+                copy(account)
             } else {
                 SettingsSection {
                     Text(Words.notOpen.string)
@@ -144,12 +144,26 @@ struct AccountPane: View {
 
     // MARK: This Mac's Copy
 
-    private var copy: some View {
+    private func copy(_ account: AccountState) -> some View {
         SettingsSection(title: Words.thisMacsCopy.string, caption: Words.thisMacsCopyNote.string) {
             SettingsRow(
                 title: Words.spaceUsed.string, note: model.copySize.map { Words.spaceUsedNote(items: $0.items) }
             ) {
                 Size(bytes: model.copySize?.bytes, isMeasuring: model.isMeasuringCopy)
+            }
+            SettingsRow(
+                title: Words.downloadAgain.string, note: downloadLine(account),
+                secondNote: account.download == .startsOver ? account.fill.map(Self.progress) : nil,
+                isError: downloadFailed(account)
+            ) {
+                HStack(spacing: Spacing.step8) {
+                    if account.download.isUnderWay || account.fill != nil {
+                        Spinner(label: Words.downloading.string)
+                    }
+                    // No Cancel: the package finishes a canceled download by itself, so it would soon run again.
+                    SettingsButton(Words.download.string) { model.downloadAgain() }
+                        .disabled(!model.canDownloadAgain)
+                }
             }
             SettingsRow(title: Words.exportEverything.string, note: exportLine, isError: exportFailed) {
                 HStack(spacing: Spacing.step8) {
@@ -190,6 +204,26 @@ struct AccountPane: View {
         }
     }
 
+    private func downloadFailed(_ account: AccountState) -> Bool {
+        if case .failed = account.download { true } else { false }
+    }
+
+    /// What a download does, how far one has come, whoever started it, or why the last one stopped.
+    private func downloadLine(_ account: AccountState) -> String {
+        switch account.download {
+        case .failed(let reason): reason
+        case .startsOver: Words.downloadStartsOver.string
+        case .idle where !account.isFilling: model.marfaUnavailable ?? Words.downloadNote.string
+        case .idle, .running: account.fill.map(Self.progress) ?? Words.downloading.string
+        }
+    }
+
+    /// "1,200 of 4,800 items", or the items so far where the Marfa did not count them.
+    private static func progress(_ fill: CatchUp) -> String {
+        guard let expected = fill.expected else { return Words.itemCount(fill.have) }
+        return String(localized: DesignWords.catchUp(fill.have, of: expected))
+    }
+
     private var scheduleFailed: Bool { model.scheduleProblem != nil || model.folderMissing }
 
     /// Why exports on their own stopped, or the folder they go to.
@@ -214,7 +248,7 @@ struct AccountPane: View {
         case .failed(let reason): reason
         case .finished(let file): Words.exportedTo(file.lastPathComponent)
         case .waiting: Words.exportWaits.string
-        case .idle, .running: model.exportUnavailable
+        case .idle, .running: model.marfaUnavailable
         }
     }
 

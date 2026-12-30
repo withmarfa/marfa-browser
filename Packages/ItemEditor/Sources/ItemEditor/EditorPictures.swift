@@ -108,8 +108,8 @@ struct PlacedPicture: Hashable, Sendable {
 @MainActor
 final class PictureSchemeHandler: NSObject, WKURLSchemeHandler {
     private let picture: @MainActor (String) async -> PictureBytes?
-    /// The requests WebKit has not stopped, which alone may be answered.
-    private var running: Set<ObjectIdentifier> = []
+    /// The requests WebKit has not stopped, which alone may be answered, each with the read that answers it.
+    private var running: [ObjectIdentifier: Task<Void, Never>] = [:]
 
     /// - Parameter picture: The picture an embed of a reference names, or `nil` when it names none.
     init(picture: @escaping @MainActor (String) async -> PictureBytes?) {
@@ -122,10 +122,10 @@ final class PictureSchemeHandler: NSObject, WKURLSchemeHandler {
             urlSchemeTask.didFailWithError(URLError(.badURL))
             return
         }
-        running.insert(task)
-        Task {
+        running[task] = Task {
             let bytes = await picture(reference)
-            guard running.remove(task) != nil else { return }
+            guard !Task.isCancelled else { return }
+            running[task] = nil
             guard let bytes,
                 let response = HTTPURLResponse(
                     url: url, statusCode: 200, httpVersion: "HTTP/1.1",
@@ -141,7 +141,7 @@ final class PictureSchemeHandler: NSObject, WKURLSchemeHandler {
     }
 
     func webView(_ webView: WKWebView, stop urlSchemeTask: any WKURLSchemeTask) {
-        running.remove(ObjectIdentifier(urlSchemeTask))
+        running.removeValue(forKey: ObjectIdentifier(urlSchemeTask))?.cancel()
     }
 
     /// The reference a picture's address names: `marfa-picture://picture/` and the reference as one encoded path
