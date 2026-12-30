@@ -102,31 +102,19 @@ extension MarfaShellBackend {
                 if let value = item.properties[name] { properties[name] = value }
             }
         }
-        var targets: [LinkKind: [String]] = [:]
-        var clipped: Set<LinkKind> = []
-        for (type, kind) in Self.outgoingKinds {
-            let page = try await reads.edges(from: itemID, type: type, limit: Self.mostEdgesRead)
-            targets[kind] = page.edges.map(\.toId)
-            if page.nextCursor != nil { clipped.insert(kind) }
+        // A copy that downloads everything again answers for its items and refuses its links.
+        let groups: [LinkGroup]?
+        do {
+            groups = try await linkGroups(of: itemID)
+        } catch let error as MarfaError where error.isHydrationNeeded {
+            groups = nil
         }
-        for (type, kind) in Self.incomingKinds {
-            let page = try await reads.edges(to: itemID, type: type, limit: Self.mostEdgesRead)
-            targets[kind] = page.edges.map(\.fromId)
-            if page.nextCursor != nil { clipped.insert(kind) }
-        }
-        // A link that cannot be read, or that names an item the copy does not hold, is simply not shown.
-        let bodyLinks = (try? await reads.bodyLinks(of: itemID)) ?? BodyLinks()
-        for link in bodyLinks.links {
-            if case .item(let id) = link.target { targets[.references, default: []].append(id) }
-        }
-        let groups = try await linkGroups(
-            of: itemID, targets.mapValues { Self.unique($0, without: itemID) }, clipped: clipped)
         let headings = await Self.headings(of: item.body)
         // A mark that cannot be read is lost alone, as the links in the text are.
         let mark = try? await conflictedOriginal(of: item)
         return ItemDetail(
-            tags: item.tags, properties: properties, links: groups, headings: headings, version: item.version,
-            conflictedCopyOf: mark)
+            tags: item.tags, properties: properties, links: groups ?? [], headings: headings, version: item.version,
+            conflictedCopyOf: mark, linksAreUnread: groups == nil)
     }
 
     /// Where the original of `item` stands, or `nil` when `item` is not a conflicted copy.
@@ -150,6 +138,16 @@ extension MarfaShellBackend {
     }
 
     public func transcriptItem(of recordingID: String) async throws -> String? {
+        // The first signal comes at once, and a copy that downloads sends one as its links can be read again.
+        for await _ in edgeChanges() {
+            do {
+                return try await heldTranscript(of: recordingID)
+            } catch let error as MarfaError where error.isHydrationNeeded {}
+        }
+        throw CancellationError()
+    }
+
+    private func heldTranscript(of recordingID: String) async throws -> String? {
         let candidates = try await copy.edges.to(recordingID, types: [Edge.derivedFrom]).edges.map(\.fromId)
         guard !candidates.isEmpty else { return nil }
         let items = try await copy.items.get(candidates).rows
@@ -220,6 +218,29 @@ extension MarfaShellBackend {
     private static func unique(_ ids: [String], without own: String?) -> [String] {
         var seen: Set<String> = own.map { [$0] } ?? []
         return ids.filter { seen.insert($0).inserted }
+    }
+
+    /// The groups to show of the links of `itemID`, read from its edges and its text.
+    private func linkGroups(of itemID: String) async throws -> [LinkGroup] {
+        var targets: [LinkKind: [String]] = [:]
+        var clipped: Set<LinkKind> = []
+        for (type, kind) in Self.outgoingKinds {
+            let page = try await reads.edges(from: itemID, type: type, limit: Self.mostEdgesRead)
+            targets[kind] = page.edges.map(\.toId)
+            if page.nextCursor != nil { clipped.insert(kind) }
+        }
+        for (type, kind) in Self.incomingKinds {
+            let page = try await reads.edges(to: itemID, type: type, limit: Self.mostEdgesRead)
+            targets[kind] = page.edges.map(\.fromId)
+            if page.nextCursor != nil { clipped.insert(kind) }
+        }
+        // A link that cannot be read, or that names an item the copy does not hold, is simply not shown.
+        let bodyLinks = (try? await reads.bodyLinks(of: itemID)) ?? BodyLinks()
+        for link in bodyLinks.links {
+            if case .item(let id) = link.target { targets[.references, default: []].append(id) }
+        }
+        return try await linkGroups(
+            of: itemID, targets.mapValues { Self.unique($0, without: itemID) }, clipped: clipped)
     }
 
     /// The groups to show: for each kind, the first items the copy holds, reading the IDs in chunks until the panel's

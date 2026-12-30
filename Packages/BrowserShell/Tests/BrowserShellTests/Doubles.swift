@@ -273,7 +273,7 @@ final class FakeBackend: ShellBackend {
     /// What the catalog reads throw while it is set.
     var catalogFailure: (any Error)?
     private var catalogListeners: [AsyncStream<CatalogChange>.Continuation] = []
-    private var edgeListeners: [AsyncStream<Void>.Continuation] = []
+    private(set) var edgeListeners: [AsyncStream<Void>.Continuation] = []
     /// How many times each part of the catalog was read.
     private(set) var typeReads = 0
     private(set) var viewReads = 0

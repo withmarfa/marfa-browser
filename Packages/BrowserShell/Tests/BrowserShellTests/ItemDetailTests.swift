@@ -163,6 +163,29 @@ struct ItemDetailTests {
         #expect(model.detail == nil)
     }
 
+    @Test func theLinksStayWhileTheyCannotBeReadAndAreReadAgainOnceTheyCan() async throws {
+        let backend = FakeBackend()
+        func links(_ id: String) -> [LinkGroup] {
+            [LinkGroup(kind: .references, items: [RelatedItem(id: id, title: nil, type: "core.note")])]
+        }
+        backend.detail = ItemDetail(links: links("before"))
+        let model = ItemDetailModel()
+        await model.refresh(.init(itemID: "a", type: nil, tags: []), properties: [], from: backend)
+
+        backend.detail = ItemDetail(tags: ["trip"], linksAreUnread: true)
+        let refresh = Task {
+            await model.refresh(.init(itemID: "a", type: nil, tags: ["trip"]), properties: [], from: backend)
+        }
+        try await reach { !backend.edgeListeners.isEmpty }
+        #expect(model.detail?.tags == ["trip"])
+        #expect(model.detail?.links == links("before"))
+
+        backend.detail = ItemDetail(tags: ["trip"], links: links("after"))
+        backend.changeEdges()
+        await refresh.value
+        #expect(model.detail?.links == links("after"))
+    }
+
     @Test func theDetailOfAnotherItemIsNotShownForThisOne() async {
         let backend = FakeBackend()
         backend.detail = ItemDetail(tags: ["favorite"])

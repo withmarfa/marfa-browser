@@ -87,15 +87,37 @@ final class CardCopy {
     /// stamps each item it makes with the time it was made.
     func reopened(giving made: [String: String]) async throws -> CardCopy {
         await copy.close()
+        for (id, time) in made {
+            #expect(try write("UPDATE items SET created_at = '\(time)' WHERE id = '\(id)'") == 1)
+        }
+        return try await CardCopy(store: store)
+    }
+
+    /// What a copy refuses to read: its links while a download runs, and its lists too before one begins.
+    enum Refusal { case nothing, links, everything }
+
+    /// Has the open copy refuse as `refusal` says, through the marks a fill leaves in the store.
+    func refuse(_ refusal: Refusal) throws {
+        _ = try write("DELETE FROM meta WHERE key IN ('slice_types', 'slice_tier', 'refill')")
+        guard refusal != .nothing else { return }
+        _ = try write("INSERT INTO meta VALUES ('slice_types', '[\"*\"]'), ('slice_tier', 'library')")
+        if refusal == .links { _ = try write("INSERT INTO meta VALUES ('refill', 'reset')") }
+    }
+
+    /// Writes `sql` into the store, and returns how many rows it changed.
+    private func write(_ sql: String) throws -> Int32 {
         var database: OpaquePointer?
         defer { sqlite3_close(database) }
         try #require(sqlite3_open_v2(store.path, &database, SQLITE_OPEN_READWRITE, nil) == SQLITE_OK)
-        for (id, time) in made {
-            let update = "UPDATE items SET created_at = '\(time)' WHERE id = '\(id)'"
-            try #require(sqlite3_exec(database, update, nil, nil, nil) == SQLITE_OK)
-            try #require(sqlite3_changes(database) == 1)
-        }
-        return try await CardCopy(store: store)
+        try #require(sqlite3_exec(database, sql, nil, nil, nil) == SQLITE_OK)
+        return sqlite3_changes(database)
+    }
+
+    /// What the item page reads this copy through.
+    func backend() throws -> MarfaShellBackend {
+        MarfaShellBackend(
+            instanceID: "instance-a", address: try #require(URL(string: "https://marfa.example")),
+            data: MarfaData(copy: copy, keeper: RecordingKeeper(copy: copy)))
     }
 
     /// The collection's page as the browser window lists it as it opens.
@@ -348,6 +370,59 @@ struct CollectionCardTests {
                 else { return false }
                 return lender == album
             })
+        await marfa.close()
+    }
+
+    @Test func aCardKeepsItsMemberAndCoverWhileTheCopyRefusesItsLinksAndReadsThemAgainAfter() async throws {
+        let updates = SentUpdates()
+        let marfa = try await CardCopy(updates: updates)
+        let trip = try await marfa.item(marfa.make(RowDetails.collectionType, "Trip"))
+        let album = try await marfa.make("core.media.album", "Album", properties: ["thumbnail": CardCopy.picture])
+        let song = try await marfa.item(marfa.make("core.media.song", "Song"))
+        try await marfa.link(song.id, to: trip.id)
+        try await marfa.link(song.id, to: album)
+        func cover() -> String? {
+            if case .album(let lender, _)? = marfa.details.row(for: song).card?.cover { lender } else { nil }
+        }
+        #expect(await eventually { marfa.front(of: trip) == song.id && cover() == album })
+
+        let newer = try await marfa.make("core.note", "Newer")
+        try await marfa.link(newer, to: trip.id)
+        try marfa.refuse(.links)
+        var reads = 0
+        marfa.details.beforeKeepingMore = { reads += 1 }
+        try await updates.everything()
+        try await reach {
+            _ = (marfa.card(of: trip), cover())
+            return reads > 0
+        }
+        #expect(marfa.front(of: trip) == song.id)
+        #expect(cover() == album)
+
+        try marfa.refuse(.nothing)
+        try await updates.everything()
+        #expect(await eventually { marfa.front(of: trip) == newer })
+        await marfa.close()
+    }
+
+    private final class Fill { var isRunning = true }
+
+    @Test func aListHoldsBackTheRefusalOfACopyThatDownloads() async throws {
+        let marfa = try await CardCopy()
+        _ = try await marfa.make("core.note", "Note")
+        let fill = Fill()
+        let listing = LiveListing(
+            copy: marfa.copy, place: .allItems, query: ItemQuery(), details: marfa.details,
+            isFilling: { fill.isRunning })
+        #expect(await eventually { listing.count == 1 })
+
+        try marfa.refuse(.everything)
+        await listing.refresh()
+        #expect(listing.error == nil)
+        #expect(listing.count == 1)
+
+        fill.isRunning = false
+        #expect(listing.error as? DataError == .notHereYet)
         await marfa.close()
     }
 

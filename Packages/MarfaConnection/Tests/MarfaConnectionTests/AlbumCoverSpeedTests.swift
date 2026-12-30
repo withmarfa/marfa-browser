@@ -9,7 +9,7 @@ import Testing
 @MainActor
 struct AlbumCoverSpeedTests {
     /// Each song is in a playlist, then an album with no picture, then the album that lends it one.
-    @Test func findingASongsAlbumTakesWellUnderAMillisecond() async {
+    @Test func findingASongsAlbumTakesWellUnderAMillisecond() async throws {
         let count = 300
         let songs = (0..<count).map { AlbumCoverTests.song("s\($0)") }
         let held =
@@ -28,9 +28,9 @@ struct AlbumCoverSpeedTests {
         let (_, details) = AlbumCoverTests.details(held, links)
         var found = 0
         let clock = ContinuousClock()
-        let elapsed = await clock.measure {
+        let elapsed = try await clock.measure {
             for song in songs {
-                if case .album = await details.cover(of: song.id).cover { found += 1 }
+                if case .album = try await details.cover(of: song.id).cover { found += 1 }
             }
         }
         #expect(found == count)

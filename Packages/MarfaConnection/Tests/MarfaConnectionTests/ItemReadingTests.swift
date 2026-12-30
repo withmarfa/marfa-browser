@@ -2,6 +2,7 @@ import BrowserCore
 import Foundation
 import Marfa
 import MarfaTesting
+import TestSupport
 import Testing
 
 @testable import MarfaConnection
@@ -375,6 +376,23 @@ struct ItemDetailTests {
         rig.reads.linksFail = true
         #expect(try await rig.backend.detail(of: "a", properties: [])?.tags == ["x"])
     }
+
+    @Test func aCopyThatRefusesItsLinksStillGivesTheRestAndSaysTheyAreUnread() async throws {
+        let marfa = try await CardCopy()
+        let backend = try marfa.backend()
+        let note = try await marfa.make("core.note", "Note")
+        try await marfa.link(note, to: marfa.make(RowDetails.collectionType, "Trip"))
+        #expect(try await backend.detail(of: note, properties: [])?.links.map(\.kind) == [.inCollection])
+
+        try marfa.refuse(.links)
+        let refused = try #require(await backend.detail(of: note, properties: ["title"]))
+        #expect(refused.properties["title"] == "Note")
+        #expect(refused.linksAreUnread)
+
+        try marfa.refuse(.nothing)
+        #expect(try await backend.detail(of: note, properties: [])?.linksAreUnread == false)
+        await marfa.close()
+    }
 }
 
 @MainActor
@@ -396,6 +414,26 @@ struct TranscriptReadTests {
     @Test func aRecordingWithNoTranscriptHasNone() async throws {
         let rig = try Rig(items: [ReadFixtures.file("rec", title: "Call", mime: "audio/mpeg")])
         #expect(try await rig.backend.transcriptItem(of: "rec") == nil)
+    }
+
+    @Test func aTranscriptAskedForWhileTheCopyRefusesItsLinksIsFoundAfter() async throws {
+        let marfa = try await CardCopy()
+        let backend = try marfa.backend()
+        let recording = try await marfa.make("core.note", "Call")
+        let transcript = try await marfa.make("core.note", "Call.vtt", properties: ["mime_type": "text/vtt"])
+        _ = try await marfa.copy.edges.create(from: transcript, to: recording, type: "derived-from")
+        try marfa.refuse(.links)
+        var hasAnswered = false
+        let finding = Task {
+            defer { hasAnswered = true }
+            return try await backend.transcriptItem(of: recording)
+        }
+        #expect(!(await eventually(timeout: .milliseconds(200)) { hasAnswered }))
+
+        try marfa.refuse(.nothing)
+        try await marfa.link(recording, to: marfa.make(RowDetails.collectionType, "Trip"))
+        #expect(try await finding.value == transcript)
+        await marfa.close()
     }
 }
 

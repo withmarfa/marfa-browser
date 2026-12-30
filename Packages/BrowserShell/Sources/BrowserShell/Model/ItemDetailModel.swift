@@ -36,9 +36,11 @@ final class ItemDetailModel {
     /// Reads the detail again after the item changed under the page.
     ///
     /// A change to `basis` reads at once. Where only the item's time moved, as it does with every save of its text, it
-    /// waits `settle`, and a newer change cancels the wait.
+    /// waits `settle`, and a newer change cancels the wait. Links that could not be read are read again as the copy's
+    /// links change, until they can be.
     func refresh(
-        _ basis: Basis, properties: [String], from reader: any ItemReading, settle: Duration = settleTime
+        _ basis: Basis, properties: [String], from reader: any ItemReading & ItemCounting,
+        settle: Duration = settleTime
     ) async {
         if loadedBasis == basis, detail != nil {
             try? await Task.sleep(for: settle)
@@ -46,18 +48,29 @@ final class ItemDetailModel {
         }
         await load(basis.itemID, properties: properties, from: reader)
         if !Task.isCancelled { loadedBasis = basis }
+        guard detail?.linksAreUnread == true else { return }
+        for await _ in reader.edgeChanges() {
+            if Task.isCancelled { return }
+            await load(basis.itemID, properties: properties, from: reader)
+            if detail?.linksAreUnread != true { return }
+        }
     }
 
     /// Reads the detail of one item.
     ///
     /// A different item first drops what the last one showed. A read of the same item that fails leaves what it showed;
-    /// an item the copy does not hold shows none.
+    /// an item the copy does not hold shows none. Links that could not be read leave those it showed.
     func load(_ itemID: String, properties: [String], from reader: any ItemReading) async {
         if request?.itemID != itemID { detail = nil }
         request = (itemID, properties)
         do {
-            let read = try await reader.detail(of: itemID, properties: properties)
-            if !Task.isCancelled, request?.itemID == itemID { detail = read }
+            var read = try await reader.detail(of: itemID, properties: properties)
+            guard !Task.isCancelled, request?.itemID == itemID else { return }
+            if read?.linksAreUnread == true, let detail {
+                read?.links = detail.links
+                read?.conflictedCopyOf = detail.conflictedCopyOf
+            }
+            detail = read
         } catch {
             // The last answer for this item stays: a read that failed says nothing about the item.
         }
