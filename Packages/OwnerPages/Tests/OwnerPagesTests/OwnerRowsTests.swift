@@ -97,6 +97,13 @@ struct OwnerRowsTests {
         if case .bool = flag {} else { Issue.record("not a Bool control") }
         if case .readOnly = list {} else { Issue.record("a list should be read only") }
         if case .readOnly = unknown {} else { Issue.record("an unknown name should be read only") }
+        guard case .bool(.fileFetchEnabled) = SettingKeys.control(for: "file_fetch_enabled"),
+            case .int(.fileFetchMaxBytes) = SettingKeys.control(for: "file_fetch_max_bytes"),
+            case .int(.fileFetchTimeoutSeconds) = SettingKeys.control(for: "file_fetch_timeout_seconds")
+        else {
+            Issue.record("a file fetch setting has no control")
+            return
+        }
         #expect(SettingKeys.unit(for: "trash_retention_days") == .days)
         #expect(SettingKeys.unit(for: "max_request_bytes") == .bytes)
         #expect(SettingKeys.group(for: "trash_retention_days") == .retention)
