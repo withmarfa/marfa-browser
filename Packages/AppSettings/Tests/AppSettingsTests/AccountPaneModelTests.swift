@@ -72,8 +72,6 @@ final class FakeAccount: AccountControl {
         account?.download = .running
     }
 
-    func cancelDownload() async { account?.download = .idle }
-
     func signOut() async { signedOut += 1 }
 
     func allowMore(using session: WebAuthenticationSession) async throws(AccountFailure) {}
@@ -379,7 +377,7 @@ struct AccountExportTests {
         again.downloadAgain()
         #expect(fake.downloadsStarted == 1)
 
-        await again.cancelDownload()
+        fake.account?.download = .idle
         #expect(again.canDownloadAgain)
     }
 

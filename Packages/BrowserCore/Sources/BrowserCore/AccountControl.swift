@@ -39,9 +39,6 @@ public protocol AccountControl: AnyObject, Observable {
     /// and a new sign-in cancel it first.
     func downloadAgain()
 
-    /// Cancels the download and waits for it to end.
-    func cancelDownload() async
-
     /// Signs out as the app's own Sign Out does, asking first about changes the Marfa has not taken.
     func signOut() async
 

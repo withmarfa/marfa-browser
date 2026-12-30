@@ -160,12 +160,9 @@ struct AccountPane: View {
                     if account.download == .running || account.fill != nil {
                         Spinner(label: Words.downloading.string)
                     }
-                    if account.download == .running {
-                        SettingsButton(Words.cancel.string) { Task { await model.cancelDownload() } }
-                    } else {
-                        SettingsButton(Words.download.string) { model.downloadAgain() }
-                            .disabled(!model.canDownloadAgain)
-                    }
+                    // No Cancel: the package finishes a canceled download by itself, so it would soon run again.
+                    SettingsButton(Words.download.string) { model.downloadAgain() }
+                        .disabled(!model.canDownloadAgain)
                 }
             }
             SettingsRow(title: Words.exportEverything.string, note: exportLine, isError: exportFailed) {

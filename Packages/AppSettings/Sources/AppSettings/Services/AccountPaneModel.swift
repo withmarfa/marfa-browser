@@ -229,10 +229,6 @@ public final class AccountPaneModel {
         control.downloadAgain()
     }
 
-    func cancelDownload() async {
-        await control.cancelDownload()
-    }
-
     // MARK: Export
 
     /// Exports everything to `destination`, which the person chose.

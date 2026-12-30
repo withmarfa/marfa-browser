@@ -146,10 +146,6 @@ public final class MarfaAccount: AccountControl {
         connection()?.downloadAgain(registering: unsavedText)
     }
 
-    public func cancelDownload() async {
-        await connection()?.cancelDownload()
-    }
-
     public func signOut() async {
         await signingOut()
     }
