@@ -27,6 +27,8 @@ struct CaretState: Hashable, Sendable {
         case bulletList
         case orderedList
         case taskList
+        /// Markdown the page keeps as source, which has no style of its own.
+        case literalMarkdown
 
         init?(_ value: Any?) {
             guard let dictionary = value as? [String: Any], let type = dictionary["type"] as? String else { return nil }
@@ -39,6 +41,7 @@ struct CaretState: Hashable, Sendable {
             case "bulletList": self = .bulletList
             case "orderedList": self = .orderedList
             case "taskList": self = .taskList
+            case "literalMarkdown": self = .literalMarkdown
             default: return nil
             }
         }

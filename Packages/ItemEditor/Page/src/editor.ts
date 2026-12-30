@@ -696,14 +696,10 @@ export class ItemEditor {
   private caretPlace(): { source: boolean; codeBlock: boolean } {
     try {
       const state = this.engine.commandState()
-      // InkKit holds a preserved Markdown block as code but reports it as a paragraph.
-      const anchor = window.getSelection()?.anchorNode
-      const literal = !!(anchor instanceof Element ? anchor : anchor?.parentElement)?.closest(
-        'pre.inkkit-literal-markdown',
-      )
+      const block = state.caret.block.type
       return {
         source: state.mode === 'source',
-        codeBlock: state.caret.block.type === 'codeBlock' || literal,
+        codeBlock: block === 'codeBlock' || block === 'literalMarkdown',
       }
     } catch {
       return { source: false, codeBlock: false }
