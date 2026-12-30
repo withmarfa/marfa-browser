@@ -446,6 +446,25 @@ struct LinksRefusedTests {
         #expect(picture == PictureBytes(data: png, mimeType: "image/png"))
         await marfa.close()
     }
+
+    @Test func aPictureLookedForNoMoreIsNotWaitedForWhileTheCopyRefusesItsLinks() async throws {
+        let marfa = try await CardCopy()
+        let note = try await marfa.make("core.note", "Note", properties: ["body": .string("![](a.png)")])
+        try marfa.refuse(.links)
+        let document = MarfaDocument(
+            id: note, copy: marfa.copy, keeper: RecordingKeeper(copy: marfa.copy), patience: .seconds(5))
+        var hasEnded = false
+        let looking = Task {
+            _ = await document.picture(at: "a.png")
+            hasEnded = true
+        }
+        #expect(!(await eventually(timeout: .milliseconds(200)) { hasEnded }))
+
+        looking.cancel()
+
+        #expect(await eventually { hasEnded })
+        await marfa.close()
+    }
 }
 
 @MainActor
