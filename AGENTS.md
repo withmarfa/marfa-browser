@@ -180,8 +180,9 @@ A violation is a defect, not a preference. A finding says how it fails: the inpu
 - **The app target holds logic a test could run.** Put it in a package.
 - **A package depends on the app or on another feature package,** or an area edits another's file.
 - **A view invents a look,** writes a color, a covered number or words into itself, or draws a control the system has.
-- **A guidance file or the README goes stale,** or a change a reader of the docs would notice is not raised as an issue
-  on withmarfa/docs in the same work.
+- **A guidance file or the README goes stale,** or a change a reader of the docs would notice is not added, in the same
+  work, to the docs issue that covers it: withmarfa/docs#1434 (finding and reading), #1447 (making and editing), #1477
+  (setting up), #1570 (looking after a Marfa) or #1469 (settings). It gets no issue of its own until the app has pages.
 
 CI also fails, and says what to do, on a disallowed dependency, `#available`, `try!`, a force unwrap, a warning, a
 target without the Swift settings in Rules for the code, dead code, an inexact pin, an unpinned action and a guidance
