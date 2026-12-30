@@ -211,12 +211,12 @@ struct OwnerPageView<Head: View, Content: View>: View {
                     onAction: { Task { await surface.signInAgain(using: session) } })
             }
         case .open:
-            // A write the Marfa refused for a permission the sign-in lacks, which asks the owner to allow it.
-            if let asked = surface.asks.permissions.min(by: { $0.rawValue < $1.rawValue }) {
+            // A write the Marfa refused for something the sign-in lacks, which asks the owner to allow it.
+            if let refusal = surface.asks.refusal {
                 Notices {
                     Notice(
                         Text(Words.noticeNotAllowed.string),
-                        detail: Text(verbatim: Words.permissionNotAllowedTo(Words.allowedTo(asked))),
+                        detail: Text(verbatim: refusal.message),
                         actionTitle: Text(Words.actionSignInAgain.string),
                         onAction: { Task { await surface.signInAgain(using: session) } })
                 }

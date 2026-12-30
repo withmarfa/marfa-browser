@@ -85,7 +85,8 @@ extension ActivityPage {
         "rows.write": .activityRowsChanged, "rows.undo": .activityRowsUndone, "type.icon.set": .activityIconChanged,
         "type.icon.clear": .activityIconRemoved, "export.run": .activityExported,
         "restore_archive": .activityRestoredArchive, "blob.upload": .activityUploaded,
-        "mcp.file_fetch": .activityFetched, "items.bulk_action": .activityQueued,
+        // `blob.fetch` was `mcp.file_fetch` before Marfa 0.0.184, and earlier entries keep that name.
+        "blob.fetch": .activityFetched, "mcp.file_fetch": .activityFetched, "items.bulk_action": .activityQueued,
         "items.bulk_action.chunk": .activityPartDone, "items.bulk_action.cancel": .activityCancelled,
         "owner.claimed": .activityClaimed, "instance.update.started": .activityUpdateStarted,
         "instance.clock.confirmed": .activityClockConfirmed, "webhook.secret.replace": .activitySecretReplaced,

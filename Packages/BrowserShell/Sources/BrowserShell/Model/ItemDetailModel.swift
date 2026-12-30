@@ -176,7 +176,8 @@ final class PagedReads<Page: ReadPage> {
         self.read = read
     }
 
-    /// Reads from the first page, as many as were shown, or one page for an item not yet shown.
+    /// Reads from the first page, as many as were shown, or for an item not yet shown, up to the first page that holds
+    /// any.
     ///
     /// What is already shown stays until the new pages replace it, and a reload never cuts it back to its first page.
     func load(_ itemID: String, from reader: any ItemReading) async {
@@ -196,8 +197,8 @@ final class PagedReads<Page: ReadPage> {
                 let page = try await self.read(reader, itemID, next, Self.pageSize)
                 read += page.elements
                 last = page
-                next = page.elements.isEmpty ? nil : page.next
-            } while read.count < wanted && next != nil
+                next = page.next
+            } while next != nil && (read.isEmpty || read.count < wanted)
             guard !Task.isCancelled, self.itemID == itemID else { return }
             elements = read
             latest = last

@@ -10,11 +10,11 @@ enum OwnerFailure: Error, Hashable, Sendable {
     case offline
     /// The sign-in ended. The owner signs in again.
     case signedOut
-    /// The credential lacks a permission, which the Marfa names where it does.
-    case notPermitted(String?)
+    /// The credential lacks a permission or an access scope, which the Marfa names where it does.
+    case notPermitted(String?, access: RefusedAccess? = nil)
     /// The Marfa refused for want of an access scope that signing in again does not give: one no owner sign-in holds, or
     /// a permission the sign-in holds already, as when a narrowing would give a key more than it holds.
-    case notCuredBySignIn(String)
+    case notCuredBySignIn(String, access: RefusedAccess? = nil)
     /// What the call named is gone, such as a key revoked somewhere else.
     case notFound
     /// What the page read has changed since. `version` and `revision` are the current ones where the Marfa says them.
@@ -56,7 +56,9 @@ enum OwnerFailure: Error, Hashable, Sendable {
             case .forbidden("access_denied", _, _):
                 self = .notConfirmed
             case .forbidden(_, _, let server):
-                self = .notPermitted(server?.details?.object?["required_scope"]?.string)
+                let details = server?.details?.object
+                let access = RefusedAccess(details?["grant"]?.object)
+                self = .notPermitted(details?["required_scope"]?.string ?? access?.scope, access: access)
             case .notFound:
                 self = .notFound
             case .versionConflict:
@@ -135,9 +137,10 @@ enum OwnerFailure: Error, Hashable, Sendable {
             Words.failureOffline.string
         case .signedOut:
             Words.failureSignedOut.string
-        case .notPermitted(let scope): Self.permissionLine(scope)
-        case .notCuredBySignIn(let scope):
-            Words.failureNotCuredBySignIn(scope)
+        case .notPermitted(let scope, let access):
+            access.map { Words.permissionNotAllowedNeeds($0.words) } ?? Self.permissionLine(scope)
+        case .notCuredBySignIn(let scope, let access):
+            Words.failureNotCuredBySignIn(access?.words ?? scope)
         case .notFound:
             Words.failureRemovedElsewhere.string
         case .changed:

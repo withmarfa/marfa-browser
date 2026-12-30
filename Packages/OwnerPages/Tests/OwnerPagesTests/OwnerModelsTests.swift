@@ -27,8 +27,8 @@ struct NoFolders: OwnerFolders {
 }
 
 private actor Asked {
-    private(set) var all: [Set<InstancePermission>] = []
-    func add(_ permissions: Set<InstancePermission>) { all.append(permissions) }
+    private(set) var all: [OwnerFailure] = []
+    func add(_ refusal: OwnerFailure) { all.append(refusal) }
 }
 
 @Suite(.timeLimit(.minutes(1)))
@@ -39,8 +39,8 @@ struct OwnerModelsTests {
     ) throws -> OwnerModels {
         OwnerModels(
             context: OwnerContext(
-                server: try scripted.server(), grants: UnknownGrants(), allowMore: { await asked.add($0) },
-                unsaved: unsaved),
+                server: try scripted.server(), grants: UnknownGrants(), clientID: "browser",
+                allowMore: { await asked.add($0) }, unsaved: unsaved),
             sources: OwnerSources(types: NoTypes(), plugins: NoCatalog(), folders: NoFolders()))
     }
 

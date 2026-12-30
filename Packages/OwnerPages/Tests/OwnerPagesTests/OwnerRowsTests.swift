@@ -97,10 +97,18 @@ struct OwnerRowsTests {
         if case .bool = flag {} else { Issue.record("not a Bool control") }
         if case .readOnly = list {} else { Issue.record("a list should be read only") }
         if case .readOnly = unknown {} else { Issue.record("an unknown name should be read only") }
+        guard case .bool(.fileFetchEnabled) = SettingKeys.control(for: "file_fetch_enabled"),
+            case .int(.fileFetchMaxBytes) = SettingKeys.control(for: "file_fetch_max_bytes"),
+            case .int(.fileFetchTimeoutSeconds) = SettingKeys.control(for: "file_fetch_timeout_seconds")
+        else {
+            Issue.record("a file fetch setting has no control")
+            return
+        }
         #expect(SettingKeys.unit(for: "trash_retention_days") == .days)
         #expect(SettingKeys.unit(for: "max_request_bytes") == .bytes)
         #expect(SettingKeys.group(for: "trash_retention_days") == .retention)
         #expect(SettingKeys.group(for: "sign_in_address") == .access)
+        #expect(SettingKeys.group(for: "file_fetch_enabled") == .access)
         #expect(SettingKeys.group(for: "heartbeat_url") == .other)
     }
 
@@ -223,7 +231,8 @@ struct OwnerRowsTests {
             "connector.interval": "Schedule changed", "connector.interval_clear": "Schedule removed",
             "owner.recovery_code.exchanged": "Recovery code used",
             "instance.setup_ticket.issued": "Setup code issued", "auth.code.replayed": "Sign-in code used again",
-            "app_vendor.move": "Moved", "plugin.connector_assign": "Assigned",
+            "app_vendor.move": "Moved", "plugin.connector_assign": "Assigned", "blob.fetch": "Fetched",
+            "mcp.file_fetch": "Fetched",
         ]
         for (action, shown) in named { #expect(ActivityPage.verb(of: action) == shown, "\(action)") }
     }

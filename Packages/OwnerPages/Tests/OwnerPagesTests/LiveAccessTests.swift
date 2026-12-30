@@ -14,7 +14,7 @@ private func liveServer() -> Server? {
     return try? Server(url: url, key: key)
 }
 
-/// Whether the environment allows the test that makes a key: it names a Marfa and `MARFA_LIVE_DELETES` repeats its
+/// Whether the environment allows a test that makes a key: it names a Marfa and `MARFA_LIVE_DELETES` repeats its
 /// address, so a Marfa a person keeps never gets one.
 private func liveMayWrite() -> Bool {
     let environment = ProcessInfo.processInfo.environment
@@ -24,7 +24,7 @@ private func liveMayWrite() -> Bool {
 /// The Keys and Sign-ins models against a test Marfa.
 ///
 /// They run only when `MARFA_API_URL` and `MARFA_API_KEY` name a test instance, with a key that holds every owner
-/// permission, and read the sign-ins. The test that makes one key, narrows it and revokes it also needs
+/// permission, and read the sign-ins. The tests that make keys and revoke them also need
 /// `MARFA_LIVE_DELETES` equal to `MARFA_API_URL`. They end no sign-in and change no password or passkey.
 @MainActor
 @Suite(.enabled(if: liveServer() != nil), .serialized, .timeLimit(.minutes(2)))
@@ -74,6 +74,37 @@ struct LiveAccessTests {
         #expect(keys.problem == nil)
         await keys.reload()
         #expect(!keys.keys.contains { $0.id == made.id })
+    }
+
+    /// The Marfa refuses a key that reaches more than its maker does.
+    ///
+    /// The maker here holds the types an app's sign-in does: `MARFA_API_KEY` holds every type, so it is never refused.
+    @Test(.enabled(if: liveMayWrite())) func anAppMakesAKeyWithEachChoiceOfItems() async throws {
+        let owner = try #require(liveServer())
+        func source() -> String { "live-test-\(UUID().uuidString.prefix(8).lowercased())" }
+        let app = try await owner.createKey(
+            NewAPIKey(
+                label: "Live test app", source: source(), permissions: [.keysMint, .keysManage],
+                typePermissions: [
+                    "*": .write, "system.*": .none, "system.view": .write, "marfa.*": .none, "app.*": .write,
+                ],
+                edgePermissions: ["*": .write]))
+        defer { try? await owner.revoke(key: app.key.id) }
+        let server = try Server(url: owner.url, key: app.secret)
+        let keys = KeysModel(context: OwnerContext(server: server, grants: FixedGrants.everything))
+
+        for itemType in [nil, "core.note"] {
+            for level in KeyNarrowing.levels(upTo: .write) {
+                keys.choices = NewKeyChoices()
+                keys.choices.label = "Live test"
+                keys.choices.typedSource = source()
+                keys.choices.itemType = itemType
+                keys.choices.items = level
+                let made = await keys.create()
+                #expect(made != nil, "\(itemType ?? "All Types"), \(level): \(String(describing: keys.problem))")
+                if let made { try await owner.revoke(key: made.keyID) }
+            }
+        }
     }
 
     @Test func theSignInsAreListedAndCounted() async throws {

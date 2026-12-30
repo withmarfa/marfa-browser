@@ -296,6 +296,18 @@ struct ItemDetailTests {
         #expect(!model.hasMore)
     }
 
+    @Test func anEmptyPageWithMoreToFollowIsNotTheLast() async {
+        let backend = FakeBackend()
+        let message = ConversationMessage(id: "1", author: "Ana", text: "Hi", sentAt: nil)
+        backend.messagePages = [
+            nil: MessagePage(messages: [], next: "c1"), "c1": MessagePage(messages: [message], next: "c2"),
+        ]
+        let model = ConversationModel()
+        await model.load("conv", from: backend)
+        #expect(model.messages.map(\.id) == ["1"])
+        #expect(model.hasMore)
+    }
+
     @Test func aReloadKeepsAsManyMessagesAsWereShown() async {
         let backend = FakeBackend()
         let size = ConversationModel.pageSize

@@ -11,7 +11,7 @@ extension Words {
         "apps.deleteDataTitle", "apps.removed", "apps.removedLeft", "apps.giveDataMessage", "apps.lessAccessMessage",
         "apps.dataTitle", "apps.dataTypeCount", "keys.accessAll", "keys.accessType", "keys.accessTypes",
         "keys.accessTasks", "keys.accessWithTasks", "keys.lessAccessMessage", "keys.changeExpiryMessage",
-        "keys.revokeTitle",
+        "keys.revokeTitle", "access.appData", "access.typesUnder", "access.linksUnder", "access.detailsUnder",
     ]
 
     private static func words(_ key: StaticString, _ value: String.LocalizationValue) -> String {
@@ -83,6 +83,13 @@ extension Words {
         case .none: accessNone.string
         case .other(let name): name
         }
+    }
+
+    static func accessAppData(_ app: String) -> String { words("access.appData", "\(app)’s own data") }
+    static func accessTypesUnder(_ root: String) -> String { words("access.typesUnder", "All types under \(root)") }
+    static func accessLinksUnder(_ root: String) -> String { words("access.linksUnder", "Links under \(root)") }
+    static func accessDetailsUnder(_ name: String) -> String {
+        words("access.detailsUnder", "Details kept under \(name)")
     }
 
     // MARK: You

@@ -91,6 +91,13 @@ struct NewKeyChoices: Hashable, Sendable {
         return slug
     }
 
+    /// Every type the owner sees, their saved views included, without the ones apps keep for themselves.
+    ///
+    /// `*` alone would match Marfa's own types too, which no app's sign-in holds, so the Marfa would refuse the key.
+    private static func allTypes(_ level: AccessLevel) -> [String: AccessLevel] {
+        ["*": level, "system.view": level, "system.*": .none, "marfa.*": .none, "app.*": .none]
+    }
+
     /// The key these choices make, with every family named so it holds only what the owner chose.
     ///
     /// Metadata stays empty: it is the right to register item and edge types, which the sheet does not offer.
@@ -99,7 +106,7 @@ struct NewKeyChoices: Hashable, Sendable {
         draft.label = trimmedLabel
         draft.source = source
         draft.permissions = ownerTasks.permissions(grantable: grantable)
-        draft.reach.types = [itemType ?? "*": items]
+        draft.reach.types = itemType.map { [$0: items] } ?? Self.allTypes(items)
         draft.reach.edges = ["*": links]
         draft.reach.profile = ["*": profile]
         draft.expiresAt = expiry.date(from: now)
