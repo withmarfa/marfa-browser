@@ -69,7 +69,7 @@ struct RefusedAccess: Hashable, Sendable {
 extension OwnerAccess {
     /// The roots whose types `content` leaves out, and the ones that name no type.
     private static let outsideContent: Set<Substring> = [
-        "*", "system", "marfa", "app", "edge", "extension", "metadata", "profile",
+        "system", "marfa", "app", "edge", "extension", "metadata", "profile",
     ]
 
     /// Whether a credential that holds the access scope `held` may do what needs `wanted`, by the Marfa's rules.

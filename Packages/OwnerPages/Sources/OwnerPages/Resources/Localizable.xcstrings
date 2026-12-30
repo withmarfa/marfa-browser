@@ -2943,7 +2943,7 @@
     "keys.sourceDetail" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Set once. Marks every item this key creates." } } } },
     "keys.items" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Items" } } } },
     "keys.itemTypes" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Item types" } } } },
-    "keys.itemTypesDetail" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "All Types includes your views, but not apps’ own data." } } } },
+    "keys.itemTypesDetail" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "All Types includes your views, but not synced folders, connected apps, or apps’ own data." } } } },
     "keys.allTypes" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "All Types" } } } },
     "keys.links" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Links" } } } },
     "keys.profile" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Your profile" } } } },

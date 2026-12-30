@@ -92,7 +92,8 @@ struct SignInSheetTests {
             ("user.note:write", extensionScopes, false), ("system.*:read", extensionScopes, false),
             ("common.ticket:write", ["content:write"], true), ("app.cursor.run:write", ["content:write"], false),
             ("metadata.types:read", ["metadata:write"], true), ("profile.email:write", ["profile:write"], true),
-            ("profile.username:write", ["profile:write"], false),
+            ("profile.username:write", ["profile:write"], false), ("*:write", ["content:write"], true),
+            ("*:read", ["content:read", "content:write"], true),
         ] as [(String, Set<String>, Bool)])
     func aSignInIsOfferedOnlyWhereItGivesTheAccessThatWasRefused(
         refused: String, lacked: Set<String>, offered: Bool
