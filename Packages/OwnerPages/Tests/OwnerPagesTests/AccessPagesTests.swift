@@ -326,7 +326,7 @@ struct AccessPagesTests {
         keys.choices.items = .none
         _ = try #require(await keys.create())
         let made = try #require(scripted.writes.first?.json)
-        #expect(made["type_permissions"] as? [String: String] == ["*": "none"])
+        #expect((made["type_permissions"] as? [String: String])?.values.allSatisfy { $0 == "none" } == true)
         #expect(made["metadata_permissions"] as? [String: String] == [:])
         #expect(made["edge_permissions"] as? [String: String] == ["*": "read"])
         #expect(made["profile_permissions"] as? [String: String] == [:])
@@ -347,14 +347,28 @@ struct AccessPagesTests {
         choices.label = "Writer"
         choices.items = .write
         let draft = choices.draft(now: Date(timeIntervalSince1970: 0), grantable: [])
-        #expect(draft.reach.types == ["*": .write])
+        #expect(draft.reach.types["*"] == .write)
         #expect(draft.reach.metadata.isEmpty)
         #expect(draft.reach.asSent.metadata.isEmpty)
     }
 
+    /// An app's sign-in never holds Marfa's own types, so the Marfa refuses a key that names every type and denies none.
+    @Test func allTypesIsWhatAnAppsSignInCanGive() {
+        var choices = NewKeyChoices()
+        #expect(
+            choices.draft(now: .now, grantable: []).reach.types
+                == ["*": .read, "system.view": .read, "system.*": .none, "marfa.*": .none, "app.*": .none])
+        choices.itemType = "core.note"
+        #expect(choices.draft(now: .now, grantable: []).reach.types == ["core.note": .read])
+    }
+
     @Test func aKeysAccessIsSaidInAFewWords() async throws {
-        let all = try await APIKeyFixture.key(types: ["*": .write], permissions: [])
-        #expect(KeysPage.access(of: all) { $0 } == Words.accessAll(Words.level(.write)))
+        var choices = NewKeyChoices()
+        choices.items = .write
+        for types in [["*": .write], choices.draft(now: .now, grantable: []).reach.types] {
+            let all = try await APIKeyFixture.key(types: types, permissions: [])
+            #expect(KeysPage.access(of: all) { $0 } == Words.accessAll(Words.level(.write)))
+        }
         let one = try await APIKeyFixture.key(
             types: ["user.note": .read, "user.task": .none], permissions: [.auditRead])
         #expect(
