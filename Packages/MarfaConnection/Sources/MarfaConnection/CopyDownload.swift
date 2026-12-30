@@ -48,11 +48,19 @@ final class CopyDownload {
             guard !Task.isCancelled else { return }
             self?.state = ended
             guard ended != .idle else { return }
-            // The driver goes on by itself after a refusal, so what the state says is over once it does.
-            for await update in copy.updates() where update.fill != nil {
+            // The driver goes on by itself, and may be refused again, so the words hold until it gets somewhere.
+            var listed: UInt64?
+            var followed = true
+            for await update in copy.updates() {
                 guard !Task.isCancelled else { return }
-                self?.state = .idle
-                return
+                let follows = update.connection == .following
+                let isMore = if let now = update.fill?.listed, let listed { now > listed } else { false }
+                if isMore || (follows && !followed) {
+                    self?.state = .idle
+                    return
+                }
+                listed = update.fill?.listed ?? listed
+                followed = follows
             }
         }
     }
@@ -77,6 +85,7 @@ final class CopyDownload {
         if error.isOffline { return .failed(Words.downloadCantReach.string) }
         return switch error {
         case .canceled: .idle
+        case .forbidden: .failed(Words.downloadNotAllowed.string)
         case .storageFull: .failed(Words.downloadStorageFull.string)
         case _ where error.isTransient || error.isHydrationNeeded: .failed(Words.downloadStopped.string)
         default: .failed(Connection.reason(for: error))

@@ -419,6 +419,17 @@
         }
       }
     },
+    "download.notAllowed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your Marfa doesn’t allow this app to read everything it needs. Allow it more access, then try again."
+          }
+        }
+      }
+    },
     "download.outOfTime": {
       "extractionState": "manual",
       "localizations": {

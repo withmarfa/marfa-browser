@@ -108,6 +108,10 @@ struct CopyDownloadTests {
             .copyExpired(reason: "credential_ended", message: "core", server: nil),
             .failed(Words.downloadSignInRefused.string)
         ),
+        (
+            .forbidden(code: "type_not_permitted", message: "core", server: nil),
+            .failed(Words.downloadNotAllowed.string)
+        ),
         (.storageFull(message: "core"), .failed(Words.downloadStorageFull.string)),
         (
             .rateLimited(code: "slow", message: "core", retryAfterSeconds: 1, server: nil),
@@ -144,13 +148,28 @@ struct CopyDownloadTests {
         await connection.close()
     }
 
-    @Test func whatARefusalSaysGoesOnceTheCopyFillsByItself() async throws {
+    /// What the driver's own try says once it gets somewhere: more is listed, or the copy is whole.
+    private nonisolated static let progress = [
+        CopyUpdate(reread: .everything, connection: owed, fill: FillProgress(listed: 1000, expected: nil)),
+        CopyUpdate(reread: .everything, connection: .following),
+    ]
+    private nonisolated static let owed = CopyConnection.needsHydration(
+        .copyExpired(reason: "catchup_too_old", message: "core", server: nil))
+
+    @Test(arguments: progress)
+    func whatARefusalSaysHoldsUntilTheCopyGoesOnByItself(update: CopyUpdate) async throws {
         let connection = try await open(.refused(.network(message: "core")))
         connection.downloadAgain(registering: text)
         try await reach { connection.download != .running }
+        let refused = connection.download
 
-        let fill = FillProgress(listed: 1, expected: nil)
-        fake.sendUpdate(CopyUpdate(reread: .everything, connection: .connecting, fill: fill))
+        // The driver tries by itself, and is refused too.
+        let begun = CopyUpdate(
+            reread: .everything, connection: Self.owed, fill: FillProgress(listed: 500, expected: nil))
+        for update in [begun, CopyUpdate(reread: .everything, connection: Self.owed), begun] { fake.sendUpdate(update) }
+        #expect(await !eventually(timeout: .milliseconds(300)) { connection.download != refused })
+
+        fake.sendUpdate(update)
         #expect(await eventually { connection.download == .idle })
         await connection.close()
     }
