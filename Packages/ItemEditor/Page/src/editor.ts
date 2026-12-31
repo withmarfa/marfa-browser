@@ -48,9 +48,10 @@ export const largestPaste = Math.floor((2 ** 31 - 1) / 4) * 3
 export type LeftOut = 'notAPicture' | 'tooLarge' | 'codeBlock' | 'source'
 
 /** Why some of the files a paste into the text carries stay out of it, and whether the rest of the paste goes ahead.
- *  InkKit takes only pictures, and none in a code block or in Markdown source, and leaves the rest out without a word.
- *  A picture too large to cross to the app stops the whole paste, before any picture is attached. A paste of files
- *  that are not pictures, beside text, is the text. A paste into the title is not the editor's. */
+ *  InkKit takes only pictures, and none in a code block or in Markdown source. It tells of the rest only after the
+ *  paste, too late to stop one. A picture too large to cross to the app stops the whole paste, before any picture is
+ *  attached. A paste of files that are not pictures, beside text, is the text. A paste into the title is not the
+ *  editor's. */
 export function leftOut(
   data: DataTransfer | null,
   target: EventTarget | null,
@@ -696,14 +697,10 @@ export class ItemEditor {
   private caretPlace(): { source: boolean; codeBlock: boolean } {
     try {
       const state = this.engine.commandState()
-      // InkKit holds a preserved Markdown block as code but reports it as a paragraph.
-      const anchor = window.getSelection()?.anchorNode
-      const literal = !!(anchor instanceof Element ? anchor : anchor?.parentElement)?.closest(
-        'pre.inkkit-literal-markdown',
-      )
+      const block = state.caret.block.type
       return {
         source: state.mode === 'source',
-        codeBlock: state.caret.block.type === 'codeBlock' || literal,
+        codeBlock: block === 'codeBlock' || block === 'literalMarkdown',
       }
     } catch {
       return { source: false, codeBlock: false }

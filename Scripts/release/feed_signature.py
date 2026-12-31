@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Signs and checks a Sparkle appcast, in the format Sparkle 2.10.1's `sign_update` writes and its updater reads.
+"""Signs and checks a Sparkle appcast, in the format Sparkle 2.11.2's `sign_update` writes and its updater reads.
 
     feed_signature.py generate         prints a throwaway private key (the base64 of a 32-byte seed), then its public key
     feed_signature.py sign <feed>      signs the feed in place with SPARKLE_ED_PRIVATE_KEY

@@ -30,6 +30,18 @@ struct EditorBridgeTests {
         }
     }
 
+    @Test func theCaretInMarkdownKeptAsSourceHasNoStyle() throws {
+        var body = try #require(try entries("host")["state"])
+        body["type"] = "state"
+        body["block"] = ["type": "literalMarkdown"]
+        guard case .state(let caret)? = EditorMessage(body: body) else {
+            Issue.record("The message did not decode.")
+            return
+        }
+        #expect(caret.block == .literalMarkdown)
+        #expect(!Format.body.isActive(in: caret))
+    }
+
     @Test func aMessageIsReadWithTheValuesTheTestListGives() throws {
         let host = try entries("host")
         func message(_ type: String) throws -> EditorMessage {

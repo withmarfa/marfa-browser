@@ -269,6 +269,29 @@ test('a paste of only files that are not pictures leaves the selected text alone
   }
 })
 
+test('a paste of a picture into Markdown kept as source is told to the app', async () => {
+  const posted: unknown[] = []
+  window.webkit = { messageHandlers: { host: { postMessage: (message) => posted.push(message) } } }
+  try {
+    await withEditor('<div>kept</div>\n', async (editor) => {
+      const engine = engineOf(editor)
+      const text = engine.textSnapshot(1)
+      const at = text.text.indexOf('<div>') + 2
+      engine.selectTextRange({ snapshotId: text.snapshotId, from: at, to: at }, { focus: true })
+      expect(engine.commandState().caret.block).toEqual({ type: 'literalMarkdown' })
+      const event = new Event('paste', { bubbles: true, cancelable: true })
+      const files = [new File(['x'], 'a.png', { type: 'image/png' })]
+      Object.defineProperty(event, 'clipboardData', {
+        value: { files, types: ['Files'], getData: () => '' },
+      })
+      document.querySelector('.ProseMirror')?.dispatchEvent(event)
+      expect(posted).toContainEqual({ type: 'filesLeftOut', reason: 'codeBlock' })
+    })
+  } finally {
+    delete window.webkit
+  }
+})
+
 test('pictures a paste attached but left out of the text are told to the app', async () => {
   const posted: unknown[] = []
   const asked: unknown[] = []

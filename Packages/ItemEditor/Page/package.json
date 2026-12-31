@@ -2,7 +2,7 @@
   "name": "marfa-browser-editor-page",
   "private": true,
   "type": "module",
-  "packageManager": "pnpm@10.32.1",
+  "packageManager": "pnpm@12.31.0",
   "scripts": {
     "build": "vite build && node scripts/copy-page.mjs",
     "typecheck": "tsc --noEmit",
@@ -11,15 +11,15 @@
     "format:check": "prettier --check ."
   },
   "dependencies": {
-    "@withmarfa/inkkit": "0.8.9"
+    "@withmarfa/inkkit": "0.8.11"
   },
   "devDependencies": {
-    "@types/node": "^26.6.6",
-    "jsdom": "^31.0.1",
-    "prettier": "^3.10.1",
-    "typescript": "^7.0.2",
-    "vite": "^8.3.8",
+    "@types/node": "^26.6.12",
+    "jsdom": "^31.3.0",
+    "prettier": "^3.10.3",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
     "vite-plugin-singlefile": "^2.3.4",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.2"
   }
 }
