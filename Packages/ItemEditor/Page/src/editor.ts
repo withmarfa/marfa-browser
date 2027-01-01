@@ -463,11 +463,10 @@ export class ItemEditor {
     this.events.headingInView(index)
   }
 
-  /** Sets the item's text as the person chose in the Editor settings. The fonts, size and width are the engine's
-   *  styling tokens, and the highlight's color is the page's own variable, since InkKit has no token for it: each
-   *  changes only how the text is drawn. Smart quotes and dashes, and continuing a list on
-   *  Return, are InkKit's input preferences: they act only on what the person types as they type it, never on text
-   *  loaded, pasted or already in the item. */
+  /** Sets the item's text as the person chose in the Editor settings. The fonts, size, width and highlight
+   *  color are the engine's styling tokens: each changes only how the text is drawn. Smart quotes and dashes, and
+   *  continuing a list on Return, are InkKit's input preferences: they act only on what the person types as they type
+   *  it, never on text loaded, pasted or already in the item. */
   setSettings(settings: EditorSettings) {
     const style = this.root.style
     style.setProperty('--inkkit-font-family', fontFamily(settings.font, 'text'))
@@ -478,7 +477,10 @@ export class ItemEditor {
       style.setProperty('--inkkit-reading-width', `${settings.pageWidth}px`)
     const highlight = settings.highlight
     if (isColour(highlight?.light) && isColour(highlight?.dark))
-      style.setProperty('--marfa-highlight', `light-dark(${highlight.light}, ${highlight.dark})`)
+      style.setProperty(
+        '--inkkit-highlight-background',
+        `light-dark(${highlight.light}, ${highlight.dark})`,
+      )
     const preferences = {
       spellcheck: settings.checksSpelling,
       smartPunctuation: settings.smartQuotes,

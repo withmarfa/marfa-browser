@@ -30,7 +30,9 @@ body {
   --inkkit-selection-background: color-mix(in srgb, AccentColor 30%, transparent);
   --inkkit-inactive-selection-background: color-mix(in srgb, CanvasText 15%, transparent);
   --inkkit-reading-width: 46rem;
-  --marfa-highlight: light-dark(#ffcc0061, #ffd60061);
+  /* A highlight (`==text==`) in the color Settings > Appearance > Highlight Color chooses, which `setSettings` sets on
+     the root for a light page and a dark one. Until it is set, it is the design's yellow (`HighlightColour.yellow`). */
+  --inkkit-highlight-background: light-dark(#ffcc0061, #ffd60061);
   /* The text shows where the keyboard is with its caret, as a native text view does. InkKit also rings the whole text
      once a key has moved the keyboard there, as Return in the title does, which reads as a box round the page. A
      link, a checkbox or a button in the text that the keyboard reaches keeps its ring, since nothing else marks it. */
@@ -41,12 +43,6 @@ body {
   --inkkit-padding-inline: 24px;
   /* Room under the text for the formatting bar that floats over the page's foot (`PartSize.bottomBarRoom`). */
   --inkkit-padding-bottom: 84px;
-}
-
-/* A highlight (`==text==`) in the color Settings > Appearance > Highlight colour chooses, which `setSettings` sets on
-   the root for a light page and a dark one. Until it is set, it is the design's yellow (`Highlight.yellow`). */
-.inkkit-root .ProseMirror mark {
-  background: var(--marfa-highlight);
 }
 
 /* The text column is the reading width itself, with the margins outside it, centred, as the heading's column is
