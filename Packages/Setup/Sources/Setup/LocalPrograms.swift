@@ -206,7 +206,7 @@ public final class LocalPrograms {
             // Progress reaches `report` in tasks of its own, which may run only after the install has ended, so the
             // release is kept here.
             let installing = OSAllocatedUnfairLock(initialState: configuration.release)
-            // Setup offers to install without reading this Mac, so a Marfa set up elsewhere is found here.
+            // Setup offers to install without reading this Mac, so a Marfa already in its folder is found here.
             let found = ProgramFacts(await Self.state(of: installer))
             if Task.isCancelled {
                 let canceled = InstallFailure(stage: .downloading, kind: .canceled, reason: ErrorWords.stopped)
