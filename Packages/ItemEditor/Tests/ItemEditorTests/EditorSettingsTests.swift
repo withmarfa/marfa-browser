@@ -134,11 +134,11 @@ struct EditorSettingsTests {
         defer { Task { await model.stop() } }
         model.controller.webView.appearance = NSAppearance(named: .aqua)
 
-        #expect(await page(model, has: "--marfa-highlight", "light-dark(#ffcc0061, #ffd60061)"))
+        #expect(await page(model, has: "--inkkit-highlight-background", "light-dark(#ffcc0061, #ffd60061)"))
         #expect(await markBackground(model) == "rgba(255, 204, 0, 0.38)")
 
         preferences.highlight = .green
-        #expect(await page(model, has: "--marfa-highlight", "light-dark(#34c75961, #30d15861)"))
+        #expect(await page(model, has: "--inkkit-highlight-background", "light-dark(#34c75961, #30d15861)"))
         #expect(await markBackground(model) == "rgba(52, 199, 89, 0.38)")
         model.controller.webView.appearance = NSAppearance(named: .darkAqua)
         #expect(await markBackground(model, becomes: "rgba(48, 209, 88, 0.38)"))

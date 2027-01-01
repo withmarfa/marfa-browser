@@ -81,11 +81,11 @@ test('the fonts, size and width reach the engine’s tokens, and change while th
 test('the highlight colour reaches the root as a light and a dark colour, and changes while the item is open', async () =>
   withEditor('A ==marked== word\n', (editor, root) => {
     editor.setSettings(standard)
-    expect(root.style.getPropertyValue('--marfa-highlight')).toBe(
+    expect(root.style.getPropertyValue('--inkkit-highlight-background')).toBe(
       'light-dark(#ffcc0061, #ffd60a61)',
     )
     editor.setSettings({ ...standard, highlight: { light: '#007aff61', dark: '#0a84ff61' } })
-    expect(root.style.getPropertyValue('--marfa-highlight')).toBe(
+    expect(root.style.getPropertyValue('--inkkit-highlight-background')).toBe(
       'light-dark(#007aff61, #0a84ff61)',
     )
     expect(root.querySelector('mark')?.textContent).toBe('marked')
@@ -101,7 +101,7 @@ test('a highlight colour that is not eight hexadecimal digits leaves the last go
       highlight: { light: 'red; } body { color: red', dark: '#ffd60a61' },
     })
     editor.setSettings({ ...standard, highlight: { light: '#ffcc00', dark: '#ffd60a' } })
-    expect(root.style.getPropertyValue('--marfa-highlight')).toBe(
+    expect(root.style.getPropertyValue('--inkkit-highlight-background')).toBe(
       'light-dark(#ffcc0061, #ffd60a61)',
     )
   }))

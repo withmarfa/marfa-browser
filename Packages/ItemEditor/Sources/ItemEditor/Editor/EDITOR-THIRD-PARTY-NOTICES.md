@@ -2,7 +2,7 @@
 
 The app bundles dependencies which contain the following licenses:
 
-## @withmarfa/inkkit - 0.8.12 (MIT)
+## @withmarfa/inkkit - 0.8.13 (MIT)
 
 MIT License
 
