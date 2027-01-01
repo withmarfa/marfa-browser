@@ -30,8 +30,8 @@ body {
   --inkkit-selection-background: color-mix(in srgb, AccentColor 30%, transparent);
   --inkkit-inactive-selection-background: color-mix(in srgb, CanvasText 15%, transparent);
   --inkkit-reading-width: 46rem;
-  /* A highlight (`==text==`) in the color Settings > Appearance > Highlight colour chooses, which `setSettings` sets on
-     the root for a light page and a dark one. Until it is set, it is the design's yellow (`Highlight.yellow`). */
+  /* A highlight (`==text==`) in the color Settings > Appearance > Highlight Color chooses, which `setSettings` sets on
+     the root for a light page and a dark one. Until it is set, it is the design's yellow (`HighlightColour.yellow`). */
   --inkkit-highlight-background: light-dark(#ffcc0061, #ffd60061);
   /* The text shows where the keyboard is with its caret, as a native text view does. InkKit also rings the whole text
      once a key has moved the keyboard there, as Return in the title does, which reads as a box round the page. A
