@@ -117,8 +117,8 @@ public final class LocalPrograms {
     /// Whether This Mac is reading a connector host it has just installed again until its service starts it, so the
     /// host is not shown as stopped meanwhile.
     var isStartingHost = false
-    /// Whether the last install or removal asked for did nothing, because the program was no longer as This Mac showed
-    /// it.
+    /// Whether the last install, stop or removal asked for did nothing, because the program was no longer as This Mac
+    /// showed it.
     var changedSinceShown = false
     /// What the last install of the connector host found or left, which This Mac holds a read against while it shows
     /// how that install ended.

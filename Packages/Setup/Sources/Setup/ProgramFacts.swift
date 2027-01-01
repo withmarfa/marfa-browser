@@ -1,11 +1,11 @@
 import MarfaInstall
 
-/// What an install or a removal goes by, of a program on this Mac: whether it is there, what it is linked to, its folder
+/// What This Mac goes by before it changes a program on this Mac: whether it is there, what it is linked to, its folder
 /// and its release.
 ///
-/// This Mac reads a program again before it installs or removes it, and does nothing unless these are as it showed
-/// them. A program that only started, stopped or ran again is still the same.
-enum ProgramFacts: Equatable, Sendable, Codable {
+/// This Mac reads a program again before it installs or removes it, or does what it asked about first, and does nothing
+/// unless these are as it showed them. A program that only started, stopped or ran again is still the same.
+enum ProgramFacts: Hashable, Sendable, Codable {
     case absent
     case unreadable
     case marfa(folder: String, name: String, release: String?, address: String)

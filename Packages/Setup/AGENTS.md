@@ -21,6 +21,8 @@ bridge. The root `AGENTS.md` still governs.
 - **People set these programs up in Terminal too, so read again before changing one.** This Mac reads when it appears
   and when the app becomes active. Install, Remove, and the bridge's Turn On and Restart read that program first, and do
   nothing unless `ProgramFacts` are as shown. Setup installs Marfa only over none, or over what its last install left.
+- **A confirmed action is held against the facts taken when it was asked** (`ThisMacPage.Asked`), because a read can end
+  beneath the open question.
 - **How a host install ended stays shown** while a read finds only what that install left.
 - **An install checks the release's proof of who made it before anything runs.**
   - A proof that does not hold (`proofFailed`) is refused, with no way past it.

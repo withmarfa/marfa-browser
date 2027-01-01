@@ -156,6 +156,66 @@ private enum HostChange: CaseIterable {
         #expect(marfa.calls == ["install", "install"])
     }
 
+    /// A read under way when a question opens can end beneath it, so the answer is held against what was asked about.
+    @Test func removingTheHostDoesNothingOnceAReadShowsAnotherBeneathTheQuestion() async throws {
+        let host = FakeHost()
+        host.set { $0.status = try? hostStatus() }
+        let control = FakeControl()
+        let programs = thisMac(host: host)
+        await programs.readThisMac(open: control)
+        let asked = ThisMacPage.Asked(.removeHost, programs: programs, bridge: nil)
+        let another = try hostStatus(id: "host-2")
+        host.set { $0.status = another }
+        await programs.readThisMac(open: control)
+
+        await ThisMacPage.act(on: asked, programs: programs, context: context(control), bridge: nil)
+
+        #expect(!host.calls.contains("remove"))
+        #expect(control.state.withLock { $0.deleted }.isEmpty)
+        #expect(programs.connectorHost == .installed(another))
+        #expect(programs.changedSinceShown)
+    }
+
+    @Test(arguments: [ThisMacPage.Question.stopMarfa, .removeMarfa])
+    func marfaIsLeftAloneOnceAReadShowsAnotherBeneathTheQuestion(question: ThisMacPage.Question) async throws {
+        let marfa = FakeLocalMarfa(status: .installed(try serverStatus()))
+        let programs = thisMac(marfa: marfa)
+        await programs.readThisMac(open: nil)
+        let asked = ThisMacPage.Asked(question, programs: programs, bridge: nil)
+        let newer = try serverStatus(release: "0.0.140")
+        marfa.set { $0.status = .installed(newer) }
+        await programs.readThisMac(open: nil)
+        let closes = Closes()
+
+        await ThisMacPage.act(on: asked, programs: programs, context: context(closes: closes), bridge: nil)
+
+        #expect(marfa.calls.isEmpty)
+        #expect(closes.count == 0)
+        #expect(programs.changedSinceShown)
+    }
+
+    @Test(arguments: [
+        ThisMacPage.Question.turnOffBridge(1), .removeBridge, .replaceBridge, .revokeBridge(.appleReminders),
+    ])
+    func theBridgeIsLeftAloneOnceAReadShowsAnotherBeneathTheQuestion(question: ThisMacPage.Question) async {
+        let carrier = FakeCarrier {
+            $0.service = .on
+            $0.build = "7"
+            $0.approvals = [.appleReminders: Date(timeIntervalSince1970: 0)]
+        }
+        let bridge = AppleBridge(carrier: carrier, appName: "Marfa Browser")
+        await bridge.read()
+        let programs = thisMac()
+        let asked = ThisMacPage.Asked(question, programs: programs, bridge: bridge)
+        carrier.set { $0.build = "8" }
+        await bridge.read()
+
+        await ThisMacPage.act(on: asked, programs: programs, context: context(), bridge: bridge)
+
+        #expect(carrier.calls.isEmpty)
+        #expect(bridge.changedSinceShown)
+    }
+
     @Test func turningOnABridgeThatIsNoLongerAsShownChangesNothing() async {
         let carrier = FakeCarrier()
         let bridge = AppleBridge(carrier: carrier, appName: "Marfa Browser")

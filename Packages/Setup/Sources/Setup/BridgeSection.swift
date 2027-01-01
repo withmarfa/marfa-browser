@@ -10,7 +10,7 @@ import SwiftUI
 /// It shows while the bridge is on or has approved a plugin.
 struct BridgeSection: View {
     let bridge: AppleBridge
-    @Binding var question: ThisMacPage.Question?
+    let ask: (ThisMacPage.Question) -> Void
     @State private var changingPort = false
 
     var body: some View {
@@ -28,7 +28,7 @@ struct BridgeSection: View {
                 pluginRow(plugin)
             }
             SurfaceRow(Text(verbatim: Words.bridgeRemoveRow.string)) {
-                CommandButton(command: .remove, isSmall: true) { question = .removeBridge }
+                CommandButton(command: .remove, isSmall: true) { ask(.removeBridge) }
                     .disabled(!bridge.state.isOn && bridge.state != .off)
             }
         }
@@ -75,7 +75,7 @@ struct BridgeSection: View {
                     }
                 case .carriedByAnother:
                     CommandButton(.standard, isSmall: true) {
-                        question = .replaceBridge
+                        ask(.replaceBridge)
                     } label: {
                         Text(verbatim: Words.actionReplace.string)
                     }
@@ -125,7 +125,7 @@ struct BridgeSection: View {
         } else if bridge.approvedPlugins.isEmpty {
             Task { await bridge.turnOff() }
         } else {
-            question = .turnOffBridge(bridge.approvedPlugins.count)
+            ask(.turnOffBridge(bridge.approvedPlugins.count))
         }
     }
 
@@ -166,7 +166,7 @@ struct BridgeSection: View {
             RowDetail(Text(verbatim: line))
         } trailing: {
             CommandButton(.standard, role: .destructive, isSmall: true) {
-                question = .revokeBridge(plugin)
+                ask(.revokeBridge(plugin))
             } label: {
                 Text(verbatim: Words.actionRevoke.string)
             }

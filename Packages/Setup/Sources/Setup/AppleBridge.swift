@@ -19,10 +19,10 @@ import SwiftUI
     private(set) var approvals: [BridgePlugin: Date] = [:]
     /// Whether removing the bridge asked macOS to forget its permissions, so the person checks Full Disk Access.
     private(set) var removedPermissions = false
-    /// Whether the last Turn On, Restart or Remove did nothing, because the bridge was no longer as it was shown.
+    /// Whether the last thing asked of the bridge did nothing, because it was no longer as it was shown.
     var changedSinceShown = false
-    /// The bridge as the last read showed it, which Turn On, Restart and Remove hold a new read against.
-    private var shown: ProgramFacts?
+    /// The bridge as the last read showed it, which an action holds a new read against.
+    private(set) var shown: ProgramFacts?
     private var answers: [BridgePlugin: ThisMacBridgeAnswer] = [:]
     private var approving: [BridgePlugin: ThisMacBridgeApproval] = [:]
     private var service: BridgeServiceState?
@@ -220,9 +220,10 @@ import SwiftUI
         await turnOn(replacingAnother: false)
     }
 
-    /// Turns the bridge on; `replacingAnother` takes over from another app's bridge, which the person was asked about.
-    func turnOn(replacingAnother: Bool) async {
-        await work(onlyAsShown: true) { carrier throws(BridgeFailure) in
+    /// Turns the bridge on; `replacingAnother` takes over from another app's bridge, which the person was asked about
+    /// when the bridge was as `asked`.
+    func turnOn(replacingAnother: Bool, asShown asked: ProgramFacts? = nil) async {
+        await work(asShown: asked ?? shown) { carrier throws(BridgeFailure) in
             try await carrier.turnOn(replacingAnother: replacingAnother)
         }
     }
@@ -232,7 +233,7 @@ import SwiftUI
             BridgeService.openLoginItemsSettings()
             return
         }
-        await work(onlyAsShown: true) { carrier throws(BridgeFailure) in
+        await work(asShown: shown) { carrier throws(BridgeFailure) in
             do throws(BridgeFailure) {
                 try await carrier.restart()
             } catch .notRunning {
@@ -241,13 +242,13 @@ import SwiftUI
         }
     }
 
-    func turnOff() async {
-        await work { carrier throws(BridgeFailure) in try await carrier.turnOff() }
+    func turnOff(asShown asked: ProgramFacts? = nil) async {
+        await work(asShown: asked) { carrier throws(BridgeFailure) in try await carrier.turnOff() }
     }
 
     /// Turns the bridge off and removes its copy; its approvals stay, so it serves them again once turned on.
-    func remove() async {
-        await work(onlyAsShown: true) { carrier throws(BridgeFailure) in
+    func remove(asShown asked: ProgramFacts? = nil) async {
+        await work(asShown: asked ?? shown) { carrier throws(BridgeFailure) in
             removedPermissions = try await carrier.uninstall()
         }
     }
@@ -261,16 +262,16 @@ import SwiftUI
 
     /// Does `act` unless other work on the bridge is under way, then reads the bridge again.
     ///
-    /// With `onlyAsShown`, it reads the bridge first too, and does nothing unless it is still as it was last shown.
+    /// With `asShown`, it reads the bridge first too, and does nothing unless it is still so.
     private func work(
-        onlyAsShown: Bool = false, _ act: (any BridgeCarrying) async throws(BridgeFailure) -> Void
+        asShown: ProgramFacts? = nil, _ act: (any BridgeCarrying) async throws(BridgeFailure) -> Void
     ) async {
         guard let carrier, !working else { return }
         working = true
         problem = nil
         changedSinceShown = false
         state = Self.state(service: service, reading: reading, working: true)
-        if onlyAsShown, let shown, await .bridge(carrier.service(), build: carrier.installedBuild()) != shown {
+        if await hasChanged(carrier, since: asShown) {
             changedSinceShown = true
         } else {
             do {
@@ -281,6 +282,12 @@ import SwiftUI
         }
         working = false
         await settle(carrier)
+    }
+
+    /// Whether the bridge is no longer as `facts` have it.
+    private func hasChanged(_ carrier: any BridgeCarrying, since facts: ProgramFacts?) async -> Bool {
+        guard let facts else { return false }
+        return await .bridge(carrier.service(), build: carrier.installedBuild()) != facts
     }
 
     // MARK: Permissions
@@ -365,8 +372,21 @@ import SwiftUI
     /// The bridge revokes off the main actor: it waits there for an approve of the same plugin to end, and that
     /// approve's store runs on the main actor.
     public func revoke(_ plugin: String, clearingWith clear: @escaping @MainActor () async -> Bool) async {
+        await revoke(plugin, asShown: nil, clearingWith: clear)
+    }
+
+    /// With `asked`, the bridge as it was when the person was asked, revokes nothing unless it is still so.
+    func revoke(
+        _ plugin: String, asShown asked: ProgramFacts?, clearingWith clear: @escaping @MainActor () async -> Bool
+    ) async {
         guard let carrier, let served = BridgePlugin(rawValue: plugin) else { return }
         problem = nil
+        changedSinceShown = false
+        if await hasChanged(carrier, since: asked) {
+            changedSinceShown = true
+            await settle(carrier)
+            return
+        }
         let revoked = await withCheckedContinuation { done in
             DispatchQueue.global().async {
                 done.resume(returning: Result { () throws(BridgeFailure) in try carrier.revoke(served) })

@@ -405,14 +405,18 @@ extension LocalPrograms {
     }
 
     /// Stops Marfa on this Mac, keeping its service, data and settings.
-    func stopMarfa() async {
-        await lifecycle(.stopping, problem: MarfaProblem.notStopped) { installer throws(InstallFailure) in
+    ///
+    /// With `asked`, Marfa as it was when the person was asked, nothing is stopped unless it is still so.
+    func stopMarfa(asShown asked: ProgramFacts? = nil) async {
+        await lifecycle(.stopping, asShown: asked, problem: MarfaProblem.notStopped) {
+            installer throws(InstallFailure) in
             try await installer.stop()
         }
     }
 
     private func lifecycle(
-        _ task: MarfaTask, problem: @escaping @Sendable (InstallFailure) -> MarfaProblem,
+        _ task: MarfaTask, asShown asked: ProgramFacts? = nil,
+        problem: @escaping @Sendable (InstallFailure) -> MarfaProblem,
         _ body: @escaping @Sendable (any MarfaInstalling) async throws(InstallFailure) -> Void
     ) async {
         guard let installer, jobs[.marfa] == nil, !isInstalling, case .installed(let status) = thisMacMarfa else {
@@ -421,6 +425,15 @@ extension LocalPrograms {
         marfaProblem = nil
         thisMacMarfa = .working(status, task)
         await startJob(.marfa, .startingOrStopping) { [self] in
+            if let asked {
+                let found = await Self.state(of: installer)
+                guard ProgramFacts(found) == asked else {
+                    thisMacMarfa = found
+                    serverUpdate = nil
+                    changedSinceShown = true
+                    return
+                }
+            }
             do throws(InstallFailure) {
                 try await body(installer)
             } catch {
@@ -434,10 +447,16 @@ extension LocalPrograms {
     ///
     /// When the Marfa open in the window is this one, `close` closes it first, saving its text: it answers `nil` once
     /// it closed, or why it did not, and then nothing is removed. Nothing is closed or removed unless Marfa is still as
-    /// This Mac showed it. Answers whether Marfa was removed.
+    /// This Mac showed it, and as it was when the person was asked (`asked`). Answers whether Marfa was removed.
     @discardableResult
-    func removeMarfa(closingFirst close: (@MainActor () async -> String?)? = nil) async -> Bool {
+    func removeMarfa(
+        closingFirst close: (@MainActor () async -> String?)? = nil, asShown asked: ProgramFacts? = nil
+    ) async -> Bool {
         guard let installer, jobs[.marfa] == nil, !isInstalling else { return false }
+        if let asked, asked != ProgramFacts(thisMacMarfa) {
+            changedSinceShown = true
+            return false
+        }
         let status: ServerStatus?
         switch thisMacMarfa {
         case .installed(let read): status = read
@@ -812,15 +831,19 @@ extension LocalPrograms {
 
     /// Takes the connector host off this Mac, then asks the open Marfa to forget it.
     ///
-    /// Nothing is removed or forgotten unless the host is still as This Mac showed it, and the host the Marfa is asked to
-    /// forget is the one read just before it is removed.
+    /// Nothing is removed or forgotten unless the host is still as This Mac showed it, and as it was when the person was
+    /// asked (`asked`). The host the Marfa is asked to forget is the one read just before it is removed.
     ///
     /// A host whose state can't be read is taken to be the linked host This Mac last read. When the host is linked to
     /// another Marfa, or its Marfa does not forget it, the host stays listed there, and This Mac says so:
     /// ``retryUnlisting(on:)`` asks again. A build that may not touch the person's own connector host removes nothing
     /// while the person's runs.
-    func removeHost(on control: (any MarfaControl)?) async {
+    func removeHost(on control: (any MarfaControl)?, asShown asked: ProgramFacts? = nil) async {
         guard let host, jobs[.host] == nil else { return }
+        if let asked, asked != ProgramFacts(connectorHost) {
+            changedSinceShown = true
+            return
+        }
         let shownStatus: ConnectorHostStatus?
         switch connectorHost {
         case .installed(let read): shownStatus = read

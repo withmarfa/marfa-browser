@@ -12,15 +12,16 @@ import SwiftUI
 /// Every install, update, stop and removal runs in ``LocalPrograms``, so leaving the page or closing the window does
 /// not stop it, and the page shows the same state when it comes back. It reads the programs' state when it appears
 /// and when the app becomes active, and each piece of work reads it again when it ends. An install or a removal also
-/// reads the program first, and does nothing when it is no longer as the page showed it.
+/// reads the program first, and does nothing when it is no longer as the page showed it. What the page asks about
+/// first does nothing either once the program is no longer as it was when asked.
 public struct ThisMacPage: View {
     private let programs: LocalPrograms
     private let context: ThisMacContext
     private let bridge: AppleBridge?
-    @State private var question: Question?
+    @State private var question: Asked?
 
     /// What the page asks before it acts.
-    enum Question: Identifiable, Hashable {
+    enum Question: Hashable {
         case stopMarfa
         case removeMarfa
         case removeHost
@@ -29,8 +30,23 @@ public struct ThisMacPage: View {
         case removeBridge
         case replaceBridge
         case revokeBridge(BridgePlugin)
+    }
 
-        var id: Self { self }
+    /// A question as it was asked, which the answer is held against: a read can end while it is open.
+    struct Asked {
+        let question: Question
+        /// How the program it is about stood, as This Mac showed it.
+        let facts: ProgramFacts?
+
+        @MainActor init(_ question: Question, programs: LocalPrograms, bridge: AppleBridge?) {
+            self.question = question
+            facts =
+                switch question {
+                case .stopMarfa, .removeMarfa: ProgramFacts(programs.thisMacMarfa)
+                case .removeHost: ProgramFacts(programs.connectorHost)
+                case .turnOffBridge, .removeBridge, .replaceBridge, .revokeBridge: bridge?.shown
+                }
+        }
     }
 
     public init(programs: LocalPrograms, context: ThisMacContext, bridge: AppleBridge?) {
@@ -47,8 +63,6 @@ public struct ThisMacPage: View {
             }
             .task { await bridge?.read() }
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-                // The page behind a question stays as it was asked about, which the answer is held against.
-                guard question == nil else { return }
                 Task { await programs.readThisMac(open: context.control) }
                 Task { await bridge?.read() }
             }
@@ -57,11 +71,11 @@ public struct ThisMacPage: View {
                 presenting: question
             ) { asked in
                 Button(Words.actionCancel.string, role: .cancel) {}
-                Button(Self.action(for: asked), role: .destructive) {
-                    act(on: asked)
+                Button(Self.action(for: asked.question), role: .destructive) {
+                    Task { await Self.act(on: asked, programs: programs, context: context, bridge: bridge) }
                 }
             } message: { asked in
-                Text(verbatim: message(for: asked))
+                Text(verbatim: message(for: asked.question))
             }
             .alert(
                 Words.thisMacChanged.string,
@@ -78,7 +92,7 @@ public struct ThisMacPage: View {
     }
 
     private var title: String {
-        switch question {
+        switch question?.question {
         case .stopMarfa: Words.stopMarfaTitle.string
         case .removeMarfa: Words.removeMarfaTitle.string
         case .removeHost, nil: Words.removeHostTitle.string
@@ -120,29 +134,31 @@ public struct ThisMacPage: View {
             return Words.revokeBridgeMessage.string
         }
     }
-
-    private func act(on question: Question) {
-        let (programs, context, bridge) = (programs, context, bridge)
-        let closesFirst = ThisMacRows(programs: programs, context: context).isOpenMarfaThisMacs
-        Task {
-            switch question {
-            case .stopMarfa: await programs.stopMarfa()
-            case .removeMarfa: await programs.removeMarfa(closingFirst: closesFirst ? context.closeOpenMarfa : nil)
-            case .removeHost: await programs.removeHost(on: context.control)
-            case .turnOffBridge: await bridge?.turnOff()
-            case .removeBridge: await bridge?.remove()
-            case .replaceBridge: await bridge?.turnOn(replacingAnother: true)
-            case .revokeBridge(let plugin):
-                await bridge?.revoke(plugin.rawValue) {
-                    let host = Self.hostState(programs, open: context.control) ?? .unknown
-                    return await Self.removeKey(of: plugin, on: context.control, thisMacHost: host)
-                }
-            }
-        }
-    }
 }
 
 extension ThisMacPage {
+    /// Does what was confirmed.
+    static func act(
+        on asked: Asked, programs: LocalPrograms, context: ThisMacContext, bridge: AppleBridge?
+    ) async {
+        let closesFirst = ThisMacRows(programs: programs, context: context).isOpenMarfaThisMacs
+        switch asked.question {
+        case .stopMarfa: await programs.stopMarfa(asShown: asked.facts)
+        case .removeMarfa:
+            await programs.removeMarfa(
+                closingFirst: closesFirst ? context.closeOpenMarfa : nil, asShown: asked.facts)
+        case .removeHost: await programs.removeHost(on: context.control, asShown: asked.facts)
+        case .turnOffBridge: await bridge?.turnOff(asShown: asked.facts)
+        case .removeBridge: await bridge?.remove(asShown: asked.facts)
+        case .replaceBridge: await bridge?.turnOn(replacingAnother: true, asShown: asked.facts)
+        case .revokeBridge(let plugin):
+            await bridge?.revoke(plugin.rawValue, asShown: asked.facts) {
+                let host = hostState(programs, open: context.control) ?? .unknown
+                return await removeKey(of: plugin, on: context.control, thisMacHost: host)
+            }
+        }
+    }
+
     /// Removes the key of `plugin` from the open Marfa, and answers whether no key of this Mac's bridge is left there.
     ///
     /// A Marfa that doesn't hold the plugin holds no key of it. While this Mac's connector host is linked to another
@@ -175,7 +191,7 @@ struct ThisMacContent: View {
     let programs: LocalPrograms
     let context: ThisMacContext
     let bridge: AppleBridge?
-    @Binding var question: ThisMacPage.Question?
+    @Binding var question: ThisMacPage.Asked?
     @Environment(\.webAuthenticationSession) private var session
 
     var body: some View {
@@ -197,7 +213,7 @@ struct ThisMacContent: View {
                         }
                     }
                     SurfaceRow(Text(verbatim: Words.marfaRemoveRow.string)) {
-                        RemoveButton(isEnabled: rows.canRemoveMarfa) { question = .removeMarfa }
+                        RemoveButton(isEnabled: rows.canRemoveMarfa) { ask(.removeMarfa) }
                     }
                 }
                 .transition(.opacity)
@@ -223,12 +239,12 @@ struct ThisMacContent: View {
                         .disabled(!rows.canChangeDailyUpdates)
                     }
                     SurfaceRow(Text(verbatim: Words.hostRemoveRow.string)) {
-                        RemoveButton(isEnabled: rows.canRemoveHost) { question = .removeHost }
+                        RemoveButton(isEnabled: rows.canRemoveHost) { ask(.removeHost) }
                     }
                 }
             }
             if let bridge, bridge.isShown {
-                BridgeSection(bridge: bridge, question: $question)
+                BridgeSection(bridge: bridge, ask: ask)
                     .transition(.opacity)
             }
         }
@@ -237,10 +253,14 @@ struct ThisMacContent: View {
         .animation(.easeInOut(duration: Motion.duration), value: bridge?.isShown == true)
     }
 
+    private func ask(_ asking: ThisMacPage.Question) {
+        question = ThisMacPage.Asked(asking, programs: programs, bridge: bridge)
+    }
+
     private func perform(_ action: RowAction) {
         let (programs, context, session) = (programs, context, session)
         switch action {
-        case .stop: question = .stopMarfa
+        case .stop: ask(.stopMarfa)
         case .start: Task { await programs.startMarfa() }
         case .update:
             guard let control = context.control else { return }
