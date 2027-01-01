@@ -13,6 +13,16 @@ enum ProgramFacts: Hashable, Sendable, Codable {
     case host(id: String?, origin: String?, folder: String?, release: String?)
     case bridge(BridgeServiceState, build: String?)
 
+    /// Whether this is what an install left.
+    ///
+    /// One that ends before its server first serves records no release.
+    func isLeft(as left: ProgramFacts?) -> Bool {
+        if case .marfa(let folder, let name, nil, let address) = left, case .marfa(folder, name, _, address) = self {
+            return true
+        }
+        return self == left
+    }
+
     init(_ state: MarfaState) {
         switch state {
         case .unknown, .notInstalled: self = .absent

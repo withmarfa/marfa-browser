@@ -212,7 +212,7 @@ public final class LocalPrograms {
                 let canceled = InstallFailure(stage: .downloading, kind: .canceled, reason: ErrorWords.stopped)
                 return .failure(StoppedInstall(failure: canceled, release: nil))
             }
-            guard found == .absent || found == self?.marfaLeft else {
+            guard found == .absent || found.isLeft(as: self?.marfaLeft) else {
                 let there = InstallFailure(stage: .downloading, kind: .refused, reason: Words.marfaAlreadyThere.string)
                 return .failure(StoppedInstall(failure: there, release: nil))
             }

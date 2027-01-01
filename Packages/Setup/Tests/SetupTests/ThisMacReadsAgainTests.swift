@@ -156,6 +156,30 @@ private enum HostChange: CaseIterable {
         #expect(marfa.calls == ["install", "install"])
     }
 
+    /// Start fails before the server first serves, so no release is recorded; the server comes up afterwards.
+    @Test func setupInstallsAgainOverItsOwnInstallThatNeverServed() async throws {
+        let marfa = FakeLocalMarfa()
+        let unserved = try serverStatus(running: false, release: nil)
+        let refused = InstallFailure(stage: .starting, kind: .refused, reason: "the port is taken")
+        marfa.set {
+            $0.installs = .installed(unserved)
+            $0.installFailure = refused
+        }
+        let programs = thisMac(marfa: marfa)
+        _ = await programs.installMarfa()
+        let served = try serverStatus()
+        marfa.set {
+            $0.status = .installed(served)
+            $0.installs = nil
+            $0.installFailure = nil
+        }
+
+        let again = await programs.installMarfa()
+
+        #expect(marfa.calls == ["install", "install"])
+        #expect(throws: Never.self) { try again.get() }
+    }
+
     /// A read under way when a question opens can end beneath it, so the answer is held against what was asked about.
     @Test func removingTheHostDoesNothingOnceAReadShowsAnotherBeneathTheQuestion() async throws {
         let host = FakeHost()
