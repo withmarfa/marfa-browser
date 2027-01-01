@@ -2025,6 +2025,17 @@
         }
       }
     },
+    "notInstalled.marfaAlreadyThere" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This Mac already has a Marfa."
+          }
+        }
+      }
+    },
     "notInstalled.say" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2879,6 +2890,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Stop Marfa?"
+          }
+        }
+      }
+    },
+    "thisMac.changed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This Mac has changed, so nothing was installed or removed."
           }
         }
       }

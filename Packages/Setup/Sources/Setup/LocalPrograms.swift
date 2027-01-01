@@ -1,3 +1,4 @@
+import BrowserCore
 import Foundation
 import MarfaInstall
 import Observation
@@ -116,6 +117,15 @@ public final class LocalPrograms {
     /// Whether This Mac is reading a connector host it has just installed again until its service starts it, so the
     /// host is not shown as stopped meanwhile.
     var isStartingHost = false
+    /// Whether the last install or removal asked for did nothing, because the program was no longer as This Mac showed
+    /// it.
+    var changedSinceShown = false
+    /// What the last install of the connector host found or left, which This Mac holds a read against while it shows
+    /// how that install ended.
+    @ObservationIgnored var hostLeft = ProgramFacts.absent
+    @ObservationIgnored var marfaLeftInMemory: ProgramFacts?
+    /// The read of this Mac under way.
+    @ObservationIgnored var reading: Task<Void, Never>?
 
     let installer: (any MarfaInstalling)?
     let host: (any ConnectorHostInstalling)?
@@ -174,7 +184,8 @@ public final class LocalPrograms {
     /// It installs the newest release and runs nothing until the release's proof of who made it is checked, unless
     /// `unchecked` names a release: then it installs that release without its proof, which happens only when the
     /// person chose to install a release whose proof could not be downloaded. An install of a build that may not
-    /// install returns a refusal and changes nothing.
+    /// install returns a refusal and changes nothing, and so does one that finds a Marfa this app's install did not
+    /// leave.
     func installMarfa(unchecked release: String? = nil) async -> Result<InstallReport, StoppedInstall> {
         if let run { return await run.task.value }
         if let job = jobs[.marfa], job.work == .removingMarfa { await job.task.value }
@@ -195,15 +206,30 @@ public final class LocalPrograms {
             // Progress reaches `report` in tasks of its own, which may run only after the install has ended, so the
             // release is kept here.
             let installing = OSAllocatedUnfairLock(initialState: configuration.release)
+            // Setup offers to install without reading this Mac, so a Marfa set up elsewhere is found here.
+            let found = ProgramFacts(await Self.state(of: installer))
+            if Task.isCancelled {
+                let canceled = InstallFailure(stage: .downloading, kind: .canceled, reason: ErrorWords.stopped)
+                return .failure(StoppedInstall(failure: canceled, release: nil))
+            }
+            guard found == .absent || found == self?.marfaLeft else {
+                let there = InstallFailure(stage: .downloading, kind: .refused, reason: Words.marfaAlreadyThere.string)
+                return .failure(StoppedInstall(failure: there, release: nil))
+            }
+            let result: Result<InstallReport, StoppedInstall>
             do throws(InstallFailure) {
                 let report = try await installer.install(configuration) { progress in
                     if case .downloading(let release?) = progress { installing.withLock { $0 = release } }
                     Task { @MainActor in self?.report(progress, run: id) }
                 }
-                return .success(report)
+                result = .success(report)
             } catch {
-                return .failure(StoppedInstall(failure: error, release: installing.withLock { $0 }))
+                result = .failure(StoppedInstall(failure: error, release: installing.withLock { $0 }))
             }
+            // A task of its own: a read in a stopped one fails.
+            let left = await Task { await Self.state(of: installer) }.value
+            self?.marfaLeft = ProgramFacts(left)
+            return result
         }
         run = (id, task)
         let result = await task.value

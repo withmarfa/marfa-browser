@@ -188,8 +188,9 @@ private let installFailed = ThisMacHostState.failed(ThisMacHostFailure(hasLog: t
         try await reach { !programs.isStartingHost }
         #expect(programs.connectorHost == .installed(try hostStatus()))
         #expect(mac.need(of: plugin) == nil)
-        // The read before Run on This Mac, the install's own, then one each time the service had not started.
-        #expect(host.state.withLock { $0.statusReads } == 5)
+        // The read before Run on This Mac, the one before the install, the install's own, then one each time the
+        // service had not started.
+        #expect(host.state.withLock { $0.statusReads } == 6)
     }
 
     @Test func aHostWhoseServiceNeverStartsIsANeedOnceThisMacStopsWaiting() async throws {

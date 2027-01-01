@@ -10,8 +10,9 @@ import SwiftUI
 /// and the Apple bridge), with what is true of each and what can be done.
 ///
 /// Every install, update, stop and removal runs in ``LocalPrograms``, so leaving the page or closing the window does
-/// not stop it, and the page shows the same state when it comes back. It reads the programs' state when it appears;
-/// each piece of work reads it again when it ends.
+/// not stop it, and the page shows the same state when it comes back. It reads the programs' state when it appears
+/// and when the app becomes active, and each piece of work reads it again when it ends. An install or a removal also
+/// reads the program first, and does nothing when it is no longer as the page showed it.
 public struct ThisMacPage: View {
     private let programs: LocalPrograms
     private let context: ThisMacContext
@@ -40,8 +41,17 @@ public struct ThisMacPage: View {
 
     public var body: some View {
         ThisMacContent(programs: programs, context: context, bridge: bridge, question: $question)
-            .task { await programs.readThisMac(open: context.control) }
+            .task {
+                forgetChanges()
+                await programs.readThisMac(open: context.control)
+            }
             .task { await bridge?.read() }
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                // The page behind a question stays as it was asked about, which the answer is held against.
+                guard question == nil else { return }
+                Task { await programs.readThisMac(open: context.control) }
+                Task { await bridge?.read() }
+            }
             .alert(
                 title, isPresented: Binding(get: { question != nil }, set: { if !$0 { question = nil } }),
                 presenting: question
@@ -53,7 +63,18 @@ public struct ThisMacPage: View {
             } message: { asked in
                 Text(verbatim: message(for: asked))
             }
+            .alert(
+                Words.thisMacChanged.string,
+                isPresented: Binding(
+                    get: { programs.changedSinceShown || bridge?.changedSinceShown == true },
+                    set: { if !$0 { forgetChanges() } })
+            ) {}
             .dialogPreventsAppTermination(false)
+    }
+
+    private func forgetChanges() {
+        programs.changedSinceShown = false
+        bridge?.changedSinceShown = false
     }
 
     private var title: String {

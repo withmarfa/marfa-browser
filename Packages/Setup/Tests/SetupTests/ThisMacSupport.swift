@@ -32,6 +32,8 @@ final class FakeLocalMarfa: MarfaInstalling {
 
     struct State {
         var status: LocalMarfa.Status = .notInstalled
+        /// What Marfa reports once installed.
+        var installs: LocalMarfa.Status?
         var statusFailure: InstallFailure?
         var startFailure: InstallFailure?
         var stopFailure: InstallFailure?
@@ -65,6 +67,7 @@ final class FakeLocalMarfa: MarfaInstalling {
         async throws(InstallFailure) -> InstallReport
     {
         try await call("install")
+        state.withLock { if let installs = $0.installs { $0.status = installs } }
         return try fixture { try report() }
     }
 
@@ -108,6 +111,8 @@ final class FakeHost: ConnectorHostInstalling {
         /// What the host reports once installed.
         var installs: ConnectorHostStatus?
         var installFailure: InstallFailure?
+        /// What a run of the installer changes before it ends, whether or not it fails.
+        var duringInstall: (@Sendable (inout State) -> Void)?
         /// Why the newest release can't be installed, which its check finds before anything runs.
         var releaseFailure: InstallFailure?
         /// The check of the newest release waits on this, and then goes on even when it was canceled meanwhile.
@@ -159,6 +164,7 @@ final class FakeHost: ConnectorHostInstalling {
             $0.arguments.append(arguments)
         }
         try await call("install")
+        state.withLock { $0.duringInstall?(&$0) }
         if let failure = state.withLock({ $0.installFailure }) { throw failure }
         state.withLock { $0.status = $0.installs }
     }
@@ -358,11 +364,12 @@ func serverStatus(
 /// What `marfa-connector-host status --json` reports.
 func hostStatus(
     linked: Bool = true, origin: String? = "http://localhost:8613", release: String = "0.4.2", id: String = "host-1",
-    running: Bool = true, dailyUpdates: Bool = true, service: Bool = true
+    running: Bool = true, dailyUpdates: Bool = true, service: Bool = true,
+    files: String = "/Users/mira/Library/Application Support/Marfa/Connector Host"
 ) throws -> ConnectorHostStatus {
     let text = """
         {"linked": \(linked), "name": "Mira’s Mac", "id": "\(id)", "origin": \(origin.map { "\"\($0)\"" } ?? "null"),
-         "release": "\(release)", "files": "/Users/mira/Library/Application Support/Marfa/Connector Host",
+         "release": "\(release)", "files": "\(files)",
          "daily_updates": \(dailyUpdates), "service": \(service ? #"{"installed": true, "file": "x.plist"}"# : "null"),
          "running": \(running)}
         """
