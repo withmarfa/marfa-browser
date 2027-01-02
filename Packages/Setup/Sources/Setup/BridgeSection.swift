@@ -51,7 +51,7 @@ struct BridgeSection: View {
         } detail: {
             VStack(alignment: .leading, spacing: Spacing.tight) {
                 line
-                if let problem = bridge.problem {
+                if let problem = bridge.rowProblem {
                     RowDetail(Text(verbatim: problem), tone: .needsYou)
                 }
                 if bridge.removedPermissions {

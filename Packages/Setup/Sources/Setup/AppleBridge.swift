@@ -12,7 +12,9 @@ import SwiftUI
 /// only when the person asks, and has the connector host install it first when there is none. The host updates it.
 @MainActor @Observable public final class AppleBridge: ThisMacAppleBridge {
     public private(set) var state: ThisMacBridgeState = .reading
-    public var problem: String? { needsHost ? Words.bridgeProblemNoHost.string : failure }
+    public var problem: String? { changedSinceShown ? Words.thisMacChanged.string : rowProblem }
+    /// ``problem`` as This Mac's row shows it, which tells of a change in an alert of its own.
+    var rowProblem: String? { needsHost ? Words.bridgeProblemNoHost.string : failure }
     /// Whether the bridge wasn't turned on because this Mac had no connector host to install it, and still has none.
     var needsHost: Bool { lacksHost && manager?.hasHost != true }
     /// Why the last thing asked of the bridge failed, except that there is no connector host.

@@ -228,6 +228,8 @@ private enum HostChange: CaseIterable {
         #expect(manager.calls.isEmpty)
         #expect(bridge.state == .anotherProgram)
         #expect(bridge.changedSinceShown)
+        #expect(bridge.problem == Words.thisMacChanged.string)
+        #expect(bridge.rowProblem == nil, "This Mac says it in an alert.")
     }
 
     @Test func removingABridgeThatWasReplacedSinceItWasShownChangesNothing() async {
