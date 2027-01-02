@@ -393,7 +393,8 @@ extension LocalPrograms {
     static let hostRecordsKey = "connectorHostsOnThisMac"
     static let keptFolderKey = "marfaKeptOnThisMac"
 
-    /// The folder that keeps the data of the last Marfa this app took off this Mac, while that data is there.
+    /// The folder that keeps the data of the last Marfa that this app took off this Mac, or gave Homebrew's command to
+    /// remove, while that data is there.
     ///
     /// It is kept in the app's settings, because nothing else on this Mac says where it is.
     var keptFolder: URL? {
@@ -534,6 +535,8 @@ extension LocalPrograms {
             }
         } catch {
             if case .ownedByHomebrew(_, let command) = error.kind {
+                // Nothing tells the app that the command ran; until it has, a read finds the Marfa and not this.
+                if task == .remove { keptFolder = found.folder }
                 return HomebrewAnswer(reason: error.reason, command: command)
             }
             sayWhy(error) { task == .update ? .updateRefused($0.summary) : .notRemoved($0) }

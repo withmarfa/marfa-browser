@@ -29,7 +29,8 @@ bridge. The root `AGENTS.md` still governs.
   `askHomebrew(to:)` reads the Mac again first: the call would act on any other Marfa.
 - **Never say that a missing folder was deleted.** It can be on a disk that isn't connected.
 - **The folder a removal kept is recorded in the app's settings** (`keptFolder`), because nothing else on the Mac names
-  it. Setting up again goes on in it.
+  it. Setting up again goes on in it. Homebrew's removal is recorded when its command is shown. Say that the folder
+  holds a Marfa's data only when that Marfa served.
 - **A confirmed action is held against the facts taken when it was asked** (`ThisMacPage.Asked`), because a read can end
   beneath the open question.
 - **How a host install ended stays shown** while a read finds only what that install left.

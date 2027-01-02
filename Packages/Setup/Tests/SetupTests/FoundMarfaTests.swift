@@ -227,6 +227,24 @@ import Testing
         #expect(hasServed == served)
     }
 
+    @Test func setupGoesOnWithTheMarfaThatHomebrewsCommandRemoved() async throws {
+        let folder = try keptFolder(served: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let found = foundMarfa(folder: folder.path(percentEncoded: false), name: "work", isFromHomebrew: true)
+        let marfa = FakeLocalMarfa(status: .installed(found, try serverStatus()))
+        let records = try ScratchDefaults.make("FoundMarfaTests")
+        let programs = thisMac(marfa: marfa, records: records)
+        await programs.readThisMac(open: nil)
+        _ = await programs.askHomebrew(to: .remove)
+
+        // The person runs the command in Terminal, and the app has quit since.
+        marfa.set { $0.status = .notInstalled }
+        let later = thisMac(marfa: marfa, records: records)
+        await later.readMarfa()
+
+        #expect(later.thisMacMarfa.folder?.standardizedFileURL == found.folder.standardizedFileURL)
+    }
+
     @Test func thisMacShowsTheRealFolderAndLogAndKeepsWhereTheDataIsAfterARemoval() async throws {
         let folder = try keptFolder(served: true)
         defer { try? FileManager.default.removeItem(at: folder) }
