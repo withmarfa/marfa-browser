@@ -51,6 +51,10 @@ public struct SetupView: View {
                 dismissWindow(id: Self.windowID)
                 flow.finishShown()
             }
+            // What the person did elsewhere, such as in Terminal or by connecting a disk, shows when they return.
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                Task { await flow.lookAtThisMac() }
+            }
             .onDisappear { flow.windowClosed() }
     }
 }
@@ -77,11 +81,11 @@ struct SetupStepView: View {
                 say: flow.asksForSetupCode ? Words.ownerSayElsewhere(flow.appName) : Words.ownerSay(flow.appName),
                 words: Words.waitFinish)
         case .setUp: setUp
-        case .thisMac: thisMac
+        case .thisMac: thisMac(flow.offer)
         case .installing: installing
         case .notInstalled(let failure): notInstalled(failure)
         case .proofUnavailable(let failure, let release): proofUnavailable(failure, release: release)
-        case .ready(let report): ready(report)
+        case .ready(let marfa): ready(marfa)
         }
     }
 
@@ -193,23 +197,19 @@ struct SetupStepView: View {
 
     // MARK: S11, S11b
 
-    private var thisMac: some View {
-        let block = flow.installBlock
-        let blockWords: String? =
-            switch block {
-            case .notInApplications: Words.refusalNotInApplications(flow.appName)
-            case .notThisBuild: Words.refusalNotThisBuild.string
-            case nil: nil
-            }
+    private func install(continuing folder: URL?) -> some View {
         return SetupWindow(
-            title: Text(verbatim: Words.thisMacTitle.string), say: Text(verbatim: Words.thisMacSay(flow.appName)),
+            title: Text(verbatim: Words.thisMacTitle.string),
+            say: Text(
+                verbatim: folder == nil ? Words.thisMacSay(flow.appName) : Words.thisMacSayKept(flow.appName)),
             step: key, under: blockWords ?? flow.refusal?.words,
             isRefusal: blockWords != nil || (flow.refusal?.needsChange ?? false),
             last: SetupLastLine(link: Text(verbatim: Words.actionBack.string), isCancel: true) { flow.back() }
         ) {
             SurfaceGroup {
                 SurfaceRow(
-                    Text(verbatim: Words.thisMacFiles.string), detail: Text(verbatim: Words.thisMacFilesDetail.string))
+                    Text(verbatim: Words.thisMacFiles.string),
+                    detail: Text(verbatim: folder.map(files) ?? Words.thisMacFilesDetail.string))
                 SurfaceRow(
                     Text(verbatim: Words.thisMacLogin.string), detail: Text(verbatim: Words.thisMacLoginDetail.string))
                 SurfaceRow(
@@ -221,7 +221,16 @@ struct SetupStepView: View {
                 Text(verbatim: Words.actionInstall.string)
             }
             .keyboardShortcut(.defaultAction)
-            .disabled(block != nil)
+            .disabled(blockWords != nil)
+        }
+    }
+
+    /// Why this Mac can't have Marfa installed or updated now.
+    private var blockWords: String? {
+        switch flow.installBlock {
+        case .notInApplications: Words.refusalNotInApplications(flow.appName)
+        case .notThisBuild: Words.refusalNotThisBuild.string
+        case nil: nil
         }
     }
 
@@ -229,11 +238,112 @@ struct SetupStepView: View {
         Task { await flow.install(using: browser) }
     }
 
+    private func tryAgain() {
+        Task { await flow.tryAgain(using: browser) }
+    }
+
+    // MARK: The Marfa on this Mac
+
+    @ViewBuilder private func thisMac(_ offer: SetupFlow.Offer) -> some View {
+        switch offer {
+        case .looking:
+            SetupWindow(title: Text(verbatim: Words.thisMacTitle.string), step: key, last: back) {
+                WaitLine(Text(verbatim: Words.thisMacLooking.string))
+            } actions: {
+                EmptyView()
+            }
+        case .install(let folder): install(continuing: folder)
+        case .use(let found, let status):
+            there(.foundTitle, say: say(of: status), found) {
+                main(status.running ? .actionContinueInBrowser : .actionStartAndContinue) {
+                    await flow.useMarfa(using: browser)
+                }
+            }
+        case .update(let found):
+            there(.foundOlderTitle, say: Words.foundOlderSay(flow.appName), found, changesPrograms: true) {
+                main(.actionUpdate) { await flow.update(using: browser) }
+            }
+        case .updateWithHomebrew(let found, let answer):
+            there(.foundOlderTitle, say: Words.foundOlderHomebrewSay(flow.appName), found, homebrew: answer?.reason) {
+                main(.actionCopyCommand) { answer?.copyCommand() }.disabled(answer == nil)
+            }
+        case .putBackProgram(let found):
+            there(.foundTitle, say: Words.foundNoProgramSay(flow.appName), found, changesPrograms: true) {
+                main(.actionInstall) { await flow.update(using: browser) }
+            }
+        case .findFolder(let found):
+            there(.foundNoFolderTitle, say: Words.foundNoFolderSay.string, found, changesPrograms: true) {
+                CommandButton(.standard, minimumWidth: PartSize.setupCommand, action: install) {
+                    Text(verbatim: Words.actionSetUpNewOne.string)
+                }
+                .disabled(blockWords != nil)
+                main(.actionLookAgain) { await flow.lookAtThisMac() }
+            }
+        case .readAgain(let failure, let found):
+            there(.foundTitle, say: Words.unreadable(failure.summary), found) {
+                main(.actionLookAgain) { await flow.lookAtThisMac() }
+            }
+        }
+    }
+
+    /// A Marfa that is on this Mac: where it is, what manages it, and what the window offers.
+    ///
+    /// `changesPrograms` holds the offer to where this app may install.
+    private func there(
+        _ title: Words, say: String, _ found: FoundMarfa?, homebrew: String? = nil, changesPrograms: Bool = false,
+        @ViewBuilder actions: () -> some View
+    ) -> some View {
+        let block = changesPrograms ? blockWords : nil
+        return SetupWindow(
+            title: Text(verbatim: title.string), say: Text(verbatim: say), step: key,
+            under: block ?? flow.refusal?.words, isRefusal: block != nil || (flow.refusal?.needsChange ?? false),
+            last: back
+        ) {
+            if let found {
+                SurfaceGroup {
+                    SurfaceRow(
+                        Text(verbatim: found.release.map(Words.marfaNamed) ?? Words.marfaName.string),
+                        detail: Text(verbatim: files(found.folder)))
+                    if found.isFromHomebrew {
+                        SurfaceRow(
+                            Text(verbatim: Words.homebrewTitle.string),
+                            detail: Text(verbatim: homebrew ?? Words.homebrewDetail.string))
+                    }
+                }
+            }
+        } actions: {
+            actions()
+        }
+    }
+
+    private func main(_ words: Words, action: @escaping @MainActor () async -> Void) -> some View {
+        CommandButton(.main, minimumWidth: PartSize.setupCommand) {
+            Task { await action() }
+        } label: {
+            WaitingLabel(Text(verbatim: words.string), isWaiting: flow.isChecking)
+        }
+        .keyboardShortcut(.defaultAction)
+    }
+
+    private var back: SetupLastLine {
+        SetupLastLine(link: Text(verbatim: Words.actionBack.string), isCancel: true) { flow.back() }
+    }
+
+    private func files(_ folder: URL) -> String {
+        ThisMacRows.files(in: folder, home: flow.programs.marfaHome)
+    }
+
+    private func say(of status: ServerStatus) -> String {
+        if !status.running { return Words.foundStoppedSay(flow.appName) }
+        return status.claimed == false ? Words.foundNoOwnerSay(flow.appName) : Words.foundSay(flow.appName)
+    }
+
     // MARK: S12
 
     private var installing: some View {
         SetupWindow(
-            title: Text(verbatim: Words.installingTitle.string), say: Text(verbatim: Words.installingSay.string),
+            title: Text(verbatim: (flow.isUpdate ? Words.updatingTitle : .installingTitle).string),
+            say: Text(verbatim: Words.installingSay.string),
             step: key, under: flow.programs.warnings.last
         ) {
             Steps(Self.steps(at: currentStage, stopped: nil))
@@ -255,19 +365,22 @@ struct SetupStepView: View {
     private func notInstalled(_ failure: InstallFailure) -> some View {
         let stage = LocalPrograms.Stage(failure.stage)
         let started = stage == .starting
+        let title: Words = flow.isUpdate ? .notUpdatedTitle : started ? .notStartedTitle : .notInstalledTitle
         let say =
-            started
-            ? Words.notStartedSay.string
-            : failure.kind == .proofFailed ? Words.proofFailedSay(flow.appName) : Words.notInstalledSay.string
+            switch failure.kind {
+            case .proofFailed: Words.proofFailedSay(flow.appName)
+            case .proofOutdated: Words.proofOutdatedSay(flow.appName)
+            default: (!started ? Words.notInstalledSay : flow.isUpdate ? .notUpdatedSay : .notStartedSay).string
+            }
         return SetupWindow(
-            title: Text(verbatim: started ? Words.notStartedTitle.string : Words.notInstalledTitle.string),
+            title: Text(verbatim: title.string),
             say: Text(verbatim: say), step: key,
             under: flow.programs.warnings.last,
             last: SetupLastLine(link: Text(verbatim: Words.actionBack.string), isCancel: true) { flow.back() }
         ) {
             Steps(Self.steps(at: stage, stopped: failure.summary))
         } actions: {
-            if started, let log = flow.programs.configuration?.log {
+            if started, let log = flow.programs.marfaLog {
                 CommandButton(.standard, minimumWidth: PartSize.setupCommand) {
                     NSWorkspace.shared.open(log)
                 } label: {
@@ -275,7 +388,7 @@ struct SetupStepView: View {
                 }
             }
             if flow.canTryAgain {
-                CommandButton(.main, minimumWidth: PartSize.setupCommand, action: install) {
+                CommandButton(.main, minimumWidth: PartSize.setupCommand, action: tryAgain) {
                     Text(verbatim: Words.actionTryAgain.string)
                 }
                 .keyboardShortcut(.defaultAction)
@@ -310,19 +423,21 @@ struct SetupStepView: View {
 
     // MARK: S15
 
-    private func ready(_ report: InstallReport) -> some View {
+    private func ready(_ marfa: SetupFlow.ReadyMarfa) -> some View {
         SetupWindow(
             title: Text(verbatim: Words.readyTitle.string),
-            say: Text(verbatim: SetupFlow.readySay(of: report)), step: key, isDone: true
+            say: Text(verbatim: SetupFlow.readySay(of: marfa)), step: key, isDone: true
         ) {
-            if report.keepSettingsFile {
+            if marfa.keepsSettingsFile {
                 SurfaceGroup {
                     ChoiceRow(
                         Text(verbatim: Words.readyKeepSettings.string),
                         detail: Text(verbatim: Words.readyKeepSettingsDetail.string),
                         minHeight: PartSize.setupChoice
                     ) {
-                        NSWorkspace.shared.activateFileViewerSelecting([SetupFlow.settingsFile(of: report)])
+                        NSWorkspace.shared.activateFileViewerSelecting([
+                            marfa.folder.appending(path: "marfa.env", directoryHint: .notDirectory)
+                        ])
                     }
                 }
             }
@@ -355,7 +470,16 @@ struct SetupStepView: View {
         case .signIn: "signIn"
         case .allow: "allow"
         case .setUp: "setUp"
-        case .thisMac: "thisMac"
+        case .thisMac:
+            switch flow.offer {
+            case .looking: "thisMac.looking"
+            case .install: "thisMac"
+            case .use: "thisMac.use"
+            case .update, .updateWithHomebrew: "thisMac.update"
+            case .putBackProgram: "thisMac.putBackProgram"
+            case .findFolder: "thisMac.findFolder"
+            case .readAgain: "thisMac.readAgain"
+            }
         case .installing: "installing"
         case .notInstalled: "notInstalled"
         case .proofUnavailable: "proofUnavailable"

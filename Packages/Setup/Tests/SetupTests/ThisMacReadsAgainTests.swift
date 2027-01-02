@@ -116,7 +116,7 @@ private enum HostChange: CaseIterable {
         let marfa = FakeLocalMarfa(status: .installed(try serverStatus()))
         let programs = thisMac(marfa: marfa)
         await programs.readThisMac(open: nil)
-        let newer = try serverStatus(release: "0.0.140")
+        let newer = try serverStatus(release: "0.0.193")
         marfa.set { $0.status = .installed(newer) }
         let closes = Closes()
 
@@ -129,55 +129,21 @@ private enum HostChange: CaseIterable {
         #expect(programs.changedSinceShown)
     }
 
-    @Test func setupInstallsNothingOverAMarfaItDidNotLeave() async throws {
-        let marfa = FakeLocalMarfa(status: .installed(try serverStatus()))
+    @Test func setupInstallsNothingOverAMarfaThatAppearedSinceItLooked() async throws {
+        let marfa = FakeLocalMarfa()
+        let programs = thisMac(marfa: marfa)
+        await programs.readMarfa()
+        marfa.set { $0.status = (try? serverStatus()).map { .installed($0) } ?? .notInstalled }
 
-        let result = await thisMac(marfa: marfa).installMarfa()
+        let result = await programs.installMarfa()
 
         #expect(marfa.calls.isEmpty)
-        #expect(throws: LocalPrograms.StoppedInstall.self) { try result.get() }
-        if case .failure(let stop) = result { #expect(stop.failure.reason == "This Mac already has a Marfa.") }
-    }
-
-    /// Its own, such as for a new setup link after a quit, installs again until something else changes it.
-    @Test func setupInstallsAgainOverTheMarfaItLeftAfterAQuit() async throws {
-        let records = try ScratchDefaults.make("ThisMacReadsAgainTests")
-        let marfa = FakeLocalMarfa()
-        let installed = try serverStatus()
-        marfa.set { $0.installs = .installed(installed) }
-        _ = await thisMac(marfa: marfa, records: records).installMarfa()
-
-        _ = await thisMac(marfa: marfa, records: records).installMarfa()
-        #expect(marfa.calls == ["install", "install"])
-
-        let upgraded = try serverStatus(release: "0.0.140")
-        marfa.set { $0.status = .installed(upgraded) }
-        _ = await thisMac(marfa: marfa, records: records).installMarfa()
-        #expect(marfa.calls == ["install", "install"])
-    }
-
-    /// Start fails before the server first serves, so no release is recorded; the server comes up afterwards.
-    @Test func setupInstallsAgainOverItsOwnInstallThatNeverServed() async throws {
-        let marfa = FakeLocalMarfa()
-        let unserved = try serverStatus(running: false, release: nil)
-        let refused = InstallFailure(stage: .starting, kind: .refused, reason: "the port is taken")
-        marfa.set {
-            $0.installs = .installed(unserved)
-            $0.installFailure = refused
+        guard case .failure(let stop) = result else {
+            Issue.record("Setup installed over a Marfa.")
+            return
         }
-        let programs = thisMac(marfa: marfa)
-        _ = await programs.installMarfa()
-        let served = try serverStatus()
-        marfa.set {
-            $0.status = .installed(served)
-            $0.installs = nil
-            $0.installFailure = nil
-        }
-
-        let again = await programs.installMarfa()
-
-        #expect(marfa.calls == ["install", "install"])
-        #expect(throws: Never.self) { try again.get() }
+        #expect(stop.failure.kind == .marfaChanged)
+        #expect(programs.thisMacMarfa == .installed(try serverStatus()))
     }
 
     /// A read under way when a question opens can end beneath it, so the answer is held against what was asked about.
@@ -206,7 +172,7 @@ private enum HostChange: CaseIterable {
         let programs = thisMac(marfa: marfa)
         await programs.readThisMac(open: nil)
         let asked = ThisMacPage.Asked(question, programs: programs, bridge: nil)
-        let newer = try serverStatus(release: "0.0.140")
+        let newer = try serverStatus(release: "0.0.193")
         marfa.set { $0.status = .installed(newer) }
         await programs.readThisMac(open: nil)
         let closes = Closes()

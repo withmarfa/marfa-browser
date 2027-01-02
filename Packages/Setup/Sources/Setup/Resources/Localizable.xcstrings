@@ -56,6 +56,17 @@
         }
       }
     },
+    "action.copyCommand" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy Command"
+          }
+        }
+      }
+    },
     "action.later" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -63,6 +74,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Later"
+          }
+        }
+      }
+    },
+    "action.lookAgain" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Look Again"
           }
         }
       }
@@ -111,6 +133,17 @@
         }
       }
     },
+    "action.setUpNewOne" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set Up a New One"
+          }
+        }
+      }
+    },
     "action.showBridgeInFinder" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -140,6 +173,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Skip"
+          }
+        }
+      }
+    },
+    "action.startAndContinue" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start and Continue"
           }
         }
       }
@@ -360,6 +404,259 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "If System Settings still lists %@ in Full Disk Access, remove it there."
+          }
+        }
+      }
+    },
+    "found.noFolderSay" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This Mac runs Marfa from a folder that isn’t there now. If the folder is on another disk, connect that disk."
+          }
+        }
+      }
+    },
+    "found.noFolderTitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marfa’s folder isn’t here"
+          }
+        }
+      }
+    },
+    "found.noOwnerSay" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It has no owner yet. Choose one in your browser, and %@ can use it."
+          }
+        }
+      }
+    },
+    "found.noProgramSay" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The program that runs it is missing. %@ can install the newest version and start it. Your Marfa keeps everything it holds."
+          }
+        }
+      }
+    },
+    "found.olderHomebrewSay" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ needs Marfa %2$@ or later. Run this command in Terminal to update it, and then come back here."
+          }
+        }
+      }
+    },
+    "found.olderSay" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ needs Marfa %2$@ or later. Updating installs the newest version and restarts your Marfa. It keeps everything it holds."
+          }
+        }
+      }
+    },
+    "found.olderTitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This Mac has an older Marfa"
+          }
+        }
+      }
+    },
+    "found.say" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ can use it. Sign in to it in your browser."
+          }
+        }
+      }
+    },
+    "found.stoppedSay" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It’s stopped. %@ starts it, and then you continue in your browser."
+          }
+        }
+      }
+    },
+    "found.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This Mac has a Marfa"
+          }
+        }
+      }
+    },
+    "homebrew.detail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Homebrew updates and removes it."
+          }
+        }
+      }
+    },
+    "homebrew.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Homebrew manages this Marfa"
+          }
+        }
+      }
+    },
+    "host.proofOutdated" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not installed, because %1$@ can’t check this release. Update %2$@, then install it again."
+          }
+        }
+      }
+    },
+    "marfa.folderMissing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Its folder can’t be found. If it’s on another disk, connect that disk."
+          }
+        }
+      }
+    },
+    "marfa.homebrewCaption" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Homebrew manages this Marfa, so it updates and removes it. Remove shows you the command."
+          }
+        }
+      }
+    },
+    "marfa.kept" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not installed. Its folder keeps everything it held."
+          }
+        }
+      }
+    },
+    "notUpdated.say" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your Marfa keeps everything it holds."
+          }
+        }
+      }
+    },
+    "notUpdated.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marfa’s update didn’t finish"
+          }
+        }
+      }
+    },
+    "pluginHost.proofOutdated" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The connector host wasn’t installed, because %1$@ can’t check this release. Update %2$@, then try again."
+          }
+        }
+      }
+    },
+    "proofOutdated.say" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ can’t check this release, so nothing was changed on this Mac. Update %2$@, then set up Marfa again."
+          }
+        }
+      }
+    },
+    "refusal.notAnswering" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marfa is running on this Mac, but it isn’t answering. Try again in a moment."
+          }
+        }
+      }
+    },
+    "thisMac.looking" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Looking for a Marfa on this Mac"
+          }
+        }
+      }
+    },
+    "thisMac.sayKept" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ installs Marfa and starts it, with everything your Marfa held before."
           }
         }
       }
@@ -811,6 +1108,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The Apple bridge couldn’t do that. %@"
+          }
+        }
+      }
+    },
+    "updating.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Updating Marfa"
           }
         }
       }
@@ -2021,17 +2329,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "It didn’t say whether its update finished."
-          }
-        }
-      }
-    },
-    "notInstalled.marfaAlreadyThere" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This Mac already has a Marfa."
           }
         }
       }

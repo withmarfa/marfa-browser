@@ -606,7 +606,7 @@ import Testing
         let link = try url("http://localhost:8613/setup#handoff=ticket")
         #expect(browser.requests == [.setupLink(address: made.address, link: link)])
         browser.answer(.opened)
-        try await reach { flow.step == .ready(made) }
+        try await reach { flow.step == .ready(SetupFlow.ReadyMarfa(made)) }
         #expect(!flow.isFinished)
         flow.done()
         #expect(flow.isFinished)
@@ -869,7 +869,7 @@ import Testing
         #expect(installer.linkCount == 1)
         #expect(flow.step == .chooseOwner)
         browser.answer(.opened)
-        try await reach { flow.step == .ready(made) }
+        try await reach { flow.step == .ready(SetupFlow.ReadyMarfa(made)) }
     }
 
     @Test func openPageAgainSignsInOnceTheMarfaHasAnOwner() async throws {
@@ -916,7 +916,7 @@ import Testing
         #expect(browser.requests.count == 2)
         #expect(browser.waitingCount == 1)
         browser.answer(.opened)
-        try await reach { flow.step == .ready(made) }
+        try await reach { flow.step == .ready(SetupFlow.ReadyMarfa(made)) }
     }
 
     @Test func aSetupLinkThatCannotBeMadeSaysWhy() async throws {
@@ -965,14 +965,14 @@ import Testing
     @Test func anAddressIsShownByItsHostAndPort() throws {
         #expect(SetupFlow.shown(try url("https://mira.marfa.so")) == "mira.marfa.so")
         #expect(SetupFlow.shown(try url("http://localhost:8613")) == "localhost:8613")
-        #expect(SetupFlow.shownAddress(of: try report()) == "localhost:8613")
     }
 
-    @Test func readyOffersTheSettingsFileAndSaysWhereBackupsAreSetUp() throws {
-        let made = try report()
-        #expect(SetupFlow.settingsFile(of: made).path(percentEncoded: false) == "/Users/me/marfa-server/marfa.env")
+    @Test func readySaysWhereBackupsAreSetUp() throws {
+        let made = SetupFlow.ReadyMarfa(try report())
+        #expect(made.folder.path(percentEncoded: false) == "/Users/me/marfa-server/")
         #expect(SetupFlow.readySay(of: made).hasSuffix(Words.readyBackups.string))
-        #expect(SetupFlow.readySay(of: try report(backups: "ok")) == Words.readySay("localhost:8613"))
+        let backedUp = SetupFlow.ReadyMarfa(try report(backups: "ok"))
+        #expect(SetupFlow.readySay(of: backedUp) == Words.readySay("localhost:8613"))
     }
 }
 

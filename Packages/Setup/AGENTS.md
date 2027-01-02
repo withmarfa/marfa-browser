@@ -18,14 +18,25 @@ bridge. The root `AGENTS.md` still governs.
 
 - **Every install, update, stop and removal runs in `LocalPrograms`, never in the view,** so leaving the page or closing
   the window does not stop it. A quit asks first, then stops the work and waits for it to end.
-- **People set these programs up in Terminal too, so read again before changing one.** This Mac reads when it appears
-  and when the app becomes active. Install, Remove, and the bridge's Turn On and Restart read that program first, and do
-  nothing unless `ProgramFacts` are as shown. Setup installs Marfa only over none, or over what its last install left.
+- **People set these programs up in Terminal too, so read again before changing one.** This Mac and setup's
+  On This Mac read when they appear and when the app becomes active. Install, Update, Remove, and the bridge's Turn On
+  and Restart read that program first, and do nothing unless `ProgramFacts` are as shown.
+- **There is one Marfa per person on a Mac, whatever set it up.** Setup offers the one that is there (`SetupFlow.offer`)
+  and installs only when there is none, or beside one whose folder is missing. An app that quit during its first install
+  leaves a Marfa with no owner, which setup gives its setup link.
+- **Every action takes the `FoundMarfa` that was shown.** Show its own folder and log, never the configuration's.
+- **Homebrew updates and removes what it installed.** The package gives its command only by refusing the call, so
+  `askHomebrew(to:)` reads the Mac again first: the call would act on any other Marfa.
+- **Never say that a missing folder was deleted.** It can be on a disk that isn't connected.
+- **The folder a removal kept is recorded in the app's settings** (`keptFolder`), because nothing else on the Mac names
+  it. Setting up again goes on in it.
 - **A confirmed action is held against the facts taken when it was asked** (`ThisMacPage.Asked`), because a read can end
   beneath the open question.
 - **How a host install ended stays shown** while a read finds only what that install left.
 - **An install checks the release's proof of who made it before anything runs.**
   - A proof that does not hold (`proofFailed`) is refused, with no way past it.
+  - A proof this app is too old to check (`proofOutdated`) says to update the app, and offers no Try Again. Never say
+    whether such a release is genuine.
   - When Marfa's proof could not be downloaded (`proofUnavailable`), nothing is installed until the person chooses. Try
     Again is the default. Install Anyway installs only the release it asked about, that once.
   - The connector host is never installed without its proof, because its install script would run unchecked with the
@@ -33,7 +44,8 @@ bridge. The root `AGENTS.md` still governs.
 - **Making the connector host can ask the owner to confirm it's them,** through the page's session, once. When they do
   not, the Marfa makes no host and nothing is installed. A quit does not wait for the sign-in, but it waits a short time
   for a host the Marfa is already making, so the Marfa can forget it.
-- **Marfa updates through the server's own update,** offered only when the Marfa open in the window is this Mac's.
+- **This Mac updates Marfa through the server's own update,** offered only when the Marfa open in the window is this
+  Mac's. Setup replaces the programs itself, once the person agrees, when the Marfa is older than the app opens.
 - **Removing the Marfa open in the window closes it first.**
 - **A connector host just installed is not running yet,** because its script returns before the service first runs.
   Until it starts or `hostStartLimit` passes, do not say it isn't running (`followStart`).

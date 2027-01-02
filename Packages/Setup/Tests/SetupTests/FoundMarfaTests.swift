@@ -1,0 +1,258 @@
+import Foundation
+import Marfa
+import MarfaInstall
+import Synchronization
+import TestSupport
+import Testing
+
+@testable import Setup
+
+/// What setup and This Mac do with a Marfa that Terminal, Homebrew or an install that stopped left on this Mac.
+@MainActor @Suite(.timeLimit(.minutes(1))) struct FoundMarfaTests {
+    private let address = URL(string: "http://localhost:8613") ?? URL(filePath: "/")
+
+    /// The setup window at On This Mac, once it has read this Mac.
+    private func atThisMac(_ marfa: FakeLocalMarfa, answering check: AddressCheck = .signIn) async throws -> SetupFlow {
+        let address = address
+        let flow = flow(answer: { _ in .checked(address, check) }, installer: marfa)
+        flow.setUpOne()
+        flow.chooseThisMac()
+        try await reach { flow.offer != .looking }
+        return flow
+    }
+
+    // MARK: Setup
+
+    @Test func aCleanMacIsOfferedAnInstall() async throws {
+        let marfa = FakeLocalMarfa()
+        let flow = try await atThisMac(marfa)
+        #expect(flow.offer == .install(continuing: nil))
+
+        await flow.install(using: FakeBrowser().open)
+
+        #expect(marfa.calls == ["install"])
+        #expect(marfa.state.withLock { $0.installed } == [marfa.configuration])
+        #expect(flow.step == .chooseOwner)
+    }
+
+    @Test func aMarfaInAnotherFolderIsSignedInToAndNothingIsInstalled() async throws {
+        let found = foundMarfa(folder: "/Users/mira/Work/marfa", name: "work")
+        let marfa = FakeLocalMarfa(status: .installed(found, try serverStatus()))
+        let flow = try await atThisMac(marfa)
+        #expect(flow.offer == .use(found, try serverStatus()))
+        let browser = FakeBrowser()
+
+        await flow.useMarfa(using: browser.open)
+
+        #expect(flow.step == .allow)
+        try await reach { browser.isWaiting }
+        #expect(browser.requests == [.signIn(address: address)])
+        #expect(marfa.calls.isEmpty)
+        browser.answer(.opened)
+        try await reach { flow.isFinished }
+    }
+
+    @Test func cancelAtTheSignInGoesBackToTheMarfaThereReadyToUse() async throws {
+        let flow = try await atThisMac(FakeLocalMarfa(status: .installed(try serverStatus())))
+        await flow.useMarfa(using: FakeBrowser().open)
+        #expect(flow.step == .allow)
+
+        flow.cancelVisit()
+
+        #expect(flow.step == .thisMac)
+        #expect(!flow.isChecking)
+        await flow.useMarfa(using: FakeBrowser().open)
+        #expect(flow.step == .allow)
+    }
+
+    /// As an app that quit during its first install leaves it.
+    @Test func aMarfaWithNoOwnerGetsItsSetupLinkThenIsReady() async throws {
+        let marfa = FakeLocalMarfa(status: .installed(try serverStatus(claimed: false)))
+        let link = try setupLink("first")
+        marfa.set { $0.link = link }
+        let flow = try await atThisMac(marfa, answering: .claim)
+        let browser = FakeBrowser()
+
+        await flow.useMarfa(using: browser.open)
+
+        #expect(flow.step == .chooseOwner)
+        #expect(!flow.asksForSetupCode)
+        try await reach { browser.isWaiting }
+        #expect(browser.requests == [.setupLink(address: address, link: link.url)])
+        browser.answer(.opened)
+        try await reach {
+            if case .ready(let ready) = flow.step { ready.keepsSettingsFile } else { false }
+        }
+        #expect(marfa.calls.isEmpty)
+    }
+
+    @Test func aStoppedMarfaIsStartedFirst() async throws {
+        let marfa = FakeLocalMarfa(status: .installed(try serverStatus(running: false)))
+        let flow = try await atThisMac(marfa)
+
+        await flow.useMarfa(using: FakeBrowser().open)
+
+        #expect(marfa.calls == ["start"])
+        #expect(flow.step == .allow)
+    }
+
+    @Test func aStoppedMarfaThatDoesNotStartSaysWhyAndOpensNothing() async throws {
+        let marfa = FakeLocalMarfa(status: .installed(try serverStatus(running: false)))
+        marfa.set { $0.startFailure = InstallFailure(stage: .start, kind: .refused, reason: "the port is taken") }
+        let flow = try await atThisMac(marfa)
+        let browser = FakeBrowser()
+
+        await flow.useMarfa(using: browser.open)
+
+        #expect(flow.step == .thisMac)
+        #expect(flow.refusal?.words == "It didn’t start. the port is taken")
+        #expect(!flow.isChecking)
+        #expect(browser.requests.isEmpty)
+    }
+
+    @Test func anOlderMarfaIsUpdatedOnlyOnceThePersonAgreesThenSignedInTo() async throws {
+        let marfa = FakeLocalMarfa(status: .installed(try serverStatus(release: "0.0.150")))
+        let newer = try serverStatus(release: "0.0.199")
+        marfa.set { $0.upgrades = .installed(newer) }
+        let flow = try await atThisMac(marfa)
+        #expect(flow.offer == .update(foundMarfa(release: "0.0.150")))
+        await flow.useMarfa(using: FakeBrowser().open)
+        #expect(marfa.calls.isEmpty)
+
+        await flow.update(using: FakeBrowser().open)
+
+        #expect(marfa.calls == ["install programs", "upgrade"])
+        #expect(flow.step == .allow)
+    }
+
+    /// A Marfa that is stopped may not say its release, and answers as too old once it is started.
+    @Test func aMarfaThatAnswersAsTooOldIsOfferedItsUpdate() async throws {
+        let marfa = FakeLocalMarfa(status: .installed(try serverStatus(release: nil)))
+        let flow = try await atThisMac(marfa, answering: .tooOld(served: "0.0.150", oldest: "0.0.160"))
+
+        await flow.useMarfa(using: FakeBrowser().open)
+
+        #expect(flow.offer == .update(foundMarfa(release: nil)))
+        #expect(marfa.calls.isEmpty)
+    }
+
+    @Test func homebrewsOlderMarfaShowsHomebrewsCommandAndReplacesNothing() async throws {
+        let found = foundMarfa(release: "0.0.150", isFromHomebrew: true)
+        let marfa = FakeLocalMarfa(status: .installed(found, try serverStatus(release: "0.0.150")))
+        let flow = try await atThisMac(marfa)
+
+        let answer = HomebrewAnswer(
+            reason: "Homebrew installed it. Run: brew upgrade marfa", command: "brew upgrade marfa")
+        try await reach { flow.offer == .updateWithHomebrew(found, answer) }
+        await flow.update(using: FakeBrowser().open)
+        #expect(marfa.calls.isEmpty)
+    }
+
+    @Test func aMarfaWhoseFolderIsMissingIsFoundAgainOnceItsDiskIsConnected() async throws {
+        let found = foundMarfa(folder: "/Volumes/Work/marfa-server")
+        let marfa = FakeLocalMarfa()
+        marfa.set { $0.statusFailure = InstallFailure(stage: .status, kind: .installMissing(found), reason: "") }
+        let flow = try await atThisMac(marfa)
+        #expect(flow.offer == .findFolder(found))
+
+        let status = try serverStatus()
+        marfa.set {
+            $0.statusFailure = nil
+            $0.status = .installed(found, status)
+        }
+        await flow.lookAtThisMac()
+
+        #expect(flow.offer == .use(found, status))
+    }
+
+    /// The missing Marfa has the name a new one takes by default, as `marfa server install --dir` gives it.
+    @Test func aNewMarfaGoesBesideAMissingOneUnderAnotherName() async throws {
+        let found = foundMarfa(folder: "/Volumes/Work/marfa-server")
+        let marfa = FakeLocalMarfa()
+        marfa.set {
+            $0.statusFailure = InstallFailure(stage: .status, kind: .installMissing(found), reason: "")
+            $0.namesInUse = ["marfa"]
+        }
+        let flow = try await atThisMac(marfa)
+
+        await flow.install(using: FakeBrowser().open)
+
+        let (installed, passedOver) = marfa.state.withLock { ($0.installed, $0.passedOver) }
+        #expect(installed.map(\.name) == ["marfa-2"])
+        #expect(installed.map(\.serverFolder.lastPathComponent) == ["marfa-server-2"])
+        #expect(passedOver == [found])
+        #expect(flow.step == .chooseOwner)
+    }
+
+    @Test func aReleaseThisAppIsTooOldToCheckOffersNoTryAgain() async throws {
+        let marfa = FakeLocalMarfa()
+        let outdated = InstallFailure(stage: .downloading, kind: .proofOutdated, reason: "It names a new key.")
+        marfa.set { $0.installFailure = outdated }
+        let flow = try await atThisMac(marfa)
+
+        await flow.install(using: FakeBrowser().open)
+
+        #expect(flow.step == .notInstalled(outdated))
+        #expect(!flow.canTryAgain)
+    }
+
+    // MARK: This Mac
+
+    @Test func thisMacShowsTheRealFolderAndLogAndKeepsWhereTheDataIsAfterARemoval() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(
+            path: "FoundMarfaTests-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try Data("MARFA_NAME=work\n".utf8).write(to: folder.appending(path: ".env"))
+        let found = foundMarfa(folder: folder.path(percentEncoded: false), name: "work")
+        let marfa = FakeLocalMarfa(status: .installed(found, try serverStatus()))
+        let records = try ScratchDefaults.make("FoundMarfaTests")
+        let programs = thisMac(marfa: marfa, records: records)
+        await programs.readThisMac(open: nil)
+        #expect(programs.thisMacMarfa.folder == found.folder)
+        #expect(programs.marfaLog == found.log)
+
+        #expect(await programs.removeMarfa())
+        #expect(programs.thisMacMarfa == .removed(found.folder))
+
+        // Nothing else on this Mac says where the data is, and the app has quit since.
+        marfa.set { $0.status = .notInstalled }
+        let later = thisMac(marfa: marfa, records: records)
+        await later.readMarfa()
+        #expect(later.thisMacMarfa.folder?.standardizedFileURL == found.folder.standardizedFileURL)
+        _ = await later.installMarfa()
+        #expect(
+            marfa.state.withLock { $0.installed }.map(\.serverFolder.standardizedFileURL)
+                == [found.folder.standardizedFileURL])
+    }
+
+    @Test func thisMacShowsHowHomebrewRemovesItsMarfaAndRemovesNothing() async throws {
+        let found = foundMarfa(isFromHomebrew: true)
+        let marfa = FakeLocalMarfa(status: .installed(found, try serverStatus()))
+        let programs = thisMac(marfa: marfa)
+        await programs.readThisMac(open: nil)
+        #expect(rows(programs, context()).isMarfaFromHomebrew)
+
+        #expect(await programs.askHomebrew(to: .remove)?.command == "brew uninstall marfa")
+        let closes = Closes()
+        #expect(await !programs.removeMarfa(closingFirst: context(closes: closes).closeOpenMarfa))
+        #expect(closes.count == 0)
+        #expect(marfa.calls.isEmpty)
+
+        await programs.stopMarfa()
+        #expect(marfa.calls == ["stop"], "Homebrew's stops as any other does.")
+    }
+
+    /// The programs are no longer Homebrew's, so asking would act on them.
+    @Test func homebrewIsNotAskedAboutAMarfaItNoLongerOwns() async throws {
+        let marfa = FakeLocalMarfa(status: .installed(foundMarfa(isFromHomebrew: true), try serverStatus()))
+        let programs = thisMac(marfa: marfa)
+        await programs.readThisMac(open: nil)
+        let own = try serverStatus()
+        marfa.set { $0.status = .installed(own) }
+
+        #expect(await programs.askHomebrew(to: .remove) == nil)
+        #expect(marfa.calls.isEmpty)
+        #expect(programs.changedSinceShown)
+    }
+}

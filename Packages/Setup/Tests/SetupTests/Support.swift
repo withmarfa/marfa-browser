@@ -47,6 +47,7 @@ final class SteppedInstaller: MarfaInstalling {
     private let linksAsked = Mutex(0)
     private let cancels = Mutex(false)
     private let ends = Mutex(false)
+    private let left = Mutex<LocalMarfa.Status>(.notInstalled)
 
     enum Step: Sendable {
         case progress(LocalMarfa.Progress)
@@ -89,9 +90,10 @@ final class SteppedInstaller: MarfaInstalling {
     /// Whether the last install has returned.
     var hasEnded: Bool { ends.withLock { $0 } }
 
-    func install(_ configuration: InstallConfiguration, progress: @escaping @Sendable (LocalMarfa.Progress) -> Void)
-        async throws(InstallFailure) -> InstallReport
-    {
+    func install(
+        _ configuration: InstallConfiguration, passingOver missing: [FoundMarfa],
+        progress: @escaping @Sendable (LocalMarfa.Progress) -> Void
+    ) async throws(InstallFailure) -> InstallReport {
         installs.withLock { $0.append(configuration) }
         if let release = configuration.release ?? newest { progress(.downloading(release: release)) }
         let result = await withTaskCancellationHandler {
@@ -100,7 +102,17 @@ final class SteppedInstaller: MarfaInstalling {
             cancels.withLock { $0 = true }
         }
         ends.withLock { $0 = true }
-        return try result.get()
+        let report = try result.get()
+        if let status = try? serverStatus(claimed: report.claimed) { left.withLock { $0 = .installed(status) } }
+        return report
+    }
+
+    func installPrograms(for marfa: FoundMarfa, progress: @escaping @Sendable (LocalMarfa.Progress) -> Void)
+        async throws(InstallFailure)
+    {}
+
+    func upgrade(_ marfa: FoundMarfa) async throws(InstallFailure) -> UpgradeReport {
+        throw InstallFailure(stage: .upgrade, kind: .refused, reason: "These tests update nothing.")
     }
 
     // An `AsyncStream` ends its loop at once when its task is canceled, so the steps run in a task of their own and
@@ -122,19 +134,19 @@ final class SteppedInstaller: MarfaInstalling {
         }.value
     }
 
-    func setupLink() async throws(InstallFailure) -> SetupLink? {
+    func setupLink(for marfa: FoundMarfa) async throws(InstallFailure) -> SetupLink? {
         linksAsked.withLock { $0 += 1 }
         if let failure = linkFailure.withLock({ $0 }) { throw failure }
         return links.withLock { $0.isEmpty ? nil : $0.removeFirst() }
     }
 
-    func status() async throws(InstallFailure) -> LocalMarfa.Status { .notInstalled }
+    func status(showing marfa: FoundMarfa?) async throws(InstallFailure) -> LocalMarfa.Status { left.withLock { $0 } }
 
-    func start() async throws(InstallFailure) {}
+    func start(_ marfa: FoundMarfa) async throws(InstallFailure) {}
 
-    func stop() async throws(InstallFailure) {}
+    func stop(_ marfa: FoundMarfa) async throws(InstallFailure) {}
 
-    func removeKeepingData() async throws(InstallFailure) {}
+    func removeKeepingData(_ marfa: FoundMarfa) async throws(InstallFailure) -> URL { marfa.folder }
 }
 
 /// The browser, as the setup window opens it: each request waits until the test answers it.
@@ -176,7 +188,7 @@ final class Calls {
 @MainActor
 func flow(
     answer: @escaping @Sendable (String) async -> AddressAnswer = { _ in .notAnAddress("unused") },
-    installer: SteppedInstaller? = SteppedInstaller(), calls: Calls = Calls(), appName: String = "Marfa Browser"
+    installer: (any MarfaInstalling)? = SteppedInstaller(), calls: Calls = Calls(), appName: String = "Marfa Browser"
 ) -> SetupFlow {
     let services = SetupServices(
         check: answer, signIn: { _, _ in .failed("The tests sign in through a fake browser.") },

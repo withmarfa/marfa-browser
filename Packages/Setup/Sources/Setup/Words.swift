@@ -1,4 +1,5 @@
 import Foundation
+import Marfa
 
 /// Every word the setup window shows, in one place so the String Catalog and the copy stay in step.
 ///
@@ -10,16 +11,20 @@ enum Words: String, CaseIterable, Sendable {
     case actionCancel = "action.cancel"
     case actionContinue = "action.continue"
     case actionContinueInBrowser = "action.continueInBrowser"
+    case actionCopyCommand = "action.copyCommand"
     case actionDone = "action.done"
     case actionDontQuit = "action.dontQuit"
     case actionInstall = "action.install"
     case actionInstallAnyway = "action.installAnyway"
     case actionKeepInstalling = "action.keepInstalling"
+    case actionLookAgain = "action.lookAgain"
     case actionOpenPageAgain = "action.openPageAgain"
     case actionQuit = "action.quit"
+    case actionSetUpNewOne = "action.setUpNewOne"
     case actionSetUpOne = "action.setUpOne"
     case actionShowLog = "action.showLog"
     case actionSignIn = "action.signIn"
+    case actionStartAndContinue = "action.startAndContinue"
     case actionStopInstalling = "action.stopInstalling"
     case actionTryAgain = "action.tryAgain"
     case actionUseDifferentMarfa = "action.useDifferentMarfa"
@@ -37,15 +42,25 @@ enum Words: String, CaseIterable, Sendable {
     case installingTitle = "installing.title"
     case notInstalledSay = "notInstalled.say"
     case notInstalledTitle = "notInstalled.title"
-    case marfaAlreadyThere = "notInstalled.marfaAlreadyThere"
     case notStartedSay = "notStarted.say"
     case notStartedTitle = "notStarted.title"
+    case notUpdatedSay = "notUpdated.say"
+    case notUpdatedTitle = "notUpdated.title"
     case proofUnavailableSay = "proofUnavailable.say"
     case stepDownload = "step.download"
     case stepInstall = "step.install"
     case stepStart = "step.start"
     case stopTitle = "stop.title"
     case stopMessage = "stop.message"
+    case updatingTitle = "updating.title"
+
+    // MARK: a Marfa that is on this Mac
+    case foundTitle = "found.title"
+    case foundOlderTitle = "found.olderTitle"
+    case foundNoFolderTitle = "found.noFolderTitle"
+    case foundNoFolderSay = "found.noFolderSay"
+    case homebrewTitle = "homebrew.title"
+    case homebrewDetail = "homebrew.detail"
 
     // MARK: last lines
     case lastHaveOne = "last.haveOne"
@@ -70,6 +85,7 @@ enum Words: String, CaseIterable, Sendable {
     case refusalBusy = "refusal.busy"
     case refusalCantReach = "refusal.cantReach"
     case refusalNoAddressYet = "refusal.noAddressYet"
+    case refusalNotAnswering = "refusal.notAnswering"
     case refusalNotThisBuild = "refusal.notThisBuild"
     case refusalOwnerUnknown = "refusal.ownerUnknown"
 
@@ -84,6 +100,7 @@ enum Words: String, CaseIterable, Sendable {
     case thisMacFilesDetail = "thisMac.filesDetail"
     case thisMacLogin = "thisMac.login"
     case thisMacLoginDetail = "thisMac.loginDetail"
+    case thisMacLooking = "thisMac.looking"
     case thisMacOthers = "thisMac.others"
     case thisMacOthersDetail = "thisMac.othersDetail"
     case thisMacTitle = "thisMac.title"
@@ -118,6 +135,9 @@ enum Words: String, CaseIterable, Sendable {
     case marfaFiles = "marfa.files"
     case marfaRemoveRow = "marfa.removeRow"
     case marfaCaption = "marfa.caption"
+    case marfaHomebrewCaption = "marfa.homebrewCaption"
+    case marfaKept = "marfa.kept"
+    case marfaFolderMissing = "marfa.folderMissing"
     case marfaUpdateUnknown = "marfa.updateUnknown"
     case stopMarfaTitle = "stopMarfa.title"
     case stopMarfaMessage = "stopMarfa.message"
@@ -276,6 +296,12 @@ extension Words {
         "bridgeProblem.notAnApp",
         "bridgeProblem.other",
         "bridgeProblem.unsigned",
+        "found.noOwnerSay",
+        "found.noProgramSay",
+        "found.olderHomebrewSay",
+        "found.olderSay",
+        "found.say",
+        "found.stoppedSay",
         "host.line.linkedAvailable",
         "host.line.linkedChecked",
         "host.line.linkedCheckedToday",
@@ -303,6 +329,7 @@ extension Words {
         "host.named",
         "host.notForgotten",
         "host.proofFailed",
+        "host.proofOutdated",
         "host.stillListedElsewhere",
         "marfa.filesAt",
         "marfa.filesInHome",
@@ -327,6 +354,7 @@ extension Words {
         "permission.openToCheck",
         "pluginHost.notForgotten",
         "pluginHost.proofFailed",
+        "pluginHost.proofOutdated",
         "problem.dailyNotChanged",
         "problem.notChecked",
         "problem.notRemoved",
@@ -337,6 +365,7 @@ extension Words {
         "problem.unreadable",
         "problem.updateFailed",
         "proofFailed.say",
+        "proofOutdated.say",
         "proofUnavailable.title",
         "ready.say",
         "refusal.noMarfa",
@@ -350,6 +379,7 @@ extension Words {
         "signIn.say",
         "stopMarfa.messageOpen",
         "thisMac.say",
+        "thisMac.sayKept",
         "turnOffBridge.many",
         "walk.approve.message",
         "walk.approve.notStored",
@@ -812,6 +842,74 @@ extension Words {
                 "host.line.linkedToNotRunningChecked",
                 "Linked to \(address). It isn’t running. Up to date, checked \(date).")
         }
+    }
+}
+
+/// A Marfa that is on this Mac, and a release this app is too old to check.
+extension Words {
+    static func foundSay(_ app: String) -> String {
+        text(
+            "found.say",
+            "\(app) can use it. Sign in to it in your browser.")
+    }
+
+    static func foundNoOwnerSay(_ app: String) -> String {
+        text(
+            "found.noOwnerSay",
+            "It has no owner yet. Choose one in your browser, and \(app) can use it.")
+    }
+
+    static func foundStoppedSay(_ app: String) -> String {
+        text(
+            "found.stoppedSay",
+            "It’s stopped. \(app) starts it, and then you continue in your browser.")
+    }
+
+    static func foundNoProgramSay(_ app: String) -> String {
+        text(
+            "found.noProgramSay",
+            "The program that runs it is missing. \(app) can install the newest version and start it. Your Marfa keeps everything it holds."
+        )
+    }
+
+    static func thisMacSayKept(_ app: String) -> String {
+        text(
+            "thisMac.sayKept",
+            "\(app) installs Marfa and starts it, with everything your Marfa held before.")
+    }
+
+    static func proofOutdatedSay(_ app: String) -> String {
+        text(
+            "proofOutdated.say",
+            "\(app) can’t check this release, so nothing was changed on this Mac. Update \(app), then set up Marfa again."
+        )
+    }
+
+    static func hostProofOutdated(_ app: String) -> String {
+        text(
+            "host.proofOutdated",
+            "Not installed, because \(app) can’t check this release. Update \(app), then install it again.")
+    }
+
+    static func pluginHostProofOutdated(_ app: String) -> String {
+        text(
+            "pluginHost.proofOutdated",
+            "The connector host wasn’t installed, because \(app) can’t check this release. Update \(app), then try again."
+        )
+    }
+
+    static func foundOlderSay(_ app: String) -> String {
+        text(
+            "found.olderSay",
+            "\(app) needs Marfa \(Server.oldestRelease) or later. Updating installs the newest version and restarts your Marfa. It keeps everything it holds."
+        )
+    }
+
+    static func foundOlderHomebrewSay(_ app: String) -> String {
+        text(
+            "found.olderHomebrewSay",
+            "\(app) needs Marfa \(Server.oldestRelease) or later. Run this command in Terminal to update it, and then come back here."
+        )
     }
 }
 

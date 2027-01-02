@@ -777,7 +777,7 @@ private func failInstallUnread(_ host: FakeHost) {
         #expect(programs.hostArguments == ["--no-service"])
         #expect(programs.canInstallHost)
         #expect(!LocalPrograms.inTestRoot(environment: [:]).canInstallHost)
-        #expect(LocalPrograms.inTestRoot(environment: [:]).serverFolder == nil)
+        #expect(LocalPrograms.inTestRoot(environment: [:]).configuration == nil)
     }
 }
 
@@ -790,18 +790,12 @@ private func failInstallUnread(_ host: FakeHost) {
         #expect(rows(programs, context()).marfa == nil)
     }
 
-    @Test func aRemovedMarfaThatKeptItsDataLeavesItsSectionOut() async {
-        let programs = thisMac(marfa: FakeLocalMarfa(status: .removedKeepingData))
-        await programs.readThisMac(open: FakeControl())
-        #expect(rows(programs, context()).marfa == nil)
-    }
-
     @Test func aRunningMarfaSaysWhatIsTrueAndOffersStop() async throws {
         let programs = thisMac(marfa: FakeLocalMarfa(status: .installed(try serverStatus())))
         let page = context(FakeControl("https://mira.marfa.so"))
         await programs.readThisMac(open: page.control)
         let row = try #require(rows(programs, page).marfa)
-        #expect(row.name == "Marfa 0.0.137")
+        #expect(row.name == "Marfa 0.0.190")
         #expect(row.line == RowLine(words: "Running. It starts when you log in, and only this Mac can reach it."))
         #expect(row.end == .buttons([RowButton(action: .stop)]))
         #expect(rows(programs, page).marfaFiles == "In marfa-server, in your home folder.")
@@ -864,7 +858,7 @@ private func failInstallUnread(_ host: FakeHost) {
     }
 
     @Test func updatesAreOfferedOnlyWhenTheOpenMarfaIsThisMacs() async throws {
-        let available = ServerUpdate(release: "0.0.137", newest: "0.0.139", isAvailable: true, updatesItself: true)
+        let available = ServerUpdate(release: "0.0.190", newest: "0.0.192", isAvailable: true, updatesItself: true)
         let other = FakeControl("https://mira.marfa.so")
         other.set { $0.reads = [.success(available)] }
         let programs = thisMac(marfa: FakeLocalMarfa(status: .installed(try serverStatus())))
@@ -876,22 +870,22 @@ private func failInstallUnread(_ host: FakeHost) {
         own.set { $0.reads = [.success(available)] }
         await programs.readThisMac(open: own)
         let row = try #require(rows(programs, context(own)).marfa)
-        #expect(row.line == RowLine(words: "Running. Version 0.0.139 is available."))
+        #expect(row.line == RowLine(words: "Running. Version 0.0.192 is available."))
         #expect(row.end == .buttons([RowButton(action: .stop), RowButton(action: .update, isMain: true)]))
     }
 
     @Test func anUpdateShowsUpdatingUntilTheServerSaysItFinishedThroughADroppedConnection() async throws {
         let control = FakeControl()
         let before = ServerUpdate.Finished(
-            outcome: .succeeded, release: "0.0.137", finishedAt: checkTime.addingTimeInterval(-86_400))
+            outcome: .succeeded, release: "0.0.190", finishedAt: checkTime.addingTimeInterval(-86_400))
         let ready = ServerUpdate(
-            release: "0.0.137", newest: "0.0.139", isAvailable: true, updatesItself: true, last: before)
+            release: "0.0.190", newest: "0.0.192", isAvailable: true, updatesItself: true, last: before)
         let moving = ServerUpdate(
-            release: "0.0.137", newest: "0.0.139", isAvailable: true, updatesItself: true, isMoving: true,
-            movingTo: "0.0.139", last: before)
+            release: "0.0.190", newest: "0.0.192", isAvailable: true, updatesItself: true, isMoving: true,
+            movingTo: "0.0.192", last: before)
         let done = ServerUpdate(
-            release: "0.0.139", newest: "0.0.139", isAvailable: false, updatesItself: true,
-            last: .init(outcome: .succeeded, release: "0.0.139", finishedAt: checkTime))
+            release: "0.0.192", newest: "0.0.192", isAvailable: false, updatesItself: true,
+            last: .init(outcome: .succeeded, release: "0.0.192", finishedAt: checkTime))
         control.set {
             $0.reads = [.success(ready)]
             $0.started = .success(moving)
@@ -909,7 +903,7 @@ private func failInstallUnread(_ host: FakeHost) {
         }
         let update = Task { await programs.updateMarfa(using: control) }
         try await reach { held.arrivals == 1 }
-        #expect(try #require(rows(programs, page).marfa).end == .working("Updating to 0.0.139"))
+        #expect(try #require(rows(programs, page).marfa).end == .working("Updating to 0.0.192"))
         held.open()
         await update.value
         #expect(programs.marfaProblem == nil)
@@ -919,10 +913,10 @@ private func failInstallUnread(_ host: FakeHost) {
 
     @Test func anUpdateThatRollsBackSaysSoWithTheLog() async throws {
         let control = FakeControl()
-        let ready = ServerUpdate(release: "0.0.137", newest: "0.0.139", isAvailable: true, updatesItself: true)
+        let ready = ServerUpdate(release: "0.0.190", newest: "0.0.192", isAvailable: true, updatesItself: true)
         let back = ServerUpdate(
-            release: "0.0.137", newest: "0.0.139", isAvailable: true, updatesItself: true,
-            last: .init(outcome: .rolledBack, release: "0.0.139", finishedAt: checkTime, reason: "health check failed"))
+            release: "0.0.190", newest: "0.0.192", isAvailable: true, updatesItself: true,
+            last: .init(outcome: .rolledBack, release: "0.0.192", finishedAt: checkTime, reason: "health check failed"))
         control.set {
             $0.reads = [.success(ready)]
             $0.started = .success(ready)
@@ -933,17 +927,17 @@ private func failInstallUnread(_ host: FakeHost) {
         control.set { $0.reads = [.success(back)] }
         await programs.updateMarfa(using: control)
         #expect(
-            programs.marfaProblem == .rolledBack(release: "0.0.139", back: "0.0.137", reason: "health check failed"))
+            programs.marfaProblem == .rolledBack(release: "0.0.192", back: "0.0.190", reason: "health check failed"))
         let row = try #require(rows(programs, page).marfa)
         #expect(
             row.line
-                == RowLine(words: "The update to 0.0.139 didn’t finish, so it went back to 0.0.137.", needsYou: true))
+                == RowLine(words: "The update to 0.0.192 didn’t finish, so it went back to 0.0.190.", needsYou: true))
         #expect(row.end.buttons?.first == RowButton(action: .showMarfaLog))
     }
 
     @Test func anUpdateTheServerRefusesSaysWhy() async throws {
         let control = FakeControl()
-        let ready = ServerUpdate(release: "0.0.137", newest: "0.0.139", isAvailable: true, updatesItself: true)
+        let ready = ServerUpdate(release: "0.0.190", newest: "0.0.192", isAvailable: true, updatesItself: true)
         control.set {
             $0.reads = [.success(ready)]
             $0.started = .failure(ControlFailure(reason: "No newer release is ready."))
@@ -957,11 +951,11 @@ private func failInstallUnread(_ host: FakeHost) {
     @Test func anUpdateUnderWayWhenThePageOpensIsFollowed() async throws {
         let control = FakeControl()
         let moving = ServerUpdate(
-            release: "0.0.137", newest: "0.0.139", isAvailable: true, updatesItself: true, isMoving: true,
-            movingTo: "0.0.139")
+            release: "0.0.190", newest: "0.0.192", isAvailable: true, updatesItself: true, isMoving: true,
+            movingTo: "0.0.192")
         let done = ServerUpdate(
-            release: "0.0.139", newest: "0.0.139", isAvailable: false, updatesItself: true,
-            last: .init(outcome: .succeeded, release: "0.0.139", finishedAt: checkTime))
+            release: "0.0.192", newest: "0.0.192", isAvailable: false, updatesItself: true,
+            last: .init(outcome: .succeeded, release: "0.0.192", finishedAt: checkTime))
         control.set { $0.reads = [.success(moving), .success(moving), .success(done)] }
         let programs = thisMac(marfa: FakeLocalMarfa(status: .installed(try serverStatus())))
         await programs.readThisMac(open: control)
@@ -981,8 +975,11 @@ private func failInstallUnread(_ host: FakeHost) {
         #expect(removed)
         #expect(closes.count == 1)
         #expect(marfa.calls == ["remove"])
-        #expect(programs.thisMacMarfa == .notInstalled)
-        #expect(rows(programs, page).marfa == nil)
+        #expect(programs.thisMacMarfa == .removed(foundMarfa().folder))
+        #expect(
+            rows(programs, page).marfa?.line == RowLine(words: "Not installed. Its folder keeps everything it held."))
+        #expect(rows(programs, page).marfaFiles == "In marfa-server, in your home folder.")
+        #expect(!rows(programs, page).showsRemoveMarfa)
     }
 
     @Test func aMarfaThatCannotBeClosedIsNotRemoved() async throws {
@@ -1024,8 +1021,8 @@ private func failInstallUnread(_ host: FakeHost) {
     @Test func setupInstallsWithoutWaitingForAnUpdateThisMacFollows() async throws {
         let control = FakeControl()
         let moving = ServerUpdate(
-            release: "0.0.137", newest: "0.0.139", isAvailable: true, updatesItself: true, isMoving: true,
-            movingTo: "0.0.139")
+            release: "0.0.190", newest: "0.0.192", isAvailable: true, updatesItself: true, isMoving: true,
+            movingTo: "0.0.192")
         control.set { $0.reads = [.success(moving)] }
         let programs = thisMac(marfa: FakeLocalMarfa(status: .installed(try serverStatus())))
         await programs.readThisMac(open: control)
