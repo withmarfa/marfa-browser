@@ -951,7 +951,8 @@ extension LocalPrograms {
         isCheckingHost = false
     }
 
-    /// Installs the newer connector host the last check found, which the host starts once its running copy exits.
+    /// Installs the newer connector host the last check found, which the host starts once its running copy exits, then
+    /// has it install the newest Apple bridge where this Mac has a bridge.
     func updateHost() async {
         guard let host, jobs[.host] == nil, !isCheckingHost, case .installed(let status) = connectorHost,
             let check = hostCheck, check.update.available
@@ -967,7 +968,11 @@ extension LocalPrograms {
                 hostProblem = .notUpdated(error)
             }
             connectorHost = await state(of: host)
-            if updated { await checkHostUpdate() }
+            guard updated else { return }
+            await checkHostUpdate()
+            // With its daily updates off, the host updates the bridge only when asked. A failure leaves the bridge as it
+            // was, and the host's update done.
+            if !Task.isCancelled, hasBridge() { try? await host.installBridge() }
         }.value
     }
 

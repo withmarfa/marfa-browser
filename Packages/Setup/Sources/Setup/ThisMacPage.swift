@@ -145,6 +145,12 @@ public struct ThisMacPage: View {
 }
 
 extension ThisMacPage {
+    /// Updates the connector host, which can update the bridge with it, then reads the bridge again.
+    static func updateHost(programs: LocalPrograms, bridge: AppleBridge?) async {
+        await programs.updateHost()
+        await bridge?.read()
+    }
+
     /// Does what was confirmed.
     static func act(
         on asked: Asked, programs: LocalPrograms, context: ThisMacContext, bridge: AppleBridge?
@@ -297,7 +303,7 @@ struct ThisMacContent: View {
                 NSWorkspace.shared.open(file)
             }
         case .checkForUpdates: Task { await programs.checkHostUpdate() }
-        case .updateHost: Task { await programs.updateHost() }
+        case .updateHost: Task { [bridge] in await ThisMacPage.updateHost(programs: programs, bridge: bridge) }
         case .retryUnlisting:
             guard let control = context.control else { return }
             Task { await programs.retryUnlisting(on: control) }

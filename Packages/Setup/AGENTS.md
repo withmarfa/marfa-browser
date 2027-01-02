@@ -64,8 +64,9 @@ bridge. The root `AGENTS.md` still governs.
 
 - **The app carries no bridge.** The connector host installs the person's one bridge and, unless its automatic updates
   are off, updates it every day, whether the app, the host's command line or an earlier version of this app set it up.
-  The app turns on the copy that is there as it is, and has the host install it only when there is none
-  (`LocalPrograms.installBridge`), after updating a host that is too old to.
+  The app turns on the copy that is there as it is. It has the host install one when there is none
+  (`LocalPrograms.installBridge`), after updating a host that is too old to, and the newest one after an **Update** of
+  the host (`updateHost`) on a Mac that has a bridge.
 - **Only the person's Remove uninstalls a bridge,** because an uninstall makes macOS forget its permissions.
 - **The bridge is never turned on unasked,** and the app does nothing to it at launch.
 - **Only an install needs the connector host and a connection.** Everything else works on the installed copy without them.

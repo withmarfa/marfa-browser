@@ -206,6 +206,17 @@ private enum HostChange: CaseIterable {
         #expect(bridge.changedSinceShown)
     }
 
+    @Test func updatingTheHostReadsTheBridgeItUpdatedAgain() async {
+        let manager = FakeManager { $0.build = "7" }
+        let bridge = AppleBridge(manager: manager, appName: "Marfa Browser")
+        await bridge.read()
+        manager.set { $0.build = "8" }
+
+        await ThisMacPage.updateHost(programs: thisMac(), bridge: bridge)
+
+        #expect(bridge.shown == .bridge(.off, build: "8"))
+    }
+
     @Test func turningOnABridgeThatIsNoLongerAsShownChangesNothing() async {
         let manager = FakeManager()
         let bridge = AppleBridge(manager: manager, appName: "Marfa Browser")

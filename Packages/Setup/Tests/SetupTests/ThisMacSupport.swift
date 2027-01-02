@@ -494,12 +494,13 @@ let checkTime = Date(timeIntervalSince1970: 1_796_720_520)
 func thisMac(
     marfa: FakeLocalMarfa? = FakeLocalMarfa(), host: FakeHost? = FakeHost(), arguments: [String] = [],
     records: UserDefaults? = nil, personsHostIsLoaded: Bool = false, forgetLimitAtQuit: Duration = .seconds(5),
-    hostStartLimit: Duration = .seconds(5)
+    hostStartLimit: Duration = .seconds(5), hasBridge: Bool = false
 ) -> LocalPrograms {
     LocalPrograms(
         installer: marfa, host: host, hostArguments: arguments, records: records,
-        personsHostIsLoaded: { personsHostIsLoaded }, pollInterval: .milliseconds(1), updateLimit: .seconds(5),
-        hostStartLimit: hostStartLimit, forgetLimitAtQuit: forgetLimitAtQuit, now: { checkTime })
+        personsHostIsLoaded: { personsHostIsLoaded }, hasBridge: { hasBridge },
+        pollInterval: .milliseconds(1), updateLimit: .seconds(5), hostStartLimit: hostStartLimit,
+        forgetLimitAtQuit: forgetLimitAtQuit, now: { checkTime })
 }
 
 /// Settings that count how often each key is written.

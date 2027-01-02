@@ -80,6 +80,53 @@ import Testing
         if case .installed = programs.connectorHost { Issue.record("The host is still shown.") }
     }
 
+    /// A host that has a newer release of itself, with This Mac having read that it has.
+    private func readyToUpdate(
+        hasBridge: Bool, _ change: (inout FakeHost.State) -> Void = { _ in }
+    ) async throws -> (FakeHost, LocalPrograms) {
+        let ready = try hostUpdate(release: "0.4.2", newest: "0.4.3")
+        let newer = try hostStatus(release: "0.4.3")
+        let host = try host {
+            $0.update = ready
+            $0.updates = newer
+            change(&$0)
+        }
+        let programs = thisMac(host: host, hasBridge: hasBridge)
+        await programs.readThisMac(open: nil)
+        return (host, programs)
+    }
+
+    @Test func updatingTheHostInstallsTheNewestBridgeToo() async throws {
+        let (host, programs) = try await readyToUpdate(hasBridge: true)
+        await programs.updateHost()
+        #expect(host.calls.filter { $0 != "check" } == ["update", "install bridge"])
+        #expect(!programs.hasWorkToFinish)
+    }
+
+    @Test func updatingTheHostOfAMacWithNoBridgeInstallsNone() async throws {
+        let (host, programs) = try await readyToUpdate(hasBridge: false)
+        await programs.updateHost()
+        #expect(host.calls.filter { $0 != "check" } == ["update"])
+    }
+
+    @Test func aHostThatDidNotUpdateLeavesTheBridgeAlone() async throws {
+        let (host, programs) = try await readyToUpdate(hasBridge: true) {
+            $0.updateFailure = Self.failure(.refused)
+        }
+        await programs.updateHost()
+        #expect(host.calls.filter { $0 != "check" } == ["update"])
+    }
+
+    @Test func aBridgeThatDoesNotUpdateLeavesTheHostUpdated() async throws {
+        let (host, programs) = try await readyToUpdate(hasBridge: true) {
+            $0.bridgeFailures = [Self.failure(.refused)]
+        }
+        await programs.updateHost()
+        #expect(host.calls.contains("install bridge"))
+        #expect(programs.connectorHost == .installed(try hostStatus(release: "0.4.3")))
+        #expect(programs.hostProblem == nil)
+    }
+
     @Test(.timeLimit(.minutes(1))) func aQuitAsksFirstThenStopsTheInstall() async throws {
         let gate = Gate()
         let host = try host { $0.gate = gate }
