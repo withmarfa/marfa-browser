@@ -9,8 +9,10 @@ enum MarfaState: Sendable, Hashable {
     /// Not read yet.
     case unknown
     case notInstalled
-    /// None that runs, and this folder keeps the data of one that was taken off or whose install stopped.
-    case removed(URL)
+    /// None that runs, and this folder keeps what one that was taken off, or whose install stopped, left.
+    ///
+    /// One that never `served` held nothing.
+    case removed(URL, served: Bool)
     /// A LaunchAgent runs it from a folder that isn't there, such as one on a disk that is not connected.
     case missing(FoundMarfa)
     /// The install is there, but its state cannot be read, for the reason given, with the install when it is known.
@@ -29,7 +31,7 @@ enum MarfaState: Sendable, Hashable {
     }
 
     /// Where its files are, or are kept.
-    var folder: URL? { if case .removed(let folder) = self { folder } else { found?.folder } }
+    var folder: URL? { if case .removed(let folder, _) = self { folder } else { found?.folder } }
 }
 
 /// How Homebrew does what was asked of a Marfa whose programs it installed.
@@ -324,14 +326,20 @@ extension LocalPrograms {
     func marfaState(_ installer: any MarfaInstalling, showing shown: FoundMarfa?) async -> MarfaState {
         do throws(InstallFailure) {
             switch try await installer.status(showing: shown) {
-            case .notInstalled: return keptFolder.map { .removed($0) } ?? .notInstalled
-            case .removedKeepingData: return .removed(keptFolder ?? installer.configuration.serverFolder)
+            case .notInstalled: return keptFolder.map(Self.removed) ?? .notInstalled
+            case .removedKeepingData: return Self.removed(keptFolder ?? installer.configuration.serverFolder)
             case .installed(let found, let status): return .installed(found, status)
             }
         } catch {
             if case .installMissing(let found) = error.kind { return .missing(found) }
             return .unreadable(error, error.kind.found ?? shown)
         }
+    }
+
+    /// The Marfa that left `folder`, which a server names its release in, beside the database, once it serves.
+    private static func removed(_ folder: URL) -> MarfaState {
+        let record = folder.appending(path: "data/marfa.db.release", directoryHint: .notDirectory)
+        return .removed(folder, served: FileManager.default.fileExists(atPath: record.path(percentEncoded: false)))
     }
 
     /// Reads the connector host, and keeps the linked host it finds: one taken off this Mac stays listed in its Marfa.
@@ -578,7 +586,7 @@ extension LocalPrograms {
                 let kept = try await installer.removeKeepingData(shown)
                 serverUpdate = nil
                 keptFolder = kept
-                thisMacMarfa = .removed(kept)
+                thisMacMarfa = Self.removed(kept)
             } catch {
                 sayWhy(error, MarfaProblem.notRemoved)
                 thisMacMarfa = await marfaState(installer)

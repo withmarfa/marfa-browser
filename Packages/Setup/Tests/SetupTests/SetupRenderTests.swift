@@ -144,7 +144,7 @@ import Testing
             ),
             ("S11m-Found-Folder-Missing", { flow, _ in show(.missing(away), in: flow) }),
             ("S11n-Found-Unreadable", { flow, _ in show(.unreadable(starting, work), in: flow) }),
-            ("S11o-Data-Kept", { flow, _ in show(.removed(work.folder), in: flow) }),
+            ("S11o-Data-Kept", { flow, _ in show(.removed(work.folder, served: true), in: flow) }),
             (
                 "S12-Installing",
                 { flow, _ in

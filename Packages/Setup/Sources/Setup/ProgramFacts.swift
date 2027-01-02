@@ -21,7 +21,7 @@ enum ProgramFacts: Hashable, Sendable {
     init(_ state: MarfaState) {
         switch state {
         case .unknown, .notInstalled: self = .absent
-        case .removed(let folder): self = .kept(folder.path(percentEncoded: false))
+        case .removed(let folder, _): self = .kept(folder.path(percentEncoded: false))
         case .missing(let found): self.init(found, nil)
         case .unreadable, .working(_, nil, _): self = .unreadable
         case .installed(let found, let status), .working(let found, let status?, _): self.init(found, status)

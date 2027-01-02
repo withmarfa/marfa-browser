@@ -204,7 +204,7 @@ public final class LocalPrograms {
         if let missing, !passedOver.contains(missing) { passedOver.append(missing) }
         return await run(unchecked: release) { [passedOver] installer, configuration, progress throws(InstallFailure) in
             var configuration = configuration
-            if case .removed(let folder) = self.thisMacMarfa { configuration.serverFolder = folder }
+            if case .removed(let folder, _) = self.thisMacMarfa { configuration.serverFolder = folder }
             let places = missing == nil ? [configuration] : Self.places(for: configuration, beside: passedOver)
             var inUse: InstallFailure?
             for place in places {

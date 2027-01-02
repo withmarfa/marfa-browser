@@ -197,11 +197,11 @@ struct SetupStepView: View {
 
     // MARK: S11, S11b
 
-    private func install(continuing folder: URL?) -> some View {
-        return SetupWindow(
+    private func install(continuing folder: URL?, served: Bool) -> some View {
+        SetupWindow(
             title: Text(verbatim: Words.thisMacTitle.string),
             say: Text(
-                verbatim: folder == nil ? Words.thisMacSay(flow.appName) : Words.thisMacSayKept(flow.appName)),
+                verbatim: served ? Words.thisMacSayKept(flow.appName) : Words.thisMacSay(flow.appName)),
             step: key, under: blockWords ?? flow.refusal?.words,
             isRefusal: blockWords != nil || (flow.refusal?.needsChange ?? false),
             last: SetupLastLine(link: Text(verbatim: Words.actionBack.string), isCancel: true) { flow.back() }
@@ -252,7 +252,7 @@ struct SetupStepView: View {
             } actions: {
                 EmptyView()
             }
-        case .install(let folder): install(continuing: folder)
+        case .install(let folder, let served): install(continuing: folder, served: served)
         case .use(let found, let status):
             there(.foundTitle, say: say(of: status), found) {
                 main(status.running ? .actionContinueInBrowser : .actionStartAndContinue) {

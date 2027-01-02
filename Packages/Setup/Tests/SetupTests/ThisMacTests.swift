@@ -975,7 +975,7 @@ private func failInstallUnread(_ host: FakeHost) {
         #expect(removed)
         #expect(closes.count == 1)
         #expect(marfa.calls == ["remove"])
-        #expect(programs.thisMacMarfa == .removed(foundMarfa().folder))
+        #expect(programs.thisMacMarfa == .removed(foundMarfa().folder, served: false))
         #expect(
             rows(programs, page).marfa?.line == RowLine(words: "Not installed. Its folder keeps everything it held."))
         #expect(rows(programs, page).marfaFiles == "In marfa-server, in your home folder.")

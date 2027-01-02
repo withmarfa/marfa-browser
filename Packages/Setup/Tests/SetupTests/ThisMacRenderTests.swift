@@ -149,7 +149,8 @@ import Testing
             (
                 "Y10e-Marfa-Data-Kept",
                 {
-                    $0.thisMacMarfa = .removed(foundMarfa(folder: "/Users/mira/Work/marfa").folder)
+                    $0.thisMacMarfa = .removed(
+                        foundMarfa(folder: "/Users/mira/Work/marfa").folder, served: true)
                     $0.connectorHost = .notInstalled
                 }
             ),

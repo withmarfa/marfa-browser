@@ -42,8 +42,8 @@ public final class SetupFlow {
     enum Offer: Sendable, Hashable {
         /// Not read yet, or busy with work that This Mac started.
         case looking
-        /// Installs Marfa, going on with the data in `folder` when one was there before.
-        case install(continuing: URL?)
+        /// Installs Marfa, going on in `folder` when an earlier one left it, and with its data when that one `served`.
+        case install(continuing: URL?, served: Bool)
         /// Signs in to the Marfa there, or has its owner chosen, starting it first when it is stopped.
         case use(FoundMarfa, ServerStatus)
         /// The Marfa there is older than this app opens.
@@ -360,8 +360,8 @@ public final class SetupFlow {
         switch programs.thisMacMarfa {
         case .unknown, .working(_, nil, _): return .looking
         case .working(let found, let status?, let task): return task == .starting ? .use(found, status) : .looking
-        case .notInstalled: return .install(continuing: nil)
-        case .removed(let folder): return .install(continuing: folder)
+        case .notInstalled: return .install(continuing: nil, served: false)
+        case .removed(let folder, let served): return .install(continuing: folder, served: served)
         case .missing(let found): return .findFolder(found)
         case .unreadable(let failure, let found):
             if case .programsMissing(let found) = failure.kind { return .putBackProgram(found) }

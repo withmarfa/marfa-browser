@@ -26,7 +26,7 @@ import Testing
     @Test func aCleanMacIsOfferedAnInstall() async throws {
         let marfa = FakeLocalMarfa()
         let flow = try await atThisMac(marfa)
-        #expect(flow.offer == .install(continuing: nil))
+        #expect(flow.offer == .install(continuing: nil, served: false))
 
         await flow.install(using: FakeBrowser().open)
 
@@ -198,12 +198,38 @@ import Testing
 
     // MARK: This Mac
 
-    @Test func thisMacShowsTheRealFolderAndLogAndKeepsWhereTheDataIsAfterARemoval() async throws {
+    /// A folder that keeps what an install left, and the database of one that `served`.
+    private func keptFolder(served: Bool) throws -> URL {
         let folder = FileManager.default.temporaryDirectory.appending(
             path: "FoundMarfaTests-\(UUID().uuidString)", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
+        let data = folder.appending(path: "data", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: data, withIntermediateDirectories: true)
         try Data("MARFA_NAME=work\n".utf8).write(to: folder.appending(path: ".env"))
+        if served { try Data("0.0.190\n".utf8).write(to: data.appending(path: "marfa.db.release")) }
+        return folder
+    }
+
+    /// An install stopped before its service was there leaves its settings, and a Marfa that held nothing.
+    @Test(arguments: [true, false])
+    func setupSaysThatTheFolderHeldAMarfaOnlyWhenOneServed(served: Bool) async throws {
+        let folder = try keptFolder(served: served)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let marfa = FakeLocalMarfa(status: .removedKeepingData)
+        let flow = try await atThisMac(marfa)
+        flow.programs.keptFolder = folder
+        await flow.lookAtThisMac()
+
+        guard case .install(let continuing?, let hasServed) = flow.offer else {
+            Issue.record("offered \(flow.offer)")
+            return
+        }
+        #expect(continuing.standardizedFileURL == folder.standardizedFileURL)
+        #expect(hasServed == served)
+    }
+
+    @Test func thisMacShowsTheRealFolderAndLogAndKeepsWhereTheDataIsAfterARemoval() async throws {
+        let folder = try keptFolder(served: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
         let found = foundMarfa(folder: folder.path(percentEncoded: false), name: "work")
         let marfa = FakeLocalMarfa(status: .installed(found, try serverStatus()))
         let records = try ScratchDefaults.make("FoundMarfaTests")
@@ -213,7 +239,7 @@ import Testing
         #expect(programs.marfaLog == found.log)
 
         #expect(await programs.removeMarfa())
-        #expect(programs.thisMacMarfa == .removed(found.folder))
+        #expect(programs.thisMacMarfa == .removed(found.folder, served: true))
 
         // Nothing else on this Mac says where the data is, and the app has quit since.
         marfa.set { $0.status = .notInstalled }

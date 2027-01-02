@@ -32,6 +32,8 @@ final class FakeLocalMarfa: MarfaInstalling {
 
     struct State {
         var status: LocalMarfa.Status = .notInstalled
+        /// Another Marfa on this Mac, which only a read that keeps to it finds.
+        var another: LocalMarfa.Status?
         /// What Marfa reports once installed.
         var installs: LocalMarfa.Status?
         var statusFailure: InstallFailure?
@@ -49,6 +51,8 @@ final class FakeLocalMarfa: MarfaInstalling {
         /// Where each install went, and the missing Marfas it was told to pass over.
         var installed: [InstallConfiguration] = []
         var passedOver: [FoundMarfa] = []
+        /// The folder of each Marfa that was upgraded.
+        var upgraded: [URL] = []
         var calls: [String] = []
         var gate: Gate?
     }
@@ -104,6 +108,7 @@ final class FakeLocalMarfa: MarfaInstalling {
     func upgrade(_ marfa: FoundMarfa) async throws(InstallFailure) -> UpgradeReport {
         try refuseHomebrew(marfa, "brew upgrade marfa")
         try await call("upgrade")
+        state.withLock { $0.upgraded.append(marfa.folder) }
         if let failure = state.withLock({ $0.upgradeFailure }) { throw failure }
         state.withLock { if let upgrades = $0.upgrades { $0.status = upgrades } }
         return try fixture {
@@ -124,7 +129,8 @@ final class FakeLocalMarfa: MarfaInstalling {
     }
 
     func status(showing marfa: FoundMarfa?) async throws(InstallFailure) -> LocalMarfa.Status {
-        let (status, failure) = state.withLock { ($0.status, $0.statusFailure) }
+        let (status, another, failure) = state.withLock { ($0.status, $0.another, $0.statusFailure) }
+        if case .installed(let found, _) = another, found.folder == marfa?.folder, let another { return another }
         if let failure { throw failure }
         return status
     }
