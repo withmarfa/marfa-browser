@@ -456,10 +456,17 @@ extension LocalPrograms {
     // MARK: Marfa
 
     /// Starts Marfa on this Mac.
+    ///
+    /// A start refuses a Marfa that never served, because nothing records its release. An upgrade to the programs that
+    /// are there starts that one, and downloads nothing. Homebrew's is left to the refusal.
     func startMarfa() async {
         await lifecycle(.starting, problem: MarfaProblem.notStarted) {
             installer, found throws(InstallFailure) in
-            try await installer.start(found)
+            if found.release == nil, !found.isFromHomebrew {
+                _ = try await installer.upgrade(found)
+            } else {
+                try await installer.start(found)
+            }
         }
     }
 

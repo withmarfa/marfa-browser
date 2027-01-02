@@ -196,6 +196,73 @@ import Testing
         #expect(!flow.canTryAgain)
     }
 
+    // MARK: A Marfa that can't start as it is
+
+    private let didNotStart = InstallFailure(stage: .starting, kind: .refused, reason: "the port is taken")
+
+    /// As `marfa server start` refuses an install whose programs are another release than it is on.
+    private let refusesItsPrograms = InstallFailure(
+        stage: .start, kind: .refused, exitStatus: 2,
+        reason: "this install is on 0.0.190, and the programs its service runs are now 0.0.199: `marfa server upgrade "
+            + "--dir '/Users/mira/marfa-server'` moves it to 0.0.199, once 0.0.199 has said it opens the database",
+        code: "usage")
+
+    /// A first install whose server never served, so the Marfa it left reports no release.
+    private func afterAnInstallThatNeverServed(_ marfa: FakeLocalMarfa) async throws -> SetupFlow {
+        let left = try serverStatus(running: false, release: nil)
+        let (didNotStart, refused) = (didNotStart, refusesItsPrograms)
+        marfa.set {
+            $0.installs = .installed(left)
+            $0.installFailure = didNotStart
+            $0.startFailure = refused
+        }
+        let flow = try await atThisMac(marfa)
+        await flow.install(using: FakeBrowser().open)
+        #expect(flow.step == .notInstalled(didNotStart))
+        return flow
+    }
+
+    @Test func tryAgainStartsAFirstInstallThatNeverServed() async throws {
+        let marfa = FakeLocalMarfa()
+        let flow = try await afterAnInstallThatNeverServed(marfa)
+        let served = try serverStatus()
+        marfa.set { $0.upgrades = .installed(served) }
+
+        await flow.tryAgain(using: FakeBrowser().open)
+
+        #expect(marfa.calls == ["install", "upgrade"])
+        #expect(flow.step == .allow)
+    }
+
+    @Test func tryAgainKeepsTheLogWhenAFirstInstallStillDoesNotStart() async throws {
+        let marfa = FakeLocalMarfa()
+        let flow = try await afterAnInstallThatNeverServed(marfa)
+        let still = InstallFailure(stage: .upgrade, kind: .refused, reason: "the port is still taken")
+        marfa.set { $0.upgradeFailure = still }
+
+        for _ in 0..<2 {
+            await flow.tryAgain(using: FakeBrowser().open)
+            #expect(flow.step == .notInstalled(still))
+            #expect(flow.canTryAgain)
+            #expect(!flow.isChecking)
+        }
+        #expect(marfa.calls == ["install", "upgrade", "upgrade"])
+    }
+
+    @Test func thisMacStartsAMarfaThatNeverServed() async throws {
+        let marfa = FakeLocalMarfa(status: .installed(try serverStatus(running: false, release: nil)))
+        let served = try serverStatus()
+        marfa.set { $0.upgrades = .installed(served) }
+        let programs = thisMac(marfa: marfa)
+        await programs.readThisMac(open: nil)
+
+        await programs.startMarfa()
+
+        #expect(marfa.calls == ["upgrade"])
+        #expect(programs.thisMacMarfa == .installed(served))
+        #expect(programs.marfaProblem == nil)
+    }
+
     // MARK: This Mac
 
     /// A folder that keeps what an install left, and the database of one that `served`.

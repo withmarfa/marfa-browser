@@ -300,14 +300,23 @@ public final class SetupFlow {
         guard step == .thisMac || canTryAgain else { return }
         switch offer {
         case .install, .findFolder, .looking: await runInstall(unchecked: nil, using: browser)
-        // An install that stopped once its service was there left a Marfa to go on with.
         default: step = .thisMac
         }
     }
 
     /// Try Again (S13): what stopped, once more.
+    ///
+    /// An install that stopped once its service was there left a Marfa, which is started.
     func tryAgain(using browser: @escaping SignInBrowser) async {
-        if isUpdate { await update(using: browser) } else { await install(using: browser) }
+        guard canTryAgain else { return }
+        if isUpdate {
+            await update(using: browser)
+        } else if case .use(_, let status) = offer, !status.running {
+            step = .thisMac
+            await useMarfa(using: browser, showingLog: true)
+        } else {
+            await install(using: browser)
+        }
     }
 
     /// Install Anyway (S13c): installs the release S13c asked about without its proof of who made it, this once.
@@ -388,15 +397,17 @@ public final class SetupFlow {
 
     /// Continue, at a Marfa on this Mac: starts it when it is stopped, then opens its sign-in, or its setup link when
     /// it has no owner.
-    func useMarfa(using browser: @escaping SignInBrowser) async {
-        guard step == .thisMac, !isChecking, case .use(_, let shown) = offer else { return }
+    ///
+    /// With `showingLog`, or when the Marfa never served, one that doesn't start shows S13, which has its log.
+    func useMarfa(using browser: @escaping SignInBrowser, showingLog: Bool = false) async {
+        guard step == .thisMac, !isChecking, case .use(let found, let shown) = offer else { return }
         refusal = nil
         ready = nil
         check += 1
         let current = check
         var isCurrent: Bool { current == check && step == .thisMac }
         isChecking = true
-        let problem = await prepare(shown, using: browser) { isCurrent }
+        let problem = await prepare(shown, showingLog: showingLog || found.release == nil, using: browser) { isCurrent }
         guard current == check else { return }
         isChecking = false
         if step == .thisMac { refusal = problem }
@@ -406,10 +417,16 @@ public final class SetupFlow {
     ///
     /// It opens nothing once `isCurrent` is false.
     private func prepare(
-        _ shown: ServerStatus, using browser: @escaping SignInBrowser, while isCurrent: () -> Bool
+        _ shown: ServerStatus, showingLog: Bool, using browser: @escaping SignInBrowser, while isCurrent: () -> Bool
     ) async -> Refusal? {
         if !shown.running {
             await programs.startMarfa()
+            if showingLog, case .notStarted(let failure) = programs.marfaProblem {
+                guard isCurrent() else { return nil }
+                isUpdate = false
+                step = .notInstalled(failure)
+                return nil
+            }
             if let refusal = refusalFromThisMac(programs.marfaProblem.map(ThisMacRows.words(for:))) { return refusal }
         }
         guard case .installed(_, let status) = programs.thisMacMarfa else { return nil }
