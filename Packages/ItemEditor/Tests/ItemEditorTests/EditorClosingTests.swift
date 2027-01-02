@@ -24,12 +24,12 @@ struct EditorClosingTests {
 
     private static func model(
         _ document: FakeDocument, _ unsaved: UnsavedText, _ rescue: TextRescue, _ reports: UnkeptTextReports?,
-        folder: URL
+        folder: URL, flushLimit: Duration = EditorPageController.usualFlushLimit
     ) throws -> EditorModel {
         EditorModel(
             folder: folder, document: document, unsavedText: unsaved,
             links: NoLinks(), navigation: NavigationHub(), rescue: rescue, preferences: try untouchedPreferences(),
-            reports: reports)
+            reports: reports, flushLimit: flushLimit)
     }
 
     /// A page folder whose page says it is ready, then never finishes taking in the item's title or text, as a page on a
@@ -150,7 +150,7 @@ struct EditorClosingTests {
         let typed = "Typed in a page that failed to load\n"
         let model = try Self.model(
             document, unsaved, scratch.rescue, told.reporting,
-            folder: try Self.pageWhoseLoadFails(in: page, typed: typed))
+            folder: try Self.pageWhoseLoadFails(in: page, typed: typed), flushLimit: .seconds(120))
         await model.start()
         #expect(
             await eventually(timeout: .seconds(60)) { model.controller.showsText },
