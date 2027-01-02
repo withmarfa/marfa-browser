@@ -46,7 +46,7 @@ public final class SetupFlow {
         case install(continuing: URL?, served: Bool)
         /// Signs in to the Marfa there, or has its owner chosen, starting it first when it is stopped.
         case use(FoundMarfa, ServerStatus)
-        /// The Marfa there is older than this app opens.
+        /// The Marfa there is older than this app opens, or can't start until it is updated.
         case update(FoundMarfa)
         /// As ``update(_:)``, when Homebrew updates it, with how once that is known.
         case updateWithHomebrew(FoundMarfa, HomebrewAnswer?)
@@ -376,11 +376,19 @@ public final class SetupFlow {
             if case .programsMissing(let found) = failure.kind { return .putBackProgram(found) }
             return .readAgain(failure, found)
         case .installed(let found, let status):
-            guard Self.isTooOld(status.release) || answeredTooOld == ProgramFacts(programs.thisMacMarfa) else {
-                return .use(found, status)
-            }
+            guard isTooOld(status) || programs.startNeedsUpdate else { return .use(found, status) }
             return found.isFromHomebrew ? .updateWithHomebrew(found, howToUpdate) : .update(found)
         }
+    }
+
+    private func isTooOld(_ status: ServerStatus) -> Bool {
+        Self.isTooOld(status.release) || answeredTooOld == ProgramFacts(programs.thisMacMarfa)
+    }
+
+    /// Whether the update offered is only what the Marfa needs to start, and not one that this app needs.
+    var updatesOnlyToStart: Bool {
+        guard case .installed(_, let status) = programs.thisMacMarfa else { return false }
+        return programs.startNeedsUpdate && !isTooOld(status)
     }
 
     /// Reads what is on this Mac: as the step shows, when the app becomes active, and for Look Again.
@@ -427,6 +435,10 @@ public final class SetupFlow {
                 step = .notInstalled(failure)
                 return nil
             }
+            if programs.startNeedsUpdate {
+                await askHowToUpdate()
+                return nil
+            }
             if let refusal = refusalFromThisMac(programs.marfaProblem.map(ThisMacRows.words(for:))) { return refusal }
         }
         guard case .installed(_, let status) = programs.thisMacMarfa else { return nil }
@@ -469,7 +481,7 @@ public final class SetupFlow {
         return Refusal(words: Words.thisMacChanged.string, needsChange: false)
     }
 
-    /// Update, at a Marfa older than this app opens, or Install at one whose program is missing: installs the newest
+    /// Update, at a Marfa older than this app opens or that can't start without it, or Install at one whose program is missing: installs the newest
     /// release, then goes on to use the Marfa.
     func update(using browser: @escaping SignInBrowser) async {
         guard step == .thisMac || canTryAgain, installBlock == nil else { return }

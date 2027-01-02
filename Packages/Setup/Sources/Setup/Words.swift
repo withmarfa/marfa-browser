@@ -57,6 +57,8 @@ enum Words: String, CaseIterable, Sendable {
     // MARK: a Marfa that is on this Mac
     case foundTitle = "found.title"
     case foundOlderTitle = "found.olderTitle"
+    case foundCantStartSay = "found.cantStartSay"
+    case foundCantStartHomebrewSay = "found.cantStartHomebrewSay"
     case foundNoFolderTitle = "found.noFolderTitle"
     case foundNoFolderSay = "found.noFolderSay"
     case homebrewTitle = "homebrew.title"
@@ -138,6 +140,7 @@ enum Words: String, CaseIterable, Sendable {
     case marfaHomebrewCaption = "marfa.homebrewCaption"
     case marfaKept = "marfa.kept"
     case marfaFolderMissing = "marfa.folderMissing"
+    case startNeedsUpdate = "marfa.startNeedsUpdate"
     case marfaUpdateUnknown = "marfa.updateUnknown"
     case stopMarfaTitle = "stopMarfa.title"
     case stopMarfaMessage = "stopMarfa.message"

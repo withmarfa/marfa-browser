@@ -314,6 +314,7 @@ public final class LocalPrograms {
                     keptFolder = nil
                     passedOver = []
                 }
+                marfaProblem = nil
                 result = .success(report)
             } catch {
                 result = .failure(StoppedInstall(failure: error, release: installing.withLock { $0 }))

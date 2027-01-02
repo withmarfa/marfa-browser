@@ -260,11 +260,20 @@ struct SetupStepView: View {
                 }
             }
         case .update(let found):
-            there(.foundOlderTitle, say: Words.foundOlderSay(flow.appName), found, changesPrograms: true) {
+            there(
+                updateTitle,
+                say: flow.updatesOnlyToStart ? Words.foundCantStartSay.string : Words.foundOlderSay(flow.appName),
+                found, changesPrograms: true
+            ) {
                 main(.actionUpdate) { await flow.update(using: browser) }
             }
         case .updateWithHomebrew(let found, let answer):
-            there(.foundOlderTitle, say: Words.foundOlderHomebrewSay(flow.appName), found, homebrew: answer?.reason) {
+            there(
+                updateTitle,
+                say: flow.updatesOnlyToStart
+                    ? Words.foundCantStartHomebrewSay.string : Words.foundOlderHomebrewSay(flow.appName),
+                found, homebrew: answer?.reason
+            ) {
                 main(.actionCopyCommand) { answer?.copyCommand() }.disabled(answer == nil)
             }
         case .putBackProgram(let found):
@@ -285,6 +294,8 @@ struct SetupStepView: View {
             }
         }
     }
+
+    private var updateTitle: Words { flow.updatesOnlyToStart ? .foundTitle : .foundOlderTitle }
 
     /// A Marfa that is on this Mac: where it is, what manages it, and what the window offers.
     ///

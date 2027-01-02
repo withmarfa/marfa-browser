@@ -65,6 +65,8 @@ enum MarfaTask: Sendable, Hashable {
 /// Why something asked of Marfa on this Mac did not happen, or how its update ended badly.
 public enum MarfaProblem: Sendable, Hashable {
     case notStarted(InstallFailure)
+    /// It was last on another release than its programs, as after `brew upgrade`, so it starts only once it is updated.
+    case startNeedsUpdate
     case notStopped(InstallFailure)
     case notRemoved(InstallFailure)
     /// The Marfa open in the window could not be closed first, for the reason given.
@@ -77,6 +79,13 @@ public enum MarfaProblem: Sendable, Hashable {
     case rolledBack(release: String, back: String, reason: String?)
     /// The server never said how the update ended.
     case updateUnknown
+}
+
+extension InstallFailure {
+    /// Whether `marfa server start` refused because only `marfa server upgrade` moves the Marfa to its programs' release.
+    ///
+    /// The command line gives every such refusal the code of any misuse, and names that command in it.
+    fileprivate var needsUpdateToStart: Bool { code == "usage" && reason.contains("marfa server upgrade") }
 }
 
 /// The connector host on this Mac, as This Mac shows it.
@@ -192,6 +201,12 @@ extension LocalPrograms {
 
     /// Whether Marfa is being taken off this Mac, so the setup window waits for it before it shows.
     public var isRemovingMarfa: Bool { jobs[.marfa]?.work == .removingMarfa }
+
+    /// Whether Marfa is stopped, and a start was refused until it is updated.
+    var startNeedsUpdate: Bool {
+        guard case .installed(_, let status) = thisMacMarfa else { return false }
+        return marfaProblem == .startNeedsUpdate && !status.running
+    }
 
     /// Whether work is under way on Marfa on this Mac.
     var isWorkingOnMarfa: Bool { jobs[.marfa] != nil }
@@ -460,13 +475,21 @@ extension LocalPrograms {
     /// A start refuses a Marfa that never served, because nothing records its release. An upgrade to the programs that
     /// are there starts that one, and downloads nothing. Homebrew's is left to the refusal.
     func startMarfa() async {
-        await lifecycle(.starting, problem: MarfaProblem.notStarted) {
+        await lifecycle(.starting, problem: { $0.needsUpdateToStart ? .startNeedsUpdate : .notStarted($0) }) {
             installer, found throws(InstallFailure) in
             if found.release == nil, !found.isFromHomebrew {
                 _ = try await installer.upgrade(found)
             } else {
                 try await installer.start(found)
             }
+        }
+    }
+
+    /// Moves Marfa on this Mac to the release of the programs it has, and starts it. It downloads nothing.
+    func updateToItsPrograms() async {
+        await lifecycle(.updating(to: nil), problem: { .updateRefused($0.summary) }) {
+            installer, found throws(InstallFailure) in
+            _ = try await installer.upgrade(found)
         }
     }
 

@@ -263,6 +263,67 @@ import Testing
         #expect(programs.marfaProblem == nil)
     }
 
+    @Test func aStoppedMarfaOnAnotherReleaseThanItsProgramsIsOfferedItsUpdate() async throws {
+        let marfa = FakeLocalMarfa(status: .installed(try serverStatus(running: false)))
+        let (refused, newer) = (refusesItsPrograms, try serverStatus(release: "0.0.199"))
+        marfa.set {
+            $0.startFailure = refused
+            $0.upgrades = .installed(newer)
+        }
+        let flow = try await atThisMac(marfa)
+
+        await flow.useMarfa(using: FakeBrowser().open)
+
+        #expect(flow.offer == .update(foundMarfa()))
+        #expect(flow.refusal == nil)
+        #expect(marfa.calls == ["start"])
+
+        await flow.update(using: FakeBrowser().open)
+
+        #expect(marfa.calls == ["start", "install programs", "upgrade"])
+        #expect(flow.step == .allow)
+        #expect(flow.programs.marfaProblem == nil)
+    }
+
+    /// As `brew upgrade` leaves it. One that never served is refused in the same way.
+    @Test(arguments: ["0.0.190", nil])
+    func homebrewsStoppedMarfaOnAnotherReleaseShowsHomebrewsCommand(release: String?) async throws {
+        let found = foundMarfa(release: release, isFromHomebrew: true)
+        let marfa = FakeLocalMarfa(status: .installed(found, try serverStatus(running: false, release: release)))
+        let refused = refusesItsPrograms
+        marfa.set { $0.startFailure = refused }
+        let flow = try await atThisMac(marfa)
+
+        await flow.useMarfa(using: FakeBrowser().open)
+
+        let answer = HomebrewAnswer(
+            reason: "Homebrew installed it. Run: brew upgrade marfa", command: "brew upgrade marfa")
+        #expect(flow.offer == .updateWithHomebrew(found, answer))
+        #expect(marfa.calls == ["start"])
+    }
+
+    @Test func thisMacUpdatesAStoppedMarfaOnAnotherReleaseThanItsPrograms() async throws {
+        let marfa = FakeLocalMarfa(status: .installed(try serverStatus(running: false)))
+        let (refused, newer) = (refusesItsPrograms, try serverStatus(release: "0.0.199"))
+        marfa.set {
+            $0.startFailure = refused
+            $0.upgrades = .installed(newer)
+        }
+        let programs = thisMac(marfa: marfa)
+        await programs.readThisMac(open: nil)
+        await programs.startMarfa()
+
+        let row = rows(programs, context()).marfa
+        #expect(row?.line == RowLine(words: "It can’t start until it’s updated.", needsYou: true))
+        #expect(row?.end == .buttons([RowButton(action: .start), RowButton(action: .update, isMain: true)]))
+
+        await programs.updateToItsPrograms()
+
+        #expect(marfa.calls == ["start", "upgrade"])
+        #expect(programs.thisMacMarfa == .installed(newer))
+        #expect(programs.marfaProblem == nil)
+    }
+
     // MARK: This Mac
 
     /// A folder that keeps what an install left, and the database of one that `served`.

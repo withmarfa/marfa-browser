@@ -139,6 +139,20 @@ import Testing
                 { flow, _ in show(.installed(homebrewsOlder, older), in: flow, howToUpdate: command) }
             ),
             (
+                "S11p-Found-Cant-Start",
+                { flow, _ in
+                    flow.programs.marfaProblem = .startNeedsUpdate
+                    show(.installed(stopped), in: flow)
+                }
+            ),
+            (
+                "S11q-Found-Homebrew-Cant-Start",
+                { flow, _ in
+                    flow.programs.marfaProblem = .startNeedsUpdate
+                    show(.installed(homebrews, stopped), in: flow, howToUpdate: command)
+                }
+            ),
+            (
                 "S11l-Found-Program-Missing",
                 { flow, _ in show(.unreadable(programMissing, unread), in: flow) }
             ),

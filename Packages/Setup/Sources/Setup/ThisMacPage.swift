@@ -288,6 +288,7 @@ struct ThisMacContent: View {
         case .stop: ask(.stopMarfa)
         case .start: Task { await programs.startMarfa() }
         case .update where programs.thisMacMarfa.found?.isFromHomebrew == true: askHomebrew(to: .update)
+        case .update where programs.startNeedsUpdate: Task { await programs.updateToItsPrograms() }
         case .update:
             guard let control = context.control else { return }
             Task { await programs.updateMarfa(using: control) }

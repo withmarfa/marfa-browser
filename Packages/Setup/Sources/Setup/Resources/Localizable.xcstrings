@@ -408,6 +408,28 @@
         }
       }
     },
+    "found.cantStartHomebrewSay" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It can’t start until it’s updated. Run this command in Terminal to update it, and then come back here."
+          }
+        }
+      }
+    },
+    "found.cantStartSay" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It can’t start until it’s updated. Updating installs the newest version and starts your Marfa. It keeps everything it holds."
+          }
+        }
+      }
+    },
     "found.noFolderSay" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2307,6 +2329,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Running."
+          }
+        }
+      }
+    },
+    "marfa.startNeedsUpdate" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It can’t start until it’s updated."
           }
         }
       }

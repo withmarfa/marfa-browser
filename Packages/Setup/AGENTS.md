@@ -27,6 +27,8 @@ bridge. The root `AGENTS.md` still governs.
 - **Every action takes the `FoundMarfa` that was shown.** Show its own folder and log, never the configuration's.
 - **Homebrew updates and removes what it installed.** The package gives its command only by refusing the call, so
   `askHomebrew(to:)` reads the Mac again first: the call would act on any other Marfa.
+- **A start is refused when the programs are another release than the Marfa was last on,** as after `brew upgrade`.
+  Offer its update (`startNeedsUpdate`). One that never served is refused too, so `startMarfa` upgrades it instead.
 - **Never say that a missing folder was deleted.** It can be on a disk that isn't connected.
 - **The folder a removal kept is recorded in the app's settings** (`keptFolder`), because nothing else on the Mac names
   it. Setting up again goes on in it. Homebrew's removal is recorded when its command is shown. Say that the folder

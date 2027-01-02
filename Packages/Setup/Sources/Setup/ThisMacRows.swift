@@ -173,7 +173,7 @@ struct ThisMacRows {
 
     private func lifecycleButtons(_ status: ServerStatus) -> [RowButton] {
         var buttons = [RowButton(action: status.running ? .stop : .start)]
-        if offersUpdate(status) { buttons.append(RowButton(action: .update, isMain: true)) }
+        if offersUpdate(status) || programs.startNeedsUpdate { buttons.append(RowButton(action: .update, isMain: true)) }
         return buttons
     }
 
@@ -202,6 +202,7 @@ struct ThisMacRows {
     static func words(for problem: MarfaProblem) -> String {
         switch problem {
         case .notStarted(let failure): Words.notStarted(failure.summary)
+        case .startNeedsUpdate: Words.startNeedsUpdate.string
         case .notStopped(let failure): Words.notStopped(failure.summary)
         case .notRemoved(let failure): Words.notRemoved(failure.summary)
         case .notClosed(let reason): Words.notRemoved(reason)
