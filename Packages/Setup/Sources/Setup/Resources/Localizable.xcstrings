@@ -2900,7 +2900,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This Mac has changed, so nothing was installed or removed."
+            "value" : "This Mac has changed, so nothing was done."
           }
         }
       }
