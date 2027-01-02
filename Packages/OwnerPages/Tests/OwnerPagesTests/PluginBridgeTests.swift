@@ -66,6 +66,20 @@ struct PluginBridgeTests {
         #expect(!readOnly.needsWalkThrough)
     }
 
+    @Test func onlyPermissionsKnownToBeOnAreSaidToBe() {
+        func line(_ grants: [ThisMacBridgeGrant: ThisMacGrantState], readOnly: Bool = false) -> String? {
+            facts(.running(port: 47219), .reminders(grants: grants), readOnly: readOnly).permissionsRow.line
+        }
+        let known: [ThisMacBridgeGrant: ThisMacGrantState] = [.fullDiskAccess: .on, .appAccess: .unknown]
+        let unknown: [ThisMacBridgeGrant: ThisMacGrantState] = [.fullDiskAccess: .unknown, .appAccess: .unknown]
+        #expect(line([.fullDiskAccess: .on, .appAccess: .on]) == "Full Disk Access and Reminders access are on.")
+        #expect(line(known) == "Full Disk Access is on.")
+        #expect(
+            line(known, readOnly: true) == "Full Disk Access is on. Nothing else is needed while it’s read only.")
+        #expect(line(unknown) == "Not known")
+        #expect(line(unknown, readOnly: true) == "Not known")
+    }
+
     @Test func anotherMachinesHostLeavesTheBridgeToThatMacAndNamesOnlyAMissingKey() {
         #expect(PluginBridge.place(host: nil, thisMac: .canInstall, hostName: nil) == .noHost)
         #expect(PluginBridge.place(host: F.studioID, thisMac: .linked(F.studioID), hostName: "Studio Mac") == .thisMac)

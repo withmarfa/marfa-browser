@@ -238,7 +238,8 @@ struct PluginBridge: Hashable, Sendable {
 
     /// The permissions the plugin's app needs, as the running bridge sees them.
     ///
-    /// A plugin kept read only needs only those that read.
+    /// A plugin kept read only needs only those that read. One the bridge can't tell, such as control of an app that
+    /// isn't open, is left out.
     var permissionsRow: Row {
         let app = standing.app
         let needed = readOnly ? standing.readNeeds : standing.readNeeds + standing.changeNeeds
@@ -250,18 +251,18 @@ struct PluginBridge: Hashable, Sendable {
         if let off = standing.readNeedOff {
             return Row(kind: .permissions, line: Words.bridgeGrantOff(off, app: app), tone: .needsYou, action: .setUp)
         }
-        if readOnly {
-            return Row(
-                kind: .permissions,
-                line: Words.bridgeGrantsOn(standing.readNeeds, app: app) + " " + Words.bridgeReadOnlyEnough.string)
-        }
-        let changesOff = standing.changeNeedsOff
+        let changesOff = readOnly ? [] : standing.changeNeedsOff
         guard changesOff.isEmpty else {
             return Row(
                 kind: .permissions, line: Words.bridgeChangesWait(changesOff, app: app), tone: .needsYou,
                 action: .setUp)
         }
-        return Row(kind: .permissions, line: Words.bridgeGrantsOn(needed, app: app))
+        let on = needed.filter { standing.grants[$0] == .on }
+        guard !on.isEmpty else { return Row(kind: .permissions, line: Words.backupsWhereUnknown.string) }
+        let line = Words.bridgeGrantsOn(on, app: app)
+        return Row(
+            kind: .permissions,
+            line: readOnly && on == needed ? line + " " + Words.bridgeReadOnlyEnough.string : line)
     }
 
     /// Whether this Mac's bridge has approved the plugin and the Marfa holds its key, or why the page leaves the bridge
