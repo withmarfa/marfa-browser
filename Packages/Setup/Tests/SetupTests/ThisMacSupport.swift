@@ -292,6 +292,8 @@ final class FakeControl: MarfaControl {
         var confirmGate: Gate?
         var made = NewConnectorHost(id: "host-1", link: URL(string: "https://mira.marfa.so/connector-hosts/link#code")!)
         var deleteFailures: [ControlFailure] = []
+        /// Whether the Marfa still has a host it is asked about.
+        var hasHost: Result<Bool, ControlFailure> = .success(true)
         /// Every host asked to be deleted, and those deleted.
         var deleted: [String] = []
         var forgotten: [String] = []
@@ -377,6 +379,10 @@ final class FakeControl: MarfaControl {
         }
         if let failure { throw failure }
         state.withLock { $0.forgotten.append(id) }
+    }
+
+    func hasConnectorHost(id: String) async throws(ControlFailure) -> Bool {
+        try state.withLock(\.hasHost).get()
     }
 
     func updateStatus() async throws(ControlFailure) -> ServerUpdate {

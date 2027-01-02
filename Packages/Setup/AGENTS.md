@@ -53,7 +53,8 @@ bridge. The root `AGENTS.md` still governs.
 - **A connector host just installed is not running yet,** because its script returns before the service first runs.
   Until it starts or `hostStartLimit` passes, do not say it isn't running (`followStart`).
 - **A host the Marfa still lists after a removal or an unfinished install stays on record** until its Marfa forgets it.
-  Try Again has the Marfa forget it before it installs another.
+  Try Again has the Marfa forget it before it installs another. Terminal can remove a host from both, so a read asks the
+  open Marfa before it says that Marfa still lists one (`hostGone`).
 - **Ask the Marfa to forget a host only when a read says this Mac's host is not linked to it.** When the read fails,
   forget nothing.
 - **A Debug build works only in the test root and test home,** and installs the host with `--no-service`. It refuses to

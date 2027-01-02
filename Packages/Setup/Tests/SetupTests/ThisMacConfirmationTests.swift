@@ -235,6 +235,15 @@ import Testing
         #expect(marfa.requests.allSatisfy { $0.instance == instance })
     }
 
+    @Test(arguments: [(404, "connector_host_not_found", false), (403, "forbidden", nil)])
+    func aMarfaLacksAHostOnlyWhenItSaysSo(status: Int, code: String, hasHost: Bool?) async throws {
+        let marfa = try await LoopbackMarfa.start(status: status, code: code)
+        defer { marfa.stop() }
+        let control = ServerControl(
+            server: try Server(url: marfa.url, key: "mk_test"), address: marfa.url, instanceID: instance)
+        #expect(await (try? control.hasConnectorHost(id: "host-1")) == hasHost)
+    }
+
     @Test func aMarfaThatWantsANewerSignInAsksToConfirmAndAKeyCannot() async throws {
         let marfa = try await LoopbackMarfa.start(status: 401, code: "insufficient_user_authentication")
         defer { marfa.stop() }

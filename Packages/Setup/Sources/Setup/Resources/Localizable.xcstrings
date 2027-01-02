@@ -2174,7 +2174,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Removing Marfa stops it and takes the program off this Mac. Its folder, with everything your Marfa holds, stays until you delete it."
+            "value" : "Removing Marfa stops it, and it no longer starts when you log in. Its folder, with everything your Marfa holds, stays until you delete it."
           }
         }
       }

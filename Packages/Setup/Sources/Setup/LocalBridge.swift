@@ -79,6 +79,8 @@ protocol BridgeManaging: Sendable {
     func install() async throws(BridgeFailure)
     /// What the bridge last wrote, or `nil` when there is nothing it can read.
     func status() -> BridgeReading?
+    /// The port in the bridge's settings, or the default one when they name none it can read.
+    func savedPort() -> Int
     /// Turns on the bridge that is on this Mac.
     func turnOn() async throws(BridgeFailure)
     func restart() async throws(BridgeFailure)
@@ -161,6 +163,8 @@ struct LocalBridge: BridgeManaging {
             server: status.server, port: status.port, permissions: status.permissions,
             musicSignedIn: status.musicSignedIn, isRunning: status.isCurrent() && !status.keepsStopping())
     }
+
+    func savedPort() -> Int { (try? BridgeSettings.load(from: home).port) ?? BridgeProtocol.defaultPort }
 
     func turnOn() async throws(BridgeFailure) {
         switch runner {

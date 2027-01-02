@@ -22,9 +22,12 @@ import SwiftUI
     private var lacksHost = false
     /// What the bridge last wrote of itself.
     private(set) var reading: BridgeReading?
+    /// The port the bridge serves on, or would.
+    private(set) var port = BridgeProtocol.defaultPort
     /// When each plugin was approved on this Mac.
     private(set) var approvals: [BridgePlugin: Date] = [:]
-    /// Whether removing the bridge asked macOS to forget its permissions, so the person checks Full Disk Access.
+    /// Whether removing the bridge asked macOS to forget its permissions, so the person checks Full Disk Access until
+    /// a bridge is installed again.
     private(set) var removedPermissions = false
     /// Whether the last thing asked of the bridge did nothing, because it was no longer as it was shown.
     var changedSinceShown = false
@@ -100,9 +103,6 @@ import SwiftUI
         }
     }
 
-    /// The port the bridge serves on, or would.
-    var port: Int { reading?.port ?? BridgeProtocol.defaultPort }
-
     /// Whether the person can turn the bridge on or off from its switch.
     var canSwitch: Bool {
         switch state {
@@ -155,10 +155,7 @@ import SwiftUI
         }
         guard let manager else { return }
         let task = Task {
-            if reading?.isRunning == true, askedMacOS || needsAreOff {
-                askedMacOS = false
-                _ = try? await manager.ask(.refresh, waitingUpTo: .seconds(10))
-            }
+            if reading?.isRunning == true, askedMacOS || needsAreOff { await checkPermissions(manager) }
             await settle(manager)
         }
         reread = task
@@ -169,6 +166,12 @@ import SwiftUI
     /// Stops what the app started for this run alone, as it quits.
     public func appEnded() {
         manager?.appEnded()
+    }
+
+    /// Has the bridge check its permissions, if it runs.
+    private func checkPermissions(_ manager: any BridgeManaging) async {
+        askedMacOS = false
+        _ = try? await manager.ask(.refresh, waitingUpTo: .seconds(10))
     }
 
     private func settle(_ manager: any BridgeManaging) async {
@@ -194,7 +197,9 @@ import SwiftUI
         self.service = service
         shown = .bridge(service, build: build)
         isInstalled = build != nil
+        if isInstalled { removedPermissions = false }
         self.reading = reading
+        port = reading?.port ?? manager.savedPort()
         self.approvals = approvals
         if let failure { self.failure = words(failure) }
         state = Self.state(service: service, reading: reading, work: work)
@@ -233,7 +238,7 @@ import SwiftUI
     // MARK: Turning on and off
 
     public func turnOn() async {
-        await work(asShown: shown) { manager throws(BridgeFailure) in try await start(manager) }
+        await work(asShown: shown, starts: true) { manager throws(BridgeFailure) in try await start(manager) }
     }
 
     /// Turns the bridge on, and installs it first when there is none.
@@ -251,7 +256,7 @@ import SwiftUI
             BridgeService.openLoginItemsSettings()
             return
         }
-        await work(asShown: shown) { manager throws(BridgeFailure) in
+        await work(asShown: shown, starts: true) { manager throws(BridgeFailure) in
             guard manager.installedBuild() != nil else { return try await start(manager) }
             do throws(BridgeFailure) {
                 try await manager.restart()
@@ -276,14 +281,16 @@ import SwiftUI
     ///
     /// The connector host reads it from the bridge's settings.
     func changePort(_ port: Int) async {
-        await work { manager throws(BridgeFailure) in try await manager.setPort(port) }
+        await work(starts: true) { manager throws(BridgeFailure) in try await manager.setPort(port) }
     }
 
     /// Does `act` unless other work on the bridge is under way, then reads the bridge again.
     ///
-    /// With `asShown`, it reads the bridge first too, and does nothing unless it is still so.
+    /// With `asShown`, it reads the bridge first too, and does nothing unless it is still so. When `act` `starts` the
+    /// bridge, it also has it check its permissions, because one that just started doesn't know them yet.
     private func work(
-        asShown: ProgramFacts? = nil, _ act: (any BridgeManaging) async throws(BridgeFailure) -> Void
+        asShown: ProgramFacts? = nil, starts: Bool = false,
+        _ act: (any BridgeManaging) async throws(BridgeFailure) -> Void
     ) async {
         guard let manager, work == nil else { return }
         forgetProblem()
@@ -294,6 +301,7 @@ import SwiftUI
         } else {
             do {
                 try await act(manager)
+                if starts { await checkPermissions(manager) }
             } catch {
                 lacksHost = error == .noHost
                 failure = words(error)
