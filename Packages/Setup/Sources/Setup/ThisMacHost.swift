@@ -89,7 +89,7 @@ public final class ThisMacHost: ThisMacConnectorHost {
     }
 
     public func read() async {
-        await programs.readHost(open: control.address)
+        await programs.readHost(open: control)
     }
 
     public func link(confirmingWith session: WebAuthenticationSession?) async -> String? {

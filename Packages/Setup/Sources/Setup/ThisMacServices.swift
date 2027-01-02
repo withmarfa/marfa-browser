@@ -124,6 +124,8 @@ public protocol MarfaControl: Sendable {
     /// Makes a connector host; ``ControlFailure/Unconfirmed/needed`` when the owner has to confirm it's them first.
     func createConnectorHost(named name: String) async throws(ControlFailure) -> NewConnectorHost
     func deleteConnectorHost(id: String) async throws(ControlFailure)
+    /// Whether the Marfa has the connector host `id`.
+    func hasConnectorHost(id: String) async throws(ControlFailure) -> Bool
     func updateStatus() async throws(ControlFailure) -> ServerUpdate
     func startUpdate() async throws(ControlFailure) -> ServerUpdate
     /// Changes settings of `plugin`'s connector in one call; ``ControlFailure/isNotFound`` when the Marfa doesn't hold
@@ -180,6 +182,17 @@ public struct ServerControl: MarfaControl {
             try await server.deleteConnectorHost(id: id, expecting: instanceID)
         } catch {
             throw Self.failure(error)
+        }
+    }
+
+    public func hasConnectorHost(id: String) async throws(ControlFailure) -> Bool {
+        do {
+            _ = try await server.connectorHost(id: id)
+            return true
+        } catch {
+            let failure = Self.failure(error)
+            guard failure.isNotFound else { throw failure }
+            return false
         }
     }
 

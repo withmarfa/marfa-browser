@@ -64,6 +64,25 @@ private enum HostChange: CaseIterable {
 
     private var listed: StillListed { StillListed(id: "host-1", origin: "http://localhost:8613") }
 
+    @Test func aHostRemovedInTerminalIsForgottenOnceItsMarfaSaysItHasNone() async throws {
+        let host = FakeHost()
+        host.set { $0.status = try? hostStatus() }
+        let control = FakeControl()
+        let programs = thisMac(host: host)
+        await programs.readThisMac(open: control)
+        host.set { $0.status = nil }
+
+        control.set { $0.hasHost = .failure(ControlFailure(reason: "The Marfa isn’t answering.")) }
+        await programs.readThisMac(open: control)
+        #expect(programs.connectorHost == .stillListed(listed), "Nothing is known, so the record stays.")
+
+        control.set { $0.hasHost = .success(false) }
+        await programs.readThisMac(open: control)
+        #expect(programs.connectorHost == .notInstalled)
+        #expect(programs.hostRecords.isEmpty)
+        #expect(control.state.withLock { $0.deleted }.isEmpty)
+    }
+
     @Test func aHostThatOnlyStoppedIsStillTheOneShown() async throws {
         let host = FakeHost()
         host.set { $0.status = try? hostStatus() }

@@ -255,7 +255,7 @@ extension LocalPrograms {
         }
         let task = Task { @MainActor in
             await readMarfa(open: control)
-            await readHost(open: control?.address)
+            await readHost(open: control)
             reading = nil
         }
         reading = task
@@ -291,19 +291,37 @@ extension LocalPrograms {
         }
     }
 
-    func readHost(open address: URL?) async {
+    func readHost(open control: (any MarfaControl)?) async {
         guard jobs[.host] == nil, let host else {
             if self.host == nil { connectorHost = .notInstalled }
             return
         }
         hostReads += 1
         let read = hostReads
-        let state = await state(of: host, open: address)
+        let address = control?.address
+        var state = await state(of: host, open: address)
+        let gone = await hostGone(from: control, in: state)
         guard read == hostReads, jobs[.host] == nil else { return }
+        if let gone {
+            forget(gone)
+            state = listedState(open: address)
+        }
         showHost(state, open: address)
         if case .installed = state, !hasCheckedHost {
             await checkHostUpdate()
         }
+    }
+
+    /// The host that `state` has the open Marfa still list, when that Marfa says it has none, as after Terminal removed
+    /// it from both.
+    ///
+    /// One from an install that did not finish stays for its Try Again.
+    private func hostGone(from control: (any MarfaControl)?, in state: HostState) async -> StillListed? {
+        guard case .stillListed(let listed) = state, listed != unfinishedHost?.listed, let control,
+            SameMarfa.matches(listed.origin, control.address),
+            (try? await control.hasConnectorHost(id: listed.id)) == false
+        else { return nil }
+        return listed
     }
 
     /// Shows the connector host as just read.
