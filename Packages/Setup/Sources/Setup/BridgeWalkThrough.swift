@@ -54,7 +54,7 @@ struct BridgeWalk: Equatable, Sendable {
     }
 
     /// Why `step` can't be taken as it stands, or `nil`. `asked` holds the steps the person acted on.
-    func refusal(of step: WalkStep, _ facts: WalkFacts, asked: Set<WalkStep>, bridge: String) -> String? {
+    func refusal(of step: WalkStep, _ facts: WalkFacts, asked: Set<WalkStep>, bridge: String, app: String) -> String? {
         switch step {
         case .turnOn:
             switch facts.state {
@@ -62,9 +62,10 @@ struct BridgeWalk: Equatable, Sendable {
             case .failed: Words.bridgeFailed.string
             case .notRunning: Words.bridgeNotRunning.string
             case .turnedOffInLoginItems: Words.bridgeLoginItems.string
-            case .carriedByAnother: Words.bridgeAnother.string
-            case .notCarried: Words.bridgeNotCarried.string
-            case .reading, .off, .starting, .running: nil
+            case .anotherProgram: Words.bridgeAnother.string
+            case .unrecognized: Words.bridgeUnrecognized(app)
+            case .notInThisBuild: Words.bridgeNotInThisBuild.string
+            case .reading, .off, .installing, .starting, .running: nil
             }
         case .permission(let permission):
             switch (facts.permissions[permission], permission) {
@@ -166,7 +167,9 @@ struct BridgeWalkThrough: View {
 
     private func refusal(of step: WalkStep, walk: BridgeWalk, facts: WalkFacts) -> String? {
         guard step == .approve else {
-            return walk.refusal(of: step, facts, asked: asked, bridge: bridge.displayName)
+            return walk.refusal(
+                of: step, facts, asked: asked, bridge: bridge.displayName, app: bridge.appName)
+                ?? (step == .turnOn ? bridge.problem : nil)
         }
         if case .notStored(let reason) = bridge.standing(of: request.plugin)?.approval {
             return Words.walkApproveNotStored(reason)
@@ -176,7 +179,7 @@ struct BridgeWalkThrough: View {
 
     private func isUnderWay(_ step: WalkStep, _ facts: WalkFacts) -> Bool {
         switch step {
-        case .turnOn: facts.state == .starting
+        case .turnOn: facts.state == .starting || facts.state == .installing
         case .approve: bridge.standing(of: request.plugin)?.approval == .approving
         case .permission, .signIn: false
         }
@@ -198,7 +201,8 @@ struct BridgeWalkThrough: View {
 
     private func detail(_ step: WalkStep) -> String? {
         switch step {
-        case .turnOn, .approve: nil
+        case .turnOn: bridge.state == .installing ? Words.walkInstalling.string : nil
+        case .approve: nil
         case .permission(.fullDiskAccess): Words.walkFullDiskAccessDetail(plugin?.app.displayName ?? "")
         case .permission(.remindersFullAccess): Words.permissionRemindersDetail.string
         case .permission(.notesShortcut): Words.walkShortcutDetail.string
@@ -268,7 +272,9 @@ struct BridgeWalkThrough: View {
         switch step {
         case .turnOn:
             switch facts.state {
-            case .off, .reading:
+            case .off where bridge.needsHost:
+                button(Words.actionShowThisMac.string, busy: false) { request.showThisMac() }
+            case .off, .reading, .installing:
                 button(Words.actionTurnOn.string, busy: busy) { await bridge.turnOn() }
             case .portInUse(_, byBridge: true):
                 button(Words.actionShowThisMac.string, busy: false) { request.showThisMac() }
@@ -279,7 +285,7 @@ struct BridgeWalkThrough: View {
                     waitingOn = step
                     BridgeService.openLoginItemsSettings()
                 }
-            case .starting, .running, .carriedByAnother, .notCarried:
+            case .starting, .running, .unrecognized, .anotherProgram, .notInThisBuild:
                 EmptyView()
             }
         case .permission(let permission):

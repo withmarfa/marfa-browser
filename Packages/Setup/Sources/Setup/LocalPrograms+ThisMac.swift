@@ -198,11 +198,12 @@ extension LocalPrograms {
         case updatingHost
         case removingHost
         case changingHost
+        case installingBridge
 
         /// Whether a quit asks before it stops this work: what leaves a program half installed or half removed.
         var asksAtQuit: Bool {
             switch self {
-            case .removingMarfa, .installingHost, .updatingHost, .removingHost: true
+            case .removingMarfa, .installingHost, .updatingHost, .removingHost, .installingBridge: true
             case .startingOrStopping, .followingUpdate, .changingHost: false
             }
         }
@@ -950,7 +951,8 @@ extension LocalPrograms {
         isCheckingHost = false
     }
 
-    /// Installs the newer connector host the last check found, which the host starts once its running copy exits.
+    /// Installs the newer connector host the last check found, which the host starts once its running copy exits, then
+    /// has it install the newest Apple bridge where this Mac has a bridge.
     func updateHost() async {
         guard let host, jobs[.host] == nil, !isCheckingHost, case .installed(let status) = connectorHost,
             let check = hostCheck, check.update.available
@@ -966,8 +968,83 @@ extension LocalPrograms {
                 hostProblem = .notUpdated(error)
             }
             connectorHost = await state(of: host)
-            if updated { await checkHostUpdate() }
+            guard updated else { return }
+            await checkHostUpdate()
+            // With its daily updates off, the host updates the bridge only when asked. A failure leaves the bridge as it
+            // was, and the host's update done.
+            if !Task.isCancelled, hasBridge() { try? await host.installBridge() }
         }.value
+    }
+
+    /// Has the connector host install the Apple bridge, and updates the host first when it is too old to.
+    ///
+    /// It doesn't turn the bridge on. Stopping it stops the host, and the host's last step, which swaps the whole bridge
+    /// in at once, then ends by itself.
+    func installBridge() async throws(BridgeFailure) {
+        guard jobs[.host] == nil else { throw .hostBusy }
+        var failure: BridgeFailure?
+        await startJob(.host, .installingBridge) { [self] in
+            do throws(BridgeFailure) {
+                try await installBridgeWithHost()
+                if Task.isCancelled { failure = .cancelled }
+            } catch {
+                failure = error
+            }
+        }.value
+        if let failure { throw failure }
+    }
+
+    private func installBridgeWithHost() async throws(BridgeFailure) {
+        guard let host else { throw .noHost }
+        let status: ConnectorHostStatus?
+        do throws(InstallFailure) {
+            status = try await host.status()
+        } catch {
+            throw Self.bridgeFailure(error)
+        }
+        guard let status else {
+            if case .installed = connectorHost { connectorHost = listedState(open: nil) }
+            throw .noHost
+        }
+        do throws(InstallFailure) {
+            try await host.installBridge()
+            return
+        } catch {
+            guard error.kind == .hostTooOld else { throw Self.bridgeFailure(error) }
+        }
+        connectorHost = .updating(status, to: nil)
+        var notUpdated: InstallFailure?
+        do throws(InstallFailure) {
+            try await host.update()
+        } catch {
+            notUpdated = error
+        }
+        forgetWhatWasSaidOfTheHost()
+        connectorHost = await state(of: host)
+        if let notUpdated {
+            let failure = Self.bridgeFailure(notUpdated)
+            if case .notInstalled(let reason) = failure { throw .hostNotUpdated(reason) }
+            throw failure
+        }
+        do throws(InstallFailure) {
+            try await host.installBridge()
+        } catch {
+            throw Self.bridgeFailure(error)
+        }
+    }
+
+    private static func bridgeFailure(_ failure: InstallFailure) -> BridgeFailure {
+        switch failure.kind {
+        case .canceled: .cancelled
+        case .network: .noConnection
+        // The host gives every failure to download the code of any other, and Node's words for one that reached nothing.
+        case _ where failure.reason.contains("fetch failed"): .noConnection
+        case .hostTooOld: .hostNotUpdated(failure.summary)
+        case .bridgeUnsupported: .needsNewerMacOS
+        case .bridgePutBack: .putBack
+        case .bridgeRefused: .refused(failure.summary)
+        default: .notInstalled(failure.summary)
+        }
     }
 
     /// Turns the connector host's daily check for a newer release on or off.

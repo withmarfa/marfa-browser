@@ -12,7 +12,7 @@ final class FakeBridge: ThisMacAppleBridge {
     var standings: [String: ThisMacBridgeStanding]
     private(set) var revoked: [String] = []
 
-    init(_ state: ThisMacBridgeState = .notCarried, standings: [String: ThisMacBridgeStanding] = [:]) {
+    init(_ state: ThisMacBridgeState = .notInThisBuild, standings: [String: ThisMacBridgeStanding] = [:]) {
         self.state = state
         self.standings = standings
     }

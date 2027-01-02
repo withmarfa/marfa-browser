@@ -185,63 +185,76 @@ private enum HostChange: CaseIterable {
     }
 
     @Test(arguments: [
-        ThisMacPage.Question.turnOffBridge(1), .removeBridge, .replaceBridge, .revokeBridge(.appleReminders),
+        ThisMacPage.Question.turnOffBridge(1), .removeBridge, .revokeBridge(.appleReminders),
     ])
     func theBridgeIsLeftAloneOnceAReadShowsAnotherBeneathTheQuestion(question: ThisMacPage.Question) async {
-        let carrier = FakeCarrier {
+        let manager = FakeManager {
             $0.service = .on
             $0.build = "7"
             $0.approvals = [.appleReminders: Date(timeIntervalSince1970: 0)]
         }
-        let bridge = AppleBridge(carrier: carrier, appName: "Marfa Browser")
+        let bridge = AppleBridge(manager: manager, appName: "Marfa Browser")
         await bridge.read()
         let programs = thisMac()
         let asked = ThisMacPage.Asked(question, programs: programs, bridge: bridge)
-        carrier.set { $0.build = "8" }
+        manager.set { $0.build = "8" }
         await bridge.read()
 
         await ThisMacPage.act(on: asked, programs: programs, context: context(), bridge: bridge)
 
-        #expect(carrier.calls.isEmpty)
+        #expect(manager.calls.isEmpty)
         #expect(bridge.changedSinceShown)
+    }
+
+    @Test func updatingTheHostReadsTheBridgeItUpdatedAgain() async {
+        let manager = FakeManager { $0.build = "7" }
+        let bridge = AppleBridge(manager: manager, appName: "Marfa Browser")
+        await bridge.read()
+        manager.set { $0.build = "8" }
+
+        await ThisMacPage.updateHost(programs: thisMac(), bridge: bridge)
+
+        #expect(bridge.shown == .bridge(.off, build: "8"))
     }
 
     @Test func turningOnABridgeThatIsNoLongerAsShownChangesNothing() async {
-        let carrier = FakeCarrier()
-        let bridge = AppleBridge(carrier: carrier, appName: "Marfa Browser")
+        let manager = FakeManager()
+        let bridge = AppleBridge(manager: manager, appName: "Marfa Browser")
         await bridge.read()
-        carrier.set { $0.service = .carriedByAnother }
+        manager.set { $0.service = .anotherProgram }
 
         await bridge.turnOn()
 
-        #expect(carrier.calls.isEmpty)
-        #expect(bridge.state == .carriedByAnother)
+        #expect(manager.calls.isEmpty)
+        #expect(bridge.state == .anotherProgram)
         #expect(bridge.changedSinceShown)
+        #expect(bridge.problem == Words.thisMacChanged.string)
+        #expect(bridge.rowProblem == nil, "This Mac says it in an alert.")
     }
 
     @Test func removingABridgeThatWasReplacedSinceItWasShownChangesNothing() async {
-        let carrier = FakeCarrier {
+        let manager = FakeManager {
             $0.service = .on
             $0.build = "7"
         }
-        let bridge = AppleBridge(carrier: carrier, appName: "Marfa Browser")
+        let bridge = AppleBridge(manager: manager, appName: "Marfa Browser")
         await bridge.read()
-        carrier.set { $0.build = "8" }
+        manager.set { $0.build = "8" }
 
         await bridge.remove()
-        #expect(carrier.calls.isEmpty)
+        #expect(manager.calls.isEmpty)
         #expect(bridge.changedSinceShown)
 
         await bridge.remove()
-        #expect(carrier.calls == ["uninstall"], "The newer build is shown now.")
+        #expect(manager.calls == ["uninstall"], "The newer build is shown now.")
         #expect(!bridge.changedSinceShown)
     }
 
     @Test func thePageReadsAgainWhenTheAppBecomesActive() async throws {
         let host = FakeHost()
-        let carrier = FakeCarrier()
+        let manager = FakeManager()
         let programs = thisMac(host: host)
-        let bridge = AppleBridge(carrier: carrier, appName: "Marfa Browser")
+        let bridge = AppleBridge(manager: manager, appName: "Marfa Browser")
         let window = KeyWindow(
             contentRect: NSRect(x: 0, y: 0, width: 600, height: 800), styleMask: [.titled], backing: .buffered,
             defer: false)
@@ -251,13 +264,13 @@ private enum HostChange: CaseIterable {
         defer { window.contentView = nil }
         try await settle(window) { programs.connectorHost == .notInstalled && bridge.state == .off }
         host.set { $0.status = try? hostStatus() }
-        carrier.set { $0.service = .carriedByAnother }
+        manager.set { $0.service = .anotherProgram }
 
         NotificationCenter.default.post(name: NSApplication.didBecomeActiveNotification, object: nil)
 
         let installed = try hostStatus()
         try await settle(window) {
-            programs.connectorHost == .installed(installed) && bridge.state == .carriedByAnother
+            programs.connectorHost == .installed(installed) && bridge.state == .anotherProgram
         }
     }
 

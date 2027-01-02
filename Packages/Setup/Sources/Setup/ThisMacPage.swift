@@ -29,7 +29,6 @@ public struct ThisMacPage: View {
         /// Turning off the bridge while it serves this many approved plugins.
         case turnOffBridge(Int)
         case removeBridge
-        case replaceBridge
         case revokeBridge(BridgePlugin)
     }
 
@@ -45,7 +44,7 @@ public struct ThisMacPage: View {
                 switch question {
                 case .stopMarfa, .removeMarfa: ProgramFacts(programs.thisMacMarfa)
                 case .removeHost: ProgramFacts(programs.connectorHost)
-                case .turnOffBridge, .removeBridge, .replaceBridge, .revokeBridge: bridge?.shown
+                case .turnOffBridge, .removeBridge, .revokeBridge: bridge?.shown
                 }
         }
     }
@@ -111,7 +110,6 @@ public struct ThisMacPage: View {
         case .removeHost, nil: Words.removeHostTitle.string
         case .turnOffBridge: Words.turnOffBridgeTitle.string
         case .removeBridge: Words.removeBridgeTitle.string
-        case .replaceBridge: Words.replaceBridgeTitle.string
         case .revokeBridge(let plugin): Words.revokeBridgeTitle(Words.bridgePluginTitle(plugin.app.displayName))
         }
     }
@@ -121,7 +119,6 @@ public struct ThisMacPage: View {
         case .stopMarfa: Words.actionStop.string
         case .removeMarfa, .removeHost, .removeBridge: Words.actionRemove.string
         case .turnOffBridge: Words.actionTurnOff.string
-        case .replaceBridge: Words.actionReplace.string
         case .revokeBridge: Words.actionRevoke.string
         }
     }
@@ -141,8 +138,6 @@ public struct ThisMacPage: View {
             return Words.turnOffBridgeMessage(approved)
         case .removeBridge:
             return Words.removeBridgeMessage.string
-        case .replaceBridge:
-            return Words.replaceBridgeMessage.string
         case .revokeBridge:
             return Words.revokeBridgeMessage.string
         }
@@ -150,6 +145,12 @@ public struct ThisMacPage: View {
 }
 
 extension ThisMacPage {
+    /// Updates the connector host, which can update the bridge with it, then reads the bridge again.
+    static func updateHost(programs: LocalPrograms, bridge: AppleBridge?) async {
+        await programs.updateHost()
+        await bridge?.read()
+    }
+
     /// Does what was confirmed.
     static func act(
         on asked: Asked, programs: LocalPrograms, context: ThisMacContext, bridge: AppleBridge?
@@ -163,7 +164,6 @@ extension ThisMacPage {
         case .removeHost: await programs.removeHost(on: context.control, asShown: asked.facts)
         case .turnOffBridge: await bridge?.turnOff(asShown: asked.facts)
         case .removeBridge: await bridge?.remove(asShown: asked.facts)
-        case .replaceBridge: await bridge?.turnOn(replacingAnother: true, asShown: asked.facts)
         case .revokeBridge(let plugin):
             await bridge?.revoke(plugin.rawValue, asShown: asked.facts) {
                 let host = hostState(programs, open: context.control) ?? .unknown
@@ -303,7 +303,7 @@ struct ThisMacContent: View {
                 NSWorkspace.shared.open(file)
             }
         case .checkForUpdates: Task { await programs.checkHostUpdate() }
-        case .updateHost: Task { await programs.updateHost() }
+        case .updateHost: Task { [bridge] in await ThisMacPage.updateHost(programs: programs, bridge: bridge) }
         case .retryUnlisting:
             guard let control = context.control else { return }
             Task { await programs.retryUnlisting(on: control) }

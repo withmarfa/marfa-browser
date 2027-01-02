@@ -6,10 +6,11 @@ import Foundation
 /// How the bridge's service stands.
 enum BridgeServiceState: Sendable, Equatable, Codable {
     case off
-    /// Set to run, whether or not it runs now, including a newer build the app leaves alone.
+    /// Set to run, whether or not it runs now.
     case on
     case turnedOffInLoginItems
-    case carriedByAnother
+    /// Another program runs as the bridge.
+    case anotherProgram
 }
 
 /// What the bridge last wrote of itself.
@@ -25,13 +26,33 @@ struct BridgeReading: Sendable, Equatable {
 
 /// Why the bridge didn't do what was asked.
 enum BridgeFailure: Error, Sendable, Equatable {
-    case carriedByAnother
+    case anotherProgram
     case turnedOffInLoginItems
-    case signedWithoutTeam
-    /// The helper this build carries isn't one the service can install.
-    case notAnApp
+    /// WithMarfa's team didn't sign the copy on this Mac.
+    case notSigned
+    /// The copy on this Mac is incomplete, or was changed after it was signed.
+    case damaged
     case notRunning
     case timedOut
+    /// Its process is still ending.
+    case stillStopping
+    /// A new version didn't start, so the one before it is back.
+    case putBack
+    /// There is no connector host on this Mac to install it.
+    case noHost
+    /// Other work on the connector host is under way.
+    case hostBusy
+    /// The connector host is too old to install it and didn't update, for the reason given.
+    case hostNotUpdated(String)
+    /// It isn't on this Mac, and there is no connection to download it.
+    case noConnection
+    case needsNewerMacOS
+    /// A Debug build was given a bridge that ignores its test home.
+    case wouldServeOwnFolder
+    /// The connector host refused the release or the copy on this Mac, for the reason given.
+    case refused(String)
+    /// The connector host didn't install it, for the reason given.
+    case notInstalled(String)
     /// The person or the app stopped the wait.
     case cancelled
     /// Anything else, in the words of the package or the system.
@@ -43,18 +64,23 @@ enum BridgeFailure: Error, Sendable, Equatable {
     }
 }
 
-/// The Apple bridge this build carries: ``CarriedBridge``, or a stand-in in a test.
+/// What looks after the Apple bridge on this Mac: ``LocalBridge``, or a stand-in in a test.
 ///
 /// It holds the plugins' keys, and gives one out only to `approve`'s `store`.
-protocol BridgeCarrying: Sendable {
+protocol BridgeManaging: Sendable {
     /// The bridge's name, as System Settings lists it.
     var displayName: String { get }
     func service() async -> BridgeServiceState
-    /// The build of the bridge's copy on this Mac, or `nil` when it has none.
+    /// The build of the bridge on this Mac, empty when it names none, or `nil` when there is no bridge.
     func installedBuild() -> String?
+    /// Whether this Mac has a connector host, which installs the bridge.
+    @MainActor var hasHost: Bool { get }
+    /// Has the connector host install the bridge, and doesn't turn it on.
+    func install() async throws(BridgeFailure)
     /// What the bridge last wrote, or `nil` when there is nothing it can read.
     func status() -> BridgeReading?
-    func turnOn(replacingAnother: Bool) async throws(BridgeFailure)
+    /// Turns on the bridge that is on this Mac.
+    func turnOn() async throws(BridgeFailure)
     func restart() async throws(BridgeFailure)
     func turnOff() async throws(BridgeFailure)
     /// Turns the bridge off and removes it; answers whether macOS was asked to forget its permissions.
@@ -77,40 +103,56 @@ protocol BridgeCarrying: Sendable {
     @MainActor func appEnded()
 }
 
-/// The bridge in this app's `Contents/Helpers`, served from a home.
+/// The Apple bridge on this Mac, served from a home.
 ///
-/// A Release build runs the person's own bridge as a service, which outlives the app. A Debug build never touches it:
-/// it runs the helper as its own child, in a test home, until it quits.
-struct CarriedBridge: BridgeCarrying {
+/// A Release build looks after the person's own bridge: the copy the connector host installs, run as a service that
+/// outlives the app. A Debug build never touches it: it runs a bridge that a developer built as its own child, in a test
+/// home, until it quits.
+struct LocalBridge: BridgeManaging {
     let home: BridgeHome
-    let program: BridgeProgram
     let runner: Runner
 
     enum Runner: Sendable {
-        case service(BridgeService)
-        case child(ChildBridge)
+        /// The person's own bridge, which the connector host in `programs` installs.
+        case service(BridgeService, programs: LocalPrograms)
+        case child(ChildBridge, program: URL)
     }
 
-    var displayName: String { program.displayName }
+    var displayName: String {
+        switch runner {
+        case .service(let service, _): service.installedCopy?.displayName ?? "Marfa Apple Bridge"
+        case .child(_, let program): program.lastPathComponent
+        }
+    }
 
     func service() async -> BridgeServiceState {
         switch runner {
-        case .child(let child): return await child.isRunning ? .on : .off
-        case .service(let service):
-            switch await service.state(carrying: program) {
-            case .off: return .off
+        case .child(let child, _): return await child.isRunning ? .on : .off
+        case .service(let service, _):
+            switch await service.state() {
+            // A job whose program is gone runs nothing, and turning the bridge on replaces it.
+            case .off, .carriedByAnother(nil): return .off
             case .on, .newerInstalled: return .on
             case .turnedOffInLoginItems: return .turnedOffInLoginItems
-            case .carriedByAnother: return .carriedByAnother
+            case .carriedByAnother: return .anotherProgram
             }
         }
     }
 
     func installedBuild() -> String? {
         switch runner {
-        case .child: nil
-        case .service: BridgeProgram(helperAt: home.installedProgram)?.build
+        case .child: ""
+        case .service(let service, _): service.installedCopy.map { $0.build ?? "" }
         }
+    }
+
+    @MainActor var hasHost: Bool {
+        guard case .service(_, let programs) = runner, case .installed = programs.connectorHost else { return false }
+        return true
+    }
+
+    func install() async throws(BridgeFailure) {
+        if case .service(_, let programs) = runner { try await programs.installBridge() }
     }
 
     func status() -> BridgeReading? {
@@ -120,40 +162,40 @@ struct CarriedBridge: BridgeCarrying {
             musicSignedIn: status.musicSignedIn, isRunning: status.isCurrent() && !status.keepsStopping())
     }
 
-    func turnOn(replacingAnother: Bool) async throws(BridgeFailure) {
+    func turnOn() async throws(BridgeFailure) {
         switch runner {
-        case .child(let child): try await child.start(program, home: home)
-        case .service(let service):
-            try await Self.failing { () throws(BridgeServiceError) in
-                try await service.turnOn(program, replacingAnother: replacingAnother)
-            }
+        case .child(let child, let program): try await child.start(program, home: home)
+        case .service(let service, _):
+            guard let copy = service.installedCopy else { throw .damaged }
+            try await Self.failing { () throws(BridgeServiceError) in _ = try await service.turnOn(copy) }
         }
     }
 
     func restart() async throws(BridgeFailure) {
         switch runner {
-        case .child(let child):
+        case .child(let child, let program):
             await child.stop()
             try await child.start(program, home: home)
-        case .service(let service):
-            try await Self.failing { () throws(BridgeServiceError) in _ = try await service.restart(program) }
+        case .service(let service, _):
+            guard let copy = service.installedCopy else { throw .damaged }
+            try await Self.failing { () throws(BridgeServiceError) in _ = try await service.restart(copy) }
         }
     }
 
     func turnOff() async throws(BridgeFailure) {
         switch runner {
-        case .child(let child): await child.stop()
-        case .service(let service):
+        case .child(let child, _): await child.stop()
+        case .service(let service, _):
             try await Self.failing { () throws(BridgeServiceError) in try await service.turnOff() }
         }
     }
 
     func uninstall() async throws(BridgeFailure) -> Bool {
         switch runner {
-        case .child(let child):
+        case .child(let child, _):
             await child.stop()
             return false
-        case .service(let service):
+        case .service(let service, _):
             var forgot = false
             try await Self.failing { () throws(BridgeServiceError) in forgot = try await service.uninstall() }
             return forgot
@@ -162,14 +204,14 @@ struct CarriedBridge: BridgeCarrying {
 
     func setPort(_ port: Int) async throws(BridgeFailure) {
         switch runner {
-        case .child(let child):
+        case .child(let child, _):
             do {
                 try BridgeSettings(port: port).save(to: home)
             } catch {
                 throw BridgeFailure(error)
             }
             if await child.isRunning { try await restart() }
-        case .service(let service):
+        case .service(let service, _):
             try await Self.failing { () throws(BridgeServiceError) in _ = try await service.setPort(port) }
         }
     }
@@ -230,13 +272,13 @@ struct CarriedBridge: BridgeCarrying {
         let copy: URL? =
             switch runner {
             case .service: home.installedProgram
-            case .child: program.bundle
+            case .child(_, let program): program
             }
         if let copy { NSWorkspace.shared.activateFileViewerSelecting([copy]) }
     }
 
     @MainActor func appEnded() {
-        if case .child(let child) = runner { child.stop() }
+        if case .child(let child, _) = runner { child.stop() }
     }
 
     /// The answer as the plugin's page shows it.
@@ -267,19 +309,22 @@ struct CarriedBridge: BridgeCarrying {
             try await work()
         } catch {
             switch error {
-            case .carriedByAnother: throw .carriedByAnother
+            case .carriedByAnother: throw .anotherProgram
             case .turnedOffInLoginItems: throw .turnedOffInLoginItems
-            case .signedWithoutTeam: throw .signedWithoutTeam
+            case .signedWithoutTeam, .notSignedByTeam: throw .notSigned
             case .notOn: throw .notRunning
-            case .notAnApp: throw .notAnApp
-            case .signature(let detail), .launchd(let detail): throw .other(detail)
+            case .notAnApp, .signature: throw .damaged
+            case .didNotReport: throw .timedOut
+            case .didNotStop: throw .stillStopping
+            case .putBack: throw .putBack
+            case .launchd(let detail): throw .other(detail)
             case .file(let file): throw .other(file.description)
             }
         }
     }
 }
 
-/// A Debug build's bridge: the carried helper, run as the app's own child in a test home, and stopped by its PID.
+/// A Debug build's bridge: one that a developer built, run as the app's own child in a test home, and stopped by its PID.
 ///
 /// It serves on a free port it saves in the test home before it first starts, never the port the person's own
 /// bridge serves on.
@@ -288,10 +333,11 @@ struct CarriedBridge: BridgeCarrying {
 
     var isRunning: Bool { process?.isRunning == true }
 
-    func start(_ program: BridgeProgram, home: BridgeHome) throws(BridgeFailure) {
+    func start(_ program: URL, home: BridgeHome) throws(BridgeFailure) {
         guard !isRunning else { return }
+        guard !Self.ignoresTestHome(program) else { throw .wouldServeOwnFolder }
         let child = Process()
-        child.executableURL = program.executable
+        child.executableURL = program
         child.arguments = ["serve"]
         child.environment = ProcessInfo.processInfo.environment.merging(
             [BridgeHome.environmentVariable: home.folder.path(percentEncoded: false)]
@@ -327,6 +373,14 @@ struct CarriedBridge: BridgeCarrying {
             }
         }
         return !child.isRunning
+    }
+
+    /// Whether `program` is a release build of the bridge, which serves the person's own folder whatever home it is
+    /// given: every released or installed one is in an app, and `swift build -c release` puts one in `.build`.
+    private nonisolated static func ignoresTestHome(_ program: URL) -> Bool {
+        let folders = program.resolvingSymlinksInPath().pathComponents.dropLast().map { $0.lowercased() }
+        return folders.contains { $0.hasSuffix(".app") }
+            || folders.drop { $0 != ".build" }.contains("release")
     }
 
     /// Saves a free port in the settings of `home` when it has none.

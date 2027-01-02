@@ -343,7 +343,10 @@ struct ThisMacRows {
         let available = check?.update.available == true
         var buttons = [RowButton(action: .checkForUpdates, isEnabled: !programs.isCheckingHost)]
         if available {
-            buttons.append(RowButton(action: .updateHost, isMain: true, isEnabled: !programs.isCheckingHost))
+            buttons.append(
+                RowButton(
+                    action: .updateHost, isMain: true,
+                    isEnabled: !programs.isCheckingHost && !programs.isWorkingOnHost))
         }
         if let problem = programs.hostProblem {
             return ProgramRow(

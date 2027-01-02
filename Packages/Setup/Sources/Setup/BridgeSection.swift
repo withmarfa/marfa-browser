@@ -7,7 +7,7 @@ import SwiftUI
 /// This Mac's Apple Bridge section: the bridge and its switch, its port, the permissions its approved plugins need,
 /// those plugins, and removing it.
 ///
-/// It shows while the bridge is on or has approved a plugin.
+/// It shows while the bridge is on this Mac, on or off, or has approved a plugin.
 struct BridgeSection: View {
     let bridge: AppleBridge
     let ask: (ThisMacPage.Question) -> Void
@@ -20,7 +20,7 @@ struct BridgeSection: View {
             caption: Text(verbatim: approved.isEmpty ? Words.bridgeCaptionNone.string : Words.bridgeCaption.string)
         ) {
             bridgeRow
-            if bridge.isCarried { portRow }
+            portRow
             ForEach(bridge.permissionsNeeded, id: \.self) { permission in
                 PermissionRow(bridge: bridge, permission: permission)
             }
@@ -29,7 +29,7 @@ struct BridgeSection: View {
             }
             SurfaceRow(Text(verbatim: Words.bridgeRemoveRow.string)) {
                 CommandButton(command: .remove, isSmall: true) { ask(.removeBridge) }
-                    .disabled(!bridge.state.isOn && bridge.state != .off)
+                    .disabled(!bridge.canRemove)
             }
         }
         .sheet(isPresented: $changingPort) {
@@ -51,7 +51,7 @@ struct BridgeSection: View {
         } detail: {
             VStack(alignment: .leading, spacing: Spacing.tight) {
                 line
-                if let problem = bridge.problem {
+                if let problem = bridge.rowProblem {
                     RowDetail(Text(verbatim: problem), tone: .needsYou)
                 }
                 if bridge.removedPermissions {
@@ -73,12 +73,6 @@ struct BridgeSection: View {
                     } label: {
                         Text(verbatim: Words.actionOpenSystemSettings.string)
                     }
-                case .carriedByAnother:
-                    CommandButton(.standard, isSmall: true) {
-                        ask(.replaceBridge)
-                    } label: {
-                        Text(verbatim: Words.actionReplace.string)
-                    }
                 default:
                     EmptyView()
                 }
@@ -99,12 +93,14 @@ struct BridgeSection: View {
             EmptyView()
         case .running(let port):
             RowDetail(Text(verbatim: Words.bridgeRunning(port)))
+        case .installing:
+            RowStatus(Text(verbatim: Words.workInstalling.string), tone: .working)
         case .starting:
             RowStatus(Text(verbatim: Words.workStarting.string), tone: .working)
         case .off:
             RowDetail(Text(verbatim: Words.bridgeOff.string))
-        case .notCarried:
-            RowDetail(Text(verbatim: Words.bridgeNotCarried.string))
+        case .notInThisBuild:
+            RowDetail(Text(verbatim: Words.bridgeNotInThisBuild.string))
         case .portInUse(let port, let byBridge):
             RowStatus(Text(verbatim: Words.bridgePortInUse(port, byBridge: byBridge)), tone: .needsYou, says: true)
         case .failed(let reason):
@@ -114,7 +110,9 @@ struct BridgeSection: View {
             RowStatus(Text(verbatim: Words.bridgeNotRunning.string), tone: .needsYou, says: true)
         case .turnedOffInLoginItems:
             RowStatus(Text(verbatim: Words.bridgeLoginItems.string), tone: .needsYou, says: true)
-        case .carriedByAnother:
+        case .unrecognized:
+            RowStatus(Text(verbatim: Words.bridgeUnrecognized(bridge.appName)), tone: .needsYou, says: true)
+        case .anotherProgram:
             RowStatus(Text(verbatim: Words.bridgeAnother.string), tone: .needsYou, says: true)
         }
     }

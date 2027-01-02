@@ -153,9 +153,10 @@ struct PluginBridge: Hashable, Sendable {
             break
         }
         switch state {
-        case .reading, .starting, .running, .carriedByAnother: break
+        case .reading, .installing, .starting, .running, .anotherProgram: break
         case .off: return Need(step: .onThisMac, words: Words.nextBridgeTurnOn.string, action: .turnOn)
-        case .notCarried: return Need(step: .onThisMac, words: Words.bridgeNotCarried.string)
+        case .notInThisBuild: return Need(step: .onThisMac, words: Words.bridgeNotInThisBuild.string)
+        case .unrecognized: return Need(step: .onThisMac, words: Words.bridgeUnrecognized.string)
         case .turnedOffInLoginItems:
             return Need(step: .onThisMac, words: Words.nextBridgeNotRunning.string, action: .openLoginItems)
         case .portInUse(_, byBridge: true):
@@ -216,6 +217,7 @@ struct PluginBridge: Hashable, Sendable {
         switch state {
         case .reading: Row(kind: .bridge)
         case .off: Row(kind: .bridge, line: Words.bridgeOff.string, tone: .needsYouDot, action: .turnOn)
+        case .installing: Row(kind: .bridge, line: Words.bridgeInstalling.string, tone: .working)
         case .starting: Row(kind: .bridge, line: Words.bridgeStarting.string, tone: .working)
         case .running(let port): Row(kind: .bridge, line: Words.bridgeRunning(port))
         case .portInUse(let port, let byBridge):
@@ -228,8 +230,9 @@ struct PluginBridge: Hashable, Sendable {
             Row(kind: .bridge, line: Words.bridgeNotRunning.string, tone: .needsYouDot, action: .restart)
         case .turnedOffInLoginItems:
             Row(kind: .bridge, line: Words.bridgeLoginItems.string, tone: .needsYouDot, action: .openLoginItems)
-        case .carriedByAnother: Row(kind: .bridge, line: Words.bridgeAnother.string, tone: .needsYouDot)
-        case .notCarried: Row(kind: .bridge, line: Words.bridgeNotCarried.string)
+        case .unrecognized: Row(kind: .bridge, line: Words.bridgeUnrecognized.string, tone: .needsYouDot)
+        case .anotherProgram: Row(kind: .bridge, line: Words.bridgeAnother.string, tone: .needsYouDot)
+        case .notInThisBuild: Row(kind: .bridge, line: Words.bridgeNotInThisBuild.string)
         }
     }
 

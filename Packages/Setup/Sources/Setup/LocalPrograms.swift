@@ -1,3 +1,4 @@
+import AppleBridgeControl
 import BrowserCore
 import Foundation
 import MarfaInstall
@@ -143,6 +144,7 @@ public final class LocalPrograms {
     let hostArguments: [String]
     let records: UserDefaults?
     let personsHostIsLoaded: @Sendable () async -> Bool
+    let hasBridge: () -> Bool
     @ObservationIgnored var hostRecordsInMemory: [StillListed] = []
     let pollInterval: Duration
     let updateLimit: Duration
@@ -162,6 +164,8 @@ public final class LocalPrograms {
     ///   - hostArguments: What the host's installer takes after its link, such as `--no-service`.
     ///   - records: The app's settings, which keep each Marfa's linked connector host this Mac had until that Marfa
     ///     forgets it; `nil` keeps them only while the app runs.
+    ///   - hasBridge: Whether this Mac has an Apple bridge that the host may update; a build that may not touch the
+    ///     person's own has none.
     ///   - personsHostIsLoaded: Whether the person's own connector host runs, which a build that may not touch it never
     ///     removes a host beside.
     ///   - pollInterval: How long to wait between reads of an update under way, and of a connector host whose service
@@ -174,6 +178,7 @@ public final class LocalPrograms {
     init(
         installer: (any MarfaInstalling)?, host: (any ConnectorHostInstalling)? = nil, hostArguments: [String] = [],
         records: UserDefaults? = nil, personsHostIsLoaded: @escaping @Sendable () async -> Bool = { false },
+        hasBridge: @escaping () -> Bool = { false },
         pollInterval: Duration = .seconds(2), updateLimit: Duration = .seconds(900),
         hostStartLimit: Duration = .seconds(60), forgetLimitAtQuit: Duration = .seconds(5),
         now: @escaping @Sendable () -> Date = { Date() }
@@ -183,6 +188,7 @@ public final class LocalPrograms {
         self.hostArguments = hostArguments
         self.records = records
         self.personsHostIsLoaded = personsHostIsLoaded
+        self.hasBridge = hasBridge
         self.pollInterval = pollInterval
         self.updateLimit = updateLimit
         self.hostStartLimit = hostStartLimit
@@ -368,6 +374,7 @@ public final class LocalPrograms {
             case .installingHost: (.quitHostInstallTitle, .quitHostInstallMessage)
             case .updatingHost: (.quitHostUpdateTitle, .quitHostUpdateMessage)
             case .removingHost: (.quitHostRemoveTitle, .quitRemoveMessage)
+            case .installingBridge: (.quitBridgeInstallTitle, .quitBridgeInstallMessage)
             default: (.quitMarfaRemoveTitle, .quitRemoveMessage)
             }
         return InstallQuitQuestion(
@@ -425,7 +432,10 @@ extension LocalPrograms {
     /// The programs of this Mac's own Marfa: `marfa` in `~/.local/bin` and the server in `~/marfa-server`, started at
     /// login, and the connector host as its own installer puts it.
     public static func onThisMac(records: UserDefaults) -> LocalPrograms {
-        LocalPrograms(installer: LocalMarfa(), host: LocalConnectorHost(), records: records)
+        let bridge = BridgeService(home: BridgeHome.resolve(environment: [:]))
+        return LocalPrograms(
+            installer: LocalMarfa(), host: LocalConnectorHost(), records: records,
+            hasBridge: { bridge.installedCopy != nil })
     }
 
     /// The programs in the test root ``testConfiguration(environment:)`` names, or none to install when it names none,

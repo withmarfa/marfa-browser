@@ -120,6 +120,8 @@ enum Words: String, CaseIterable, Sendable {
     case actionStart = "action.start"
     case actionStop = "action.stop"
     case actionUpdate = "action.update"
+    case quitBridgeInstallMessage = "quit.bridgeInstallMessage"
+    case quitBridgeInstallTitle = "quit.bridgeInstallTitle"
     case quitHostInstallMessage = "quit.hostInstallMessage"
     case quitHostInstallTitle = "quit.hostInstallTitle"
     case quitHostRemoveTitle = "quit.hostRemoveTitle"
@@ -190,7 +192,6 @@ enum Words: String, CaseIterable, Sendable {
     case actionChange = "action.change"
     case actionLater = "action.later"
     case actionOpenSystemSettings = "action.openSystemSettings"
-    case actionReplace = "action.replace"
     case actionRestart = "action.restart"
     case actionRevoke = "action.revoke"
     case actionShowBridgeInFinder = "action.showBridgeInFinder"
@@ -205,7 +206,7 @@ enum Words: String, CaseIterable, Sendable {
     case bridgeOff = "bridge.off"
     case bridgeFailed = "bridge.failed"
     case bridgeNotRunning = "bridge.notRunning"
-    case bridgeNotCarried = "bridge.notCarried"
+    case bridgeNotInThisBuild = "bridge.notInThisBuild"
     case bridgeLoginItems = "bridge.loginItems"
     case bridgeAnother = "bridge.another"
     case bridgePort = "bridge.port"
@@ -215,8 +216,6 @@ enum Words: String, CaseIterable, Sendable {
     case turnOffBridgeOne = "turnOffBridge.one"
     case removeBridgeTitle = "removeBridge.title"
     case removeBridgeMessage = "removeBridge.message"
-    case replaceBridgeTitle = "replaceBridge.title"
-    case replaceBridgeMessage = "replaceBridge.message"
     case revokeBridgeMessage = "revokeBridge.message"
     case portSheetTitle = "portSheet.title"
     case portSheetMessage = "portSheet.message"
@@ -241,9 +240,19 @@ enum Words: String, CaseIterable, Sendable {
     case permissionNotAdded = "permission.notAdded"
     case bridgeProblemNotRunning = "bridgeProblem.notRunning"
     case bridgeProblemTimedOut = "bridgeProblem.timedOut"
+    case bridgeProblemNotSigned = "bridgeProblem.notSigned"
+    case bridgeProblemDamaged = "bridgeProblem.damaged"
+    case bridgeProblemStillStopping = "bridgeProblem.stillStopping"
+    case bridgeProblemPutBack = "bridgeProblem.putBack"
+    case bridgeProblemNoHost = "bridgeProblem.noHost"
+    case bridgeProblemHostBusy = "bridgeProblem.hostBusy"
+    case bridgeProblemNoConnection = "bridgeProblem.noConnection"
+    case bridgeProblemMacOS = "bridgeProblem.macOS"
+    case bridgeProblemOwnFolder = "bridgeProblem.ownFolder"
     case walkTurnOnStep = "walk.turnOn.step"
     case walkTurnOnTitle = "walk.turnOn.title"
     case walkTurnOnMessage = "walk.turnOn.message"
+    case walkInstalling = "walk.turnOn.installing"
     case walkFullDiskAccessTitle = "walk.fullDiskAccess.title"
     case walkRemindersStep = "walk.reminders.step"
     case walkRemindersTitle = "walk.reminders.title"
@@ -296,9 +305,11 @@ extension Words {
         "bridgePlugin.available",
         "bridgePlugin.title",
         "bridgePlugin.unavailable",
-        "bridgeProblem.notAnApp",
+        "bridge.unrecognized",
+        "bridgeProblem.hostNotUpdated",
+        "bridgeProblem.notInstalled",
         "bridgeProblem.other",
-        "bridgeProblem.unsigned",
+        "bridgeProblem.refused",
         "found.noOwnerSay",
         "found.noProgramSay",
         "found.olderHomebrewSay",
@@ -966,16 +977,23 @@ extension Words {
 
     static func bridgePluginApproved(_ date: String) -> String { text("bridgePlugin.approved", "Approved \(date).") }
 
-    static func bridgeProblemUnsigned(_ app: String) -> String {
-        text(
-            "bridgeProblem.unsigned",
-            "This build of \(app) isn’t signed by its developer, so it can’t run the Apple bridge.")
+    static func bridgeUnrecognized(_ app: String) -> String {
+        text("bridge.unrecognized", "It’s on, but this version of \(app) can’t tell how it’s doing. Update \(app).")
     }
 
-    static func bridgeProblemNotAnApp(_ app: String) -> String {
+    static func bridgeProblemHostNotUpdated(_ reason: String) -> String {
         text(
-            "bridgeProblem.notAnApp",
-            "This build of \(app) carries an Apple bridge that can’t be installed. Install \(app) again.")
+            "bridgeProblem.hostNotUpdated",
+            "The connector host must be updated before it can install the Apple bridge, and the update failed. \(reason)"
+        )
+    }
+
+    static func bridgeProblemRefused(_ reason: String) -> String {
+        text("bridgeProblem.refused", "The connector host refused to install the Apple bridge. \(reason)")
+    }
+
+    static func bridgeProblemNotInstalled(_ reason: String) -> String {
+        text("bridgeProblem.notInstalled", "The Apple bridge couldn’t be installed. \(reason)")
     }
 
     static func bridgeProblem(_ detail: String) -> String {

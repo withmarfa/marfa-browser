@@ -12,7 +12,7 @@ import Testing
         defer { try? FileManager.default.removeItem(at: folder) }
         // It ignores a request to stop, then says it runs; it ends by itself after 120 seconds, whatever the test does.
         // A stop that waits for that takes longer than the time limit.
-        let program = try Self.helper(
+        let program = try Self.program(
             in: folder,
             script: """
                 trap '' TERM
@@ -31,6 +31,29 @@ import Testing
         child.stop(waitingUpTo: .milliseconds(300))
         #expect(!child.isRunning)
         #expect(kill(pid, 0) == -1 && errno == ESRCH)
+    }
+
+    // A released bridge sits in an app, and `swift build -c release` leaves a bare one in `.build`.
+    @Test(arguments: [
+        "Marfa Apple Bridge.app/Contents/MacOS", ".build/arm64-apple-macosx/release", ".build/out/Products/Release",
+    ])
+    func aBridgeThatIgnoresTheTestHomeIsNotStarted(place: String) throws {
+        let folder = try Self.scratchFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let inside = folder.appending(path: place, directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: inside, withIntermediateDirectories: true)
+        let program = try Self.program(in: inside, script: "exit 0")
+        let link = folder.appending(path: "linked-bridge", directoryHint: .notDirectory)
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: program)
+        let home = BridgeHome(folder: folder.appending(path: "home", directoryHint: .isDirectory))
+        let child = ChildBridge()
+
+        for path in [program, link] {
+            #expect(throws: BridgeFailure.wouldServeOwnFolder) { try child.start(path, home: home) }
+        }
+
+        #expect(!child.isRunning)
+        #expect(!FileManager.default.fileExists(atPath: home.folder.path(percentEncoded: false)))
     }
 
     @Test func aTestHomeTakesAFreePortOnce() throws {
@@ -56,20 +79,12 @@ import Testing
         return folder
     }
 
-    /// A helper app whose executable is `script`, run by `sh`.
-    private static func helper(in folder: URL, script: String) throws -> BridgeProgram {
-        let bundle = folder.appending(path: "Helper.app", directoryHint: .isDirectory)
-        let macOS = bundle.appending(path: "Contents/MacOS", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: macOS, withIntermediateDirectories: true)
-        let info: [String: Any] = [
-            "CFBundleExecutable": BridgeProgram.executableName, "CFBundleIdentifier": "so.marfa.apple-bridge.test",
-        ]
-        try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0).write(
-            to: bundle.appending(path: "Contents/Info.plist", directoryHint: .notDirectory))
-        let executable = macOS.appending(path: BridgeProgram.executableName, directoryHint: .notDirectory)
+    /// A program that runs `script` with `sh`.
+    private static func program(in folder: URL, script: String) throws -> URL {
+        let executable = folder.appending(path: BridgeProgram.executableName, directoryHint: .notDirectory)
         try Data("#!/bin/sh\n\(script)\n".utf8).write(to: executable)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: executable.path)
-        return try #require(BridgeProgram(helperAt: bundle))
+        return executable
     }
 
     private static func pid(in file: URL) -> pid_t? {

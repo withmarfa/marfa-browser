@@ -5,10 +5,11 @@ import Testing
 struct ThisMacBridgeTests {
     @Test func theBridgeIsOnFromItsStartUntilItIsTurnedOff() {
         let on: [ThisMacBridgeState] = [
-            .starting, .running(port: 47219), .portInUse(port: 47219, byBridge: false), .failed("x"), .notRunning,
+            .installing, .starting, .running(port: 47219), .portInUse(port: 47219, byBridge: false), .failed("x"),
+            .notRunning, .unrecognized,
         ]
         let off: [ThisMacBridgeState] = [
-            .reading, .notCarried, .off, .turnedOffInLoginItems, .carriedByAnother,
+            .reading, .notInThisBuild, .off, .turnedOffInLoginItems, .anotherProgram,
         ]
         #expect(on.allSatisfy { $0.isOn })
         #expect(!off.contains { $0.isOn })

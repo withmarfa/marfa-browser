@@ -100,17 +100,6 @@
         }
       }
     },
-    "action.replace" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Replace"
-          }
-        }
-      }
-    },
     "action.restart" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -298,17 +287,6 @@
         }
       }
     },
-    "bridge.notCarried" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This build doesn’t run the Apple bridge."
-          }
-        }
-      }
-    },
     "bridge.loginItems" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -326,7 +304,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Another app’s Apple bridge runs on this Mac."
+            "value" : "Another program runs as the Apple bridge on this Mac, so it can’t be changed here."
           }
         }
       }
@@ -738,28 +716,6 @@
         }
       }
     },
-    "replaceBridge.title" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Replace the Other App’s Apple Bridge?"
-          }
-        }
-      }
-    },
-    "replaceBridge.message" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This Mac runs another app’s copy of the Apple bridge. Replacing it runs this app’s copy instead, which may need its permissions again."
-          }
-        }
-      }
-    },
     "revokeBridge.title" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1097,28 +1053,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The Apple bridge didn’t answer in time."
-          }
-        }
-      }
-    },
-    "bridgeProblem.unsigned" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This build of %@ isn’t signed by its developer, so it can’t run the Apple bridge."
-          }
-        }
-      }
-    },
-    "bridgeProblem.notAnApp" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This build of %@ carries an Apple bridge that can’t be installed. Install %@ again."
           }
         }
       }
@@ -1932,7 +1866,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The host checks once a day."
+            "value" : "The host checks once a day, for itself and the Apple bridge."
           }
         }
       }
@@ -3792,6 +3726,193 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Linked to %1$@. It isn’t running. Up to date, checked %2$@."
+          }
+        }
+      }
+    },
+    "bridge.notInThisBuild" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This build doesn’t run the Apple bridge."
+          }
+        }
+      }
+    },
+    "bridge.unrecognized" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It’s on, but this version of %1$@ can’t tell how it’s doing. Update %2$@."
+          }
+        }
+      }
+    },
+    "quit.bridgeInstallTitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop installing the Apple bridge and quit?"
+          }
+        }
+      }
+    },
+    "quit.bridgeInstallMessage" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The bridge stays off. You can turn it on later."
+          }
+        }
+      }
+    },
+    "bridgeProblem.notSigned" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Apple bridge on this Mac isn’t signed by WithMarfa, so it wasn’t turned on."
+          }
+        }
+      }
+    },
+    "bridgeProblem.damaged" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Apple bridge on this Mac is damaged. Remove it, then turn it on again."
+          }
+        }
+      }
+    },
+    "bridgeProblem.stillStopping" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Apple bridge hasn’t stopped yet. Try again in a moment."
+          }
+        }
+      }
+    },
+    "bridgeProblem.putBack" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The new version of the Apple bridge didn’t start, so the previous one is back."
+          }
+        }
+      }
+    },
+    "bridgeProblem.noHost" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The connector host installs the Apple bridge, so install the connector host on this Mac first."
+          }
+        }
+      }
+    },
+    "bridgeProblem.hostBusy" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The connector host is busy. Turn on the Apple bridge once it has finished."
+          }
+        }
+      }
+    },
+    "bridgeProblem.noConnection" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turning on the Apple bridge for the first time needs an internet connection. Connect this Mac, then try again."
+          }
+        }
+      }
+    },
+    "bridgeProblem.macOS" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Apple bridge needs a newer version of macOS than this Mac has."
+          }
+        }
+      }
+    },
+    "bridgeProblem.ownFolder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This bridge would serve your own folder, not the test one. Build one with swift build in a checkout of apple-bridge."
+          }
+        }
+      }
+    },
+    "bridgeProblem.hostNotUpdated" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The connector host must be updated before it can install the Apple bridge, and the update failed. %@"
+          }
+        }
+      }
+    },
+    "bridgeProblem.refused" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The connector host refused to install the Apple bridge. %@"
+          }
+        }
+      }
+    },
+    "bridgeProblem.notInstalled" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Apple bridge couldn’t be installed. %@"
+          }
+        }
+      }
+    },
+    "walk.turnOn.installing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installing it can take a few minutes."
           }
         }
       }
