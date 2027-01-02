@@ -368,6 +368,7 @@ public final class LocalPrograms {
             case .installingHost: (.quitHostInstallTitle, .quitHostInstallMessage)
             case .updatingHost: (.quitHostUpdateTitle, .quitHostUpdateMessage)
             case .removingHost: (.quitHostRemoveTitle, .quitRemoveMessage)
+            case .installingBridge: (.quitBridgeInstallTitle, .quitBridgeInstallMessage)
             default: (.quitMarfaRemoveTitle, .quitRemoveMessage)
             }
         return InstallQuitQuestion(

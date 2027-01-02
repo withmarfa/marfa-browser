@@ -2,10 +2,10 @@ import Foundation
 import Observation
 import SwiftUI
 
-/// The Apple bridge on this Mac: a program the app carries and installs, which answers the plugins it serves for
-/// Apple's apps.
+/// The Apple bridge on this Mac: a program the connector host installs, which answers the plugins it serves for Apple's
+/// apps.
 ///
-/// `Setup` carries the bridge and `OwnerPages` shows a plugin's page; neither may depend on the other, so a plugin's
+/// `Setup` looks after the bridge and `OwnerPages` shows a plugin's page; neither may depend on the other, so a plugin's
 /// page reaches the bridge through this. The page never names a plugin the bridge serves: ``standing(of:)`` says
 /// which. An implementation is `Observable` and app-wide, so This Mac and every plugin page show the same bridge, and
 /// work started on a page carries on when it closes.
@@ -24,7 +24,8 @@ public protocol ThisMacAppleBridge: AnyObject, Observable {
     /// System Settings, it first has the bridge check its permissions, so a grant made there shows at once.
     func read() async
 
-    /// Turns the bridge on: it starts now and whenever the person logs in.
+    /// Turns the bridge on: it starts now and whenever the person logs in. When it isn't on this Mac, the connector host
+    /// installs it first.
     func turnOn() async
 
     /// Starts the bridge again.
@@ -57,12 +58,14 @@ public enum ThisMacBridgeState: Hashable, Sendable {
     /// Not read yet.
     case reading
     /// This build doesn't run the bridge.
-    case notCarried
+    case notInThisBuild
     case off
     /// The person turned it off in System Settings, in Login Items.
     case turnedOffInLoginItems
-    /// Another app's bridge runs on this Mac.
-    case carriedByAnother
+    /// Another program runs as the bridge on this Mac.
+    case anotherProgram
+    /// The connector host is installing it, before it is turned on.
+    case installing
     /// Being turned on or started, or it has not reported yet.
     case starting
     case running(port: Int)
@@ -72,11 +75,13 @@ public enum ThisMacBridgeState: Hashable, Sendable {
     case failed(String)
     /// It is on, but isn't running.
     case notRunning
+    /// It runs, in a way that only a newer app knows.
+    case unrecognized
 
     /// Whether the bridge is set to run, whether or not it runs now.
     public var isOn: Bool {
         switch self {
-        case .starting, .running, .portInUse, .failed, .notRunning: true
+        case .installing, .starting, .running, .portInUse, .failed, .notRunning, .unrecognized: true
         default: false
         }
     }

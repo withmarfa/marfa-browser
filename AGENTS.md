@@ -88,8 +88,8 @@ These protect a person's text. Every change is held to them.
   cleared, so the key stays out of Git. `Config/Debug.xcconfig` empties the keychain access group and the update
   settings after `Local.xcconfig`; keep that order.
 - **A Debug build never touches the person's own installed programs.** It installs Marfa only where
-  `MARFA_INSTALL_TEST_ROOT`, `MARFA_INSTALL_TEST_NAME` and `MARFA_INSTALL_TEST_PORT` say, and the connector host and
-  Apple bridge only in `MARFA_INSTALL_TEST_HOME`.
+  `MARFA_INSTALL_TEST_ROOT`, `MARFA_INSTALL_TEST_NAME` and `MARFA_INSTALL_TEST_PORT` say, and the connector host only in
+  `MARFA_INSTALL_TEST_HOME`, where it also runs the Apple bridge.
 - **A Debug build is a separate app to macOS,** with its own bundle identifier, name, settings, local copies and URL
   scheme. Read the bundle identifier or display name from `Bundle.main`, never a literal.
 - **The bundle is `Marfa Browser.app` in both configurations,** so quote every path to it.

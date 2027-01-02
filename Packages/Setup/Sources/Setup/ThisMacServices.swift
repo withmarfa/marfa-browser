@@ -19,9 +19,13 @@ protocol ConnectorHostInstalling: Sendable {
     func update() async throws(InstallFailure)
     func setDailyUpdates(_ on: Bool) async throws(InstallFailure)
     func remove() async throws(InstallFailure)
+    /// Installs the account's one Apple bridge, or updates it, whatever home this host has.
+    func installBridge() async throws(InstallFailure)
 }
 
-extension LocalConnectorHost: ConnectorHostInstalling {}
+extension LocalConnectorHost: ConnectorHostInstalling {
+    func installBridge() async throws(InstallFailure) { _ = try await installBridge(progress: { _ in }) }
+}
 
 /// Why the open Marfa refused or failed a call, in words a person can read.
 public struct ControlFailure: Error, Sendable, Hashable {

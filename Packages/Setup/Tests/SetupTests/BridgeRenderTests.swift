@@ -26,7 +26,7 @@ import Testing
             .fullDiskAccess: .granted, .remindersFullAccess: .addOnly, .notesShortcut: .notAsked,
             .notesControl: .granted,
         ]
-        let frames: [(String, (inout FakeCarrier.State) -> Void)] = [
+        let frames: [(String, (inout FakeManager.State) -> Void)] = [
             (
                 "Y11-Bridge-On",
                 {
@@ -47,13 +47,21 @@ import Testing
             ),
             ("Y11-Bridge-Off-Approved", { $0.service = .off }),
             ("Y11-Bridge-Login-Items", { $0.service = .turnedOffInLoginItems }),
+            ("Y11-Bridge-Another-Program", { $0.service = .anotherProgram }),
+            (
+                "Y11-Bridge-Unrecognized",
+                {
+                    $0.service = .on
+                    $0.reading = reading(.unknown)
+                }
+            ),
         ]
         for (frame, arrange) in frames {
-            let carrier = FakeCarrier {
+            let manager = FakeManager {
                 $0.approvals = [.appleReminders: Self.approvedAt, .appleNotes: Self.approvedAt]
                 arrange(&$0)
             }
-            let bridge = AppleBridge(carrier: carrier, appName: "Marfa Browser")
+            let bridge = AppleBridge(manager: manager, appName: "Marfa Browser")
             await bridge.read()
             let programs = thisMac(marfa: FakeLocalMarfa(), host: FakeHost())
             programs.connectorHost = .installed(try hostStatus(release: "0.4.2"))
@@ -66,7 +74,7 @@ import Testing
     @Test(arguments: [ColorScheme.light, .dark])
     func drawsEachStepOfTheWalkThrough(colorScheme: ColorScheme) async throws {
         let folder = try Self.folder()
-        let frames: [(String, BridgePlugin, (inout FakeCarrier.State) -> Void)] = [
+        let frames: [(String, BridgePlugin, (inout FakeManager.State) -> Void)] = [
             ("W1-Turn-On", .appleReminders, { $0.service = .off }),
             (
                 "W2-Full-Disk-Access", .appleReminders,
@@ -106,8 +114,8 @@ import Testing
             ),
         ]
         for (frame, plugin, arrange) in frames {
-            let carrier = FakeCarrier(arrange)
-            let bridge = AppleBridge(carrier: carrier, appName: "Marfa Browser")
+            let manager = FakeManager(arrange)
+            let bridge = AppleBridge(manager: manager, appName: "Marfa Browser")
             await bridge.read()
             let request = ThisMacBridgeWalkThrough(
                 plugin: plugin.rawValue, title: "Apple \(plugin.app.displayName)", readOnly: false, hasHost: true,

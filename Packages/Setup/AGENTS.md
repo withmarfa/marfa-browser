@@ -62,10 +62,20 @@ bridge. The root `AGENTS.md` still governs.
 
 ## The Apple bridge
 
-- **The bridge is never turned on unasked.** At launch the app only updates a bridge that is already on, and leaves
-  alone a newer copy that another build installed.
-- **A Release build runs the person's own bridge** as a launchd service that outlives the app. **A Debug build never
-  does:** it runs the carried helper as its own child in `MARFA_INSTALL_TEST_HOME`, and carries no bridge without it.
+- **The app carries no bridge.** The connector host installs the person's one bridge and updates it every day, whether the
+  app, the host's command line or an earlier version of this app set it up. The app turns on the copy that is there as it
+  is, and has the host install it only when there is none (`LocalPrograms.installBridge`), after updating a host that is
+  too old to.
+- **Only the person's Remove uninstalls a bridge,** because an uninstall makes macOS forget its permissions.
+- **The bridge is never turned on unasked,** and the app does nothing to it at launch.
+- **Only an install needs the connector host and a connection.** Everything else works on the installed copy without them.
+- **A quit during an install stops the host and leaves no half-installed bridge.** The host runs the bridge's own
+  `install` in a session of its own, which swaps the whole copy in at once and then ends by itself.
+- **A Release build looks after the person's own bridge,** a launchd service that outlives the app. **A Debug build never
+  does, and never has the host install one,** because a host installs into the person's own home whatever home it has. It
+  runs the bridge that `MARFA_INSTALL_TEST_BRIDGE` names as its own child in `MARFA_INSTALL_TEST_HOME`, and without both
+  it has none. Run `swift build --disable-keychain` in a checkout of withmarfa/apple-bridge, and name its
+  `.build/debug/apple-bridge`. Never name a release build: it ignores the test home and serves the person's own.
 - **The bridge serves the Marfa this Mac's connector host is linked to.** A plugin's page approves and revokes only
   while the host is known not to be linked to another Marfa; it waits while that can't be read.
 - **A plugin's key passes from the bridge to the Marfa in memory only.** Never show, log or keep it. It comes into force

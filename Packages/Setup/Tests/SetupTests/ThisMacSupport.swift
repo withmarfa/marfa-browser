@@ -185,6 +185,8 @@ final class FakeHost: ConnectorHostInstalling {
         var updates: ConnectorHostStatus?
         var dailyFailure: InstallFailure?
         var removeFailure: InstallFailure?
+        /// Why each install of the Apple bridge in turn fails; one with none left succeeds.
+        var bridgeFailures: [InstallFailure] = []
         var calls: [String] = []
         var links: [URL] = []
         var arguments: [[String]] = []
@@ -265,6 +267,12 @@ final class FakeHost: ConnectorHostInstalling {
         try await call("remove")
         if let failure = state.withLock({ $0.removeFailure }) { throw failure }
         state.withLock { $0.status = nil }
+    }
+
+    func installBridge() async throws(InstallFailure) {
+        try await call("install bridge")
+        let failure = state.withLock { $0.bridgeFailures.isEmpty ? nil : $0.bridgeFailures.removeFirst() }
+        if let failure { throw failure }
     }
 }
 

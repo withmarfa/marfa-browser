@@ -70,7 +70,7 @@ final class AppRoot {
         instanceID: { [weak self] in self?.connection?.opened?.instance.id }, defaults: defaults)
     /// The programs the app installs on this Mac, which an install keeps working on when its window closes.
     let programs: LocalPrograms
-    /// The Apple bridge the app carries, which This Mac and the plugins' pages show, and which keeps working when a
+    /// The Apple bridge on this Mac, which This Mac and the plugins' pages show, and which keeps working when a
     /// page closes.
     let bridge: AppleBridge
     /// Decides every quit: the Quit command's, a quit Apple Event's (an update's relaunch is one) and any other
@@ -143,12 +143,12 @@ final class AppRoot {
 
         #if DEBUG
         // A Debug build installs Marfa only into the test root `MARFA_INSTALL_TEST_ROOT` names, never the person's own,
-        // and runs the bridge only in the test home, as its own child.
+        // and runs a bridge only in the test home, as its own child.
         programs = LocalPrograms.inTestRoot(environment: environment, records: defaults)
         bridge = AppleBridge.inTestHome(environment: environment, appName: Self.displayName(of: bundle))
         #else
         programs = LocalPrograms.onThisMac(records: defaults)
-        bridge = AppleBridge.onThisMac(appName: Self.displayName(of: bundle))
+        bridge = AppleBridge.onThisMac(programs: programs, appName: Self.displayName(of: bundle))
         #endif
 
         #if DEBUG
@@ -169,8 +169,6 @@ final class AppRoot {
         watchFileCacheLimit()
         let account = account
         exportSchedule = Task { await account.runSchedule() }
-        let bridge = bridge
-        Task { await bridge.turnOnAtLaunch() }
         Task.detached(priority: .utility) { MarfaShellBackend.removeLeftoverFiles() }
 
         links.context = AppLinkContext(root: self)

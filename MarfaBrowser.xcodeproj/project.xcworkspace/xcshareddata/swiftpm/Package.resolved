@@ -1,13 +1,13 @@
 {
-  "originHash" : "6202590bcd864335bf6bc7995044e29a29655d8468b786f631a73806fad47ed5",
+  "originHash" : "e24b0b1cc03e47a45329753d58d84b85480416efce9123731471453a8fbf3e65",
   "pins" : [
     {
       "identity" : "apple-bridge",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/withmarfa/apple-bridge",
       "state" : {
-        "revision" : "0ebf7f72d0682195279e919a548499d6da7a2c45",
-        "version" : "0.0.7"
+        "revision" : "2d377c8a55c1c96b64b071564fc6ee93fb749b60",
+        "version" : "0.0.8"
       }
     },
     {
@@ -24,8 +24,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/hummingbird-project/hummingbird.git",
       "state" : {
-        "revision" : "aa61ccf3fe6e6c012823a0c08a45d79855a26ee0",
-        "version" : "2.29.0"
+        "revision" : "036fe3db752b5b48fa207b36f7834d27275605db",
+        "version" : "2.30.0"
       }
     },
     {
