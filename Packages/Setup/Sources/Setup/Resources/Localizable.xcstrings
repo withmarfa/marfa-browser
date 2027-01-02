@@ -656,7 +656,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ installs Marfa and starts it, with everything your Marfa held before."
+            "value" : "%@ installs Marfa and starts it, with everything your Marfa held before. To start with an empty one, move its folder to the Trash first."
           }
         }
       }

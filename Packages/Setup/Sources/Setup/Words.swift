@@ -875,7 +875,8 @@ extension Words {
     static func thisMacSayKept(_ app: String) -> String {
         text(
             "thisMac.sayKept",
-            "\(app) installs Marfa and starts it, with everything your Marfa held before.")
+            "\(app) installs Marfa and starts it, with everything your Marfa held before. To start with an empty one, move its folder to the Trash first."
+        )
     }
 
     static func proofOutdatedSay(_ app: String) -> String {
