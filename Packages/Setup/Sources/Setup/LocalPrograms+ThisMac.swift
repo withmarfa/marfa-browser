@@ -246,8 +246,8 @@ extension LocalPrograms {
         await task.value
     }
 
-    /// Reads how Marfa is on this Mac, as ``readThisMac(open:)`` does.
-    func readMarfa(open control: (any MarfaControl)? = nil) async {
+    /// Reads how Marfa is on this Mac, as ``readThisMac(open:)`` does, keeping to `marfa` in place of the one shown.
+    func readMarfa(open control: (any MarfaControl)? = nil, keepingTo marfa: FoundMarfa? = nil) async {
         guard jobs[.marfa] == nil, !isInstalling else { return }
         guard let installer else {
             thisMacMarfa = .notInstalled
@@ -255,7 +255,8 @@ extension LocalPrograms {
         }
         marfaReads += 1
         let read = marfaReads
-        let state = await marfaState(installer)
+        let state =
+            if let marfa { await marfaState(installer, showing: marfa) } else { await marfaState(installer) }
         guard read == marfaReads, jobs[.marfa] == nil, !isInstalling else { return }
         if ProgramFacts(state) != ProgramFacts(thisMacMarfa) { marfaProblem = nil }
         thisMacMarfa = state

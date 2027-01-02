@@ -142,6 +142,8 @@ public final class SetupFlow {
     private var ready: ReadyMarfa?
     /// Whether the last install was an update of the Marfa on this Mac.
     private(set) var isUpdate = false
+    /// The Marfa that the last install left or the last update was agreed for, which Try Again keeps to.
+    private var agreed: FoundMarfa?
     /// The Marfa that answered as older than this app opens.
     private var answeredTooOld: ProgramFacts?
     private var howToUpdate: HomebrewAnswer?
@@ -306,16 +308,21 @@ public final class SetupFlow {
 
     /// Try Again (S13): what stopped, once more.
     ///
-    /// An install that stopped once its service was there left a Marfa, which is started.
+    /// An install that stopped once its service was there left a Marfa, which is started. When the Marfa that it is
+    /// about is gone, or needs something else now, this shows what is there.
     func tryAgain(using browser: @escaping SignInBrowser) async {
         guard canTryAgain else { return }
-        if isUpdate {
-            await update(using: browser)
-        } else if case .use(_, let status) = offer, !status.running {
-            step = .thisMac
-            await useMarfa(using: browser, showingLog: true)
-        } else {
-            await install(using: browser)
+        guard let agreed else { return await install(using: browser) }
+        let stopped = step
+        await programs.readMarfa(keepingTo: agreed)
+        guard step == stopped else { return }
+        step = .thisMac
+        let now = programs.thisMacMarfa.found
+        let isSame = now?.folder == agreed.folder && now?.name == agreed.name
+        switch offer {
+        case .update where isSame, .putBackProgram where isSame: await update(using: browser)
+        case .use(_, let status) where isSame && !status.running: await useMarfa(using: browser, showingLog: true)
+        default: await askHowToUpdate()
         }
     }
 
@@ -329,6 +336,7 @@ public final class SetupFlow {
         guard installBlock == nil else { return }
         refusal = nil
         isUpdate = false
+        agreed = nil
         step = .installing
         let result = await programs.installMarfa(unchecked: release)
         guard step == .installing else { return }
@@ -343,7 +351,9 @@ public final class SetupFlow {
             } else {
                 visit(.signIn(address: report.address), from: .thisMac, waitingAt: .allow, using: browser)
             }
-        case .failure(let stop): show(stop)
+        case .failure(let stop):
+            if case .installed(let left, _) = programs.thisMacMarfa { agreed = left }
+            show(stop)
         }
     }
 
@@ -432,6 +442,7 @@ public final class SetupFlow {
             if showingLog, case .notStarted(let failure) = programs.marfaProblem {
                 guard isCurrent() else { return nil }
                 isUpdate = false
+                agreed = programs.thisMacMarfa.found
                 step = .notInstalled(failure)
                 return nil
             }
@@ -484,14 +495,13 @@ public final class SetupFlow {
     /// Update, at a Marfa older than this app opens or that can't start without it, or Install at one whose program is missing: installs the newest
     /// release, then goes on to use the Marfa.
     func update(using browser: @escaping SignInBrowser) async {
-        guard step == .thisMac || canTryAgain, installBlock == nil else { return }
+        guard step == .thisMac, installBlock == nil else { return }
         refusal = nil
         switch offer {
         case .update, .putBackProgram: break
-        default:
-            step = .thisMac
-            return
+        default: return
         }
+        agreed = programs.thisMacMarfa.found
         isUpdate = true
         step = .installing
         let result = await programs.upgradeMarfa()

@@ -324,6 +324,54 @@ import Testing
         #expect(programs.marfaProblem == nil)
     }
 
+    // MARK: Trying a failed update again
+
+    /// A Marfa older than this app opens, whose update stopped.
+    private func afterAFailedUpdate(_ marfa: FakeLocalMarfa) async throws -> SetupFlow {
+        let failure = InstallFailure(stage: .upgrade, kind: .refused, reason: "the disk is full")
+        let older = try serverStatus(release: "0.0.150")
+        marfa.set {
+            $0.status = .installed(older)
+            $0.upgradeFailure = failure
+        }
+        let flow = try await atThisMac(marfa)
+        await flow.update(using: FakeBrowser().open)
+        #expect(flow.step == .notInstalled(failure))
+        return flow
+    }
+
+    private var work: FoundMarfa { foundMarfa(folder: "/Users/mira/Work/marfa", name: "work", release: "0.0.151") }
+
+    @Test func tryAgainUpdatesNoOtherMarfaThanTheOneAgreedTo() async throws {
+        let marfa = FakeLocalMarfa()
+        let flow = try await afterAFailedUpdate(marfa)
+        let (work, older) = (work, try serverStatus(release: "0.0.151"))
+        marfa.set { $0.status = .installed(work, older) }
+        await flow.programs.readMarfa()
+
+        await flow.tryAgain(using: FakeBrowser().open)
+
+        #expect(flow.step == .thisMac)
+        #expect(flow.offer == .update(work))
+        #expect(marfa.calls == ["install programs", "upgrade"])
+    }
+
+    @Test func tryAgainGoesBackToTheMarfaAgreedToWhenAReadFoundAnother() async throws {
+        let marfa = FakeLocalMarfa()
+        let flow = try await afterAFailedUpdate(marfa)
+        let (work, agreed) = (work, marfa.state.withLock { $0.status })
+        let older = try serverStatus(release: "0.0.151")
+        marfa.set { $0.status = .installed(work, older) }
+        await flow.programs.readMarfa()
+        #expect(flow.programs.thisMacMarfa.found == work)
+        marfa.set { $0.another = agreed }
+
+        await flow.tryAgain(using: FakeBrowser().open)
+
+        #expect(marfa.state.withLock { $0.upgraded } == [foundMarfa().folder, foundMarfa().folder])
+        #expect(flow.isUpdate)
+    }
+
     // MARK: This Mac
 
     /// A folder that keeps what an install left, and the database of one that `served`.
