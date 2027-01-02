@@ -30,6 +30,23 @@ import Testing
         let refused = InstallFailure(
             stage: .downloading, kind: .proofFailed,
             reason: "Marfa release 0.0.157 has no proof of who made it that can be checked, so nothing was installed.")
+        let running = try serverStatus()
+        let unclaimed = try serverStatus(claimed: false)
+        let stopped = try serverStatus(running: false)
+        let older = try serverStatus(release: "0.0.150")
+        let work = foundMarfa(folder: "/Users/mira/Work/marfa", name: "work")
+        let homebrews = foundMarfa(isFromHomebrew: true)
+        let homebrewsOlder = foundMarfa(release: "0.0.150", isFromHomebrew: true)
+        let brew = "brew upgrade marfa && /opt/homebrew/bin/marfa server upgrade --dir /Users/mira/marfa-server"
+        let command = HomebrewAnswer(
+            reason: "Homebrew installed this Marfa's programs, so nothing was changed. To upgrade it, run: \(brew)",
+            command: brew)
+        let unread = foundMarfa(release: nil)
+        let away = foundMarfa(folder: "/Volumes/Work/marfa-server", release: nil)
+        let programMissing = InstallFailure(stage: .status, kind: .programsMissing(unread), reason: "")
+        let outdated = InstallFailure(
+            stage: .downloading, kind: .proofOutdated,
+            reason: "The proof of Marfa release 0.0.199 names a key that this version does not know.")
         let frames: [(String, @MainActor (SetupFlow, Calls) -> Void)] = [
             ("S5-Sign-In", { flow, _ in flow.show(.signIn) }),
             ("S6-Sign-In-Typed", { flow, _ in flow.show(.signIn, address: "mira.marfa.so") }),
@@ -96,14 +113,52 @@ import Testing
                 { flow, _ in flow.show(.signIn, address: "mira.marfa.so", knownAddress: "mira.marfa.so") }
             ),
             ("S10-Set-Up", { flow, _ in flow.show(.setUp) }),
-            ("S11-Set-Up-This-Mac", { flow, _ in flow.show(.thisMac) }),
+            (
+                "S11-Set-Up-This-Mac",
+                { flow, _ in
+                    flow.programs.thisMacMarfa = .notInstalled
+                    flow.show(.thisMac)
+                }
+            ),
             (
                 "S11b-Not-In-Applications",
                 { flow, calls in
                     calls.inApplications = false
+                    flow.programs.thisMacMarfa = .notInstalled
                     flow.show(.thisMac)
                 }
             ),
+            ("S11e-Looking", { flow, _ in flow.show(.thisMac) }),
+            ("S11f-Found", { flow, _ in show(.installed(work, running), in: flow) }),
+            ("S11g-Found-No-Owner", { flow, _ in show(.installed(unclaimed), in: flow) }),
+            ("S11h-Found-Stopped", { flow, _ in show(.installed(stopped), in: flow) }),
+            ("S11i-Found-Older", { flow, _ in show(.installed(older), in: flow) }),
+            ("S11j-Found-Homebrew", { flow, _ in show(.installed(homebrews, running), in: flow) }),
+            (
+                "S11k-Found-Homebrew-Older",
+                { flow, _ in show(.installed(homebrewsOlder, older), in: flow, howToUpdate: command) }
+            ),
+            (
+                "S11p-Found-Cant-Start",
+                { flow, _ in
+                    flow.programs.marfaProblem = .startNeedsUpdate
+                    show(.installed(stopped), in: flow)
+                }
+            ),
+            (
+                "S11q-Found-Homebrew-Cant-Start",
+                { flow, _ in
+                    flow.programs.marfaProblem = .startNeedsUpdate
+                    show(.installed(homebrews, stopped), in: flow, howToUpdate: command)
+                }
+            ),
+            (
+                "S11l-Found-Program-Missing",
+                { flow, _ in show(.unreadable(programMissing, unread), in: flow) }
+            ),
+            ("S11m-Found-Folder-Missing", { flow, _ in show(.missing(away), in: flow) }),
+            ("S11n-Found-Unreadable", { flow, _ in show(.unreadable(starting, work), in: flow) }),
+            ("S11o-Data-Kept", { flow, _ in show(.removed(work.folder, served: true), in: flow) }),
             (
                 "S12-Installing",
                 { flow, _ in
@@ -130,6 +185,7 @@ import Testing
                 { flow, _ in flow.show(.proofUnavailable(marfaProofUnavailable, release: "0.0.157")) }
             ),
             ("S13d-Check-Failed", { flow, _ in flow.show(.notInstalled(refused)) }),
+            ("S13e-Too-New-To-Check", { flow, _ in flow.show(.notInstalled(outdated)) }),
             (
                 "S14-Claim-This-Mac",
                 { flow, _ in
@@ -144,7 +200,7 @@ import Testing
                     flow.show(.chooseOwner, visitedHost: "mira.marfa.so", request: .signIn(address: mira))
                 }
             ),
-            ("S15-Ready", { flow, _ in flow.show(.ready(made)) }),
+            ("S15-Ready", { flow, _ in flow.show(.ready(.init(made))) }),
             ("S16-Claim-Elsewhere", { flow, _ in flow.show(.claim, address: "mira.marfa.so") }),
             (
                 "S17-Claim-No-Address",
@@ -169,23 +225,31 @@ import Testing
         let debugCalls = Calls()
         debugCalls.inApplications = false
         let debug = flow(calls: debugCalls, appName: "Marfa Browser Debug")
+        debug.programs.thisMacMarfa = .notInstalled
         debug.show(.thisMac)
         try write(
             SetupStepView(flow: debug, browser: FakeBrowser().open),
             to: folder.appending(path: "S11d-Debug-Not-In-Applications-\(name).png"), in: colorScheme)
         // A Debug build with no test folder set: Install is dimmed, and the long reason shows under the slot.
         let unset = flow(installer: nil, appName: "Marfa Browser Debug")
+        unset.programs.thisMacMarfa = .notInstalled
         unset.show(.thisMac)
         try write(
             SetupStepView(flow: unset, browser: FakeBrowser().open),
             to: folder.appending(path: "S11c-Not-This-Build-\(name).png"), in: colorScheme)
         // At the largest text size on a short screen, the words and the slot scroll and the buttons stay in the window.
         let flow = flow(calls: Calls())
+        flow.programs.thisMacMarfa = .notInstalled
         flow.show(.thisMac)
         try write(
             SetupStepView(flow: flow, browser: FakeBrowser().open).interfaceTextSize(24)
                 .environment(\.setupWindowRoom, 700),
             to: folder.appending(path: "S11-24pt-Short-Screen-\(name).png"), in: colorScheme)
+    }
+
+    private func show(_ marfa: MarfaState, in flow: SetupFlow, howToUpdate: HomebrewAnswer? = nil) {
+        flow.programs.thisMacMarfa = marfa
+        flow.show(.thisMac, howToUpdate: howToUpdate)
     }
 
     /// Draws the view at the three interface text sizes.

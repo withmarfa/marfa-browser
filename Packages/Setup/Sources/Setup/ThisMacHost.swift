@@ -51,7 +51,7 @@ public final class ThisMacHost: ThisMacConnectorHost {
         case .installing: return .installing
         case .failed: return .failed(ThisMacHostFailure(hasLog: true, canTryAgain: true))
         case .proofUnavailable, .unconfirmed: return .failed(ThisMacHostFailure(hasLog: false, canTryAgain: true))
-        case .proofFailed: return .failed(ThisMacHostFailure(hasLog: true, canTryAgain: false))
+        case .proofFailed, .proofOutdated: return .failed(ThisMacHostFailure(hasLog: true, canTryAgain: false))
         case .installed(let status), .updating(let status, _):
             return notLinkedHere(status, open: address) ?? status.id.map { .linked($0) } ?? needsYou
         case .removing(let status?): return notLinkedHere(status, open: address) ?? needsYou
@@ -76,6 +76,7 @@ public final class ThisMacHost: ThisMacConnectorHost {
                 case (.failed, _): Words.pluginHostFailed.string
                 case (.proofUnavailable, _): Words.pluginHostProofUnavailable.string
                 case (.proofFailed, _): Words.pluginHostProofFailed(appName)
+                case (.proofOutdated, _): Words.pluginHostProofOutdated(appName)
                 case (.unconfirmed(let why), _): Words.pluginHostUnconfirmed(why).string
                 default: nil
                 }

@@ -32,6 +32,8 @@ final class FakeLocalMarfa: MarfaInstalling {
 
     struct State {
         var status: LocalMarfa.Status = .notInstalled
+        /// Another Marfa on this Mac, which only a read that keeps to it finds.
+        var another: LocalMarfa.Status?
         /// What Marfa reports once installed.
         var installs: LocalMarfa.Status?
         var statusFailure: InstallFailure?
@@ -40,6 +42,17 @@ final class FakeLocalMarfa: MarfaInstalling {
         var startFailure: InstallFailure?
         var stopFailure: InstallFailure?
         var removeFailure: InstallFailure?
+        /// Every folder and name that an install refuses, because a LaunchAgent has that name.
+        var namesInUse: [String] = []
+        var upgradeFailure: InstallFailure?
+        /// What Marfa reports once it is updated.
+        var upgrades: LocalMarfa.Status?
+        var link: SetupLink?
+        /// Where each install went, and the missing Marfas it was told to pass over.
+        var installed: [InstallConfiguration] = []
+        var passedOver: [FoundMarfa] = []
+        /// The folder of each Marfa that was upgraded.
+        var upgraded: [URL] = []
         var calls: [String] = []
         var gate: Gate?
     }
@@ -65,45 +78,87 @@ final class FakeLocalMarfa: MarfaInstalling {
         if let gate, !(await gate.wait()) { throw canceled }
     }
 
-    func install(_ configuration: InstallConfiguration, progress: @escaping @Sendable (LocalMarfa.Progress) -> Void)
-        async throws(InstallFailure) -> InstallReport
-    {
+    func install(
+        _ configuration: InstallConfiguration, passingOver missing: [FoundMarfa],
+        progress: @escaping @Sendable (LocalMarfa.Progress) -> Void
+    ) async throws(InstallFailure) -> InstallReport {
+        if case .installed(let found, _) = state.withLock({ $0.status }) {
+            throw InstallFailure(stage: .downloading, kind: .alreadyInstalled(found), reason: "It is there.")
+        }
+        if state.withLock({ $0.namesInUse }).contains(configuration.name) {
+            throw InstallFailure(
+                stage: .downloading, kind: .nameInUse(folder: configuration.serverFolder), reason: "It has the name.")
+        }
         try await call("install")
+        state.withLock {
+            $0.installed.append(configuration)
+            $0.passedOver = missing
+        }
         state.withLock { if let installs = $0.installs { $0.status = installs } }
         if let failure = state.withLock({ $0.installFailure }) { throw failure }
         return try fixture { try report() }
     }
 
-    func setupLink() async throws(InstallFailure) -> SetupLink? { nil }
+    func installPrograms(for marfa: FoundMarfa, progress: @escaping @Sendable (LocalMarfa.Progress) -> Void)
+        async throws(InstallFailure)
+    {
+        try await call("install programs")
+    }
 
-    func status() async throws(InstallFailure) -> LocalMarfa.Status {
-        let (status, failure) = state.withLock { ($0.status, $0.statusFailure) }
+    func upgrade(_ marfa: FoundMarfa) async throws(InstallFailure) -> UpgradeReport {
+        try refuseHomebrew(marfa, "brew upgrade marfa")
+        try await call("upgrade")
+        state.withLock { $0.upgraded.append(marfa.folder) }
+        if let failure = state.withLock({ $0.upgradeFailure }) { throw failure }
+        state.withLock { if let upgrades = $0.upgrades { $0.status = upgrades } }
+        return try fixture {
+            try JSONDecoder().decode(UpgradeReport.self, from: Data(#"{"release": "0.0.199", "changed": true}"#.utf8))
+        }
+    }
+
+    /// As the package does for a Marfa whose programs Homebrew installed.
+    private func refuseHomebrew(_ marfa: FoundMarfa, _ command: String) throws(InstallFailure) {
+        guard marfa.isFromHomebrew else { return }
+        throw InstallFailure(
+            stage: .upgrade, kind: .ownedByHomebrew(marfa, command: command),
+            reason: "Homebrew installed it. Run: \(command)")
+    }
+
+    func setupLink(for marfa: FoundMarfa) async throws(InstallFailure) -> SetupLink? {
+        state.withLock { $0.link }
+    }
+
+    func status(showing marfa: FoundMarfa?) async throws(InstallFailure) -> LocalMarfa.Status {
+        let (status, another, failure) = state.withLock { ($0.status, $0.another, $0.statusFailure) }
+        if case .installed(let found, _) = another, found.folder == marfa?.folder, let another { return another }
         if let failure { throw failure }
         return status
     }
 
-    func start() async throws(InstallFailure) {
+    func start(_ marfa: FoundMarfa) async throws(InstallFailure) {
         try await call("start")
         if let failure = state.withLock({ $0.startFailure }) { throw failure }
         try setRunning(true)
     }
 
-    func stop() async throws(InstallFailure) {
+    func stop(_ marfa: FoundMarfa) async throws(InstallFailure) {
         try await call("stop")
         if let failure = state.withLock({ $0.stopFailure }) { throw failure }
         try setRunning(false)
     }
 
     private func setRunning(_ running: Bool) throws(InstallFailure) {
-        guard case .installed(let status) = state.withLock({ $0.status }) else { return }
+        guard case .installed(let found, let status) = state.withLock({ $0.status }) else { return }
         let next = try fixture { try status.with(running: running) }
-        state.withLock { $0.status = .installed(next) }
+        state.withLock { $0.status = .installed(found, next) }
     }
 
-    func removeKeepingData() async throws(InstallFailure) {
+    func removeKeepingData(_ marfa: FoundMarfa) async throws(InstallFailure) -> URL {
+        try refuseHomebrew(marfa, "brew uninstall marfa")
         try await call("remove")
         if let failure = state.withLock({ $0.removeFailure }) { throw failure }
         state.withLock { $0.status = .removedKeepingData }
+        return marfa.folder
     }
 }
 
@@ -352,14 +407,14 @@ extension LocalPrograms {
 /// What `marfa server status --json` reports for an install that only this Mac reaches.
 func serverStatus(
     running: Bool = true, answering: Bool = true, autostart: String = "on", access: String = "local",
-    address: String = "http://localhost:8613", release: String? = "0.0.137"
+    address: String = "http://localhost:8613", release: String? = "0.0.190", claimed: Bool? = true
 ) throws -> ServerStatus {
     let recorded = release.map { "\"\($0)\"" } ?? "null"
     let text = """
         {"dir": "/Users/mira/marfa-server", "name": "marfa", "runtime": "native", "release": \(recorded),
          "running_release": \(running ? recorded : "null"), "service": "the launchd agent so.marfa.server.marfa",
          "running": \(running), "answering": \(answering && running), "healthy": \(answering && running),
-         "claimed": true, "address": "\(address)", "port": 8613, "access": "\(access)", "autostart": "\(autostart)",
+         "claimed": \(running ? claimed.map(String.init) ?? "null" : "null"), "address": "\(address)", "port": 8613, "access": "\(access)", "autostart": "\(autostart)",
          "log": ""}
         """
     return try JSONDecoder().decode(ServerStatus.self, from: Data(text.utf8))
@@ -389,8 +444,31 @@ func hostUpdate(release: String, newest: String) throws -> ConnectorHostUpdate {
 extension ServerStatus {
     func with(running: Bool) throws -> ServerStatus {
         try serverStatus(
-            running: running, autostart: autostart, access: access, address: address, release: release)
+            running: running, autostart: autostart, access: access, address: address, release: release,
+            claimed: claimed)
     }
+}
+
+/// A Marfa on this Mac as the package finds it, in `folder`.
+func foundMarfa(
+    folder: String = "/Users/mira/marfa-server", name: String = "marfa", release: String? = "0.0.190",
+    isFromHomebrew: Bool = false
+) -> FoundMarfa {
+    FoundMarfa(
+        folder: URL(filePath: folder, directoryHint: .isDirectory), name: name,
+        program: URL(filePath: isFromHomebrew ? "/opt/homebrew/bin/marfa" : "/Users/mira/.local/bin/marfa"),
+        release: release, isFromHomebrew: isFromHomebrew,
+        log: URL(filePath: "/Users/mira/Library/Logs/Marfa/\(name).log"))
+}
+
+extension LocalMarfa.Status {
+    /// The Marfa in the default folder, which this app installed.
+    static func installed(_ status: ServerStatus) -> Self { .installed(foundMarfa(release: status.release), status) }
+}
+
+extension MarfaState {
+    /// As `LocalMarfa.Status.installed(_:)`.
+    static func installed(_ status: ServerStatus) -> Self { .installed(foundMarfa(release: status.release), status) }
 }
 
 extension ConnectorHostStatus {

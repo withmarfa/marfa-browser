@@ -4,6 +4,7 @@ import AuthenticationServices
 import BrowserCore
 import BrowserDesign
 import MarfaAPI
+import MarfaInstall
 import SwiftUI
 
 /// This Mac, a page of Your Marfa: the programs Marfa Browser runs on this Mac for the Marfa (Marfa, the connector host
@@ -83,11 +84,23 @@ public struct ThisMacPage: View {
                     get: { programs.changedSinceShown || bridge?.changedSinceShown == true },
                     set: { if !$0 { forgetChanges() } })
             ) {}
+            .alert(
+                Words.homebrewTitle.string,
+                isPresented: Binding(
+                    get: { programs.homebrewAnswer != nil }, set: { if !$0 { programs.homebrewAnswer = nil } }),
+                presenting: programs.homebrewAnswer
+            ) { answer in
+                Button(Words.actionCopyCommand.string) { answer.copyCommand() }
+                Button(Words.actionCancel.string, role: .cancel) {}
+            } message: { answer in
+                Text(verbatim: answer.reason)
+            }
             .dialogPreventsAppTermination(false)
     }
 
     private func forgetChanges() {
         programs.changedSinceShown = false
+        programs.homebrewAnswer = nil
         bridge?.changedSinceShown = false
     }
 
@@ -200,20 +213,28 @@ struct ThisMacContent: View {
             PageTitle(Text(verbatim: Words.pageTitle.string), detail: Text(verbatim: Words.pageLead(context.appName)))
             if let marfa = rows.marfa {
                 SurfaceSection(
-                    Text(verbatim: Words.pageMarfa.string), caption: Text(verbatim: Words.marfaCaption.string)
+                    Text(verbatim: Words.pageMarfa.string),
+                    caption: rows.showsRemoveMarfa
+                        ? Text(verbatim: (rows.isMarfaFromHomebrew ? Words.marfaHomebrewCaption : .marfaCaption).string)
+                        : nil
                 ) {
                     ProgramRowView(row: marfa, symbol: .server, perform: perform)
-                    if let files = rows.marfaFiles, let folder = programs.serverFolder {
+                    if let files = rows.marfaFiles, let folder = programs.thisMacMarfa.folder {
                         SurfaceRow(Text(verbatim: Words.marfaFiles.string), detail: Text(verbatim: files)) {
                             CommandButton(.standard, isSmall: true) {
                                 NSWorkspace.shared.activateFileViewerSelecting([folder])
                             } label: {
                                 Text(verbatim: Words.actionShowInFinder.string)
                             }
+                            .disabled(!rows.canShowMarfaFiles)
                         }
                     }
-                    SurfaceRow(Text(verbatim: Words.marfaRemoveRow.string)) {
-                        RemoveButton(isEnabled: rows.canRemoveMarfa) { ask(.removeMarfa) }
+                    if rows.showsRemoveMarfa {
+                        SurfaceRow(Text(verbatim: Words.marfaRemoveRow.string)) {
+                            RemoveButton(isEnabled: rows.canRemoveMarfa) {
+                                if rows.isMarfaFromHomebrew { askHomebrew(to: .remove) } else { ask(.removeMarfa) }
+                            }
+                        }
                     }
                 }
                 .transition(.opacity)
@@ -257,11 +278,17 @@ struct ThisMacContent: View {
         question = ThisMacPage.Asked(asking, programs: programs, bridge: bridge)
     }
 
+    private func askHomebrew(to task: LocalPrograms.HomebrewTask) {
+        Task { programs.homebrewAnswer = await programs.askHomebrew(to: task) }
+    }
+
     private func perform(_ action: RowAction) {
         let (programs, context, session) = (programs, context, session)
         switch action {
         case .stop: ask(.stopMarfa)
         case .start: Task { await programs.startMarfa() }
+        case .update where programs.thisMacMarfa.found?.isFromHomebrew == true: askHomebrew(to: .update)
+        case .update where programs.startNeedsUpdate: Task { await programs.updateToItsPrograms() }
         case .update:
             guard let control = context.control else { return }
             Task { await programs.updateMarfa(using: control) }
@@ -346,6 +373,14 @@ private struct ProgramRowView: View {
         case .tryAgain, .retryUnlisting, .settleHost: Words.actionTryAgain.string
         case .checkForUpdates: Words.actionCheckForUpdates.string
         }
+    }
+}
+
+extension HomebrewAnswer {
+    /// Puts the command on the clipboard, for Terminal.
+    @MainActor func copyCommand() {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(command, forType: .string)
     }
 }
 

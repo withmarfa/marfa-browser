@@ -86,12 +86,19 @@ struct ThisMacRows {
         var task: MarfaTask?
         switch programs.thisMacMarfa {
         case .unknown, .notInstalled: return nil
-        case .unreadable(let failure):
+        case .removed:
+            return ProgramRow(
+                name: Words.marfaName.string, line: RowLine(words: Words.marfaKept.string), end: .buttons([]))
+        case .missing:
+            return ProgramRow(
+                name: Words.marfaName.string, line: RowLine(words: Words.marfaFolderMissing.string, needsYou: true),
+                end: .buttons([]))
+        case .unreadable(let failure, _):
             return ProgramRow(
                 name: Words.marfaName.string, line: RowLine(words: Words.unreadable(failure.summary), needsYou: true),
                 end: .buttons([]))
-        case .installed(let read): status = read
-        case .working(let read, let work):
+        case .installed(_, let read): status = read
+        case .working(_, let read, let work):
             status = read
             task = work
         }
@@ -106,7 +113,7 @@ struct ThisMacRows {
             if problem.hasLog, programs.marfaLog != nil { buttons.append(RowButton(action: .showMarfaLog)) }
             buttons += lifecycleButtons(status)
             return ProgramRow(
-                name: name, line: RowLine(words: words(for: problem), needsYou: true), end: .buttons(buttons))
+                name: name, line: RowLine(words: Self.words(for: problem), needsYou: true), end: .buttons(buttons))
         }
         let words =
             offersUpdate(status)
@@ -119,9 +126,10 @@ struct ThisMacRows {
     var isOpenMarfaThisMacs: Bool {
         guard let address = context.control?.address else { return false }
         switch programs.thisMacMarfa {
-        case .installed(let status), .working(let status?, _): return SameMarfa.isThisMacs(status, open: address)
-        case .unreadable, .working(nil, _): return SameMarfa.isLoopback(address)
-        case .unknown, .notInstalled: return false
+        case .installed(_, let status), .working(_, let status?, _):
+            return SameMarfa.isThisMacs(status, open: address)
+        case .unreadable, .working(_, nil, _): return SameMarfa.isLoopback(address)
+        case .unknown, .notInstalled, .removed, .missing: return false
         }
     }
 
@@ -129,15 +137,26 @@ struct ThisMacRows {
     var canRemoveMarfa: Bool {
         guard !programs.isWorkingOnMarfa, !programs.isInstalling else { return false }
         switch programs.thisMacMarfa {
-        case .installed, .unreadable: return true
+        case .installed, .unreadable(_, .some): return true
         default: return false
         }
     }
 
+    /// Whether there is a Marfa to remove, rather than only the folder of one.
+    var showsRemoveMarfa: Bool { if case .removed = programs.thisMacMarfa { false } else { true } }
+
+    /// Whether Marfa's folder can be shown in the Finder.
+    var canShowMarfaFiles: Bool { if case .missing = programs.thisMacMarfa { false } else { true } }
+
+    /// Whether Homebrew updates and removes this Mac's Marfa.
+    var isMarfaFromHomebrew: Bool { programs.thisMacMarfa.found?.isFromHomebrew == true }
+
     /// Where Marfa's files are, in words.
-    var marfaFiles: String? {
-        guard let folder = programs.serverFolder else { return nil }
-        let home = programs.marfaHome?.standardizedFileURL.path(percentEncoded: false)
+    var marfaFiles: String? { programs.thisMacMarfa.folder.map { Self.files(in: $0, home: programs.marfaHome) } }
+
+    /// Where `folder` is, in words.
+    static func files(in folder: URL, home: URL?) -> String {
+        let home = home?.standardizedFileURL.path(percentEncoded: false)
         let parent = folder.standardizedFileURL.deletingLastPathComponent().path(percentEncoded: false)
         if let home, home.trimmingCharacters(in: ["/"]) == parent.trimmingCharacters(in: ["/"]) {
             return Words.filesInHome(folder.lastPathComponent)
@@ -149,12 +168,14 @@ struct ThisMacRows {
         guard status.running, status.answering, isOpenMarfaThisMacs, let update = programs.serverUpdate else {
             return false
         }
-        return update.isAvailable && update.updatesItself && !update.isMoving
+        return update.isAvailable && (update.updatesItself || isMarfaFromHomebrew) && !update.isMoving
     }
 
     private func lifecycleButtons(_ status: ServerStatus) -> [RowButton] {
         var buttons = [RowButton(action: status.running ? .stop : .start)]
-        if offersUpdate(status) { buttons.append(RowButton(action: .update, isMain: true)) }
+        if offersUpdate(status) || programs.startNeedsUpdate {
+            buttons.append(RowButton(action: .update, isMain: true))
+        }
         return buttons
     }
 
@@ -180,9 +201,10 @@ struct ThisMacRows {
         }
     }
 
-    private func words(for problem: MarfaProblem) -> String {
+    static func words(for problem: MarfaProblem) -> String {
         switch problem {
         case .notStarted(let failure): Words.notStarted(failure.summary)
+        case .startNeedsUpdate: Words.startNeedsUpdate.string
         case .notStopped(let failure): Words.notStopped(failure.summary)
         case .notRemoved(let failure): Words.notRemoved(failure.summary)
         case .notClosed(let reason): Words.notRemoved(reason)
@@ -241,6 +263,10 @@ struct ThisMacRows {
         case .proofFailed:
             return ProgramRow(
                 name: name, line: RowLine(words: Words.hostProofFailed(context.appName), needsYou: true),
+                end: .buttons([RowButton(action: .showHostLog)]))
+        case .proofOutdated:
+            return ProgramRow(
+                name: name, line: RowLine(words: Words.hostProofOutdated(context.appName), needsYou: true),
                 end: .buttons([RowButton(action: .showHostLog)]))
         case .unreadable(let failure):
             let words = programs.hostProblem.map { words(for: $0) } ?? Words.unreadable(failure.summary)

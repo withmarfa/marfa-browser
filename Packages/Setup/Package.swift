@@ -9,7 +9,7 @@ let package = Package(
         .library(name: "Setup", targets: ["Setup"])
     ],
     dependencies: [
-        .package(url: "https://github.com/withmarfa/marfa-swift", exact: "0.0.191"),
+        .package(url: "https://github.com/withmarfa/marfa-swift", exact: "0.0.200"),
         .package(url: "https://github.com/withmarfa/apple-bridge", exact: "0.0.7"),
         .package(path: "../BrowserCore"),
         .package(path: "../BrowserDesign"),

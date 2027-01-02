@@ -8,13 +8,49 @@ import SwiftUI
 enum MarfaState: Sendable, Hashable {
     /// Not read yet.
     case unknown
-    /// No install, or one removed that keeps its data.
     case notInstalled
-    /// The install is there, but its state cannot be read, for the reason given.
-    case unreadable(InstallFailure)
-    case installed(ServerStatus)
+    /// None that runs, and this folder keeps what one that was taken off, or whose install stopped, left.
+    ///
+    /// One that never `served` held nothing.
+    case removed(URL, served: Bool)
+    /// A LaunchAgent runs it from a folder that isn't there, such as one on a disk that is not connected.
+    case missing(FoundMarfa)
+    /// The install is there, but its state cannot be read, for the reason given, with the install when it is known.
+    case unreadable(InstallFailure, FoundMarfa?)
+    case installed(FoundMarfa, ServerStatus)
     /// Work under way on the install, whose last state read is kept while there is one.
-    case working(ServerStatus?, MarfaTask)
+    case working(FoundMarfa, ServerStatus?, MarfaTask)
+
+    /// The Marfa on this Mac, which every action takes.
+    var found: FoundMarfa? {
+        switch self {
+        case .unknown, .notInstalled, .removed: nil
+        case .missing(let found), .installed(let found, _), .working(let found, _, _): found
+        case .unreadable(_, let found): found
+        }
+    }
+
+    /// Where its files are, or are kept.
+    var folder: URL? { if case .removed(let folder, _) = self { folder } else { found?.folder } }
+}
+
+/// How Homebrew does what was asked of a Marfa whose programs it installed.
+struct HomebrewAnswer: Sendable, Hashable {
+    /// Why nothing was changed, and what to run.
+    let reason: String
+    /// What to run in Terminal.
+    let command: String
+}
+
+extension FoundMarfa {
+    /// The Marfa an install with `configuration` left.
+    init(_ report: InstallReport, programs configuration: InstallConfiguration) {
+        var named = configuration
+        named.name = report.name
+        self.init(
+            folder: URL(filePath: report.dir, directoryHint: .isDirectory), name: report.name,
+            program: configuration.marfa, release: report.release, isFromHomebrew: false, log: named.log)
+    }
 }
 
 /// Work This Mac does on Marfa.
@@ -29,6 +65,8 @@ enum MarfaTask: Sendable, Hashable {
 /// Why something asked of Marfa on this Mac did not happen, or how its update ended badly.
 public enum MarfaProblem: Sendable, Hashable {
     case notStarted(InstallFailure)
+    /// It was last on another release than its programs, as after `brew upgrade`, so it starts only once it is updated.
+    case startNeedsUpdate
     case notStopped(InstallFailure)
     case notRemoved(InstallFailure)
     /// The Marfa open in the window could not be closed first, for the reason given.
@@ -41,6 +79,28 @@ public enum MarfaProblem: Sendable, Hashable {
     case rolledBack(release: String, back: String, reason: String?)
     /// The server never said how the update ended.
     case updateUnknown
+}
+
+extension MarfaProblem {
+    fileprivate static func ofStart(_ failure: InstallFailure) -> MarfaProblem {
+        failure.needsUpdateToStart ? .startNeedsUpdate : .notStarted(failure)
+    }
+
+    fileprivate static func ofUpdate(_ failure: InstallFailure) -> MarfaProblem { .updateRefused(failure.summary) }
+}
+
+extension ServerStatus {
+    /// Whether it is to be started before it can be used.
+    ///
+    /// launchd starts one that fails again and again, so one that never served can read as running.
+    var needsStart: Bool { !running || (release == nil && !answering) }
+}
+
+extension InstallFailure {
+    /// Whether `marfa server start` refused because only `marfa server upgrade` moves the Marfa to its programs' release.
+    ///
+    /// The command line gives every such refusal the code of any misuse, and names that command in it.
+    fileprivate var needsUpdateToStart: Bool { code == "usage" && reason.contains("marfa server upgrade") }
 }
 
 /// The connector host on this Mac, as This Mac shows it.
@@ -57,6 +117,9 @@ enum HostState: Sendable, Hashable {
     /// The last install found that the release's proof of who made it does not hold, so it installed nothing, with
     /// what its log holds.
     case proofFailed(HostFailure)
+    /// The last install found a release whose proof of who made it this app is too old to check, so it installed
+    /// nothing, with what its log holds.
+    case proofOutdated(HostFailure)
     /// The last install needed the owner to confirm it's them and they had not, so the Marfa made no host and nothing
     /// was installed.
     case unconfirmed(ControlFailure.Unconfirmed)
@@ -154,6 +217,12 @@ extension LocalPrograms {
     /// Whether Marfa is being taken off this Mac, so the setup window waits for it before it shows.
     public var isRemovingMarfa: Bool { jobs[.marfa]?.work == .removingMarfa }
 
+    /// Whether Marfa is stopped, and a start was refused until it is updated.
+    var startNeedsUpdate: Bool {
+        guard case .installed(_, let status) = thisMacMarfa else { return false }
+        return marfaProblem == .startNeedsUpdate && !status.running
+    }
+
     /// Whether work is under way on Marfa on this Mac.
     var isWorkingOnMarfa: Bool { jobs[.marfa] != nil }
 
@@ -164,14 +233,11 @@ extension LocalPrograms {
     /// install unless a test home is set.
     var canInstallHost: Bool { host != nil }
 
-    /// Where Marfa's files are on this Mac, when this build may look after Marfa.
-    var serverFolder: URL? { installer?.configuration.serverFolder }
-
     /// The home folder Marfa's install runs with, when this build may look after Marfa.
     var marfaHome: URL? { installer?.configuration.home }
 
     /// Marfa's log on this Mac, when this build may look after Marfa.
-    var marfaLog: URL? { installer?.configuration.log }
+    var marfaLog: URL? { thisMacMarfa.found?.log ?? installer?.configuration.log }
 
     // MARK: Reading
 
@@ -195,7 +261,8 @@ extension LocalPrograms {
         await task.value
     }
 
-    private func readMarfa(open control: (any MarfaControl)?) async {
+    /// Reads how Marfa is on this Mac, as ``readThisMac(open:)`` does, keeping to `marfa` in place of the one shown.
+    func readMarfa(open control: (any MarfaControl)? = nil, keepingTo marfa: FoundMarfa? = nil) async {
         guard jobs[.marfa] == nil, !isInstalling else { return }
         guard let installer else {
             thisMacMarfa = .notInstalled
@@ -203,11 +270,13 @@ extension LocalPrograms {
         }
         marfaReads += 1
         let read = marfaReads
-        let state = await Self.state(of: installer)
+        let state =
+            if let marfa { await marfaState(installer, showing: marfa) } else { await marfaState(installer) }
         guard read == marfaReads, jobs[.marfa] == nil, !isInstalling else { return }
         if ProgramFacts(state) != ProgramFacts(thisMacMarfa) { marfaProblem = nil }
         thisMacMarfa = state
-        guard case .installed(let status) = state, let control, SameMarfa.isThisMacs(status, open: control.address),
+        guard case .installed(let found, let status) = state, let control,
+            SameMarfa.isThisMacs(status, open: control.address),
             status.answering
         else {
             serverUpdate = nil
@@ -217,7 +286,7 @@ extension LocalPrograms {
         guard read == marfaReads, jobs[.marfa] == nil else { return }
         serverUpdate = update
         if let update, update.isMoving {
-            followUpdate(status: status, control: control, to: update.movingTo, before: update.last)
+            followUpdate(found, status: status, control: control, to: update.movingTo, before: update.last)
         }
     }
 
@@ -269,7 +338,7 @@ extension LocalPrograms {
 
     private func showsInstallOutcome(open address: URL?) -> Bool {
         switch shownHost(open: address) {
-        case .failed, .proofFailed, .proofUnavailable, .unconfirmed: true
+        case .failed, .proofFailed, .proofOutdated, .proofUnavailable, .unconfirmed: true
         default: false
         }
     }
@@ -278,15 +347,30 @@ extension LocalPrograms {
         showsInstallOutcome(open: address) ? hostLeft : ProgramFacts(connectorHost)
     }
 
-    static func state(of installer: any MarfaInstalling) async -> MarfaState {
-        do {
-            switch try await installer.status() {
-            case .notInstalled, .removedKeepingData: return .notInstalled
-            case .installed(let status): return .installed(status)
+    /// Reads the Marfa on this Mac, keeping to the one shown.
+    func marfaState(_ installer: any MarfaInstalling) async -> MarfaState {
+        // One whose folder is missing gives way to one that is there.
+        if case .missing = thisMacMarfa { return await marfaState(installer, showing: nil) }
+        return await marfaState(installer, showing: thisMacMarfa.found)
+    }
+
+    func marfaState(_ installer: any MarfaInstalling, showing shown: FoundMarfa?) async -> MarfaState {
+        do throws(InstallFailure) {
+            switch try await installer.status(showing: shown) {
+            case .notInstalled: return keptFolder.map(Self.removed) ?? .notInstalled
+            case .removedKeepingData: return Self.removed(keptFolder ?? installer.configuration.serverFolder)
+            case .installed(let found, let status): return .installed(found, status)
             }
         } catch {
-            return .unreadable(error)
+            if case .installMissing(let found) = error.kind { return .missing(found) }
+            return .unreadable(error, error.kind.found ?? shown)
         }
+    }
+
+    /// The Marfa that left `folder`, which a server names its release in, beside the database, once it serves.
+    private static func removed(_ folder: URL) -> MarfaState {
+        let record = folder.appending(path: "data/marfa.db.release", directoryHint: .notDirectory)
+        return .removed(folder, served: FileManager.default.fileExists(atPath: record.path(percentEncoded: false)))
     }
 
     /// Reads the connector host, and keeps the linked host it finds: one taken off this Mac stays listed in its Marfa.
@@ -338,23 +422,28 @@ extension LocalPrograms {
     }
 
     static let hostRecordsKey = "connectorHostsOnThisMac"
-    static let marfaLeftKey = "marfaInstalledOnThisMac"
+    static let keptFolderKey = "marfaKeptOnThisMac"
 
-    /// The Marfa this app's last install left, kept in the app's settings, so setup can install again over its own
-    /// after a quit, such as for a new setup link.
-    var marfaLeft: ProgramFacts? {
+    /// The folder that keeps the data of the last Marfa that this app took off this Mac, or gave Homebrew's command to
+    /// remove, while that data is there.
+    ///
+    /// It is kept in the app's settings, because nothing else on this Mac says where it is.
+    var keptFolder: URL? {
         get {
-            guard let records else { return marfaLeftInMemory }
-            return records.data(forKey: Self.marfaLeftKey).flatMap {
-                try? JSONDecoder().decode(ProgramFacts.self, from: $0)
+            guard let path = records.map({ $0.string(forKey: Self.keptFolderKey) }) ?? keptFolderInMemory else {
+                return nil
             }
+            let folder = URL(filePath: path, directoryHint: .isDirectory)
+            let settings = folder.appending(path: ".env", directoryHint: .notDirectory)
+            return FileManager.default.fileExists(atPath: settings.path(percentEncoded: false)) ? folder : nil
         }
         set {
+            let path = newValue?.path(percentEncoded: false)
             guard let records else {
-                marfaLeftInMemory = newValue
+                keptFolderInMemory = path
                 return
             }
-            records.set(newValue.flatMap { try? JSONEncoder().encode($0) }, forKey: Self.marfaLeftKey)
+            records.set(path, forKey: Self.keptFolderKey)
         }
     }
 
@@ -377,7 +466,7 @@ extension LocalPrograms {
     /// The log of the last install of the connector host, while This Mac shows that install for the Marfa at `address`.
     func hostLog(open address: URL?) -> HostFailure? {
         switch shownHost(open: address) {
-        case .failed(let failure), .proofFailed(let failure): failure
+        case .failed(let failure), .proofFailed(let failure), .proofOutdated(let failure): failure
         default: nil
         }
     }
@@ -398,9 +487,27 @@ extension LocalPrograms {
     // MARK: Marfa
 
     /// Starts Marfa on this Mac.
+    ///
+    /// A start refuses a Marfa that never served, because nothing records its release. An upgrade to the programs that
+    /// are there starts that one, and downloads nothing. Homebrew's is left to the refusal.
     func startMarfa() async {
-        await lifecycle(.starting, problem: MarfaProblem.notStarted) { installer throws(InstallFailure) in
-            try await installer.start()
+        await lifecycle(.starting, problem: MarfaProblem.ofStart) {
+            installer, found throws(InstallFailure) in
+            if found.release == nil, !found.isFromHomebrew {
+                _ = try await installer.upgrade(found)
+            } else {
+                try await installer.start(found)
+            }
+        }
+    }
+
+    /// Moves Marfa on this Mac to the release of the programs it has, and starts it.
+    ///
+    /// It downloads nothing.
+    func updateToItsPrograms() async {
+        await lifecycle(.updating(to: nil), problem: MarfaProblem.ofUpdate) {
+            installer, found throws(InstallFailure) in
+            _ = try await installer.upgrade(found)
         }
     }
 
@@ -409,41 +516,86 @@ extension LocalPrograms {
     /// With `asked`, Marfa as it was when the person was asked, nothing is stopped unless it is still so.
     func stopMarfa(asShown asked: ProgramFacts? = nil) async {
         await lifecycle(.stopping, asShown: asked, problem: MarfaProblem.notStopped) {
-            installer throws(InstallFailure) in
-            try await installer.stop()
+            installer, found throws(InstallFailure) in
+            try await installer.stop(found)
         }
     }
 
     private func lifecycle(
         _ task: MarfaTask, asShown asked: ProgramFacts? = nil,
         problem: @escaping @Sendable (InstallFailure) -> MarfaProblem,
-        _ body: @escaping @Sendable (any MarfaInstalling) async throws(InstallFailure) -> Void
+        _ body: @escaping @Sendable (any MarfaInstalling, FoundMarfa) async throws(InstallFailure) -> Void
     ) async {
-        guard let installer, jobs[.marfa] == nil, !isInstalling, case .installed(let status) = thisMacMarfa else {
-            return
-        }
+        guard let installer, jobs[.marfa] == nil, !isInstalling,
+            case .installed(let found, let status) = thisMacMarfa
+        else { return }
         marfaProblem = nil
-        thisMacMarfa = .working(status, task)
+        changedSinceShown = false
+        thisMacMarfa = .working(found, status, task)
         await startJob(.marfa, .startingOrStopping) { [self] in
             if let asked {
-                let found = await Self.state(of: installer)
-                guard ProgramFacts(found) == asked else {
-                    thisMacMarfa = found
+                let now = await marfaState(installer)
+                guard ProgramFacts(now) == asked else {
+                    thisMacMarfa = now
                     serverUpdate = nil
                     changedSinceShown = true
                     return
                 }
             }
             do throws(InstallFailure) {
-                try await body(installer)
+                try await body(installer, found)
             } catch {
-                marfaProblem = problem(error)
+                sayWhy(error, problem)
             }
-            thisMacMarfa = await Self.state(of: installer)
+            thisMacMarfa = await marfaState(installer)
         }.value
     }
 
+    /// Keeps why something asked of Marfa did not happen: this Mac changed, or `problem`.
+    private func sayWhy(_ failure: InstallFailure, _ problem: (InstallFailure) -> MarfaProblem) {
+        if failure.kind == .marfaChanged { changedSinceShown = true } else { marfaProblem = problem(failure) }
+    }
+
+    /// What Homebrew updates or removes.
+    enum HomebrewTask: Sendable {
+        case update
+        case remove
+    }
+
+    /// Asks how Homebrew updates or removes the Marfa shown, whose programs it installed.
+    ///
+    /// The package answers with the command by refusing, and changes nothing. It is asked only once a read says that
+    /// Homebrew still owns the programs, because it would act on any other.
+    func askHomebrew(to task: HomebrewTask) async -> HomebrewAnswer? {
+        guard let installer, jobs[.marfa] == nil, !isInstalling else { return nil }
+        let before = ProgramFacts(thisMacMarfa)
+        let now = await marfaState(installer)
+        guard jobs[.marfa] == nil, !isInstalling else { return nil }
+        thisMacMarfa = now
+        guard ProgramFacts(now) == before, let found = now.found, found.isFromHomebrew else {
+            changedSinceShown = true
+            return nil
+        }
+        do throws(InstallFailure) {
+            switch task {
+            case .update: _ = try await installer.upgrade(found)
+            case .remove: _ = try await installer.removeKeepingData(found)
+            }
+        } catch {
+            if case .ownedByHomebrew(_, let command) = error.kind {
+                // Nothing tells the app that the command ran; until it has, a read finds the Marfa and not this.
+                if task == .remove { keptFolder = found.folder }
+                return HomebrewAnswer(reason: error.reason, command: command)
+            }
+            sayWhy(error) { task == .update ? .updateRefused($0.summary) : .notRemoved($0) }
+        }
+        return nil
+    }
+
     /// Takes Marfa off this Mac, keeping its data, its settings and the `marfa` command line.
+    ///
+    /// This Mac then shows the folder that keeps its data. A Marfa that Homebrew installed is never removed here:
+    /// ``askHomebrew(to:)`` says how.
     ///
     /// When the Marfa open in the window is this one, `close` closes it first, saving its text: it answers `nil` once
     /// it closed, or why it did not, and then nothing is removed. Nothing is closed or removed unless Marfa is still as
@@ -457,20 +609,21 @@ extension LocalPrograms {
             changedSinceShown = true
             return false
         }
-        let status: ServerStatus?
+        let (shown, status): (FoundMarfa, ServerStatus?)
         switch thisMacMarfa {
-        case .installed(let read): status = read
-        case .unreadable: status = nil
+        case .installed(let found, let read): (shown, status) = (found, read)
+        case .unreadable(_, let found?): (shown, status) = (found, nil)
         default: return false
         }
+        guard !shown.isFromHomebrew else { return false }
         let before = thisMacMarfa
         marfaProblem = nil
         changedSinceShown = false
-        thisMacMarfa = .working(status, .removing)
+        thisMacMarfa = .working(shown, status, .removing)
         await startJob(.marfa, .removingMarfa) { [self] in
-            let found = await Self.state(of: installer)
-            guard ProgramFacts(found) == ProgramFacts(before) else {
-                thisMacMarfa = found
+            let now = await marfaState(installer)
+            guard ProgramFacts(now) == ProgramFacts(before) else {
+                thisMacMarfa = now
                 serverUpdate = nil
                 changedSinceShown = true
                 return
@@ -481,12 +634,14 @@ extension LocalPrograms {
                 return
             }
             do throws(InstallFailure) {
-                try await installer.removeKeepingData()
+                let kept = try await installer.removeKeepingData(shown)
                 serverUpdate = nil
+                keptFolder = kept
+                thisMacMarfa = Self.removed(kept)
             } catch {
-                marfaProblem = .notRemoved(error)
+                sayWhy(error, MarfaProblem.notRemoved)
+                thisMacMarfa = await marfaState(installer)
             }
-            thisMacMarfa = await Self.state(of: installer)
         }.value
         return marfaProblem == nil && !changedSinceShown
     }
@@ -494,12 +649,12 @@ extension LocalPrograms {
     /// Moves Marfa on this Mac to its newest release through the server's own update, and waits until the server says
     /// how it ended: the app's connection may drop while the server restarts.
     func updateMarfa(using control: any MarfaControl) async {
-        guard jobs[.marfa] == nil, !isInstalling, case .installed(let status) = thisMacMarfa,
+        guard jobs[.marfa] == nil, !isInstalling, case .installed(let found, let status) = thisMacMarfa,
             SameMarfa.isThisMacs(status, open: control.address), let update = serverUpdate, update.isAvailable,
             update.updatesItself
         else { return }
         marfaProblem = nil
-        thisMacMarfa = .working(status, .updating(to: update.newest))
+        thisMacMarfa = .working(found, status, .updating(to: update.newest))
         let before = update.last
         await startJob(.marfa, .followingUpdate) { [self] in
             do throws(ControlFailure) {
@@ -514,9 +669,10 @@ extension LocalPrograms {
     }
 
     private func followUpdate(
-        status: ServerStatus, control: any MarfaControl, to release: String?, before: ServerUpdate.Finished?
+        _ found: FoundMarfa, status: ServerStatus, control: any MarfaControl, to release: String?,
+        before: ServerUpdate.Finished?
     ) {
-        thisMacMarfa = .working(status, .updating(to: release))
+        thisMacMarfa = .working(found, status, .updating(to: release))
         startJob(.marfa, .followingUpdate) { [self] in
             await follow(control, before: before)
         }
@@ -552,7 +708,7 @@ extension LocalPrograms {
 
     private func settleMarfa() async {
         guard let installer else { return }
-        thisMacMarfa = await Self.state(of: installer)
+        thisMacMarfa = await marfaState(installer)
     }
 
     // MARK: The connector host
@@ -610,6 +766,7 @@ extension LocalPrograms {
                     switch error.kind {
                     case .proofUnavailable: .proofUnavailable
                     case .proofFailed: .proofFailed(HostFailure(log: error.reason))
+                    case .proofOutdated: .proofOutdated(HostFailure(log: error.reason))
                     default: .failed(HostFailure(log: error.reason))
                     }
                 return

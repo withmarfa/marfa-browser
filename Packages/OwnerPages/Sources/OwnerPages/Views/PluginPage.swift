@@ -293,8 +293,10 @@ struct PluginPage: View {
 
     /// The reason an install or update was refused, or `nil` when it was not.
     static func failedReason(_ progress: InstallProgress?) -> String? {
-        guard case .failed(let reason)? = progress else { return nil }
-        return reason
+        switch progress {
+        case .failed(let reason)?, .refused(let reason)?: reason
+        default: nil
+        }
     }
 
     /// "Last run today at 09:00.", or that it failed and why, or that it has not run.

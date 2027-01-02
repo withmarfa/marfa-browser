@@ -113,7 +113,7 @@ import Testing
             (
                 "Y10d-Marfa-Updating",
                 {
-                    $0.thisMacMarfa = .working(running, .updating(to: "0.0.139"))
+                    $0.thisMacMarfa = .working(foundMarfa(release: "0.0.133"), running, .updating(to: "0.0.139"))
                     $0.connectorHost = .notInstalled
                 }
             ),
@@ -128,7 +128,29 @@ import Testing
             (
                 "Y10d-Marfa-Removing",
                 {
-                    $0.thisMacMarfa = .working(running, .removing)
+                    $0.thisMacMarfa = .working(foundMarfa(release: "0.0.133"), running, .removing)
+                    $0.connectorHost = .notInstalled
+                }
+            ),
+            (
+                "Y10e-Marfa-Homebrew",
+                {
+                    $0.thisMacMarfa = .installed(foundMarfa(release: "0.0.133", isFromHomebrew: true), running)
+                    $0.connectorHost = .notInstalled
+                }
+            ),
+            (
+                "Y10e-Marfa-Folder-Missing",
+                {
+                    $0.thisMacMarfa = .missing(foundMarfa(folder: "/Volumes/Work/marfa-server"))
+                    $0.connectorHost = .notInstalled
+                }
+            ),
+            (
+                "Y10e-Marfa-Data-Kept",
+                {
+                    $0.thisMacMarfa = .removed(
+                        foundMarfa(folder: "/Users/mira/Work/marfa").folder, served: true)
                     $0.connectorHost = .notInstalled
                 }
             ),

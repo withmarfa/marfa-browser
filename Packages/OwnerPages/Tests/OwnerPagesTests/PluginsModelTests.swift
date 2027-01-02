@@ -482,6 +482,14 @@ struct PluginsModelTests {
                 == Words.installProofUnavailable.string)
     }
 
+    @Test func aProofThisAppIsTooOldToCheckSaysToUpdateTheAppAndOffersNoTryAgain() {
+        let outdated = PluginReleaseError.proofOutdated(
+            address: "https://plugins.test.marfa.so/v0.0.43", reason: "it names a new key")
+        #expect(!CatalogProblem(outdated).canTryAgain)
+        #expect(CatalogProblem(outdated).detail == .catalogProofOutdated)
+        #expect(PluginsModel.reason(outdated) == Words.installProofOutdated.string)
+    }
+
     @Test func aReadOfTheIndexCanceledAsThePageGoesKeepsTheListItHad() async throws {
         let marfa = PluginMarfa(installed: [])
         let scripted = try await ScriptedMarfa.start { marfa.answer($0) }

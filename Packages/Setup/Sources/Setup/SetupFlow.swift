@@ -20,9 +20,10 @@ public final class SetupFlow {
         case allow
         /// Where the new Marfa runs (S10).
         case setUp
-        /// What installing on this Mac does (S11, S11b).
+        /// What is on this Mac, and what can be done about it: installing (S11, S11b), or using the Marfa there
+        /// (``SetupFlow/offer``).
         case thisMac
-        /// Installing on this Mac (S12).
+        /// Installing on this Mac, or updating the Marfa there (S12).
         case installing
         /// The install did not finish (S13), or the release's proof of who made it does not hold (S13d).
         case notInstalled(InstallFailure)
@@ -32,9 +33,53 @@ public final class SetupFlow {
         /// Waiting for the owner to be chosen on Marfa's page in the browser (S14).
         case chooseOwner
         /// The Marfa on this Mac is set up and open (S15).
-        case ready(InstallReport)
+        case ready(ReadyMarfa)
         /// The address of a Marfa on another computer, to claim (S16, S17).
         case claim
+    }
+
+    /// What the window says of this Mac, and the one thing it offers.
+    enum Offer: Sendable, Hashable {
+        /// Not read yet, or busy with work that This Mac started.
+        case looking
+        /// Installs Marfa, going on in `folder` when an earlier one left it, and with its data when that one `served`.
+        case install(continuing: URL?, served: Bool)
+        /// Signs in to the Marfa there, or has its owner chosen, starting it first when it is stopped.
+        case use(FoundMarfa, ServerStatus)
+        /// The Marfa there is older than this app opens, or can't start until it is updated.
+        case update(FoundMarfa)
+        /// As ``update(_:)``, when Homebrew updates it, with how once that is known.
+        case updateWithHomebrew(FoundMarfa, HomebrewAnswer?)
+        /// The program that runs the Marfa there is missing.
+        case putBackProgram(FoundMarfa)
+        /// The folder of the Marfa there is missing.
+        case findFolder(FoundMarfa)
+        /// The Marfa there can't be read, for the reason given.
+        case readAgain(InstallFailure, FoundMarfa?)
+    }
+
+    /// A Marfa on this Mac that was just given its owner.
+    struct ReadyMarfa: Sendable, Hashable {
+        let address: URL
+        let folder: URL
+        /// Whether to keep a copy of its settings file, which holds the only copy of the secrets its data needs.
+        let keepsSettingsFile: Bool
+        let needsBackups: Bool
+
+        init(_ report: InstallReport) {
+            address = report.address
+            folder = URL(filePath: report.dir, directoryHint: .isDirectory)
+            keepsSettingsFile = report.keepSettingsFile
+            needsBackups = report.backups?.status != "ok"
+        }
+
+        /// One that an install left with no owner, so nobody was told to keep its settings file yet.
+        init(_ status: ServerStatus, address: URL) {
+            self.address = address
+            folder = URL(filePath: status.dir, directoryHint: .isDirectory)
+            keepsSettingsFile = true
+            needsBackups = status.backups?.status != "ok"
+        }
     }
 
     /// Why the address step did not go on, said under the field.
@@ -94,7 +139,14 @@ public final class SetupFlow {
     private var attempt = 0
     private var check = 0
     private var request: SignInRequest?
-    private var installed: InstallReport?
+    private var ready: ReadyMarfa?
+    /// Whether the last install was an update of the Marfa on this Mac.
+    private(set) var isUpdate = false
+    /// The Marfa that the last install left or the last update was agreed for, which Try Again keeps to.
+    private var agreed: FoundMarfa?
+    /// The Marfa that answered as older than this app opens.
+    private var answeredTooOld: ProgramFacts?
+    private var howToUpdate: HomebrewAnswer?
 
     public init(programs: LocalPrograms, services: SetupServices, appName: String) {
         self.programs = programs
@@ -112,7 +164,7 @@ public final class SetupFlow {
         self.knownAddress = knownAddress
         address = knownAddress ?? ""
         refusal = nil
-        installed = nil
+        ready = nil
         isFinished = false
         step = .signIn
     }
@@ -140,8 +192,11 @@ public final class SetupFlow {
     /// Sign In, under the choices of where Marfa runs (S10 to S5).
     func signInInstead() { move(to: .signIn) }
 
-    /// On this Mac (S10 to S11).
-    func chooseThisMac() { move(to: .thisMac) }
+    /// On this Mac (S10 to S11): reads what is there.
+    func chooseThisMac() {
+        move(to: .thisMac)
+        Task { await lookAtThisMac() }
+    }
 
     /// On another computer (S10 to S16).
     func chooseAnotherComputer() { move(to: .claim) }
@@ -235,7 +290,7 @@ public final class SetupFlow {
     /// Whether S13 or S13c offers Try Again: not after a release whose proof does not hold.
     var canTryAgain: Bool {
         switch step {
-        case .notInstalled(let failure): failure.kind != .proofFailed
+        case .notInstalled(let failure): failure.kind != .proofFailed && failure.kind != .proofOutdated
         case .proofUnavailable: true
         default: false
         }
@@ -245,7 +300,30 @@ public final class SetupFlow {
     /// opens its setup link in the browser.
     public func install(using browser: @escaping SignInBrowser) async {
         guard step == .thisMac || canTryAgain else { return }
-        await runInstall(unchecked: nil, using: browser)
+        switch offer {
+        case .install, .findFolder, .looking: await runInstall(unchecked: nil, using: browser)
+        default: step = .thisMac
+        }
+    }
+
+    /// Try Again (S13): what stopped, once more.
+    ///
+    /// An install that stopped once its service was there left a Marfa, which is started. When the Marfa that it is
+    /// about is gone, or needs something else now, this shows what is there.
+    func tryAgain(using browser: @escaping SignInBrowser) async {
+        guard canTryAgain else { return }
+        guard let agreed else { return await install(using: browser) }
+        let stopped = step
+        await programs.readMarfa(keepingTo: agreed)
+        guard step == stopped else { return }
+        step = .thisMac
+        let now = programs.thisMacMarfa.found
+        let isSame = now?.folder == agreed.folder && now?.name == agreed.name
+        switch offer {
+        case .update where isSame, .putBackProgram where isSame: await update(using: browser)
+        case .use(_, let status) where isSame && status.needsStart: await useMarfa(using: browser, showingLog: true)
+        default: await askHowToUpdate()
+        }
     }
 
     /// Install Anyway (S13c): installs the release S13c asked about without its proof of who made it, this once.
@@ -257,12 +335,15 @@ public final class SetupFlow {
     private func runInstall(unchecked release: String?, using browser: @escaping SignInBrowser) async {
         guard installBlock == nil else { return }
         refusal = nil
+        isUpdate = false
+        agreed = nil
         step = .installing
         let result = await programs.installMarfa(unchecked: release)
         guard step == .installing else { return }
         switch result {
-        case .success(let report):
-            installed = report
+        case .success(nil): step = .thisMac
+        case .success(let report?):
+            ready = ReadyMarfa(report)
             if let link = report.setupURL {
                 visit(
                     .setupLink(address: report.address, link: link), from: .thisMac, waitingAt: .chooseOwner,
@@ -270,15 +351,180 @@ public final class SetupFlow {
             } else {
                 visit(.signIn(address: report.address), from: .thisMac, waitingAt: .allow, using: browser)
             }
-        case .failure(let stop) where stop.failure.kind == .canceled:
-            step = .thisMac
         case .failure(let stop):
-            if stop.failure.kind == .proofUnavailable, let release = stop.release {
-                step = .proofUnavailable(stop.failure, release: release)
-            } else {
-                step = .notInstalled(stop.failure)
-            }
+            if case .installed(let left, _) = programs.thisMacMarfa { agreed = left }
+            show(stop)
         }
+    }
+
+    /// Shows why an install or an update stopped, or this Mac as it is when that is the reason.
+    private func show(_ stop: LocalPrograms.StoppedInstall) {
+        switch stop.failure.kind {
+        case .canceled, .alreadyInstalled, .installMissing, .programsMissing: step = .thisMac
+        case .marfaChanged where stop.failure.stage == .downloading:
+            step = .thisMac
+            refusal = Refusal(words: Words.thisMacChanged.string, needsChange: false)
+        case .proofUnavailable:
+            step =
+                stop.release.flatMap { isUpdate ? nil : .proofUnavailable(stop.failure, release: $0) }
+                ?? .notInstalled(stop.failure)
+        default: step = .notInstalled(stop.failure)
+        }
+    }
+
+    // MARK: The Marfa on this Mac
+
+    /// What the window says of this Mac, from its last read.
+    var offer: Offer {
+        switch programs.thisMacMarfa {
+        case .unknown, .working(_, nil, _): return .looking
+        case .working(let found, let status?, let task): return task == .starting ? .use(found, status) : .looking
+        case .notInstalled: return .install(continuing: nil, served: false)
+        case .removed(let folder, let served): return .install(continuing: folder, served: served)
+        case .missing(let found): return .findFolder(found)
+        case .unreadable(let failure, let found):
+            if case .programsMissing(let found) = failure.kind { return .putBackProgram(found) }
+            return .readAgain(failure, found)
+        case .installed(let found, let status):
+            guard isTooOld(status) || programs.startNeedsUpdate else { return .use(found, status) }
+            return found.isFromHomebrew ? .updateWithHomebrew(found, howToUpdate) : .update(found)
+        }
+    }
+
+    private func isTooOld(_ status: ServerStatus) -> Bool {
+        Self.isTooOld(status.release) || answeredTooOld == ProgramFacts(programs.thisMacMarfa)
+    }
+
+    /// Whether the update offered is only what the Marfa needs to start, and not one that this app needs.
+    var updatesOnlyToStart: Bool {
+        guard case .installed(_, let status) = programs.thisMacMarfa else { return false }
+        return programs.startNeedsUpdate && !isTooOld(status)
+    }
+
+    /// Reads what is on this Mac: as the step shows, when the app becomes active, and for Look Again.
+    func lookAtThisMac() async {
+        guard step == .thisMac, !isChecking else { return }
+        await programs.readMarfa()
+        guard step == .thisMac else { return }
+        await askHowToUpdate()
+    }
+
+    private func askHowToUpdate() async {
+        if case .updateWithHomebrew = offer { howToUpdate = await programs.askHomebrew(to: .update) }
+    }
+
+    /// Continue, at a Marfa on this Mac: starts it when it is stopped, then opens its sign-in, or its setup link when
+    /// it has no owner.
+    ///
+    /// With `showingLog`, or when the Marfa never served, one that doesn't start shows S13, which has its log.
+    func useMarfa(using browser: @escaping SignInBrowser, showingLog: Bool = false) async {
+        guard step == .thisMac, !isChecking, case .use(let found, let shown) = offer else { return }
+        refusal = nil
+        ready = nil
+        check += 1
+        let current = check
+        var isCurrent: Bool { current == check && step == .thisMac }
+        isChecking = true
+        let problem = await prepare(shown, showingLog: showingLog || found.release == nil, using: browser) { isCurrent }
+        guard current == check else { return }
+        isChecking = false
+        if step == .thisMac { refusal = problem }
+    }
+
+    /// Opens the browser at the Marfa on this Mac, or answers why not.
+    ///
+    /// It opens nothing once `isCurrent` is false.
+    private func prepare(
+        _ shown: ServerStatus, showingLog: Bool, using browser: @escaping SignInBrowser, while isCurrent: () -> Bool
+    ) async -> Refusal? {
+        if shown.needsStart {
+            await programs.startMarfa()
+            if showingLog, case .notStarted(let failure) = programs.marfaProblem {
+                guard isCurrent() else { return nil }
+                isUpdate = false
+                agreed = programs.thisMacMarfa.found
+                step = .notInstalled(failure)
+                return nil
+            }
+            if programs.startNeedsUpdate {
+                await askHowToUpdate()
+                return nil
+            }
+            if let refusal = refusalFromThisMac(programs.marfaProblem.map(ThisMacRows.words(for:))) { return refusal }
+        }
+        guard case .installed(_, let status) = programs.thisMacMarfa else { return nil }
+        let answer = await services.check(status.address)
+        guard isCurrent() else { return nil }
+        switch answer {
+        case .notAnAddress(let reason): return Refusal(words: reason, needsChange: false)
+        case .checked(let address, .signIn), .checked(_, .otherAddress(let address, hasOwner: true)):
+            visit(.signIn(address: address), from: .thisMac, waitingAt: .allow, using: browser)
+        case .checked(let address, .claim), .checked(let address, .claimNeedsAddress),
+            .checked(_, .otherAddress(let address, hasOwner: false)):
+            do throws(InstallFailure) {
+                let link = try await programs.freshSetupLink()
+                guard isCurrent() else { return nil }
+                guard let link else {
+                    visit(.signIn(address: address), from: .thisMac, waitingAt: .allow, using: browser)
+                    return nil
+                }
+                ready = ReadyMarfa(status, address: address)
+                visit(.setupLink(address: address, link: link), from: .thisMac, waitingAt: .chooseOwner, using: browser)
+            } catch {
+                if error.kind == .marfaChanged { programs.changedSinceShown = true }
+                return refusalFromThisMac(error.summary)
+            }
+        case .checked(_, .tooOld):
+            answeredTooOld = ProgramFacts(programs.thisMacMarfa)
+            await askHowToUpdate()
+        case .checked(_, .tooNew): return Refusal(words: Words.refusalTooNew(appName), needsChange: false)
+        case .checked(_, .ownerUnknown): return Refusal(words: Words.refusalOwnerUnknown.string, needsChange: false)
+        case .checked(_, .notMarfa), .checked(_, .unreachable):
+            return Refusal(words: Words.refusalNotAnswering.string, needsChange: false)
+        }
+        return nil
+    }
+
+    /// That this Mac changed, when that is why nothing was done, else `words`.
+    private func refusalFromThisMac(_ words: String?) -> Refusal? {
+        guard programs.changedSinceShown else { return words.map { Refusal(words: $0, needsChange: false) } }
+        programs.changedSinceShown = false
+        return Refusal(words: Words.thisMacChanged.string, needsChange: false)
+    }
+
+    /// Update, at a Marfa older than this app opens or that can't start without it, or Install at one whose program is missing: installs the newest
+    /// release, then goes on to use the Marfa.
+    func update(using browser: @escaping SignInBrowser) async {
+        guard step == .thisMac, installBlock == nil else { return }
+        refusal = nil
+        switch offer {
+        case .update, .putBackProgram: break
+        default: return
+        }
+        agreed = programs.thisMacMarfa.found
+        isUpdate = true
+        step = .installing
+        let result = await programs.upgradeMarfa()
+        guard step == .installing else { return }
+        switch result {
+        case .success:
+            step = .thisMac
+            await useMarfa(using: browser)
+        case .failure(let stop): show(stop)
+        }
+    }
+
+    /// Whether `release` is older than this app opens.
+    ///
+    /// One that is not three numbers, or is the `0.0.0` of a development build, is not.
+    static func isTooOld(_ release: String?) -> Bool {
+        func numbers(_ text: String) -> [Int]? {
+            let parts = text.split(separator: ".", omittingEmptySubsequences: false).map { Int($0) }
+            return parts.count == 3 && !parts.contains(nil) ? parts.compactMap(\.self) : nil
+        }
+        guard let release = release.flatMap(numbers), let oldest = numbers(Server.oldestRelease), release != [0, 0, 0]
+        else { return false }
+        return release.lexicographicallyPrecedes(oldest)
     }
 
     /// Cancel (S12): stops the install and every program it started.
@@ -385,8 +631,8 @@ public final class SetupFlow {
         switch outcome {
         case .opened:
             visitedHost = nil
-            if origin == .thisMac, let installed {
-                step = .ready(installed)
+            if origin == .thisMac, let ready {
+                step = .ready(ready)
             } else {
                 isFinished = true
             }
@@ -422,8 +668,9 @@ public final class SetupFlow {
     func show(
         _ step: Step, address: String = "", refusal: Refusal? = nil, isChecking: Bool = false,
         visitedHost: String? = nil, knownAddress: String? = nil, request: SignInRequest? = nil,
-        isReopening: Bool = false, foundOwner: Bool = false
+        isReopening: Bool = false, foundOwner: Bool = false, howToUpdate: HomebrewAnswer? = nil
     ) {
+        self.howToUpdate = howToUpdate
         self.foundOwner = foundOwner
         self.address = address
         self.step = step
@@ -453,15 +700,6 @@ public final class SetupFlow {
         return host
     }
 
-    /// Where the Marfa installed on this Mac answers, as S15 says it.
-    static func shownAddress(of report: InstallReport) -> String { shown(report.address) }
-
-    /// The file S15's Keep a Copy of marfa.env shows in the Finder.
-    static func settingsFile(of report: InstallReport) -> URL {
-        URL(filePath: report.dir, directoryHint: .isDirectory).appending(
-            path: "marfa.env", directoryHint: .notDirectory)
-    }
-
     /// Where a window at `frame` goes to stay inside its screen's `visible` frame: moved up so its foot is on the
     /// screen, and down so its top is, keeping its size.
     nonisolated static func fitted(_ frame: CGRect, in visible: CGRect) -> CGRect {
@@ -471,14 +709,9 @@ public final class SetupFlow {
         return fitted
     }
 
-    /// Whether S15 says where backups are set up: a Marfa whose backups are not already on.
-    static func needsBackups(_ report: InstallReport) -> Bool {
-        report.backups?.status != "ok"
-    }
-
     /// What S15 says under its title: where the Marfa runs and, until backups are on, where to set them up.
-    static func readySay(of report: InstallReport) -> String {
-        let runs = Words.readySay(shownAddress(of: report))
-        return needsBackups(report) ? "\(runs) \(Words.readyBackups.string)" : runs
+    static func readySay(of marfa: ReadyMarfa) -> String {
+        let runs = Words.readySay(shown(marfa.address))
+        return marfa.needsBackups ? "\(runs) \(Words.readyBackups.string)" : runs
     }
 }

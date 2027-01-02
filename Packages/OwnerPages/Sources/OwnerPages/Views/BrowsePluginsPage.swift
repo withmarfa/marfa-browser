@@ -137,7 +137,7 @@ struct BrowsePluginsPage: View {
         SurfaceRow(Text(verbatim: plugin.entry.title)) {
             RowTile(mark: plugin.entry.mark, fallback: plugin.kind == .connector ? .sync : .types)
         } detail: {
-            if case .failed(let reason) = progress {
+            if let reason = PluginPage.failedReason(progress) {
                 RowDetail(Text(verbatim: reason), tone: .needsYou)
             } else {
                 RowDetail(Text(marfaWords: plugin.entry.description))
@@ -164,6 +164,8 @@ struct BrowsePluginsPage: View {
                 Text(Words.actionTryAgain.string)
             }
             .ownerWriteControl(needing: installNeeds(plugin.entry))
+        case .refused?:
+            EmptyView()
         case nil:
             switch plugin.standing {
             case .installed:

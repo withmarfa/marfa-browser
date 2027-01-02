@@ -70,6 +70,8 @@ enum InstallProgress: Hashable, Sendable {
     case installed
     /// Why the install did not happen, in the owner's words.
     case failed(String)
+    /// Why this app can't install it until the app is updated, in the owner's words.
+    case refused(String)
 }
 
 /// Why the published list is not shown.
@@ -80,12 +82,15 @@ enum CatalogProblem: Hashable, Sendable {
     case unproven
     /// The proof of where the release comes from did not arrive, so it may hold when it does.
     case proofUnavailable
+    /// This app is too old to check the proof of where the release comes from.
+    case proofOutdated
 
     init(_ error: PluginReleaseError) {
         self =
             switch error {
             case .releaseUntagged, .proofMissing, .proofFailed: .unproven
             case .proofUnavailable: .proofUnavailable
+            case .proofOutdated: .proofOutdated
             case .addressCarriesCredentials, .addressUnreadable, .unreachable, .digestMismatch, .canceled: .unreachable
             }
     }
@@ -97,11 +102,12 @@ enum CatalogProblem: Hashable, Sendable {
         case .unreachable: .pluginsCatalogUnavailable
         case .unproven: .catalogUnproven
         case .proofUnavailable: .catalogProofUnavailable
+        case .proofOutdated: .catalogProofOutdated
         }
     }
 
     /// Whether reading the list again may show it.
-    var canTryAgain: Bool { self != .unproven }
+    var canTryAgain: Bool { self != .unproven && self != .proofOutdated }
 }
 
 /// The plugins of the Marfa: installed and available, install, update, remove, and install from a file.
@@ -258,7 +264,8 @@ final class PluginsModel {
         do {
             bytes = try await catalog.bundle(for: entry).bytes
         } catch {
-            progress[entry.name] = .failed(Self.reason(error))
+            progress[entry.name] =
+                if case .proofOutdated = error { .refused(Self.reason(error)) } else { .failed(Self.reason(error)) }
             return
         }
         switch await send(bytes, confirmingWith: session) {
@@ -359,6 +366,7 @@ final class PluginsModel {
         case .canceled: Words.installCanceled.string
         case .releaseUntagged, .proofMissing, .proofFailed: Words.installUnproven.string
         case .proofUnavailable: Words.installProofUnavailable.string
+        case .proofOutdated: Words.installProofOutdated.string
         case .addressCarriesCredentials, .addressUnreadable, .unreachable: Words.installBundleUnreachable.string
         }
     }
@@ -403,7 +411,10 @@ final class PluginsModel {
     /// Forgets why the last install, update or removal of `name` was refused.
     func clearRefusals(ofPlugin name: String) {
         rowProblems[name] = nil
-        if case .failed? = progress[name] { progress[name] = nil }
+        switch progress[name] {
+        case .failed?, .refused?: progress[name] = nil
+        default: break
+        }
     }
 }
 
