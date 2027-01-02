@@ -208,8 +208,10 @@ import Testing
         code: "usage")
 
     /// A first install whose server never served, so the Marfa it left reports no release.
-    private func afterAnInstallThatNeverServed(_ marfa: FakeLocalMarfa) async throws -> SetupFlow {
-        let left = try serverStatus(running: false, release: nil)
+    private func afterAnInstallThatNeverServed(_ marfa: FakeLocalMarfa, running: Bool = false) async throws
+        -> SetupFlow
+    {
+        let left = try serverStatus(running: running, answering: false, release: nil)
         let (didNotStart, refused) = (didNotStart, refusesItsPrograms)
         marfa.set {
             $0.installs = .installed(left)
@@ -222,9 +224,11 @@ import Testing
         return flow
     }
 
-    @Test func tryAgainStartsAFirstInstallThatNeverServed() async throws {
+    /// It reads as running when launchd has just started it once more.
+    @Test(arguments: [false, true])
+    func tryAgainStartsAFirstInstallThatNeverServed(running: Bool) async throws {
         let marfa = FakeLocalMarfa()
-        let flow = try await afterAnInstallThatNeverServed(marfa)
+        let flow = try await afterAnInstallThatNeverServed(marfa, running: running)
         let served = try serverStatus()
         marfa.set { $0.upgrades = .installed(served) }
 
@@ -285,7 +289,9 @@ import Testing
         #expect(flow.programs.marfaProblem == nil)
     }
 
-    /// As `brew upgrade` leaves it. One that never served is refused in the same way.
+    /// As `brew upgrade` leaves it.
+    ///
+    /// One that never served is refused in the same way.
     @Test(arguments: ["0.0.190", nil])
     func homebrewsStoppedMarfaOnAnotherReleaseShowsHomebrewsCommand(release: String?) async throws {
         let found = foundMarfa(release: release, isFromHomebrew: true)

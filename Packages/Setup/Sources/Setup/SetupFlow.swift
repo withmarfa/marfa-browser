@@ -321,7 +321,7 @@ public final class SetupFlow {
         let isSame = now?.folder == agreed.folder && now?.name == agreed.name
         switch offer {
         case .update where isSame, .putBackProgram where isSame: await update(using: browser)
-        case .use(_, let status) where isSame && !status.running: await useMarfa(using: browser, showingLog: true)
+        case .use(_, let status) where isSame && status.needsStart: await useMarfa(using: browser, showingLog: true)
         default: await askHowToUpdate()
         }
     }
@@ -437,7 +437,7 @@ public final class SetupFlow {
     private func prepare(
         _ shown: ServerStatus, showingLog: Bool, using browser: @escaping SignInBrowser, while isCurrent: () -> Bool
     ) async -> Refusal? {
-        if !shown.running {
+        if shown.needsStart {
             await programs.startMarfa()
             if showingLog, case .notStarted(let failure) = programs.marfaProblem {
                 guard isCurrent() else { return nil }

@@ -173,7 +173,9 @@ struct ThisMacRows {
 
     private func lifecycleButtons(_ status: ServerStatus) -> [RowButton] {
         var buttons = [RowButton(action: status.running ? .stop : .start)]
-        if offersUpdate(status) || programs.startNeedsUpdate { buttons.append(RowButton(action: .update, isMain: true)) }
+        if offersUpdate(status) || programs.startNeedsUpdate {
+            buttons.append(RowButton(action: .update, isMain: true))
+        }
         return buttons
     }
 

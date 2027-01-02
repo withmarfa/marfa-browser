@@ -81,6 +81,21 @@ public enum MarfaProblem: Sendable, Hashable {
     case updateUnknown
 }
 
+extension MarfaProblem {
+    fileprivate static func ofStart(_ failure: InstallFailure) -> MarfaProblem {
+        failure.needsUpdateToStart ? .startNeedsUpdate : .notStarted(failure)
+    }
+
+    fileprivate static func ofUpdate(_ failure: InstallFailure) -> MarfaProblem { .updateRefused(failure.summary) }
+}
+
+extension ServerStatus {
+    /// Whether it is to be started before it can be used.
+    ///
+    /// launchd starts one that fails again and again, so one that never served can read as running.
+    var needsStart: Bool { !running || (release == nil && !answering) }
+}
+
 extension InstallFailure {
     /// Whether `marfa server start` refused because only `marfa server upgrade` moves the Marfa to its programs' release.
     ///
@@ -476,7 +491,7 @@ extension LocalPrograms {
     /// A start refuses a Marfa that never served, because nothing records its release. An upgrade to the programs that
     /// are there starts that one, and downloads nothing. Homebrew's is left to the refusal.
     func startMarfa() async {
-        await lifecycle(.starting, problem: { $0.needsUpdateToStart ? .startNeedsUpdate : .notStarted($0) }) {
+        await lifecycle(.starting, problem: MarfaProblem.ofStart) {
             installer, found throws(InstallFailure) in
             if found.release == nil, !found.isFromHomebrew {
                 _ = try await installer.upgrade(found)
@@ -486,9 +501,11 @@ extension LocalPrograms {
         }
     }
 
-    /// Moves Marfa on this Mac to the release of the programs it has, and starts it. It downloads nothing.
+    /// Moves Marfa on this Mac to the release of the programs it has, and starts it.
+    ///
+    /// It downloads nothing.
     func updateToItsPrograms() async {
-        await lifecycle(.updating(to: nil), problem: { .updateRefused($0.summary) }) {
+        await lifecycle(.updating(to: nil), problem: MarfaProblem.ofUpdate) {
             installer, found throws(InstallFailure) in
             _ = try await installer.upgrade(found)
         }

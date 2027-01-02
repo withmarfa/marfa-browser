@@ -255,7 +255,7 @@ struct SetupStepView: View {
         case .install(let folder, let served): install(continuing: folder, served: served)
         case .use(let found, let status):
             there(.foundTitle, say: say(of: status), found) {
-                main(status.running ? .actionContinueInBrowser : .actionStartAndContinue) {
+                main(status.needsStart ? .actionStartAndContinue : .actionContinueInBrowser) {
                     await flow.useMarfa(using: browser)
                 }
             }
@@ -345,7 +345,7 @@ struct SetupStepView: View {
     }
 
     private func say(of status: ServerStatus) -> String {
-        if !status.running { return Words.foundStoppedSay(flow.appName) }
+        if status.needsStart { return Words.foundStoppedSay(flow.appName) }
         return status.claimed == false ? Words.foundNoOwnerSay(flow.appName) : Words.foundSay(flow.appName)
     }
 
