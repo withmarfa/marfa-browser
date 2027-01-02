@@ -175,7 +175,7 @@ extension Words {
     static func bridgeReasonShape(_ app: String) -> String {
         words(
             "plugin.bridge.reason.shape",
-            "\(app)’s data has a shape this bridge doesn’t know, as after a macOS update. The connector host installs a newer bridge once there is one."
+            "\(app)’s data has a shape this bridge doesn’t know, as after a macOS update. The connector host installs a newer bridge when it updates."
         )
     }
 
