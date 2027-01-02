@@ -10,7 +10,9 @@ import Testing
 private func failInstallUnread(_ host: FakeHost) {
     host.set {
         $0.installFailure = InstallFailure(stage: .installing, kind: .refused, reason: "no service")
-        $0.statusFailure = InstallFailure(stage: .status, kind: .refused, reason: "bad status file")
+        $0.duringInstall = {
+            $0.statusFailure = InstallFailure(stage: .status, kind: .refused, reason: "bad status file")
+        }
     }
 }
 
@@ -163,7 +165,7 @@ private func failInstallUnread(_ host: FakeHost) {
         await programs.readThisMac(open: control)
         // The run linked the host before it failed, so the host reports the Marfa's new host as its own.
         host.set {
-            $0.status = try? hostStatus()
+            $0.duringInstall = { $0.status = try? hostStatus() }
             $0.installFailure = InstallFailure(stage: .installing, kind: .refused, exitStatus: 1, reason: "no service")
         }
         await programs.installHost(on: control, named: "Mira’s Mac")
@@ -709,7 +711,6 @@ private func failInstallUnread(_ host: FakeHost) {
             Issue.record("The host should read as unreadable, not \(programs.connectorHost).")
             return
         }
-        host.set { $0.statusFailure = nil }
         await programs.removeHost(on: control)
         #expect(host.calls.contains("remove"))
         #expect(control.state.withLock { $0.forgotten } == ["host-1"])
@@ -723,7 +724,6 @@ private func failInstallUnread(_ host: FakeHost) {
         let programs = thisMac(host: host, records: try ScratchDefaults.make("LocalProgramsTests"))
         let page = context(control)
         await programs.readThisMac(open: control)
-        host.set { $0.statusFailure = nil }
         await programs.removeHost(on: control)
         #expect(host.calls.contains("remove"))
         #expect(control.state.withLock { $0.deleted }.isEmpty)

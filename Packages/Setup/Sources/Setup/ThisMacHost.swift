@@ -71,6 +71,7 @@ public final class ThisMacHost: ThisMacConnectorHost {
         guard let host = plugin.host else {
             let words: String? =
                 switch (programs.shownHost(open: control.address), programs.hostProblem) {
+                case _ where programs.changedSinceShown: Words.thisMacChanged.string
                 case (.failed, .notForgotten(let reason)): Words.pluginHostNotForgotten(reason)
                 case (.failed, _): Words.pluginHostFailed.string
                 case (.proofUnavailable, _): Words.pluginHostProofUnavailable.string
@@ -91,6 +92,7 @@ public final class ThisMacHost: ThisMacConnectorHost {
     }
 
     public func link(confirmingWith session: WebAuthenticationSession?) async -> String? {
+        programs.changedSinceShown = false
         if let job = programs.jobs[.host], job.work == .installingHost {
             await job.task.value
         } else {
@@ -99,7 +101,8 @@ public final class ThisMacHost: ThisMacConnectorHost {
                 await programs.installHost(on: control, named: hostName, confirmingWith: session)
             }
         }
-        guard case .linked(let id) = state else { return nil }
+        // A host that appeared since the page was read is shown, and nothing is put on it unasked.
+        guard !programs.changedSinceShown, case .linked(let id) = state else { return nil }
         return id
     }
 

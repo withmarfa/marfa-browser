@@ -11,7 +11,8 @@ import WebKit
 @MainActor
 struct EditorHistoryTests {
     private func openController(_ text: String) async throws -> (EditorPageController, Box) {
-        let controller = EditorPageController(folder: try #require(ItemEditor.pageFolder), itemID: "item-1")
+        let controller = EditorPageController(
+            folder: try #require(ItemEditor.pageFolder), itemID: "item-1", flushLimit: .seconds(120))
         let box = Box()
         controller.handlers.changed = { text, _ in box.text = text }
         controller.show(text)

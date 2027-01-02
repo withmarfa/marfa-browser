@@ -29,7 +29,7 @@ final class EditorModel {
     init(
         folder: URL, document: any ItemDocument, unsavedText: UnsavedText, links: any ItemLinkSource,
         navigation: NavigationHub, rescue: TextRescue, preferences: AppPreferences,
-        reports: UnkeptTextReports? = nil
+        reports: UnkeptTextReports? = nil, flushLimit: Duration = EditorPageController.usualFlushLimit
     ) {
         self.links = links
         self.navigation = navigation
@@ -38,7 +38,8 @@ final class EditorModel {
         self.pictures = pictures
         session = EditorSession(document: document, unsavedText: unsavedText, rescue: rescue)
         controller = EditorPageController(
-            folder: folder, itemID: document.id, picture: { await pictures?.picture(at: $0) })
+            folder: folder, itemID: document.id, flushLimit: flushLimit,
+            picture: { await pictures?.picture(at: $0) })
         find = EditorFind(controller: controller)
         wire()
         follow(preferences)

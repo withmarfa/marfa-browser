@@ -4,7 +4,7 @@ import BrowserCore
 import Foundation
 
 /// How the bridge's service stands.
-enum BridgeServiceState: Sendable, Equatable {
+enum BridgeServiceState: Sendable, Equatable, Codable {
     case off
     /// Set to run, whether or not it runs now, including a newer build the app leaves alone.
     case on
@@ -50,6 +50,8 @@ protocol BridgeCarrying: Sendable {
     /// The bridge's name, as System Settings lists it.
     var displayName: String { get }
     func service() async -> BridgeServiceState
+    /// The build of the bridge's copy on this Mac, or `nil` when it has none.
+    func installedBuild() -> String?
     /// What the bridge last wrote, or `nil` when there is nothing it can read.
     func status() -> BridgeReading?
     func turnOn(replacingAnother: Bool) async throws(BridgeFailure)
@@ -101,6 +103,13 @@ struct CarriedBridge: BridgeCarrying {
             case .turnedOffInLoginItems: return .turnedOffInLoginItems
             case .carriedByAnother: return .carriedByAnother
             }
+        }
+    }
+
+    func installedBuild() -> String? {
+        switch runner {
+        case .child: nil
+        case .service: BridgeProgram(helperAt: home.installedProgram)?.build
         }
     }
 

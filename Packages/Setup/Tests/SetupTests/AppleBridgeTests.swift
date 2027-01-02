@@ -12,6 +12,8 @@ import Testing
 final class FakeCarrier: BridgeCarrying {
     struct State {
         var service: BridgeServiceState = .off
+        /// The build of the bridge's copy on this Mac.
+        var build: String?
         var reading: BridgeReading?
         var approvals: [BridgePlugin: Date] = [:]
         /// What the next call that can fail throws, once.
@@ -59,6 +61,7 @@ final class FakeCarrier: BridgeCarrying {
         if let gate { await gate.wait() }
         return service
     }
+    func installedBuild() -> String? { state.withLock(\.build) }
     func status() -> BridgeReading? { state.withLock(\.reading) }
 
     func turnOn(replacingAnother: Bool) async throws(BridgeFailure) {

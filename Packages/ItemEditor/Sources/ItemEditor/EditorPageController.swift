@@ -50,6 +50,7 @@ public final class EditorPageController: NSObject, EditorPageDriving, HeadingNav
 
     private let pageURL: URL
     private let folder: URL
+    static let usualFlushLimit: Duration = .seconds(5)
     private let flushLimit: Duration
     /// How long a failed hand-over stands for the page's other field.
     private let failureMemory: Duration
@@ -102,7 +103,7 @@ public final class EditorPageController: NSObject, EditorPageDriving, HeadingNav
     ///   - failureMemory: How long a failed hand-over stands for the page's other field.
     ///   - picture: The picture an embed of a reference in the text names, which the page shows.
     init(
-        folder: URL, itemID: String, flushLimit: Duration = .seconds(5), failureMemory: Duration = .seconds(1),
+        folder: URL, itemID: String, flushLimit: Duration = usualFlushLimit, failureMemory: Duration = .seconds(1),
         picture: @escaping @MainActor (String) async -> PictureBytes? = { _ in nil }
     ) {
         self.folder = folder
