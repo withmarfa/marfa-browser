@@ -501,6 +501,7 @@ import SwiftUI
         case .hostNotUpdated(let reason): Words.bridgeProblemHostNotUpdated(reason)
         case .noConnection: Words.bridgeProblemNoConnection.string
         case .needsNewerMacOS: Words.bridgeProblemMacOS.string
+        case .wouldServeOwnFolder: Words.bridgeProblemOwnFolder.string
         case .refused(let reason): Words.bridgeProblemRefused(reason)
         case .notInstalled(let reason): Words.bridgeProblemNotInstalled(reason)
         case .other(let detail): Words.bridgeProblem(detail)

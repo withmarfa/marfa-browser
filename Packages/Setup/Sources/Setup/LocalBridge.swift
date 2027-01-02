@@ -47,6 +47,8 @@ enum BridgeFailure: Error, Sendable, Equatable {
     /// It isn't on this Mac, and there is no connection to download it.
     case noConnection
     case needsNewerMacOS
+    /// A Debug build was given a bridge that ignores its test home.
+    case wouldServeOwnFolder
     /// The connector host refused the release or the copy on this Mac, for the reason given.
     case refused(String)
     /// The connector host didn't install it, for the reason given.
@@ -333,6 +335,7 @@ struct LocalBridge: BridgeManaging {
 
     func start(_ program: URL, home: BridgeHome) throws(BridgeFailure) {
         guard !isRunning else { return }
+        guard !Self.ignoresTestHome(program) else { throw .wouldServeOwnFolder }
         let child = Process()
         child.executableURL = program
         child.arguments = ["serve"]
@@ -370,6 +373,14 @@ struct LocalBridge: BridgeManaging {
             }
         }
         return !child.isRunning
+    }
+
+    /// Whether `program` is a release build of the bridge, which serves the person's own folder whatever home it is
+    /// given: every released or installed one is in an app, and `swift build -c release` puts one in `.build`.
+    private nonisolated static func ignoresTestHome(_ program: URL) -> Bool {
+        let folders = program.resolvingSymlinksInPath().pathComponents.dropLast().map { $0.lowercased() }
+        return folders.contains { $0.hasSuffix(".app") }
+            || folders.drop { $0 != ".build" }.contains("release")
     }
 
     /// Saves a free port in the settings of `home` when it has none.

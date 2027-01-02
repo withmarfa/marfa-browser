@@ -75,7 +75,8 @@ bridge. The root `AGENTS.md` still governs.
   does, and never has the host install one,** because a host installs into the person's own home whatever home it has. It
   runs the bridge that `MARFA_INSTALL_TEST_BRIDGE` names as its own child in `MARFA_INSTALL_TEST_HOME`, and without both
   it has none. Run `swift build --disable-keychain` in a checkout of withmarfa/apple-bridge, and name its
-  `.build/debug/apple-bridge`. Never name a release build: it ignores the test home and serves the person's own.
+  `.build/debug/apple-bridge`. A release build ignores the test home and serves the person's own, so the app refuses a
+  program in an app bundle or a `release` folder of `.build`. Never name one built anywhere else.
 - **The bridge serves the Marfa this Mac's connector host is linked to.** A plugin's page approves and revokes only
   while the host is known not to be linked to another Marfa; it waits while that can't be read.
 - **A plugin's key passes from the bridge to the Marfa in memory only.** Never show, log or keep it. It comes into force

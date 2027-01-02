@@ -3862,6 +3862,17 @@
         }
       }
     },
+    "bridgeProblem.ownFolder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This bridge would serve your own folder, not the test one. Build one with swift build in a checkout of apple-bridge."
+          }
+        }
+      }
+    },
     "bridgeProblem.hostNotUpdated" : {
       "extractionState" : "manual",
       "localizations" : {

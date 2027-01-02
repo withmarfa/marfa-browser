@@ -248,6 +248,7 @@ enum Words: String, CaseIterable, Sendable {
     case bridgeProblemHostBusy = "bridgeProblem.hostBusy"
     case bridgeProblemNoConnection = "bridgeProblem.noConnection"
     case bridgeProblemMacOS = "bridgeProblem.macOS"
+    case bridgeProblemOwnFolder = "bridgeProblem.ownFolder"
     case walkTurnOnStep = "walk.turnOn.step"
     case walkTurnOnTitle = "walk.turnOn.title"
     case walkTurnOnMessage = "walk.turnOn.message"

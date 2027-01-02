@@ -33,6 +33,29 @@ import Testing
         #expect(kill(pid, 0) == -1 && errno == ESRCH)
     }
 
+    // A released bridge sits in an app, and `swift build -c release` leaves a bare one in `.build`.
+    @Test(arguments: [
+        "Marfa Apple Bridge.app/Contents/MacOS", ".build/arm64-apple-macosx/release", ".build/out/Products/Release",
+    ])
+    func aBridgeThatIgnoresTheTestHomeIsNotStarted(place: String) throws {
+        let folder = try Self.scratchFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let inside = folder.appending(path: place, directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: inside, withIntermediateDirectories: true)
+        let program = try Self.program(in: inside, script: "exit 0")
+        let link = folder.appending(path: "linked-bridge", directoryHint: .notDirectory)
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: program)
+        let home = BridgeHome(folder: folder.appending(path: "home", directoryHint: .isDirectory))
+        let child = ChildBridge()
+
+        for path in [program, link] {
+            #expect(throws: BridgeFailure.wouldServeOwnFolder) { try child.start(path, home: home) }
+        }
+
+        #expect(!child.isRunning)
+        #expect(!FileManager.default.fileExists(atPath: home.folder.path(percentEncoded: false)))
+    }
+
     @Test func aTestHomeTakesAFreePortOnce() throws {
         let folder = try Self.scratchFolder()
         defer { try? FileManager.default.removeItem(at: folder) }
