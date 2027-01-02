@@ -15,6 +15,8 @@ final class FakeManager: BridgeManaging {
         /// The build of the bridge on this Mac, or `nil` for none.
         var build: String? = "8"
         var reading: BridgeReading?
+        /// The port in the bridge's settings.
+        var savedPort = 47219
         var hasHost = false
         var approvals: [BridgePlugin: Date] = [:]
         /// What the next call that can fail throws, once.
@@ -64,6 +66,7 @@ final class FakeManager: BridgeManaging {
     }
     func installedBuild() -> String? { state.withLock(\.build) }
     func status() -> BridgeReading? { state.withLock(\.reading) }
+    func savedPort() -> Int { state.withLock(\.savedPort) }
 
     @MainActor var hasHost: Bool { state.withLock(\.hasHost) }
 
@@ -93,10 +96,13 @@ final class FakeManager: BridgeManaging {
         return true
     }
 
-    func setPort(_ port: Int) async throws(BridgeFailure) { try call("setPort \(port)") }
+    func setPort(_ port: Int) async throws(BridgeFailure) {
+        try call("setPort \(port)")
+        set { $0.savedPort = port }
+    }
 
     func ask(_ ask: BridgeRequests.Ask, waitingUpTo limit: Duration) async throws(BridgeFailure) -> String? {
-        try call("ask \(ask)")
+        try await gatedCall("ask \(ask)")
         if ask == .refresh {
             set { state in state.reading = state.afterRefresh ?? state.reading }
         }
@@ -169,7 +175,7 @@ func reading(
         let bridge = bridge(manager)
         await bridge.read()
         await bridge.turnOn()
-        #expect(manager.calls == ["turnOn"])
+        #expect(manager.calls == ["turnOn", "ask refresh"])
     }
 
     @Test(.timeLimit(.minutes(1))) func turningOnInstallsABridgeThatIsNotThereFirst() async throws {
@@ -188,7 +194,7 @@ func reading(
         #expect(!bridge.canSwitch)
         installing.open()
         await turningOn.value
-        #expect(manager.calls == ["install", "turnOn"])
+        #expect(manager.calls == ["install", "turnOn", "ask refresh"])
         #expect(bridge.state == .running(port: 47219))
     }
 
@@ -231,6 +237,17 @@ func reading(
         #expect(!bridge.canRemove)
     }
 
+    @Test func theAdviceToRemoveThePermissionGoesOnceABridgeIsInstalledAgain() async {
+        let manager = FakeManager()
+        let bridge = bridge(manager)
+        await bridge.read()
+        await bridge.remove()
+        #expect(bridge.removedPermissions)
+        manager.set { $0.build = "8" }
+        await bridge.read()
+        #expect(!bridge.removedPermissions)
+    }
+
     @Test(arguments: [
         ["MARFA_INSTALL_TEST_HOME": "/tmp/test-home"], ["MARFA_INSTALL_TEST_BRIDGE": "/tmp/apple-bridge"],
     ])
@@ -241,7 +258,7 @@ func reading(
     @Test func restartTurnsOnABridgeThatIsNotOn() async {
         let manager = FakeManager { $0.failure = .notRunning }
         await bridge(manager).restart()
-        #expect(manager.calls == ["restart", "turnOn"])
+        #expect(manager.calls == ["restart", "turnOn", "ask refresh"])
     }
 
     @Test func aBridgeThatWasPutBackSaysWhy() async {
@@ -351,7 +368,8 @@ func reading(
         let bridge = bridge(manager)
         await bridge.read()
         await bridge.changePort(47300)
-        #expect(manager.calls == ["setPort 47300"])
+        #expect(manager.calls == ["setPort 47300", "ask refresh"])
+        #expect(bridge.port == 47300)
         #expect(bridge.problem == nil)
     }
 
@@ -403,7 +421,25 @@ func reading(
         #expect(!bridge.canSwitch)
         turningOn.open()
         await starting.value
-        #expect(manager.calls == ["turnOn"])
+        #expect(manager.calls == ["turnOn", "ask refresh"])
+    }
+
+    @Test(.timeLimit(.minutes(1))) func aBridgeThatWasTurnedOnIsStartingUntilItHasCheckedItsPermissions() async throws {
+        let checking = Gate()
+        let manager = FakeManager {
+            $0.reading = reading()
+            $0.afterRefresh = reading(permissions: [.fullDiskAccess: .denied])
+            $0.gates["ask refresh"] = checking
+        }
+        let bridge = bridge(manager)
+        let starting = Task { await bridge.turnOn() }
+        try await reach { checking.arrivals == 1 }
+        await bridge.read()
+        #expect(bridge.state == .starting)
+        checking.open()
+        await starting.value
+        #expect(bridge.state == .running(port: 47219))
+        #expect(bridge.standing(of: "apple-reminders")?.grants[.fullDiskAccess] == .off)
     }
 
     @Test(.timeLimit(.minutes(1))) func anOlderReadDoesNotUndoANewerTurnOff() async throws {

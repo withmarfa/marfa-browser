@@ -72,6 +72,16 @@ import Testing
         #expect(try BridgeSettings.load(from: home).port == 47300)
     }
 
+    @Test func theSavedPortIsTheOneInTheBridgesSettings() throws {
+        let folder = try Self.scratchFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let home = BridgeHome(folder: folder)
+        let bridge = LocalBridge(home: home, runner: .child(ChildBridge(), program: folder))
+        #expect(bridge.savedPort() == BridgeProtocol.defaultPort)
+        try BridgeSettings(port: 47300).save(to: home)
+        #expect(bridge.savedPort() == 47300)
+    }
+
     private static func scratchFolder() throws -> URL {
         let folder = FileManager.default.temporaryDirectory.appending(
             path: "child-bridge-\(UUID().uuidString)", directoryHint: .isDirectory)
